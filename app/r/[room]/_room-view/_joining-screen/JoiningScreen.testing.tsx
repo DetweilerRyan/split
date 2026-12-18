@@ -96,23 +96,76 @@ export async function onAPhone() {
   });
 }
 
-/** Sends one touch through the browser's own input, at the middle of `locator`, and returns where. */
-export async function touch(type: 'touchStart' | 'touchEnd', locator: Locator) {
+/** A finger down on the screen: where it is, and what it went down on, which each of its touches goes to. */
+export type Finger = { readonly x: number; readonly y: number; readonly on: EventTarget };
+
+/**
+ * Sends one touch through the browser's own input, to `to`, the window for a finger going down or
+ * what it went down on for any other touch, and waits until the page has handled it. Chromium
+ * answers `cdp()` once it has taken the touch, which can be before the page's passive listeners
+ * have run, so a test that moved its clock on, or scrolled, straight after could do so before the
+ * page had seen the touch. Returns what the touch went to. A touch the page never gets, such as one
+ * the browser drops, fails here, naming it.
+ */
+async function sendTouch(
+  type: 'touchStart' | 'touchMove' | 'touchEnd',
+  touchPoints: readonly { readonly x: number; readonly y: number }[],
+  to: EventTarget,
+): Promise<EventTarget> {
+  const name = type.toLowerCase();
+  let heard: EventTarget | null = null;
+  function handled({ target }: Readonly<Event>) {
+    heard = target;
+  }
+  function heardNow() {
+    return heard;
+  }
+  to.addEventListener(name, handled, { capture: true, passive: true, once: true });
+  try {
+    await cdp().send('Input.dispatchTouchEvent', { type, touchPoints: [...touchPoints] });
+    // Retried in a task of its own, so the page's own listeners for the touch have all run.
+    await expect
+      .poll(heardNow, { message: `The page never handled the ${name} the test sent.` })
+      .not.toBeNull();
+  } finally {
+    to.removeEventListener(name, handled, { capture: true });
+  }
+  const target = heardNow();
+  assert(target !== null);
+  return target;
+}
+
+/**
+ * Puts a finger down at the middle of `locator`, through the browser's own input, once the page has
+ * handled it, and returns where, and what it went down on.
+ */
+export async function putAFingerOn(locator: Locator): Promise<Finger> {
   const box = locator.element().getBoundingClientRect();
   const point = {
     x: Math.round(box.left + box.width / 2),
     y: Math.round(box.top + box.height / 2),
   };
-  await cdp().send('Input.dispatchTouchEvent', {
-    type,
-    touchPoints: type === 'touchStart' ? [point] : [],
-  });
-  return point;
+  return { ...point, on: await sendTouch('touchStart', [point], window) };
 }
 
-/** Lifts the finger down, wherever it went down, even from a row that has gone since. */
-export async function liftTheFinger() {
-  await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+/**
+ * Moves `finger` sideways and back, past the distance a browser takes for a tap, once the page has
+ * handled each move. It scrolls nothing, as the page can't scroll sideways, but is the person's own
+ * move.
+ */
+export async function wiggleTheFinger(finger: Finger) {
+  for (const x of [finger.x + 30, finger.x]) {
+    // oxlint-disable-next-line no-await-in-loop -- Each move is the page's to handle before the next.
+    await sendTouch('touchMove', [{ x, y: finger.y }], finger.on);
+  }
+}
+
+/**
+ * Lifts `finger`, once the page has handled it, even from a row that has gone since: its touches
+ * still go there.
+ */
+export async function liftTheFinger(finger: Finger) {
+  await sendTouch('touchEnd', [], finger.on);
 }
 
 /**
