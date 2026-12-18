@@ -1,13 +1,13 @@
 import { assert, describe, expect, it, onTestFinished } from 'vitest';
 import { render } from 'vitest-browser-react';
-import { cdp, commands, page, server, userEvent } from 'vitest/browser';
+import { commands, page, server, userEvent } from 'vitest/browser';
 import * as Y from 'yjs';
 
 import { type Participant } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeOver } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
-import { animationsWithin } from '../animations.motion.testing';
+import { animationsWithin, recordAnimations } from '../animations.motion.testing';
 import { SETTLES_MS, scrollDown, scrollEnds } from '../usePeopleInPlace.motion.testing';
 import {
   fades,
@@ -32,11 +32,12 @@ import {
   onAPhone,
   onlineWith,
   pageScrolls,
+  putAFingerOn,
   receipt,
   renderScreen,
   row,
   topOf,
-  touch,
+  wiggleTheFinger,
 } from './JoiningScreen.testing';
 
 // How the names on the joining screen move as others join and leave (#397): someone added fades
@@ -81,19 +82,6 @@ function sliding() {
         animation instanceof CSSAnimation &&
         animation.animationName.startsWith('-ua-view-transition-group-anim'),
     );
-}
-
-/**
- * Moves the finger down `at` sideways and back, past the distance a browser takes for a tap, which
- * scrolls nothing, as the page can't scroll sideways, but is the person's own move.
- */
-async function wiggleTheFinger(at: { readonly x: number; readonly y: number }) {
-  for (const x of [at.x + 30, at.x]) {
-    await cdp().send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [{ ...at, x }],
-    });
-  }
 }
 
 /** How many rooms left by people removed the list holds. */
@@ -257,10 +245,14 @@ describe('someone another phone removes', () => {
     await expect.element(row(screen, 'Bob')).not.toBeInTheDocument();
     await settled();
 
-    const played = animationsWithin(SETTLES_MS);
+    // Recorded from before the tap until its slide has played, however long the tap's round trip
+    // takes on a busy machine.
+    const recording = recordAnimations();
     await userEvent.click(screen.getByRole('heading', { name: 'Who are you?' }));
+    await expect.poll(gapsLeft).toBe(0);
+    await document.activeViewTransition?.finished;
 
-    expect(moves(await played)).toHaveLength(1);
+    expect(moves(recording.stop())).toHaveLength(1);
     expect(topOf(row(screen, 'Carol'))).toBe(bobsTop);
   });
 
@@ -319,12 +311,12 @@ describe('someone another phone removes', () => {
       const next = row(screen, 'Guest number 3');
       const nextTop = topOf(next);
 
-      await touch('touchStart', next);
+      const finger = await putAFingerOn(next);
       const played = animationsWithin(SETTLES_MS);
       window.scrollBy(0, 1);
       expect(moves(await played)).toStrictEqual([]);
       expect(topOf(next)).toBe(nextTop - 1);
-      await touch('touchEnd', next);
+      await liftTheFinger(finger);
 
       await expect.poll(() => topOf(next)).toBe(leavingTop - 1);
     },
@@ -411,7 +403,7 @@ describe("on a browser that doesn't say when a scroll ends", () => {
       const [first] = document.querySelectorAll('[data-gap]');
       assert(first !== undefined);
       const heading = screen.getByRole('heading', { name: 'Or choose your name on the receipt' });
-      const finger = await touch('touchStart', heading);
+      const finger = await putAFingerOn(heading);
 
       // The finger moves and the page scrolls the first room off the screen, which closes it.
       await wiggleTheFinger(finger);
@@ -425,7 +417,7 @@ describe("on a browser that doesn't say when a scroll ends", () => {
 
       expect(moves(await played)).toStrictEqual([]);
       expect(gapsLeft()).toBe(1);
-      await liftTheFinger();
+      await liftTheFinger(finger);
       clock.advance(150);
       await expect.poll(gapsLeft).toBe(0);
     },
@@ -443,7 +435,7 @@ describe("on a browser that doesn't say when a scroll ends", () => {
       const clock = fakeScheduler();
       const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: clock });
       const reading = row(screen, 'Guest number 3');
-      await touch('touchStart', reading);
+      const finger = await putAFingerOn(reading);
       window.scrollBy(0, 1);
       await scrollStarts();
       clock.advance(1000);
@@ -451,7 +443,7 @@ describe("on a browser that doesn't say when a scroll ends", () => {
       await show(onlineWith([first, alice, ...rest]));
       await settled();
       expect(row(screen, 'Alice').query()).toBeNull();
-      await touch('touchEnd', reading);
+      await liftTheFinger(finger);
       const played = animationsWithin(SETTLES_MS);
       clock.advance(149);
       expect(fades(await played)).toStrictEqual([]);
@@ -473,7 +465,7 @@ describe("on a browser that doesn't say when a scroll ends", () => {
       assert(first !== undefined);
       const clock = fakeScheduler();
       const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: clock });
-      await touch('touchStart', row(screen, 'Guest number 3'));
+      const finger = await putAFingerOn(row(screen, 'Guest number 3'));
       await show(onlineWith(guestsBut('Guest number 3')));
       await expect.element(row(screen, 'Guest number 3')).not.toBeInTheDocument();
       await settled();
@@ -486,7 +478,7 @@ describe("on a browser that doesn't say when a scroll ends", () => {
       expect(fades(await played)).toStrictEqual([]);
       expect(row(screen, 'Alice').query()).toBeNull();
 
-      await liftTheFinger();
+      await liftTheFinger(finger);
       clock.advance(150);
 
       await expect.element(row(screen, 'Alice')).toBeInTheDocument();

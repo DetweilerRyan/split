@@ -2,6 +2,8 @@
 // of real time, which only a motion test has. A view transition's animations are on the page's
 // pseudo-elements, which no event announces, so they're read from the page itself.
 
+import { onTestFinished } from 'vitest';
+
 import type { Played } from './animations.testing';
 
 /**
@@ -27,6 +29,25 @@ function playedOf(animation: Readonly<Animation>, at: number): Played | undefine
 }
 
 /**
+ * A recording of the page's animations, each once, as `playedOf` reads it: anywhere on the page,
+ * or given `on`, only on that element and inside it. `look` reads the page now, and `played` lists
+ * what the looks so far found.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- `on` is a DOM element, which no readonly type describes; it's only read.
+function recording(on?: Element) {
+  const played = new Map<Animation, Played>();
+  return {
+    look: () => {
+      for (const animation of on?.getAnimations({ subtree: true }) ?? document.getAnimations()) {
+        const seen = played.has(animation) ? undefined : playedOf(animation, performance.now());
+        if (seen !== undefined) played.set(animation, seen);
+      }
+    },
+    played: (): readonly Played[] => [...played.values()],
+  };
+}
+
+/**
  * Every CSS animation and CSS transition the page plays from now until `ms` have passed, each
  * once, read at every frame: anywhere on the page, or given `on`, only on that element and inside
  * it. Start it before the change that may animate, so the first frame isn't missed. A view
@@ -36,17 +57,41 @@ function playedOf(animation: Readonly<Animation>, at: number): Played | undefine
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- `on` is a DOM element, which no readonly type describes; it's only read.
 export function animationsWithin(ms: number, on?: Element): Promise<readonly Played[]> {
-  const played = new Map<Animation, Played>();
+  const { look, played } = recording(on);
   const until = performance.now() + ms;
   return new Promise((resolve) => {
-    function look() {
-      for (const animation of on?.getAnimations({ subtree: true }) ?? document.getAnimations()) {
-        const seen = played.has(animation) ? undefined : playedOf(animation, performance.now());
-        if (seen !== undefined) played.set(animation, seen);
-      }
-      if (performance.now() < until) requestAnimationFrame(look);
-      else resolve([...played.values()]);
+    function next() {
+      look();
+      if (performance.now() < until) requestAnimationFrame(next);
+      else resolve(played());
     }
-    requestAnimationFrame(look);
+    requestAnimationFrame(next);
   });
+}
+
+/**
+ * Records every CSS animation and CSS transition the page plays from now until `stop`, which
+ * returns them, as `animationsWithin` records them over a window. For a change whose action can
+ * outlast any window, as a `userEvent` tap's round trip can on a busy machine: start it before the
+ * action, and stop it once the change has played, as after its view transition's `finished`.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- `on` is a DOM element, which no readonly type describes; it's only read.
+export function recordAnimations(on?: Element) {
+  const { look, played } = recording(on);
+  let frame = 0;
+  function next() {
+    look();
+    frame = requestAnimationFrame(next);
+  }
+  frame = requestAnimationFrame(next);
+  // A test that fails before `stop` leaves no recording running into the next.
+  onTestFinished(() => cancelAnimationFrame(frame));
+  return {
+    /** Stops recording, with a last look, and returns what played. */
+    stop(): readonly Played[] {
+      cancelAnimationFrame(frame);
+      look();
+      return played();
+    },
+  };
 }
