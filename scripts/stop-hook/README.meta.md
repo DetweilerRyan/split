@@ -69,7 +69,7 @@ Measured on 2026-12-17 in the sandbox (16 cores), on a branch with app and tooli
   - **It replaced the fingerprint,** a hash of the commit, `git diff HEAD` and untracked files, which said that something had changed but not what.
   - **A commit of what the last stop saw changes no file,** so it no longer makes the hook check again. A commit, checkout or rebase that changes files does.
   - **The tree and its new files' contents stay in the repository as objects nothing refers to,** until git's own garbage collection removes them, after two weeks by default. A record whose tree is gone counts as no record.
-  - **Where it's kept:** one file per `session_id`, in `git rev-parse --git-path claude-stop-hook`. That keeps it out of the working tree, uncommitted and per worktree. It's saved before the checks run, so a failure is reported once, and again after the next change. Files older than 7 days are deleted.
+  - **Where it's kept:** one file per `session_id`, in `git rev-parse --git-path claude-stop-hook`. That keeps it out of the working tree, uncommitted and per worktree. It's saved before the checks run, so a failure is reported once, and again after the next change. Files older than 7 days are deleted. From #471 it holds a second tree while a stop's checks fail, [below](#it-formats-then-lints-and-type-checks-before-the-tests).
   - **It also guards against a reported bug,** where `stop_hook_active` stays false on repeated fires ([issue #54360](https://github.com/anthropics/claude-code/issues/54360), closed without a fix): unchanged work stays quiet whatever that flag says.
   - **Why not compare with `main`:** an [independent review](https://github.com/DetweilerRyan/split/pull/64#issuecomment-7087852542) of #64 noted that every stop on a branch with changes then ran the whole suite, Q&A turns included. The fingerprint, which the owner asked for then ("add the fingerprint and fix the review findings"), kept unchanged stops quiet. A changed stop still checked the whole branch.
 - **A SessionStart hook records the first tree,** so a session's first stop checks what the session changed, not the whole branch.
@@ -211,6 +211,20 @@ Measured on 2026-12-18 in the sandbox (16 cores), one stop each, with one line a
 - **`sharedDocument.ts` took 50 s without oxCrap,** under a minute but not well under: its 7 related test files took 35 s, most of it property tests. It isn't on `main`, so it wasn't measured again. That branch's own hook stopped at 134 s, since a unit test failed in its first run.
 - **Recording a session's start took 0.15 s.**
 - **The real hook found a real finding:** a function of complexity 6 that no test runs, added to `amount.ts` and to oxCrap's `check.ts`, gave CRAP 42 at the stop, with the full check named. Without it, neither file gave a finding.
+
+### With formatting and the gate
+
+Measured on 2026-12-18 in the sandbox (16 cores), two runs each, with other agents' tests running: the load average was 13 to 22. "Before" is the hook on `main` after #464; "after" is this hook. Each stop follows a recorded start, with one line added to `src/sync/rememberedName.ts`.
+
+| The line added                                 | Before       | After        |
+| :--------------------------------------------- | :----------- | :----------- |
+| A comment, already formatted: an ordinary stop | 7.0 to 8.7 s | 7.9 to 9.9 s |
+| A type error                                   | 7.2 to 8.4 s | 4.1 to 5.0 s |
+| An unformatted line, which the hook formats    | 7.5 to 8.6 s | 7.8 to 9.9 s |
+
+- **An ordinary stop takes about 1 s more:** the type check, 1.3 s on an idle machine, and oxfmt on the changed files, 0.1 s.
+- **A stop with a type error is faster than before,** since the gate skips the tests and oxCrap.
+- **Formatting a file costs no more than checking it:** the hook adds one git tree of about 0.15 s to its record.
 
 ## What would reopen this
 
