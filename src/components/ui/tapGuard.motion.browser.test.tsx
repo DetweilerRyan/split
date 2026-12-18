@@ -563,3 +563,87 @@ describe('the tap guard with reduced motion', () => {
     expect(onBread).toHaveBeenCalledOnce();
   });
 });
+
+describe('the tap guard as a sheet slides away, control by control', () => {
+  it('lets a control the leaving sheet uncovers sooner take taps sooner, each 500 ms after it’s uncovered', async () => {
+    const onRename = vi.fn();
+    const onBread = vi.fn();
+    function Page() {
+      const [sheetUp, setSheetUp] = useState(true);
+      return (
+        <div className="flex h-dvh flex-col justify-between pt-24">
+          <button className="h-16 w-full" onClick={onRename}>
+            Rename the receipt
+          </button>
+          <button className="h-16 w-full" onClick={onBread}>
+            Claim the bread
+          </button>
+          {sheetUp && (
+            <CallerOfSheet
+              title="Who are you on this bill?"
+              applies="nothing"
+              onClose={vi.fn()}
+              onGone={() => setSheetUp(false)}
+            >
+              {/* Tall, so it covers both: it uncovers the receipt's name early in its slide, the bread at its end. */}
+              <p className="h-[80dvh]">Pick yourself.</p>
+            </CallerOfSheet>
+          )}
+        </div>
+      );
+    }
+    const { settled } = guarded();
+    const screen = await render(<Page />);
+    const sheet = screen.getByRole('dialog', { name: 'Who are you on this bill?' });
+    await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
+    await settled();
+    const rename = screen.getByRole('button', { name: 'Rename the receipt' }).element();
+    const bread = screen.getByRole('button', { name: 'Claim the bread' }).element();
+    // The last scroll of the leaving sheet at which it still covers each, on the page's clock, as
+    // "keeps what a closing sheet still covers waiting…" times it: the guard's 500 ms for each
+    // start no sooner.
+    const covered = { rename: Number.NaN, bread: Number.NaN };
+    const uncovered = atScrollWhere(
+      () => {
+        if (document.querySelector('[data-leaving]') === null) return false;
+        const now = performance.now();
+        if (sheetCoversAnyOf(rename)) covered.rename = now;
+        if (!sheetCoversAnyOf(bread)) return true;
+        covered.bread = now;
+        return false;
+      },
+      () => undefined,
+      {
+        waitingFor: 'a scroll of the leaving sheet that uncovers the bread',
+        scheduler: createScheduler(window),
+      },
+    );
+    await userEvent.keyboard('{Escape}');
+    await uncovered;
+
+    // Once the guard says the receipt's name takes taps: 500 ms after it was uncovered, and not
+    // much later, as the closing-sheet test allows. At that moment the bread, uncovered later,
+    // doesn't take one yet. Both tapped at once, where each is, so the taps land when the test
+    // says; `userEvent`'s round trip would land them later.
+    await whenTakesTaps(rename);
+    const renameHeld = performance.now() - covered.rename;
+    expect(tapAt(middleOf(rename))).toBe(rename);
+    expect(tapAt(middleOf(bread))).toBe(bread);
+    const breadHeldAtTap = performance.now() - covered.bread;
+    expect(renameHeld).toBeGreaterThanOrEqual(HOLD_MS);
+    expect(renameHeld).toBeLessThan(HOLD_MS + SLACK_MS);
+    // The bread, uncovered later, was still within its 500 ms when tapped. A machine too slow to
+    // tap it in time fails here, rather than at the tap.
+    expect(breadHeldAtTap).toBeLessThan(HOLD_MS);
+    expect(onRename).toHaveBeenCalledOnce();
+    expect(onBread).not.toHaveBeenCalled();
+
+    // Once the guard says the bread takes taps: 500 ms after it was uncovered, and not much later.
+    await whenTakesTaps(bread);
+    const breadHeld = performance.now() - covered.bread;
+    expect(breadHeld).toBeGreaterThanOrEqual(HOLD_MS);
+    expect(breadHeld).toBeLessThan(HOLD_MS + SLACK_MS);
+    expect(tapAt(middleOf(bread))).toBe(bread);
+    expect(onBread).toHaveBeenCalledOnce();
+  });
+});
