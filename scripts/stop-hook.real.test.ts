@@ -610,10 +610,11 @@ describe('stop-hook', { timeout: 60_000 }, () => {
   it('records many sessions starting at once, while they prune the same old records', async () => {
     const cwd = repository();
     const records = join(cwd, '.git/claude-stop-hook');
-    const sessions = Array.from({ length: 24 }, (_, index) => `session-${String(index)}`);
-    for (const session of sessions) {
-      write(cwd, { [`.git/claude-stop-hook/old-${session}`]: 'a'.repeat(40) });
-      utimesSync(join(records, `old-${session}`), 0, 0);
+    const sessions = Array.from({ length: 32 }, (_, index) => `session-${String(index)}`);
+    // Enough old records that the hooks are still listing them while others delete them.
+    for (const index of Array.from({ length: 2000 }, (_, at) => at)) {
+      write(cwd, { [`.git/claude-stop-hook/old-${String(index)}`]: 'a'.repeat(40) });
+      utimesSync(join(records, `old-${String(index)}`), 0, 0);
     }
 
     const results = await Promise.all(
