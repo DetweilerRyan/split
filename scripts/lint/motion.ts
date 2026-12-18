@@ -179,6 +179,9 @@ type Walked = {
   readonly left?: unknown;
   readonly id?: Walked | null;
   readonly arguments?: readonly Walked[];
+  readonly value?: unknown;
+  readonly expressions?: readonly unknown[];
+  readonly quasis?: readonly { readonly value: { readonly cooked?: string | null } }[];
 };
 
 /** The kinds of node that wrap an expression and read nothing more of it. */
@@ -278,20 +281,52 @@ function assigned(node: Walked): boolean {
   return node.parent?.type === 'AssignmentExpression' && node.parent.left === node;
 }
 
+/** The name a function goes by: its own, or the variable's it's assigned to, as `look` in `const look = () => …`. */
+function nameOf(fn: Walked): unknown {
+  if (fn.id !== undefined && fn.id !== null) return fn.id.name;
+  const holder = fn.parent;
+  return holder?.type === 'VariableDeclarator' ? holder.id?.name : undefined;
+}
+
+/**
+ * The function `node` is written in that goes by `name`, the nearest first, as `look` for `look` in
+ * `function look() { requestAnimationFrame(look); }`.
+ */
+function enclosingNamed(node: Walked, name: unknown): Walked | undefined {
+  if (typeof name !== 'string') return undefined;
+  for (let at = node.parent; at !== undefined && at !== null; at = at.parent) {
+    if (FUNCTIONS.has(at.type) && nameOf(at) === name) return at;
+  }
+  return undefined;
+}
+
 /**
  * Whether `node`, the first argument of a `requestAnimationFrame` call, names the function the call
  * stands in, as `look` in `function look() { requestAnimationFrame(look); }`: a frame after a frame,
  * until the function stops asking, with no loop written out.
  */
 function asksAgain(node: Walked): boolean {
-  if (node.type !== 'Identifier' || typeof node.name !== 'string') return false;
+  return node.type === 'Identifier' && enclosingNamed(node, node.name) !== undefined;
+}
+
+/**
+ * Whether `node` is written in a function among `selfCalling`, which calls itself, as `again` in
+ * `async function again() { await new Promise(requestAnimationFrame); if (…) return again(); }`.
+ */
+function inSelfCalling(node: Walked, selfCalling: ReadonlySet<Walked>): boolean {
   for (let at = node.parent; at !== undefined && at !== null; at = at.parent) {
-    if (!FUNCTIONS.has(at.type)) continue;
-    if (at.id?.name === node.name) return true;
-    const holder = at.parent;
-    if (holder?.type === 'VariableDeclarator' && holder.id?.name === node.name) return true;
+    if (selfCalling.has(at)) return true;
   }
   return false;
+}
+
+/** The text `node` writes out, when it's a string or a template literal with nothing in it. */
+function stringOf(node: Walked | undefined): string | undefined {
+  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
+  if (node?.type === 'TemplateLiteral' && node.expressions?.length === 0) {
+    return node.quasis?.[0]?.value.cooked ?? undefined;
+  }
+  return undefined;
 }
 
 /**
@@ -358,6 +393,10 @@ export const noRealTime: Rule = {
     const helpers = forHelpers(context.options);
     // The names the file imports a module under, as `clock` in `import * as clock from '…'`.
     const namespaces = new Set<string>();
+    // Each `requestAnimationFrame`, decided on once the file's walked, and the functions that call
+    // themselves, as `look` in `function look() { requestAnimationFrame(() => look()); }`.
+    const frames: (Member | NodeOf<'Identifier'>)[] = [];
+    const selfCalling = new Set<Walked>();
     return {
       ImportNamespaceSpecifier(node) {
         namespaces.add(node.local.name);
@@ -372,9 +411,7 @@ export const noRealTime: Rule = {
         if (ofWindow && CLOCK_TIMERS.has(name)) {
           context.report({ node, messageId: 'timer', data: { name } });
         }
-        if (ofWindow && name === 'requestAnimationFrame' && (inLoop(node) || framesAgain(node))) {
-          context.report({ node, messageId: 'frames' });
-        }
+        if (ofWindow && name === 'requestAnimationFrame') frames.push(node);
         if (ANIMATION_MEMBERS.has(name) && waitedOn(node)) {
           context.report({ node, messageId: 'animation', data: { name } });
         }
@@ -414,25 +451,22 @@ export const noRealTime: Rule = {
         }
       },
       CallExpression(node) {
+        // A call of the function it's written in, which then calls itself.
+        if (node.callee.type === 'Identifier') {
+          const fn = enclosingNamed(node, node.callee.name);
+          if (fn !== undefined) selfCalling.add(fn);
+        }
         // A listener for an animation's or a transition's event, as `addEventListener('animationend', …)`.
         const [first, second] = node.arguments;
-        if (
-          node.callee.type === 'MemberExpression' &&
-          memberName(node.callee) === 'addEventListener' &&
-          first?.type === 'Literal' &&
-          typeof first.value === 'string' &&
-          ANIMATION_EVENTS.has(first.value)
-        ) {
-          context.report({ node: first, messageId: 'event', data: { name: first.value } });
+        const listened =
+          node.callee.type === 'MemberExpression' && memberName(node.callee) === 'addEventListener'
+            ? stringOf(first)
+            : undefined;
+        if (first !== undefined && listened !== undefined && ANIMATION_EVENTS.has(listened)) {
+          context.report({ node: first, messageId: 'event', data: { name: listened } });
         }
         // In a helper, a listener for the end of a scroll, which the browser may animate.
-        if (
-          helpers &&
-          node.callee.type === 'MemberExpression' &&
-          memberName(node.callee) === 'addEventListener' &&
-          first?.type === 'Literal' &&
-          first.value === 'scrollend'
-        ) {
+        if (helpers && first !== undefined && listened === 'scrollend') {
           context.report({ node: first, messageId: 'scroll', data: { name: 'scrollend' } });
         }
         // A retry at a pace of its own, as a wait for something to stay still for a while.
@@ -456,10 +490,14 @@ export const noRealTime: Rule = {
             context.report({ node: reference.identifier, messageId: 'timer', data: { name } });
           }
         }
-        // A frame by its own name, in a loop: one frame after another, until time has passed.
+        // A frame in a loop, or in a function that asks for itself again or calls itself: one
+        // frame after another, until time has passed.
         for (const reference of globalReferences(context, node, 'requestAnimationFrame')) {
-          if (inLoop(reference.identifier) || framesAgain(reference.identifier)) {
-            context.report({ node: reference.identifier, messageId: 'frames' });
+          frames.push(reference.identifier);
+        }
+        for (const frame of frames) {
+          if (inLoop(frame) || framesAgain(frame) || inSelfCalling(frame, selfCalling)) {
+            context.report({ node: frame, messageId: 'frames' });
           }
         }
       },

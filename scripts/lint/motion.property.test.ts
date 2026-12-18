@@ -171,6 +171,16 @@ const real = fc.oneof(
   ),
   fc.constant(realTimeLine('function look$i() { requestAnimationFrame(look$i); }', ['frames'])),
   fc.constant(
+    realTimeLine('function look$i() { requestAnimationFrame(() => look$i()); }', ['frames']),
+  ),
+  fc.constant(
+    realTimeLine(
+      'async function again$i(n) { await new Promise(requestAnimationFrame); if (n) return again$i(n - 1); }',
+      ['frames'],
+    ),
+  ),
+  fc.constant(realTimeLine('row.addEventListener(`animationend`, done);', ['event'])),
+  fc.constant(
     realTimeLine("import * as clock$i from './scheduler'; clock$i.createScheduler(window);", [
       'helper',
     ]),
@@ -197,6 +207,7 @@ const realLookalike = fc.oneof(
   fc.constant(realTimeLine('const every$i = { interval: 200 };')),
   fc.constant(realTimeLine("import { framesOf as f$i } from './animationFrames.testing';")),
   fc.constant(realTimeLine('function draw$i() { requestAnimationFrame(paint); }')),
+  fc.constant(realTimeLine('function walk$i(n) { if (n) walk$i(n - 1); }')),
   fc.constant(realTimeLine("import { fakeScheduler as fake$i } from './scheduler.testing';")),
 );
 

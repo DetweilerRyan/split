@@ -146,6 +146,10 @@ tester.run('no-real-time', noRealTime, {
     // A frame for another function, or one that asks for the next frame of something else.
     'function draw() { paint(); }\nrequestAnimationFrame(draw);\nfunction look() { requestAnimationFrame(() => done()); }',
     'function look() { requestAnimationFrame(draw); }\nconst step = () => window.requestAnimationFrame(look);',
+    // A function that calls another of its name's, or calls itself with no frame in it.
+    'function look() { requestAnimationFrame(() => other.look()); }\nfunction walk(node) { node.children.forEach((child) => walk(child)); }',
+    // A template literal with something in it, which names no event of its own.
+    'row.addEventListener(`${kind}end`, done);',
     // A namespace's other members, and another namespace's `createScheduler`.
     "import * as clock from '@/utils/scheduler';\nclock.timerDelay(5);\nconst fake = { createScheduler: 1 };\nfake.createScheduler;",
     // Another option of a retry, and an interval elsewhere.
@@ -217,6 +221,21 @@ tester.run('no-real-time', noRealTime, {
         { messageId: 'frames', line: 8 },
       ],
     },
+    // A frame after a frame through a function that only calls the one it's in, or through one that
+    // calls itself again once its frame has come.
+    {
+      code: 'function look() {\n  requestAnimationFrame(() => look());\n}\nconst step = (at) => {\n  window.requestAnimationFrame(function () {\n    step(at + 1);\n  });\n};\nasync function again(left) {\n  await new Promise(requestAnimationFrame);\n  if (left > 0) return again(left - 1);\n}',
+      errors: [
+        { messageId: 'frames', line: 2 },
+        { messageId: 'frames', line: 5 },
+        { messageId: 'frames', line: 10 },
+      ],
+    },
+    // A wait for an animation's event named in a template literal with nothing in it.
+    {
+      code: 'row.addEventListener(`animationend`, done);',
+      errors: [{ messageId: 'event', line: 1 }],
+    },
     // The real scheduler through a namespace the file imports.
     {
       code: "import * as clock from '@/utils/scheduler';\nconst real = clock.createScheduler(window);\nclock['createScheduler'];",
@@ -264,6 +283,12 @@ tester.run('no-real-time, in a helper', noRealTime, {
         { messageId: 'scroll', line: 1 },
         { messageId: 'scroll', line: 2 },
       ],
+    },
+    // The same, named in a template literal with nothing in it.
+    {
+      code: 'list.addEventListener(`scrollend`, done);',
+      options: inHelpers,
+      errors: [{ messageId: 'scroll', line: 1 }],
     },
     // The wheel, which the browser scrolls for smoothly.
     {
