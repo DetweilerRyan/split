@@ -70,7 +70,7 @@ Checked 2026-11-22. Most sources are practitioner posts, vendor posts, tool docu
 
 ### The Stop hook
 
-On 2026-12-11, the project's Claude Code Stop hook ran `npm run oxcrap:app` or `npm run oxcrap:tooling`, for what changed, and passed their findings to Claude. It's the project's own script, not part of oxCrap: it has [a README](../stop-hook.readme.md), and its reasons are in [`../stop-hook.meta.md`](../stop-hook.meta.md). From 2026-12-18 it runs oxCrap itself, on only the files changed since a session's last stop, with the coverage of the tests it ran for them, as [its sidecar](../stop-hook.meta.md#it-scores-the-changed-files-with-oxcrap) says.
+On 2026-12-11, the project's Claude Code Stop hook ran `npm run oxcrap:app` or `npm run oxcrap:tooling`, for what changed, and passed their findings to Claude. It's the project's own script, not part of oxCrap: it has [a README](../stop-hook/README.md), and its reasons are in [`../stop-hook/README.meta.md`](../stop-hook/README.meta.md). From 2026-12-18 it runs oxCrap itself, on only the files changed since a session's last stop, with the coverage of the tests it ran for them, as [its sidecar](../stop-hook/README.meta.md#it-scores-the-changed-files-with-oxcrap) says.
 
 ### Our own complexity count
 
@@ -375,7 +375,7 @@ This section describes the code on 2026-12-01, when [#201](https://github.com/De
   - **[clig.dev](https://clig.dev/):** "The primary output for your command should go to `stdout`. … Log messages, errors, and so on should all be sent to `stderr`."
   - **The counterexample is stylelint 16,** which moved its problems to standard error and broke integrations that read standard output ([migration guide](https://stylelint.io/migration-guide/to-16)).
 - **The README said to set `pipefail` before piping,** since a pipeline otherwise exits with its last command's status, and `| grep` would hide a failing check.
-- **The Stop hook and CI needed no change.** [`stop-hook.ts`](../stop-hook.ts) joined standard output and standard error, so it showed the same text. CI read only `npm run oxcrap`'s exit status.
+- **The Stop hook and CI needed no change.** [`stop-hook.ts`](../stop-hook/stop-hook.ts) joined standard output and standard error, so it showed the same text. CI read only `npm run oxcrap`'s exit status.
 - **The stream steps sit beside `sees exactly:` rather than splitting it.** The owner chose a `sees exactly:` that reads both streams on [#197](https://github.com/DetweilerRyan/split/pull/197#issuecomment-7294366203), so #199 added steps that say a stream is empty instead of one step per stream.
 
 ### The line format
@@ -440,7 +440,7 @@ The modules on 2026-12-11:
 | [`check.ts`](check.ts)           | The rules, on plain data                                                                        | [`check.test.ts`](check.test.ts), [`check.property.test.ts`](check.property.test.ts)                     |
 
 - **On 2026-12-11, every module but `oxcrap.ts` took plain values,** such as source text, or a `Host` of file-system calls. Only `oxcrap.ts` touched the real file system, and nothing ran a program.
-- **[`../stop-hook.ts`](../stop-hook.ts) is outside this folder** because it's the project's hook, not part of the CRAP script. On 2026-11-23, [`../stop-hook.real.test.ts`](../stop-hook.real.test.ts) tested it with fake npm scripts.
+- **[`../stop-hook/`](../stop-hook/stop-hook.ts) is outside this folder** because it's the project's hook, not part of the CRAP script. On 2026-11-23, [`../stop-hook.real.test.ts`](../stop-hook/stop-hook.real.test.ts), now in `../stop-hook/`, tested it with fake npm scripts.
 - **On 2026-12-11, the modules imported each other with `.ts` extensions,** which Node needs to run them by stripping types. So `tsconfig.json` set `allowImportingTsExtensions`, which `noEmit` permits.
 
 ### Nothing imported from outside the folder
@@ -557,7 +557,7 @@ Checked against the code on 2026-12-11:
 - **`oxc-parser` changes its AST shape in an update:** on 2026-12-11, `functions.test.ts` and `complexity.test.ts` would fail first. Fix the module, not the tests.
 - **Coverage proves unsteady between runs,** so a comment's numbers drift without a code change: compare within a tolerance instead of exactly.
 - **Agents game the score** in ways review misses, such as tests that run code without checking it: take up mutation testing.
-- **The project runs only part of its suite before oxCrap,** such as the Stop hook running only related tests ([`../stop-hook.meta.md`](../stop-hook.meta.md#what-would-reopen-this)): a partial run's report needs oxCrap to know which functions it covers, so revisit the stale-report rule.
+- **The project runs only part of its suite before oxCrap,** such as the Stop hook running only related tests ([`../stop-hook/README.meta.md`](../stop-hook/README.meta.md#what-would-reopen-this)): a partial run's report needs oxCrap to know which functions it covers, so revisit the stale-report rule.
 - **Coverage on every `npm test` costs too much:** move it to a separate script, such as `test:coverage`, and run that before `npm run oxcrap`.
 - **oxCrap scores generated code or very large files,** where the cycle check's O(V·(V+E)) shows, as it did on 2026-11-23 at about half a second for 2,000 functions in one chain: replace `reachable` with a linear strongly-connected-components algorithm, Tarjan or Kosaraju, written as one function whose index, stack and visited set are local to it. Don't go back to a class; the walks cost about the same either way ([feedback](https://github.com/DetweilerRyan/split/pull/81#issuecomment-7113779869)).
 - **A table arrives by another route:** a namespace import (`import * as t`), a re-export (`export { T } from './t'`), a default import of a table or a function (`import T from './t'`), a package import, a table built by a function or with a spread, or another name for it (`const U = T`). On 2026-11-24, none was followed; follow the one that turns up.

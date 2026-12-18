@@ -59,7 +59,7 @@ These apply to tooling tests:
 - **List a root file's tooling test** in `include` in `vitest.tooling-real.config.ts`, and in `ignored` in `vitest.config.ts`. A test of root config that guards the app's compiler setup stays an app test.
 - **Write a test of the end-to-end tests' setup that needs no browser as `e2e/<module>.test.ts`,** beside its module. Wire it in:
   - list it in `include` in `vitest.tooling.config.ts`, and in `ignored` in `vitest.config.ts`;
-  - add the test and its module to the stop hook's `TOOLING` in `scripts/stop-hook.ts`;
+  - add the test and its module to the stop hook's `TOOLING` in [`scripts/stop-hook/select.ts`](../../../scripts/stop-hook/select.ts);
   - add them, and each file the module reads, to `PATHS` in CI's `Tooling tests` job, as [CI](../ci.md#updating-what-ci-runs) says.
 - **Write a test of the end-to-end tests' setup that needs the browser as a Playwright test,** in a project of its own, as the `offline` row in [the table above](#what-this-kind-of-test-is) shows.
   - **Name it for what it checks, not after one module,** since it covers several files. It's the exception to tooling tests' naming: it's no sidecar, and has no `.real.`, since it's a Playwright test, not a Vitest one.

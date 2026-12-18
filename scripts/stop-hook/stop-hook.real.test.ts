@@ -1,0 +1,473 @@
+import { spawn, spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { z } from 'zod';
+
+const script = fileURLToPath(new URL('./stop-hook.ts', import.meta.url));
+const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
+
+/** What the hook prints when it has advice. */
+const hookOutput = z.object({
+  hookSpecificOutput: z.object({ hookEventName: z.string(), additionalContext: z.string() }),
+});
+
+// Fakes of the npm scripts the hook runs. `lint` fails when LINT_FAILS is set, and
+// `check:entry-imports` when a file named entry-imports-fails exists. Each adds its name to
+// npm-runs, and so do `test`, `test:tooling`, `oxcrap:app` and `oxcrap:tooling`, which the hook
+// must not run: it runs Vitest and oxCrap on the changed files itself.
+function named(name: string, then = '') {
+  return `node -e "require('fs').appendFileSync('npm-runs', '${name}\\n'); ${then}"`;
+}
+const scripts = {
+  lint: named(
+    'lint',
+    "if (process.env.LINT_FAILS) { console.log('lint: 1 problem'); process.exit(1) }",
+  ),
+  'check:entry-imports': named(
+    'check:entry-imports',
+    "if (require('fs').existsSync('entry-imports-fails')) { console.log('app/page.tsx imports zod statically'); process.exit(1) }",
+  ),
+  test: named('test'),
+  'test:tooling': named('test:tooling'),
+  'oxcrap:app': named('oxcrap:app'),
+  'oxcrap:tooling': named('oxcrap:tooling'),
+} as const;
+// The temporary folder of a stop's own files, as the fakes write it in vitest-runs and
+// oxcrap-runs: `<run>`.
+const ownFolder = String.raw`/^(.*=)?.*[\\/]splitsmart-stop-hook-[^\\/]+[\\/]/`;
+// A fake of Vitest, as node_modules/.bin/vitest, where `npm exec` finds it. It adds its arguments
+// to vitest-runs, and fails when they contain the text of a file named vitest-fails. Unless it
+// fails, it writes the coverage report it's asked for: `"from"`, its folder's name, and a line run
+// in each file a file named vitest-loads lists, or without it each file it was given that isn't a
+// test. It writes the JSON report it's asked for, of the tests a file named vitest-related lists.
+const fakeVitest = `#!/usr/bin/env node
+const { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } = require('node:fs');
+const { basename, join, resolve } = require('node:path');
+const args = process.argv.slice(2);
+appendFileSync('vitest-runs', args.map((arg) => arg.replace(${ownFolder}, '$1<run>/')).join(' ') + '\\n');
+const run = args.join(' ');
+if (existsSync('vitest-fails') && run.includes(readFileSync('vitest-fails', 'utf8'))) {
+  console.log('FAIL adds up');
+  process.exit(1);
+}
+function option(name) {
+  const arg = args.find((arg) => arg.startsWith(name + '='));
+  return arg === undefined ? undefined : arg.slice(name.length + 1);
+}
+const coverage = option('--coverage.reportsDirectory');
+if (coverage !== undefined) {
+  mkdirSync(coverage, { recursive: true });
+  const loads = existsSync('vitest-loads')
+    ? readFileSync('vitest-loads', 'utf8').split('\\n').filter((line) => line !== '')
+    : args.filter((arg) => !arg.startsWith('-') && !arg.includes('.test.') && existsSync(arg));
+  const report = { from: basename(coverage) };
+  for (const file of loads) report[realpathSync(file)] = { s: { 0: 1, 1: 0 } };
+  writeFileSync(join(coverage, 'coverage-final.json'), JSON.stringify(report));
+}
+const json = option('--outputFile.json');
+if (json !== undefined) {
+  const tests = existsSync('vitest-related') ? readFileSync('vitest-related', 'utf8').trim().split('\\n') : [];
+  writeFileSync(json, JSON.stringify({ testResults: tests.map((test) => ({ name: resolve(test) })) }));
+}
+`;
+// A fake of oxCrap. It adds its arguments to oxcrap-runs, and the coverage report's `from`, or
+// "no report", and reports a finding when a file named oxcrap-fails exists. Without the report it
+// fails as oxCrap does.
+const fakeOxCrap = `const { appendFileSync, existsSync, readFileSync } = require('node:fs');
+// The script's own path first, as the hook gave it.
+const args = [require('node:path').relative(process.cwd(), process.argv[1]), ...process.argv.slice(2)];
+const report = args[args.indexOf('--coverage') + 1];
+const from = existsSync(report) ? JSON.parse(readFileSync(report, 'utf8')).from : 'no report';
+appendFileSync('oxcrap-runs', args.map((arg) => arg.replace(${ownFolder}, '$1<run>/')).join(' ') + ' from ' + from + '\\n');
+if (!existsSync(report)) {
+  console.error('No coverage report at ' + report);
+  process.exit(1);
+}
+if (existsSync('oxcrap-fails')) {
+  console.log('CRAP findings:\\nsrc/grade.ts:1:8: grade: CRAP 56, complexity 7, coverage 0%.');
+  process.exit(1);
+}
+console.log('No CRAP findings.');
+`;
+/** How the hook starts each Vitest run, before the files it names. */
+const UNIT =
+  'related --run --project unit --passWithNoTests --coverage.reportsDirectory=<run>/unit --reporter=default --reporter=json --outputFile.json=<run>/unit.json';
+/** How the advice shows the unit tests' run, with coverage off. */
+const UNIT_SHOWN = 'related --run --project unit --coverage.enabled=false --passWithNoTests';
+const REAL = 'related --run --project real --coverage.enabled=false --passWithNoTests';
+const BESIDE =
+  'run --project unit --project browser (chromium) --project motion (chromium) --passWithNoTests --coverage.reportsDirectory=<run>/browser';
+const STORIES = 'run --project storybook --coverage.enabled=false --passWithNoTests';
+const TOOLING_UNIT =
+  'related --run -c vitest.tooling.config.ts --passWithNoTests --coverage.reportsDirectory=<run>/tooling';
+const TOOLING_REAL = 'related --run -c vitest.tooling-real.config.ts --passWithNoTests';
+/** How the hook starts oxCrap on the app's changed files, and on its own. */
+const CRAP = 'scripts/oxcrap/oxcrap.ts --coverage <run>/unit/coverage-final.json';
+const TOOLING_CRAP =
+  'scripts/oxcrap/oxcrap.ts -c scripts/oxcrap/.oxcraprc.json --coverage <run>/tooling/coverage-final.json';
+
+function write(cwd: string, files: Readonly<Record<string, string>>) {
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    writeFileSync(join(cwd, path), content);
+  }
+}
+
+function git(cwd: string, ...args: readonly string[]) {
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(result.stderr);
+  return result.stdout;
+}
+
+function commit(cwd: string, message: string) {
+  git(cwd, 'add', '.');
+  git(cwd, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', message);
+}
+
+/** A git repository on `main` with the fake npm scripts and Vitest, checked out on a branch `work`. */
+function repository() {
+  const cwd = mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-test-'));
+  onTestFinished(() => rmSync(cwd, { recursive: true }));
+  write(cwd, {
+    'package.json': JSON.stringify({ scripts }),
+    'node_modules/.bin/vitest': fakeVitest,
+    'scripts/oxcrap/oxcrap.ts': fakeOxCrap,
+    '.gitignore':
+      'node_modules\nentry-imports-fails\nvitest-fails\nvitest-loads\nvitest-related\nvitest-runs\nnpm-runs\noxcrap-fails\noxcrap-runs\n',
+    'src/keep.ts': 'export const keep = 1;\n',
+    // The repository's own oxCrap configs, which say which changed files the hook scores, and the
+    // `@/` alias rev-dep follows to find a test helper's importers.
+    '.oxcraprc.json': readFileSync(join(repositoryRoot, '.oxcraprc.json'), 'utf8'),
+    'scripts/oxcrap/.oxcraprc.json': readFileSync(
+      join(repositoryRoot, 'scripts/oxcrap/.oxcraprc.json'),
+      'utf8',
+    ),
+    'tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '@/*': ['./src/*'] } } }),
+  });
+  chmodSync(join(cwd, 'node_modules/.bin/vitest'), 0o755);
+  git(cwd, 'init', '--quiet', '--initial-branch=main');
+  commit(cwd, 'base');
+  git(cwd, 'checkout', '--quiet', '-b', 'work');
+  return cwd;
+}
+
+function hook(cwd: string, input: object, env: Readonly<Record<string, string>> = {}) {
+  const result = spawnSync(process.execPath, [script], {
+    cwd,
+    input: JSON.stringify({ cwd, ...input }),
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+  });
+  const output =
+    result.stdout !== ''
+      ? hookOutput.parse(JSON.parse(result.stdout)).hookSpecificOutput
+      : undefined;
+  return {
+    status: result.status,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    output,
+    context: output?.additionalContext,
+  };
+}
+
+/** Each line the fakes added to `file` since it was last read, which this empties. */
+function runs(cwd: string, file: 'vitest-runs' | 'npm-runs' | 'oxcrap-runs') {
+  const path = join(cwd, file);
+  if (!existsSync(path)) return [];
+  const lines = readFileSync(path, 'utf8').trimEnd().split('\n');
+  rmSync(path);
+  return lines;
+}
+
+// Each test runs the hook, which runs git and the fakes, several times: under load one took 6.6 s.
+// The hook run whole, as Claude Code runs it, on throwaway git repositories. The modules' own tests
+// cover each rule; these check that the entry point puts them together.
+describe('stop-hook', { timeout: 60_000 }, () => {
+  it('gives Claude what fails as additional context, saying what it checked, and exits 0', () => {
+    const cwd = repository();
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n', 'vitest-fails': '--project unit' });
+
+    const result = hook(cwd, { stop_hook_active: false });
+
+    expect(result.status).toBe(0);
+    expect(result.output?.hookEventName).toBe('Stop');
+    expect(result.context).toBe(
+      `The unit tests the changes affect fail. Run them again with \`npx vitest ${UNIT_SHOWN} src/grade.ts\`:\nFAIL adds up\n\n` +
+        "oxCrap didn't score src/grade.ts, since a test run that fails writes no coverage report.\n\n" +
+        'The hook checked only what changed since the branch left main; the definition of done runs every check.\n' +
+        'This is advice; the definition of done fails on each of these.',
+    );
+  });
+
+  it('runs lint, the tests a changed module affects, oxCrap on it, and the entry imports check, and never the full tests', () => {
+    const cwd = repository();
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+
+    expect(hook(cwd, { stop_hook_active: false })).toMatchObject({ status: 0, stdout: '' });
+    expect(runs(cwd, 'npm-runs')).toStrictEqual(['lint', 'check:entry-imports']);
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+      `${UNIT} src/grade.ts`,
+      `${REAL} src/grade.ts`,
+    ]);
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} src/grade.ts from unit`]);
+  });
+
+  it('checks a session’s first stop against the working copy its start recorded, not against main', () => {
+    const cwd = repository();
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    commit(cwd, 'earlier work on the branch');
+    write(cwd, { 'src/draft.ts': 'export const draft = 1;\n' });
+
+    const start = hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+    expect(start).toMatchObject({ status: 0, stdout: '' });
+    expect(runs(cwd, 'npm-runs')).toStrictEqual([]);
+
+    write(cwd, { 'src/rate.ts': 'export const rate = 1;\n' });
+    hook(cwd, { hook_event_name: 'Stop', stop_hook_active: false, session_id: 'session-1' });
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/rate.ts`, `${REAL} src/rate.ts`]);
+  });
+
+  it('leaves the npm scripts running oxCrap on everything its configs name, with no paths', () => {
+    const packageJson = z
+      .object({ scripts: z.record(z.string(), z.string()) })
+      .parse(JSON.parse(readFileSync(join(repositoryRoot, 'package.json'), 'utf8')));
+
+    expect(packageJson.scripts['oxcrap:app']).toBe('node scripts/oxcrap/oxcrap.ts');
+    expect(packageJson.scripts['oxcrap:tooling']).toBe(
+      'node scripts/oxcrap/oxcrap.ts -c scripts/oxcrap/.oxcraprc.json',
+    );
+  });
+
+  it('runs the unit tests again with the browser tests, so oxCrap reads one report of both', () => {
+    const cwd = repository();
+    write(cwd, {
+      'app/card/Card.browser.test.tsx': 'export {};\n',
+      'app/card/Card.tsx': 'export {};\n',
+      'app/card/useCard.test.ts': 'export {};\n',
+    });
+    commit(cwd, 'a card');
+    hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+    // The unit tests `vitest related` ran, which its JSON report lists.
+    write(cwd, {
+      'app/card/Card.tsx': 'export const changed = 1;\n',
+      'vitest-related': 'app/card/useCard.test.ts\n',
+      'vitest-loads': 'app/card/Card.tsx\n',
+    });
+
+    hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+      `${UNIT} app/card/Card.tsx`,
+      `${REAL} app/card/Card.tsx`,
+      `${BESIDE} app/card/Card.browser.test.tsx app/card/useCard.test.ts`,
+    ]);
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([
+      'scripts/oxcrap/oxcrap.ts --coverage <run>/browser/coverage-final.json app/card/Card.tsx from browser',
+    ]);
+  });
+
+  it('gives oxCrap’s findings on the changed files as advice, after the tests’ and before the entry imports check’s', () => {
+    const cwd = repository();
+    write(cwd, {
+      'src/grade.ts': 'export const grade = 1;\n',
+      'src/grade.test.ts': 'export {};\n',
+      'src/.hidden/rate.ts': 'export {};\n',
+      'oxcrap-fails': '',
+      'entry-imports-fails': '',
+    });
+
+    const { context } = hook(cwd, { stop_hook_active: false });
+
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} src/grade.ts from unit`]);
+    expect(context).toBe(
+      "oxCrap reports on the changed files, with the coverage of only the tests the hook ran; `npm test && npm run oxcrap:app` scores them with every test's:\n" +
+        'CRAP findings:\nsrc/grade.ts:1:8: grade: CRAP 56, complexity 7, coverage 0%.\n\n' +
+        '`npm run check:entry-imports` fails:\napp/page.tsx imports zod statically\n\n' +
+        'The hook checked only what changed since the branch left main; the definition of done runs every check.\n' +
+        'This is advice; the definition of done fails on each of these.',
+    );
+  });
+
+  it('deletes its own temporary folders, coverage reports included, after oxCrap has read them', () => {
+    const cwd = repository();
+    const temporary = mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-test-tmp-'));
+    onTestFinished(() => rmSync(temporary, { recursive: true }));
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+
+    hook(cwd, { stop_hook_active: false, session_id: 'session-1' }, { TMPDIR: temporary });
+
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} src/grade.ts from unit`]);
+    // Node keeps its compile cache there too.
+    expect(readdirSync(temporary).filter((name) => name.startsWith('splitsmart-'))).toStrictEqual(
+      [],
+    );
+    expect(readdirSync(join(cwd, '.git/claude-stop-hook'))).toStrictEqual(['session-1']);
+  });
+
+  it('records many sessions starting at once, while they prune the same old records', async () => {
+    const cwd = repository();
+    const records = join(cwd, '.git/claude-stop-hook');
+    const sessions = Array.from({ length: 32 }, (_, index) => `session-${String(index)}`);
+    // Enough old records that the hooks are still listing them while others delete them.
+    for (const index of Array.from({ length: 2000 }, (_, at) => at)) {
+      write(cwd, { [`.git/claude-stop-hook/old-${String(index)}`]: 'a'.repeat(40) });
+      utimesSync(join(records, `old-${String(index)}`), 0, 0);
+    }
+
+    const results = await Promise.all(
+      sessions.map(
+        (session) =>
+          new Promise<{ readonly status: number | null; readonly output: string }>((done) => {
+            const child = spawn(process.execPath, [script], { cwd });
+            let output = '';
+            child.stdout.setEncoding('utf8');
+            child.stderr.setEncoding('utf8');
+            child.stdout.on('data', (chunk: string) => (output += chunk));
+            child.stderr.on('data', (chunk: string) => (output += chunk));
+            child.on('close', (status) => done({ status, output }));
+            child.stdin.end(
+              JSON.stringify({ cwd, hook_event_name: 'SessionStart', session_id: session }),
+            );
+          }),
+      ),
+    );
+
+    expect(results).toStrictEqual(sessions.map(() => ({ status: 0, output: '' })));
+    expect(readdirSync(records).toSorted()).toStrictEqual(sessions.toSorted());
+  });
+
+  it('says why it can’t read its input on standard error only, since it may be a SessionStart’s', () => {
+    const cwd = repository();
+
+    const result = spawnSync(process.execPath, [script], {
+      cwd,
+      input: '{"hook_event_name": "SessionStart", ',
+      encoding: 'utf8',
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toMatch(/^The Stop hook couldn't run: /);
+  });
+
+  it('runs the tests, stories and helpers that import a changed test helper, in every project', () => {
+    const cwd = repository();
+    write(cwd, {
+      'src/list/list.testing.ts': 'export const listed = 1;\n',
+      'app/room/Room.motion.browser.test.tsx': "import { listed } from '@/list/list.testing';\n",
+      'app/room/Unrelated.browser.test.tsx': '// Mentions list.testing, imports nothing.\n',
+      'src/other/Other.stories.tsx': "import { listed } from '../list/list.testing';\n",
+      'src/table/table.testing.ts': "export { listed } from '@/list/list.testing';\n",
+      'src/table/Table.test.ts': "import { listed } from './table.testing.ts';\n",
+    });
+    commit(cwd, 'a helper');
+    hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+
+    write(cwd, { 'src/list/list.testing.ts': 'export const listed = 2;\n' });
+    hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+
+    const followed = 'src/list/list.testing.ts src/table/Table.test.ts src/table/table.testing.ts';
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+      `${UNIT} ${followed}`,
+      `${REAL} ${followed}`,
+      `${BESIDE} app/room/Room.motion.browser.test.tsx`,
+      `${STORIES} src/other/Other.stories.tsx`,
+    ]);
+  });
+
+  it('runs the tooling tests a change needs, and oxCrap with its own config on its own changed code, with the tooling unit tests’ coverage', () => {
+    const cwd = repository();
+    write(cwd, {
+      'scripts/oxcrap/check.ts': 'export {};\n',
+      'scripts/oxcrap/check.test.ts': 'export {};\n',
+      'scripts/oxcrap/features/steps.ts': 'export {};\n',
+      'scripts/tool.ts': 'export {};\n',
+      'oxcrap-fails': '',
+    });
+
+    const { context } = hook(cwd, { stop_hook_active: false });
+
+    // Its own changed code, but not its tests, its features or another script: as its config says.
+    const files =
+      'scripts/oxcrap/check.test.ts scripts/oxcrap/check.ts scripts/oxcrap/features/steps.ts scripts/tool.ts';
+    expect(runs(cwd, 'npm-runs')).toStrictEqual(['lint']);
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+      `${TOOLING_UNIT} ${files}`,
+      `${TOOLING_REAL} ${files}`,
+    ]);
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([
+      `${TOOLING_CRAP} scripts/oxcrap/check.ts from tooling`,
+    ]);
+    expect(context).toContain(
+      "oxCrap reports on the changed files, with the coverage of only the tests the hook ran; `npm run test:tooling && npm run oxcrap:tooling` scores them with every test's:\nCRAP findings:",
+    );
+
+    write(cwd, {
+      'scripts/oxcrap/check.ts': 'export const changed = 1;\n',
+      'vitest-fails': '-c vitest.tooling.config.ts',
+    });
+    expect(hook(cwd, { stop_hook_active: false }).context).toContain(
+      "oxCrap didn't score scripts/oxcrap/check.ts, since a test run that fails writes no coverage report.",
+    );
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
+  });
+
+  it('says why it couldn’t record a session’s start on standard error, where Claude doesn’t read it', () => {
+    const cwd = repository();
+    // A file where the hook keeps its records' folder, so it can't make the folder.
+    write(cwd, { '.git/claude-stop-hook': '' });
+
+    const start = hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+
+    expect(start).toMatchObject({ status: 0, stdout: '' });
+    expect(start.stderr).toMatch(
+      /^The Stop hook couldn't run: EEXIST: file already exists, mkdir /,
+    );
+    expect(hook(cwd, { stop_hook_active: false }).context).toMatch(
+      /^The Stop hook couldn't run: EEXIST: file already exists, mkdir /,
+    );
+  });
+
+  it('says why it can’t run, and exits 0, when a package it imports isn’t installed', () => {
+    const cwd = repository();
+    // A copy of the hook with no node_modules beside it or above it.
+    const copy = mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-test-'));
+    onTestFinished(() => rmSync(copy, { recursive: true }));
+    cpSync(dirname(script), join(copy, 'scripts/stop-hook'), { recursive: true });
+    cpSync(join(repositoryRoot, 'scripts/spawned.ts'), join(copy, 'scripts/spawned.ts'));
+    const copied = join(copy, 'scripts/stop-hook/stop-hook.ts');
+    function run(input: object) {
+      return spawnSync(process.execPath, [copied], {
+        cwd,
+        input: JSON.stringify({ cwd, ...input }),
+        encoding: 'utf8',
+      });
+    }
+
+    const start = run({ hook_event_name: 'SessionStart' });
+    const stop = run({ stop_hook_active: false });
+
+    expect(start).toMatchObject({ status: 0, stdout: '' });
+    expect(start.stderr).toMatch(/^The Stop hook couldn't run: Cannot find package /);
+    expect(stop).toMatchObject({ status: 0, stderr: '' });
+    expect(hookOutput.parse(JSON.parse(stop.stdout)).hookSpecificOutput.additionalContext).toMatch(
+      /^The Stop hook couldn't run: Cannot find package /,
+    );
+  });
+});

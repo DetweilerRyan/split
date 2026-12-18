@@ -1,0 +1,181 @@
+// Which tests a stop runs, and which changed files oxCrap scores, for the files that changed. It
+// returns a plan and runs nothing: what it needs to know of the files, it's given.
+// Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
+// namespaces or parameter properties.
+
+import { posix } from 'node:path';
+
+// What counts as a change, and what each kind runs. A path in both runs both.
+/**
+ * The app's code, its test setup, and the files the entry imports check reads: lint, the app's
+ * tests that the change affects or that sit beside it, oxCrap on the changed files it scores, and
+ * `npm run check:entry-imports`.
+ */
+export const APP = [
+  'src',
+  'app',
+  'instrumentation-client.ts',
+  'next.config.ts',
+  'tsconfig.json',
+  'vitest.config.ts',
+  'vitest.config.browser.test.ts',
+  '.storybook',
+  'package.json',
+] as const;
+/**
+ * Tooling and its tests: lint, the tooling tests that the change affects or that sit beside it, and
+ * oxCrap on its own changed files.
+ */
+export const TOOLING = [
+  'scripts',
+  'vitest.tooling.config.ts',
+  'vitest.tooling-real.config.ts',
+  '.oxlintrc.json',
+  '.rev-dep.config.jsonc',
+  'rev-dep.config.real.test.ts',
+  'vitest.config.real.test.ts',
+  'stryker.config.json',
+  'package.json',
+  'e2e/thisMachine.ts',
+  'e2e/thisMachine.test.ts',
+] as const;
+/**
+ * The folders whose imports Vitest follows: `vitest related` is given a changed file only from
+ * these. A changed file anywhere else, such as `package.json` or a Vitest config, runs only the
+ * tests beside it, by name: naming one to `vitest related` would run every test there is.
+ */
+const APP_SOURCE = ['src', 'app'] as const;
+const TOOLING_SOURCE = ['scripts', 'e2e'] as const;
+const SOURCE = [...APP_SOURCE, ...TOOLING_SOURCE] as const;
+const TEST = /\.test\.tsx?$/;
+
+/** Whether a file is one of `paths` or inside one. */
+function within(paths: readonly string[]) {
+  return (file: string) => paths.some((path) => file === path || file.startsWith(`${path}/`));
+}
+
+function isStory(file: string) {
+  return file.endsWith('.stories.tsx');
+}
+
+/** Whether a file runs in a browser, named to Vitest: a browser test or a story. */
+function inBrowser(file: string) {
+  return /\.browser\.test\.tsx?$/.test(file) || isStory(file);
+}
+
+/** Whether a file is a test helper, `<module>.testing.ts(x)`, in the app. */
+function isHelper(file: string) {
+  return within(APP_SOURCE)(file) && /\.testing\.tsx?$/.test(file);
+}
+
+/** Whether a file may import a test helper: a test, a story or another helper, in the app. */
+function mayImportHelper(file: string) {
+  return within(APP_SOURCE)(file) && (TEST.test(file) || isStory(file) || isHelper(file));
+}
+
+/** What the plan needs to know of the repository's files, each from its root with `/` separators. */
+export type Lookup = {
+  /** Whether the file exists. */
+  readonly exists: (file: string) => boolean;
+  /** The names of the files in a folder, or none when there's no such folder. */
+  readonly filesIn: (folder: string) => readonly string[];
+  /** The files that import the file directly. */
+  readonly importersOf: (file: string) => readonly string[];
+  /** Which of oxCrap's configs scores the file, or neither. */
+  readonly scoredBy: (file: string) => 'app' | 'tooling' | undefined;
+};
+
+/** What a stop runs: the files each run is given, and the changed files oxCrap scores. */
+export type Plan = {
+  /** For `vitest related` in the `unit` project, then the `real` one. */
+  readonly unit: readonly string[];
+  /** For `vitest run` in the `unit`, `browser` and `motion` projects. */
+  readonly beside: readonly string[];
+  /** For `vitest run` in the `storybook` project. */
+  readonly stories: readonly string[];
+  /** For `vitest related` with the tooling unit config, then the tooling real one. */
+  readonly tooling: readonly string[];
+  /** For `vitest run` with the tooling real config. */
+  readonly toolingBeside: readonly string[];
+  /** The changed files each of oxCrap's configs scores. */
+  readonly scored: { readonly app: readonly string[]; readonly tooling: readonly string[] };
+  /** Whether the entry imports check runs. */
+  readonly entryImports: boolean;
+};
+
+/** The changed files in the app or tooling: those a stop checks. */
+export function watched(changed: readonly string[]): readonly string[] {
+  return changed.filter(within([...APP, ...TOOLING]));
+}
+
+/**
+ * The tests and stories beside `file`: those in its folder named for the same module, the name up
+ * to its first dot. So `Card.tsx`, `Card.testing.ts` and `Card.stories.tsx` each give
+ * `Card.browser.test.tsx`, and `.oxlintrc.json` gives `oxlintrc.real.test.ts`. A test that runs its
+ * module as a program doesn't import it, so only its name ties the two.
+ */
+function beside(file: string, lookup: Lookup): readonly string[] {
+  const folder = posix.dirname(file);
+  const named = `${posix.basename(file).replace(/^\./, '').replace(/\..*$/, '')}.`;
+  return lookup
+    .filesIn(folder)
+    .filter((name) => name.startsWith(named) && (TEST.test(name) || inBrowser(name)))
+    .map((name) => posix.join(folder, name));
+}
+
+/**
+ * The app's tests, stories and test helpers that import one of `helpers`, and those that import
+ * such a helper in turn, leaving out those in `found`. `vitest related` follows imports only in the
+ * Node projects, so without this a helper's browser and motion tests wouldn't run.
+ */
+function importersOf(
+  helpers: readonly string[],
+  lookup: Lookup,
+  found: ReadonlySet<string>,
+): readonly string[] {
+  const importers = [...new Set(helpers.flatMap((helper) => lookup.importersOf(helper)))].filter(
+    (file) => !found.has(file) && mayImportHelper(file),
+  );
+  if (importers.length === 0) return [];
+  const all = new Set([...found, ...importers]);
+  return [...importers, ...importersOf(importers.filter(isHelper), lookup, all)];
+}
+
+/** What a stop runs for the changed files in `changed`, which `watched` gives. */
+export function plan(changed: readonly string[], lookup: Lookup): Plan {
+  const existing = changed.filter((file) => lookup.exists(file));
+  const helpers = existing.filter(isHelper);
+  // The files to check: each changed file that still exists, the tests and stories beside every
+  // changed one, motion tests included, as the owner decided on #464, and those that import a
+  // changed test helper, as the owner decided there too.
+  const files = [
+    ...new Set([
+      ...existing,
+      ...changed.flatMap((file) => beside(file, lookup)),
+      ...importersOf(helpers, lookup, new Set(helpers)),
+    ]),
+  ].toSorted();
+  // Run by name: `vitest related` doesn't narrow a browser project, so a browser test or a story
+  // is named to `vitest run`. So is a test outside the source folders, since `vitest related` runs
+  // every test when given a file named like a Vitest config, as vitest.config.real.test.ts is.
+  const named = files.filter(
+    (file) => inBrowser(file) || (TEST.test(file) && !within(SOURCE)(file)),
+  );
+  // The rest of the source folders' files go to `vitest related`, which runs each test named, and
+  // each test that imports a module named.
+  const followed = files.filter((file) => within(SOURCE)(file) && !inBrowser(file));
+  // vitest.config.ts leaves scripts/ out, so nothing there runs in its projects.
+  const appNamed = named.filter((file) => !within(TOOLING_SOURCE)(file));
+  return {
+    unit: followed.filter(within(APP_SOURCE)),
+    beside: appNamed.filter((file) => !isStory(file)),
+    stories: appNamed.filter(isStory),
+    tooling: followed.filter(within(TOOLING_SOURCE)),
+    toolingBeside: named.filter((file) => !within(SOURCE)(file) && !inBrowser(file)),
+    scored: {
+      app: existing.filter((file) => lookup.scoredBy(file) === 'app'),
+      tooling: existing.filter((file) => lookup.scoredBy(file) === 'tooling'),
+    },
+    entryImports: changed.some(within(APP)),
+  };
+}
