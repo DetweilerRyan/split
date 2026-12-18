@@ -116,7 +116,7 @@ describe('run, as a session stops', () => {
     expect(calls).toStrictEqual(['changes /repo session-1']);
   });
 
-  it('runs lint, the tests a changed module affects, oxCrap on it with their coverage, and the entry imports check', () => {
+  it('runs lint, the tests a changed module affects, and oxCrap on it with their coverage, and no entry imports check', () => {
     const { tools, calls } = fakes(changed('src/grade.ts'), {
       reports: { '/work/unit/coverage-final.json': coverageOf('src/grade.ts') },
     });
@@ -130,7 +130,6 @@ describe('run, as a session stops', () => {
       `${REAL} src/grade.ts`,
       'oxcrap scripts/oxcrap/oxcrap.ts --coverage /work/unit/coverage-final.json src/grade.ts',
       'remove /work',
-      'npm check:entry-imports',
     ]);
   });
 
@@ -166,9 +165,9 @@ describe('run, as a session stops', () => {
     expect(calls.filter((call) => call.startsWith('oxcrap'))).toStrictEqual([]);
   });
 
-  it('gives lint’s failure first, then the tests’, why oxCrap didn’t score, and the entry imports check’s last', () => {
+  it('gives lint’s failure first, then the tests’, and why oxCrap didn’t score last', () => {
     const { tools, calls } = fakes(changed('src/grade.ts'), {
-      npmFails: ['lint', 'check:entry-imports'],
+      npmFails: ['lint'],
       vitestFails: '--project unit',
     });
 
@@ -177,7 +176,6 @@ describe('run, as a session stops', () => {
         '`npm run lint` fails. Fix it first:\nlint fails\n\n' +
         'The unit tests the changes affect fail. Run them again with `npx vitest related --run --project unit --coverage.enabled=false --passWithNoTests src/grade.ts`:\nFAIL adds up\n\n' +
         "oxCrap didn't score src/grade.ts, since a test run that fails writes no coverage report.\n\n" +
-        '`npm run check:entry-imports` fails:\ncheck:entry-imports fails\n\n' +
         ENDING,
     });
     expect(calls.filter((call) => call.startsWith('oxcrap'))).toStrictEqual([]);
@@ -214,7 +212,7 @@ describe('run, as a session stops', () => {
     });
   });
 
-  it('runs the tooling tests, and oxCrap with its own config on its own code, with no entry imports check', () => {
+  it('runs the tooling tests, and oxCrap with its own config on its own code', () => {
     const { tools, calls } = fakes(
       changed('scripts/oxcrap/check.ts', 'scripts/tool.real.test.ts'),
       {

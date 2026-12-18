@@ -34,10 +34,6 @@ export function lintFails(output: string): string {
   return `\`npm run lint\` fails. Fix it first:\n${tail(output, 40)}`;
 }
 
-export function entryImportsFail(output: string): string {
-  return `\`npm run check:entry-imports\` fails:\n${tail(output, 40)}`;
-}
-
 /** That `tests` fail, how to run them again with `again`, Vitest's arguments, and its `output`. */
 export function testsFail(tests: string, again: readonly string[], output: string): string {
   const shown = `npx vitest ${again.map(quoted).join(' ')}`;
@@ -66,7 +62,6 @@ export type Sections = {
   readonly tests: readonly string[];
   readonly unscored: readonly string[];
   readonly crap: readonly string[];
-  readonly entryImports: readonly string[];
 };
 
 /**
@@ -74,13 +69,7 @@ export type Sections = {
  * the last line. Nothing when there's no section.
  */
 export function advice(sections: Sections, since: string): string | undefined {
-  const all = [
-    ...sections.lint,
-    ...sections.tests,
-    ...sections.unscored,
-    ...sections.crap,
-    ...sections.entryImports,
-  ];
+  const all = [...sections.lint, ...sections.tests, ...sections.unscored, ...sections.crap];
   if (all.length === 0) return undefined;
   return `${all.join('\n\n')}\n\nThe hook checked only what changed since ${since}; the definition of done runs every check.\nThis is advice; the definition of done fails on each of these.`;
 }

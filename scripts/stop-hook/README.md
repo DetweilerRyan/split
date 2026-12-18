@@ -48,7 +48,7 @@ Which files count as the app and which as tooling is `APP` and `TOOLING` in [`se
    - **It scores only the changed files a test it ran loaded,** any line of which the report shows run. A file no such test loads would score as if untested, while a browser test elsewhere may cover it. The advice names those files instead: "No test this stop ran loads `<file>`; `npm test && npm run oxcrap:app` scores it." Wrong: scoring them at 0% coverage, or dropping oxCrap from the stop because of them.
    - **A function covered only by tests the hook didn't run can still score high,** in a file another test it ran loaded. The advice says its coverage is partial, and names the full check.
 
-9. **If the app changed, runs `npm run check:entry-imports`,** whether or not the tests passed.
+9. **Doesn't run the entry imports check.** `npm run check:entry-imports` runs only in the [definition of done](../../AGENTS.md#definition-of-done), before pushing, as the owner decided on #464. A change to `tsconfig.json`, `next.config.ts` or `instrumentation-client.ts` still runs lint and any test beside it. Wrong: running the entry imports check at a stop.
 10. **Sends what failed to Claude** as `hookSpecificOutput.additionalContext`. It ends by saying what the hook compared with. Its last line is "This is advice; the definition of done fails on each of these." If everything passed, it sends nothing.
 
 ## What Claude sees
