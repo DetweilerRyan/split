@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { LAST_PASS_HEADER } from '@/domain/room/roomPass';
@@ -16,10 +16,14 @@ import { roomPassRoute } from './_room-pass-route/roomPassRoute';
 // decides whose id a pass carries.
 
 const room = 'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666';
+const otherRoom = 'urn:split:room:3f2b1c4d-1111-4222-8333-000000000000';
 
 function newId() {
   return createSessionUserId(() => crypto.randomUUID());
 }
+
+/** Called for each request that counts towards its sender's limit. */
+const counted = vi.fn<() => boolean>(() => false);
 
 const key = roomPassKey({ ROOM_PASS_PRIVATE_KEY: newRoomPassKeys().privateKey });
 const POST = roomPassRoute({
@@ -27,7 +31,7 @@ const POST = roomPassRoute({
   guard: (request) =>
     guardTokenRequest(
       request,
-      { clock: performance, readCapped, isRateLimited: () => false },
+      { clock: performance, readCapped, isRateLimited: counted },
       { route: 'room-pass', maxBodyBytes: 1024, limit: 30, windowMs: 60_000 },
     ),
   answerWith: (granter, body, request) =>
@@ -44,12 +48,12 @@ const POST = roomPassRoute({
 });
 
 /** Asks the route for a pass to the room under `userId`, with `headers`. */
-async function ask(userId: string, headers: Readonly<Record<string, string>> = {}) {
+async function ask(userId: string, headers: Readonly<Record<string, string>> = {}, forRoom = room) {
   const answer = await POST(
     new Request('https://split.example/api/room-pass', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
-      body: JSON.stringify({ room, userId }),
+      body: JSON.stringify({ room: forRoom, userId }),
     }),
   );
   const body: unknown = await answer.json().catch(() => null);
@@ -94,10 +98,20 @@ describe('roomPassRoute', () => {
     expect(again.sub).toBe(first.sub);
   });
 
+  it('issues a new id to a browser that sends a pass for another room', async () => {
+    const first = await ask(newId());
+    const other = await ask(newId(), { [LAST_PASS_HEADER]: first.pass ?? '' }, otherRoom);
+
+    expect(other.sub).not.toBe(first.sub);
+  });
+
   it('refuses a request from a page of another site, and gives it no cookie', async () => {
+    counted.mockClear();
     const refused = await ask(newId(), { 'sec-fetch-site': 'cross-site' });
 
     expect([refused.status, refused.pass, refused.setCookie]).toStrictEqual([403, undefined, null]);
+    // Another site's page can't use up a visitor's passes.
+    expect(counted).not.toHaveBeenCalled();
   });
 
   it('gives no cookie with a refusal', async () => {

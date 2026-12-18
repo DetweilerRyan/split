@@ -14,7 +14,7 @@ server.watchHere(phone, (here) => show(peopleOn(here)), reportError);
 presence.stop(); // as the room closes, before `server.close()`
 ```
 
-- **`phone`** is the id the room's copy was opened with, from `sharedRoomIds`.
+- **`phone`** is an id made for the list alone, with `sharedRoomIds`. Never give it the id the room's copy was opened with: whoever learns that one could try to write as the phone. The list gives a phone's id only to its own browser.
 - **`server`** comes from `connectToConvex`, whose `socket` is `createDroppableSocket(window)`.
 - **Show nobody while `peopleOn` gives null.** The list may then hold phones that left long ago.
 - **Show `unnamed` phones as someone who hasn't joined.**
@@ -52,7 +52,7 @@ A connection can die without either end knowing, as when a phone moves from Wi-F
 ## Changing it
 
 - **Keep `GONE_AFTER_MS` in `convex/here.ts` over twice `SAY_EVERY_MS` in `hereKeeper.ts`,** so one lost message takes nobody off.
-- **Never have a hidden page say it's here on a timer.** A phone's browser stops a hidden page within seconds, so the server keeps the time. Only `check` in `roomPresence.ts` says so, and not while hidden.
+- **Never have a hidden page say it's here on a timer.** A phone's browser stops a hidden page within seconds, so the server keeps the time. A page that's hidden says it's here once, when it opens or says who it is, and then that it's away. Read `document.hidden` before taking any event as the page showing.
 - **Look at Convex's issues the sidecar lists before changing a workaround,** and take one out when its issue is fixed.
 - **Each wait is up to a fifth longer than the tables say,** so phones cut off together don't come back together.
 - **Never call `hurry` for a tap.** Each call starts the 3 s over, so tapping would keep a dead connection.

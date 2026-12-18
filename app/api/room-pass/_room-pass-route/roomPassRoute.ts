@@ -10,7 +10,7 @@ type Granter = {
   readonly isNotSetUp: (error: unknown) => boolean;
 };
 
-export type RoomPassRouteDeps = PassHolderDeps & {
+export type RoomPassRouteDeps = Omit<PassHolderDeps, 'now'> & {
   /** Caps and rate limits a request, as `guardTokenRequest` does: its body, or the refusal. */
   readonly guard: (
     request: Request,
@@ -30,13 +30,15 @@ export type RoomPassRouteDeps = PassHolderDeps & {
  */
 export function roomPassRoute({ guard, answerWith, now, ...holderDeps }: RoomPassRouteDeps) {
   const passIssuer = roomPassIssuer({ key: holderDeps.key, now, subtle: holderDeps.subtle });
+  const deps = { ...holderDeps, now };
   return async function answer(request: Request): Promise<Response> {
-    const guarded = await guard(request);
-    if (guarded.status === 'refused') return guarded.response;
+    // Before the guard, which counts each request against its sender's limit.
     if (isCrossSite(request)) {
       return new Response('Only the app may ask for a room pass.', { status: 403 });
     }
-    const toHolder = issuerForHolder(request, holderDeps, passIssuer);
+    const guarded = await guard(request);
+    if (guarded.status === 'refused') return guarded.response;
+    const toHolder = issuerForHolder(request, deps, passIssuer);
     const issue = toHolder.issue.bind(toHolder);
     const issued = await answerWith({ ...passIssuer, issue }, guarded.body, request);
     const setCookie = toHolder.setCookie();

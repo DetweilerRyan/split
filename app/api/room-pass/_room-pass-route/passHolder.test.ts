@@ -24,7 +24,16 @@ function keyOf(privateKey: string) {
 }
 
 const key = keyOf(newRoomPassKeys().privateKey);
-const deps = { key: () => key, newId, subtle: crypto.subtle, alwaysSecure: false };
+const NOW = 1_800_000_000_000;
+const deps = { key: () => key, newId, subtle: crypto.subtle, alwaysSecure: false, now: () => NOW };
+const room = roomIdSchema.parse('urn:split:room:3f2b1c4d-1111-4222-8333-444455556666');
+const otherRoom = roomIdSchema.parse('urn:split:room:3f2b1c4d-1111-4222-8333-000000000000');
+
+/** The holder of a request for a pass to the room. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a request's `Headers` and Web Crypto are the platform's types, which aren't readonly.
+function holderOf(request: ReturnType<typeof requestWith>, given: typeof deps = deps) {
+  return passHolder(request, given, room);
+}
 
 function requestWith(
   cookie: string | null,
@@ -42,8 +51,8 @@ function sentBack(setCookie: string | null): string {
 describe('passHolder', () => {
   it('makes a browser with no cookie a new id, and a cookie only this route is sent', async () => {
     const [first, second] = [
-      await passHolder(requestWith(null), deps),
-      await passHolder(requestWith(null), deps),
+      await holderOf(requestWith(null), deps),
+      await holderOf(requestWith(null), deps),
     ];
 
     expect(first.id).not.toBe(second.id);
@@ -55,25 +64,44 @@ describe('passHolder', () => {
   });
 
   it('gives a browser that sends its cookie back the same id, and the cookie for a year more', async () => {
-    const first = await passHolder(requestWith(null), deps);
+    const first = await holderOf(requestWith(null), deps);
     const cookie = `theme=dark; ${sentBack(first.setCookie)}; other=1`;
-    const again = await passHolder(requestWith(cookie), deps);
+    const again = await holderOf(requestWith(cookie), deps);
 
     expect(again.id).toBe(first.id);
     expect(again.setCookie).toMatch(/Max-Age=31536000/);
   });
 
   it('takes the first cookie it signed, when a browser sends several', async () => {
-    const first = await passHolder(requestWith(null), deps);
+    const first = await holderOf(requestWith(null));
     const [, token = ''] = sentBack(first.setCookie).split('=');
-    // One under each name, as after a move to HTTPS, and one that anyone could have set.
-    const cookie = `${HOLDER_COOKIE}=a.b.c; ${SECURE_HOLDER_COOKIE}=${token}; ${HOLDER_COOKIE}=${token}`;
+    const cookie = `${SECURE_HOLDER_COOKIE}=a.b.c; ${SECURE_HOLDER_COOKIE}=${token}`;
 
-    expect((await passHolder(requestWith(cookie), deps)).id).toBe(first.id);
+    expect((await holderOf(requestWith(cookie))).id).toBe(first.id);
+  });
+
+  it('reads only the `__Secure-` cookie over HTTPS, since anyone on the network can set the plain one', async () => {
+    const [victim, attacker] = [
+      await holderOf(requestWith(null)),
+      await holderOf(requestWith(null)),
+    ];
+    const [, planted = ''] = sentBack(attacker.setCookie).split('=');
+    const cookie = `${HOLDER_COOKIE}=${planted}; ${sentBack(victim.setCookie)}`;
+
+    expect((await holderOf(requestWith(cookie))).id).toBe(victim.id);
+    expect((await holderOf(requestWith(`${HOLDER_COOKIE}=${planted}`))).id).not.toBe(attacker.id);
+  });
+
+  it('gives a browser over plain HTTP, as in development, the same id for its plain cookie', async () => {
+    const local = 'http://localhost:3000/api/room-pass';
+    const first = await holderOf(requestWith(null, local));
+
+    expect(sentBack(first.setCookie)).toMatch(new RegExp(`^${HOLDER_COOKIE}=`));
+    expect((await holderOf(requestWith(sentBack(first.setCookie), local))).id).toBe(first.id);
   });
 
   it('leaves `Secure` off for a page served over plain HTTP, which couldn’t be sent it', async () => {
-    const { setCookie } = await passHolder(
+    const { setCookie } = await holderOf(
       requestWith(null, 'http://localhost:3000/api/room-pass'),
       deps,
     );
@@ -87,7 +115,7 @@ describe('passHolder', () => {
   ])(
     'keeps `Secure` on a request passed on over plain HTTP, when %s',
     async (_what, more, alwaysSecure) => {
-      const { setCookie } = await passHolder(
+      const { setCookie } = await holderOf(
         requestWith(null, 'http://10.0.0.7:3000/api/room-pass', more),
         { ...deps, alwaysSecure },
       );
@@ -96,22 +124,34 @@ describe('passHolder', () => {
     },
   );
 
-  it('gives a browser that keeps no cookie the id on the last pass it sends', async () => {
-    const room = roomIdSchema.parse('urn:split:room:3f2b1c4d-1111-4222-8333-444455556666');
+  describe('for a browser that keeps no cookie', () => {
     const id = newId();
-    const last = await signJwt(roomPassClaims(room, id, 0), key, crypto.subtle);
-    const forged = await signJwt(
-      roomPassClaims(room, id, 0),
-      keyOf(newRoomPassKeys().privateKey),
-      crypto.subtle,
-    );
+    const seconds = Math.floor(NOW / 1000);
+    function withLast(last: string) {
+      return holderOf(requestWith(null, undefined, { [LAST_PASS_HEADER]: last }));
+    }
+    function passOf(claims: object, signedWith = key) {
+      return signJwt({ ...roomPassClaims(room, id, NOW), ...claims }, signedWith, crypto.subtle);
+    }
 
-    expect(
-      (await passHolder(requestWith(null, undefined, { [LAST_PASS_HEADER]: last }), deps)).id,
-    ).toBe(id);
-    expect(
-      (await passHolder(requestWith(null, undefined, { [LAST_PASS_HEADER]: forged }), deps)).id,
-    ).not.toBe(id);
+    it('gives the id on the last pass it sends for the room, though it ended within the day', async () => {
+      expect((await withLast(await passOf({}))).id).toBe(id);
+      // As a phone sends that slept past its pass.
+      expect((await withLast(await passOf({ exp: seconds - 23 * 3600 }))).id).toBe(id);
+    });
+
+    it.each<readonly [string, () => Promise<string>]>([
+      ['another key signed', async () => passOf({}, keyOf(newRoomPassKeys().privateKey))],
+      ['ended over a day ago', async () => passOf({ exp: seconds - 25 * 3600 })],
+      ['is for another room', async () => passOf({ room: otherRoom })],
+      ['is for another service', async () => passOf({ aud: 'another-service' })],
+      [
+        'is the cookie’s token, which is for something else',
+        async () => signJwt({ aud: 'splitsmart-pass-holder', sub: id }, key, crypto.subtle),
+      ],
+    ])('makes a new id when the pass it sends %s', async (_what, last) => {
+      expect((await withLast(await last())).id).not.toBe(id);
+    });
   });
 
   it.each<readonly [string, () => Promise<string>]>([
@@ -130,7 +170,6 @@ describe('passHolder', () => {
     [
       'a room pass this server signed, which is for something else',
       async () => {
-        const room = roomIdSchema.parse('urn:split:room:3f2b1c4d-1111-4222-8333-444455556666');
         return signJwt(roomPassClaims(room, newId(), 0), key, crypto.subtle);
       },
     ],
@@ -139,20 +178,20 @@ describe('passHolder', () => {
       async () => signJwt({ aud: 'splitsmart-pass-holder', sub: 'everyone' }, key, crypto.subtle),
     ],
   ])('makes a new id for a browser that sends %s', async (_what, value) => {
-    const holder = await passHolder(requestWith(`${HOLDER_COOKIE}=${await value()}`), deps);
+    const holder = await holderOf(requestWith(`${HOLDER_COOKIE}=${await value()}`), deps);
 
     expect(holder.id).toMatch(/^urn:split:user:session:/);
     expect(holder.setCookie).toContain(`${SECURE_HOLDER_COOKIE}=`);
   });
 
   it('takes a cookie whose token was changed for a new browser', async () => {
-    const first = await passHolder(requestWith(null), deps);
+    const first = await holderOf(requestWith(null), deps);
     const [name, token = ''] = sentBack(first.setCookie).split('=');
     const [head, , signature] = token.split('.');
     const claims = Buffer.from(
       JSON.stringify({ aud: 'splitsmart-pass-holder', sub: newId() }),
     ).toString('base64url');
-    const changed = await passHolder(
+    const changed = await holderOf(
       requestWith(`${String(name)}=${String(head)}.${claims}.${String(signature)}`),
       deps,
     );
@@ -163,15 +202,11 @@ describe('passHolder', () => {
   it('fails as the key does, when the server has none', async () => {
     const withoutKey = { ...deps, key: () => keyOf('') };
 
-    await expect(passHolder(requestWith(null), withoutKey)).rejects.toThrow(
-      /ROOM_PASS_PRIVATE_KEY/,
-    );
+    await expect(holderOf(requestWith(null), withoutKey)).rejects.toThrow(/ROOM_PASS_PRIVATE_KEY/);
   });
 });
 
 describe('issuerForHolder', () => {
-  const room = roomIdSchema.parse('urn:split:room:3f2b1c4d-1111-4222-8333-444455556666');
-
   it('issues a pass to the browser’s own id, and gives a new browser its cookie', async () => {
     const issued: string[] = [];
     const issuer = {

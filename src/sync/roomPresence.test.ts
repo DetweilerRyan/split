@@ -181,6 +181,28 @@ describe('joinRoomPresence', () => {
     expect((await done()).filter((each) => each.startsWith('away'))).toEqual([]);
   });
 
+  it('stays away when the browser wakes a page that’s still hidden', async () => {
+    const { send, document, done, during } = present();
+    await done();
+    document.hidden = true;
+    send('visibilitychange');
+    await done();
+    // As a browser does that unfreezes a page in the background, or brings one back hidden.
+    send('resume');
+    send('pageshow', { persisted: true });
+    expect(await done()).toEqual([]);
+    expect(await during(60_000)).toEqual([]);
+  });
+
+  it('says it’s away when it wakes hidden without having been told it was', async () => {
+    const { send, document, done, during } = present();
+    await done();
+    document.hidden = true;
+    send('resume');
+    expect(await done()).toEqual(['away p']);
+    expect(await during(60_000)).toEqual([]);
+  });
+
   it('says it’s here once, then away, when the page opens hidden', async () => {
     const { done, during } = present({ hidden: true });
     expect(await done()).toEqual(['say p null', 'away p']);

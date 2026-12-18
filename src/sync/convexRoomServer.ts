@@ -43,11 +43,11 @@ const sayAway = makeFunctionReference<
 >('here:away');
 
 /**
- * A phone on a room's list, and the id of the person on it, or null before it says. `mine` is true
- * for the asking phone's own row. `away` is true while its page is hidden.
+ * A phone on a room's list, and the id of the person on it, or null before it says. `phone` is its
+ * id, or null for a phone of another browser's. `mine` is true for the asking phone's own row. `away` is true while its page is hidden.
  */
 export type Here = {
-  readonly phone: string;
+  readonly phone: string | null;
   readonly person: string | null;
   readonly mine: boolean;
   readonly away: boolean;
