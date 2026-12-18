@@ -1,16 +1,30 @@
 // What every story renders with: the app's stylesheet and fonts, the App Router's stubs, the app's
-// polyfill, a phone's viewport and the accessibility check. docs/engineering/stories.md says how
+// polyfill, the app's tap guard, a phone's viewport and the accessibility check. docs/engineering/stories.md says how
 // stories are written.
 
 import type { Preview } from '@storybook/nextjs-vite';
+import { createElement, type ReactNode, useEffect } from 'react';
 
+import { installTapGuard } from '@/components/ui/tapGuard';
 import { loadTemporalPolyfill } from '@/polyfills/temporal';
+import { createScheduler } from '@/utils/scheduler';
 
 import { packagedFontsLoaded } from '../app/packagedFonts';
 
 import '../app/index.css';
 
+/**
+ * Guards the story's taps while it shows, as the room's root guards the room's: installed once the
+ * story has first rendered, so what it shows then takes a tap at once, and what appears or moves
+ * later waits (src/components/ui/tapGuard.readme.md).
+ */
+function TapGuarded({ children }: { readonly children: ReactNode }) {
+  useEffect(() => installTapGuard(window, createScheduler(window)).stop, []);
+  return children;
+}
+
 const preview: Preview = {
+  decorators: [(Story) => createElement(TapGuarded, null, createElement(Story))],
   parameters: {
     // Stubs next/navigation and next/link as the App Router's, which the app uses.
     nextjs: { appDirectory: true },

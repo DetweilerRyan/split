@@ -71,3 +71,7 @@ The coordinator's brief for #305 asked for stories of the room view's presentati
 - **Edited copies, not the automigration:** `npx storybook automigrate skills` runs an unpinned `skills@latest`, and adds a block to `AGENTS.md`. The owner chose reviewed copies on #305.
 - **What the edits change:** at `11.0.3`, `sb.mock` is the only real conflict: `write-stories` mocks modules with it, against the ban on mocking the repository's own modules. `write-stories` already forbids MSW. The copies also keep only what's specific to Storybook, and link to [Stories](stories.md) for the repository's rules, so the rules live in one place.
 - **Left out:** `component-docs`, since props stayed empty under TypeScript 7 on 2026-12-09; and `setup`, which installs packages.
+
+## The tap guard in every story
+
+- **The owner asked for a decorator that installs the tap guard on 2026-12-18,** on [#451](https://github.com/DetweilerRyan/split/pull/451#issuecomment-7828265812), so stories behave as the room does. [The guard's sidecar](../../src/components/ui/tapGuard.meta.md#in-storybook) records how it's installed, and why a `play` retries a tap rather than turning the guard off.

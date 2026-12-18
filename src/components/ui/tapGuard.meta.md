@@ -54,6 +54,14 @@ Why [the tap guard](tapGuard.readme.md) is built as it is. Read this only when c
 - **(c) falls out of the general rule with no code of its own.** Behind a modal dialog, a control can't be seen. Once the dialog closes, or its panel uncovers the control, it has appeared. **(house choice)**
 - **Nothing a leaving sheet still covers takes a tap ([#440](https://github.com/DetweilerRyan/split/issues/440)).** A leaving sheet is inert, so the browser's hit test passes through it to the page. **(evidence)**, from a motion test that fails without the guard.
 
+## In Storybook
+
+- **The owner asked for it on 2026-12-18,** on #451: "Add a Storybook decorator that installs the guard and add an index readme to components and components/ui" ([recorded](https://github.com/DetweilerRyan/split/pull/451#issuecomment-7828265812)). So a story behaves as the room does. **(house choice)**
+- **The decorator installs it after the story's first render,** in an effect, as the room's root does. What a story shows at first takes a tap at once, as the room's first screen does, and a sheet that rises as it mounts still counts its rise as a move. Not taken: installing it in a loader, before the story renders, which would hold every control of every story for 500 ms. **(house choice)**
+- **It uses `installTapGuard` and the app's real scheduler only,** so nothing of `_tap-guard/` reaches Storybook. **(house choice)**
+- **A `play` retries a tap until the guard takes it,** through `onceItTakes`. An ignored tap does nothing, so only the tap it takes acts, and the wait is as long as the guard's and no longer. Not taken: turning the guard off in story tests, which the coordinator ruled out, or a fixed wait, which a story can't make without naming a global. **(house choice)**
+- **On 2026-12-18 six stories' plays failed with it on:** each tapped a control just shown, such as a menu's item or a new page's link, and one hovered the toast in its first 500 ms. **(evidence)**, from a run of the `storybook` project.
+
 ## Turned off in the end-to-end tests
 
 - **The owner chose "Turn the guard off in e2e" on 2026-12-16** ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781336886)). Playwright taps as soon as a control stops moving, so most of its taps on a sheet would be ignored. **(house choice)**
