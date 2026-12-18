@@ -219,9 +219,10 @@ export function formatted(
   session: string | undefined,
   files: readonly string[],
 ): void {
+  if (files.length === 0) return;
   const record = recordIn(root, session);
   const recorded = recordedTrees(root, record);
-  if (recorded === undefined || files.length === 0) return;
+  if (recorded === undefined) return;
   const folder = ownFolder();
   const env = { GIT_INDEX_FILE: join(folder, 'index') };
   try {
