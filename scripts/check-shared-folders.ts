@@ -47,13 +47,15 @@ export function isTestOrStory(path: string): boolean {
 
 /**
  * Whether the check covers a file, given by its path below a shared folder. A test, a test
- * helper, a story and the `.gitkeep` that keeps an empty folder aren't shared code, and a private `_`
- * folder's parts have one user by design, as code layout says.
+ * helper, a story, a document such as the folder's README, and the `.gitkeep` that keeps an empty
+ * folder aren't shared code, and a private `_` folder's parts have one user by design, as code
+ * layout says.
  */
 export function isChecked(pathInFolder: string): boolean {
   const segments = pathInFolder.split('/');
   return (
     basename(pathInFolder) !== '.gitkeep' &&
+    !pathInFolder.endsWith('.md') &&
     !isTestOrStory(pathInFolder) &&
     !segments.slice(0, -1).some((segment) => segment.startsWith('_'))
   );

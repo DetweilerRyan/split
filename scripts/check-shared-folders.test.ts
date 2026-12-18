@@ -56,6 +56,12 @@ describe('isChecked', () => {
     expect(isChecked('RoomEntry.stories.tsx')).toBe(false);
   });
 
+  it("leaves out a document, such as the folder's README or a module's readme", () => {
+    expect(isChecked('README.md')).toBe(false);
+    expect(isChecked('RoomEntry.readme.md')).toBe(false);
+    expect(isChecked('room-entry/RoomEntry.meta.md')).toBe(false);
+  });
+
   it("leaves out a private _ folder's parts, which have one user by design", () => {
     expect(isChecked('_room-entry/Part.tsx')).toBe(false);
     expect(isChecked('room-entry/_part/Part.tsx')).toBe(false);

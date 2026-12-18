@@ -4,15 +4,15 @@ Which folder a module belongs in, mostly under `src/`, and how a module imports 
 
 ## The layers
 
-| Folder                          | Holds                                                                                      |
-| :------------------------------ | :----------------------------------------------------------------------------------------- |
-| `src/utils/`                    | Generic helpers with no business rules, indexed in [its README](../../src/utils/README.md) |
-| `src/domain/<subject>/`         | Business rules, the receipt's shape and the room document's layout, one folder per subject |
-| `src/services/`                 | Code that talks to an outside service                                                      |
-| `src/sync/`                     | Subscribing to the room's document, the sync providers, and persistence                    |
-| `app/`                          | Routes, and each route's own UI in a private folder beside it                              |
-| `src/components/`, `src/hooks/` | UI that more than one route uses. A `.gitkeep` keeps a folder with nothing shared yet      |
-| `src/components/ui/`            | Generic UI primitives, which may have one user                                             |
+| Folder                          | Holds                                                                                                                                                            |
+| :------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/utils/`                    | Generic helpers with no business rules, indexed in [its README](../../src/utils/README.md)                                                                       |
+| `src/domain/<subject>/`         | Business rules, the receipt's shape and the room document's layout, one folder per subject                                                                       |
+| `src/services/`                 | Code that talks to an outside service                                                                                                                            |
+| `src/sync/`                     | Subscribing to the room's document, the sync providers, and persistence                                                                                          |
+| `app/`                          | Routes, and each route's own UI in a private folder beside it                                                                                                    |
+| `src/components/`, `src/hooks/` | UI that more than one route uses, `src/components/` indexed in [its README](../../src/components/README.md). A `.gitkeep` keeps a folder with nothing shared yet |
+| `src/components/ui/`            | Generic UI primitives, which may have one user, indexed in [its README](../../src/components/ui/README.md)                                                       |
 
 The `app/`, `src/components/`, `src/hooks/` and `src/components/ui/` rows are UI. What UI below a composition root may import is in [Composition roots](composition-roots.md#the-strict-import-rule). Folders not in the table have no layer rule.
 
