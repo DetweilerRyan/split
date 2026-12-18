@@ -1,3 +1,6 @@
+// Checks vitest.config.ts by its effect, not its text. This file runs inside the `motion` project,
+// in each browser that project starts, so it asserts what that browser was given.
+
 import { describe, expect, it } from 'vitest';
 
 describe('vitest.config.ts', () => {
