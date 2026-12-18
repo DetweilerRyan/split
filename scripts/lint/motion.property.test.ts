@@ -169,6 +169,12 @@ const real = fc.oneof(
   fc.constant(
     realTimeLine('for (const f$i of frames) await new Promise(requestAnimationFrame);', ['frames']),
   ),
+  fc.constant(realTimeLine('function look$i() { requestAnimationFrame(look$i); }', ['frames'])),
+  fc.constant(
+    realTimeLine("import * as clock$i from './scheduler'; clock$i.createScheduler(window);", [
+      'helper',
+    ]),
+  ),
   fc.constant(
     realTimeLine('await expect.poll(() => still(), { interval: 200 }).toBe(true);', ['interval']),
   ),
@@ -190,6 +196,7 @@ const realLookalike = fc.oneof(
   fc.constant(realTimeLine('for (const row$i of rows) draw(row$i);')),
   fc.constant(realTimeLine('const every$i = { interval: 200 };')),
   fc.constant(realTimeLine("import { framesOf as f$i } from './animationFrames.testing';")),
+  fc.constant(realTimeLine('function draw$i() { requestAnimationFrame(paint); }')),
   fc.constant(realTimeLine("import { fakeScheduler as fake$i } from './scheduler.testing';")),
 );
 

@@ -950,10 +950,14 @@ describe('.rev-dep.config.jsonc', () => {
         'src/components/ui/Drawer.stories.tsx': `import { o } from './Drawer.motion.testing.ts';\nexport const s = o;\n`,
         'src/components/ui/Drawer.testing.tsx': `export { o } from './Drawer.motion.testing.ts';\n`,
         'app/r/View.browser.test.tsx': `import { o } from '@/components/ui/Drawer.motion.testing';\nexport const v = o;\n`,
+        // A browser test of a motion helper, which runs on simulated time.
+        'src/components/ui/Drawer.motion.testing.browser.test.tsx': `import { o } from './Drawer.motion.testing.ts';\nexport const t = o;\n`,
       };
       const { status, output } = check({ ...target(helper), ...importers });
 
-      expect(output).toContain('Config lint: no issues');
+      // No error: the browser test of a motion helper is both a test and a helper by name, which
+      // rev-dep's config lint warns of, as it does in the repository.
+      expect(output).toMatch(/Config lint: (?:no issues|0 errors)/u);
       for (const importer of Object.keys(importers)) {
         expect(output).toContain(`    ${importer}\n     ➞ ${helper}.ts`);
       }

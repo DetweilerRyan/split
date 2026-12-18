@@ -59,9 +59,11 @@
         // only a motion test or another motion helper may import it: a browser test runs on
         // simulated time, and every other helper works on both. The owner's decision on #467,
         // carried out on #472 (docs/engineering/testing/testing-conventions.md).
+        // Only `.ts` and `.tsx`, so a browser test of a motion helper, which runs on simulated
+        // time, is neither a motion helper nor allowed to import one.
         {
-          "files": ["**/*.motion.testing.*"],
-          "allowImporters": ["**/*.motion.browser.test.{ts,tsx}", "**/*.motion.testing.*"],
+          "files": ["**/*.motion.testing.{ts,tsx}"],
+          "allowImporters": ["**/*.motion.browser.test.{ts,tsx}", "**/*.motion.testing.{ts,tsx}"],
         },
         // Our own layers: src/sync/, src/services/, and every module under app/api/_<name>/, each a
         // service module. Code below a composition root imports nothing from them, types

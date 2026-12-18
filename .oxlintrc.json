@@ -1204,10 +1204,11 @@
     },
     {
       // #472: a test helper works on simulated time and real time, so a browser test and a motion
-      // test can each use it, and it waits on no real time or motion either. The overrides below
-      // turn this off for motion tests and their motion helpers.
+      // test can each use it, and it waits on no real time or motion either, the browser's own
+      // scrolling included, which `helpers` adds. The overrides below turn this off for motion
+      // tests and their motion helpers.
       "files": ["**/*.testing.*"],
-      "rules": { "motion/no-real-time": "error" }
+      "rules": { "motion/no-real-time": ["error", { "helpers": true }] }
     },
     {
       // #406: a motion test makes only the waits the testing documents allow, and #438: it alone
@@ -1220,7 +1221,9 @@
       // #472: a motion helper, `<module>.motion.testing.ts(x)`, waits on real motion or real time
       // for the motion tests that alone may import it, as the override above lets them. It's where
       // the waits motion/no-wait refuses in a motion test live, named, so that rule stays off here.
-      "files": ["**/*.motion.testing.*"],
+      // Only `.ts` and `.tsx`, so a browser test of a motion helper, `*.motion.testing.browser.test.tsx`,
+      // stays checked.
+      "files": ["**/*.motion.testing.{ts,tsx}"],
       "rules": { "motion/no-real-time": "off" }
     },
     {

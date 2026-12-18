@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-react';
 
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
-import { atScrollWhere, sheetRises } from './Sheet.testing';
+import { atScrollWhere, CallerOfSheet, sheetRises } from './Sheet.testing';
 
 // The sheet's helpers on simulated time, as a browser test runs them: each gives up only when the
 // clock the test passes says so. Their tests on real time are in
@@ -65,6 +65,28 @@ describe('atScrollWhere', () => {
 });
 
 describe('sheetRises', () => {
+  it('resolves at the end of a scroll, and stops the test’s clock', async () => {
+    const list = await renderList();
+    const clock = fakeScheduler();
+    const risen = sheetRises({ scheduler: clock });
+    list.scrollTo(200);
+    await risen;
+    expect(clock.pending()).toBe(0);
+  });
+
+  it('resolves once a sheet has risen under reduced motion', async () => {
+    const clock = fakeScheduler();
+    const risen = sheetRises({ scheduler: clock });
+    const screen = await render(
+      <CallerOfSheet title="Split the bill?" applies="nothing" onClose={vi.fn()} onGone={vi.fn()}>
+        <p>Everyone pays for what they had.</p>
+      </CallerOfSheet>,
+    );
+    await risen;
+    expect(clock.pending()).toBe(0);
+    await expect.element(screen.getByRole('dialog', { name: 'Split the bill?' })).toBeInViewport();
+  });
+
   it('rejects only once the test’s clock passes its limit', async () => {
     const clock = fakeScheduler();
     const risen = sheetRises({ scheduler: clock, withinMs: 100 });

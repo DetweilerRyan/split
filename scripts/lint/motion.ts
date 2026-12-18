@@ -177,6 +177,8 @@ type Walked = {
   readonly callee?: Walked;
   readonly expression?: unknown;
   readonly left?: unknown;
+  readonly id?: Walked | null;
+  readonly arguments?: readonly Walked[];
 };
 
 /** The kinds of node that wrap an expression and read nothing more of it. */
@@ -276,6 +278,40 @@ function assigned(node: Walked): boolean {
   return node.parent?.type === 'AssignmentExpression' && node.parent.left === node;
 }
 
+/**
+ * Whether `node`, the first argument of a `requestAnimationFrame` call, names the function the call
+ * stands in, as `look` in `function look() { requestAnimationFrame(look); }`: a frame after a frame,
+ * until the function stops asking, with no loop written out.
+ */
+function asksAgain(node: Walked): boolean {
+  if (node.type !== 'Identifier' || typeof node.name !== 'string') return false;
+  for (let at = node.parent; at !== undefined && at !== null; at = at.parent) {
+    if (!FUNCTIONS.has(at.type)) continue;
+    if (at.id?.name === node.name) return true;
+    const holder = at.parent;
+    if (holder?.type === 'VariableDeclarator' && holder.id?.name === node.name) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether `callee`, a `requestAnimationFrame` named or read from the window, is called with the
+ * function it stands in, as `requestAnimationFrame(look)` inside `look`.
+ */
+function framesAgain(callee: Walked): boolean {
+  let at = callee;
+  while (at.parent?.type === 'ChainExpression') at = at.parent;
+  const call = at.parent;
+  if (call?.type !== 'CallExpression' || call.callee !== at) return false;
+  const [first] = call.arguments ?? [];
+  return first !== undefined && asksAgain(first);
+}
+
+/** Whether the rule's options, as `.oxlintrc.json` gives them, say the file is a test helper. */
+function forHelpers(options: readonly unknown[]): boolean {
+  return Reflect.get(Object(options[0]), 'helpers') === true;
+}
+
 const REAL_TIME_WHY =
   'a browser test runs under reduced motion on simulated time, a test helper works on simulated and real time, and only a motion test and its motion helpers wait on real ones (docs/engineering/testing/testing-conventions.md#which-project-a-test-belongs-in)';
 
@@ -300,17 +336,32 @@ export const noRealTime: Rule = {
     docs: { description: 'Disallow a wait on real time or real motion outside a motion test' },
     messages: {
       timer: `Move a fake scheduler on by hand, not with \`{{name}}\`: ${REAL_TIME_WHY}.`,
-      frames: `Don't wait frame after frame with \`requestAnimationFrame\` in a loop, which waits for time to pass: ${REAL_TIME_WHY}.`,
+      frames: `Don't wait frame after frame with \`requestAnimationFrame\` in a loop, or in the function it asks for again, which waits for time to pass: ${REAL_TIME_WHY}.`,
       helper: `\`{{name}}\` runs on a real clock, so the test belongs in its module's motion file, and a helper takes its scheduler from the test: ${REAL_TIME_WHY}.`,
       event: `Don't wait for \`{{name}}\`: ${REAL_TIME_WHY}.`,
       motion: `\`{{name}}\` turns motion back on, which a motion test does: ${REAL_TIME_WHY}.`,
       animation: `Don't wait for \`{{name}}\`'s animations to finish, which is a motion test's wait: ${REAL_TIME_WHY}.`,
       interval: `Don't set a retry's \`interval\`, which waits for time to pass: ${REAL_TIME_WHY}.`,
+      scroll: `\`{{name}}\` waits on the browser's own scrolling, which runs on real time, so it belongs in the module's \`.motion.testing\` file: ${REAL_TIME_WHY}.`,
     },
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: { helpers: { type: 'boolean' } },
+        additionalProperties: false,
+      },
+    ],
   },
   create(context) {
+    // A test helper's own checks: the browser's own scrolling, which a browser test may still
+    // wait for, as the readme says, but a helper both kinds of test import may not.
+    const helpers = forHelpers(context.options);
+    // The names the file imports a module under, as `clock` in `import * as clock from '…'`.
+    const namespaces = new Set<string>();
     return {
+      ImportNamespaceSpecifier(node) {
+        namespaces.add(node.local.name);
+      },
       // A timer or a frame reached through the global object, an animation waited on, motion
       // turned back on, and a handler for an animation's event, as `row.onanimationend = done`.
       MemberExpression(node) {
@@ -321,7 +372,7 @@ export const noRealTime: Rule = {
         if (ofWindow && CLOCK_TIMERS.has(name)) {
           context.report({ node, messageId: 'timer', data: { name } });
         }
-        if (ofWindow && name === 'requestAnimationFrame' && inLoop(node)) {
+        if (ofWindow && name === 'requestAnimationFrame' && (inLoop(node) || framesAgain(node))) {
           context.report({ node, messageId: 'frames' });
         }
         if (ANIMATION_MEMBERS.has(name) && waitedOn(node)) {
@@ -332,6 +383,26 @@ export const noRealTime: Rule = {
         }
         if (name.startsWith('on') && ANIMATION_EVENTS.has(name.slice(2)) && assigned(node)) {
           context.report({ node, messageId: 'event', data: { name: name.slice(2) } });
+        }
+        // The real scheduler, read from a namespace the file imports, as `clock.createScheduler`.
+        if (
+          REAL_TIME_HELPERS.has(name) &&
+          object.type === 'Identifier' &&
+          namespaces.has(object.name)
+        ) {
+          context.report({ node, messageId: 'helper', data: { name } });
+        }
+        if (helpers && name === 'onscrollend' && assigned(node)) {
+          context.report({ node, messageId: 'scroll', data: { name: 'scrollend' } });
+        }
+        // The wheel, which the browser scrolls for smoothly, on real time.
+        if (
+          helpers &&
+          name === 'wheel' &&
+          object.type === 'Identifier' &&
+          object.name === 'userEvent'
+        ) {
+          context.report({ node, messageId: 'scroll', data: { name: 'userEvent.wheel' } });
         }
       },
       // The real scheduler, however the file imports it.
@@ -353,6 +424,16 @@ export const noRealTime: Rule = {
           ANIMATION_EVENTS.has(first.value)
         ) {
           context.report({ node: first, messageId: 'event', data: { name: first.value } });
+        }
+        // In a helper, a listener for the end of a scroll, which the browser may animate.
+        if (
+          helpers &&
+          node.callee.type === 'MemberExpression' &&
+          memberName(node.callee) === 'addEventListener' &&
+          first?.type === 'Literal' &&
+          first.value === 'scrollend'
+        ) {
+          context.report({ node: first, messageId: 'scroll', data: { name: 'scrollend' } });
         }
         // A retry at a pace of its own, as a wait for something to stay still for a while.
         if (isRetry(node) && second?.type === 'ObjectExpression') {
@@ -377,7 +458,7 @@ export const noRealTime: Rule = {
         }
         // A frame by its own name, in a loop: one frame after another, until time has passed.
         for (const reference of globalReferences(context, node, 'requestAnimationFrame')) {
-          if (inLoop(reference.identifier)) {
+          if (inLoop(reference.identifier) || framesAgain(reference.identifier)) {
             context.report({ node: reference.identifier, messageId: 'frames' });
           }
         }

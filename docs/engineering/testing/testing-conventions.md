@@ -77,7 +77,7 @@ Two kinds of test sit outside these projects:
   - Wrong: a `renderDrawer()` in `Drawer.testing.tsx` that makes a fake scheduler of its own, so no test can choose the clock its drawer runs on.
 - **Put a helper that can only work on real motion or real time in `<module>.motion.testing.ts`,** or `<module>.motion.testing.tsx` for JSX, beside its module, as the table says. Only motion tests and other `.motion.testing` files may import it; [lint](../dependency-direction.md) refuses any other importer. Such a helper waits on the browser's own animation or scrolling, or for a window of real time.
   - Wrong: a `drawerScrollEnds()` that waits for the browser's own smooth scroll, in `Drawer.testing.tsx`, where a browser test under reduced motion may import it.
-  - **Test a module's helpers that need real motion or time in `<module>.testing.motion.browser.test.tsx`,** as the table says.
+- **Test a module's helpers on real motion or real time in `<module>.testing.motion.browser.test.tsx`,** as the table says, whether they're in its `.testing` file or its `.motion.testing` file. Test them on simulated time in `<module>.testing.browser.test.tsx`.
 
 - **Let setup install the browsers.** In a sandbox or the dev container, [`scripts/prepare-dependencies.sh`](../../../scripts/prepare-dependencies.sh) installs them. On another machine, run `npx playwright install --only-shell chromium webkit` and `sudo npx playwright install-deps chromium webkit` once before `npm test`.
 
