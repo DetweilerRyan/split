@@ -192,8 +192,21 @@ function setsNothing(write: Change['writes'][number]): boolean {
 }
 
 /**
+ * Whether JSON kept `asked` exactly as `stored`. It leaves out `undefined`, and turns `NaN` and a
+ * date into something else. It follows `asked` only as deep as `stored` goes, which has a limit.
+ */
+function isKept(asked: unknown, stored: unknown): boolean {
+  if (typeof asked !== 'object' || asked === null) return asked === stored;
+  if (typeof stored !== 'object' || stored === null) return false;
+  if (Array.isArray(asked) !== Array.isArray(stored)) return false;
+  const [parts, kept] = [Object.entries(asked), new Map(Object.entries(stored))];
+  return parts.length === kept.size && parts.every(([key, part]) => isKept(part, kept.get(key)));
+}
+
+/**
  * `copy` once `phone` has made `writes`, together. Null, and nothing recorded, when a write can't
- * be made: to a row that isn't listed, of an id used before, or past a limit in `write.ts`.
+ * be made: to a row that isn't listed, of an id used before, past a limit in `write.ts`, one that
+ * sets nothing, or one with a value JSON wouldn't keep exactly, such as `undefined` or `NaN`.
  *
  * `phone` is a random id made each time a copy is loaded, and never stored. A phone that reloads
  * after a failed save would otherwise number two changes alike, and copies would differ for good.
@@ -204,18 +217,15 @@ export function record(
   writes: readonly Write[],
 ): SharedCopy | null {
   const { state } = copy;
-  const at: ChangeStamp = {
-    // Only a hostile phone reaches the highest tick. Stamps then go by phone and sequence alone.
-    tick: Math.min(state.tick + 1, Number.MAX_SAFE_INTEGER),
-    phone,
-    seq: heldFrom(state.version, phone) + 1,
-  };
+  const at: ChangeStamp = { phone, seq: heldFrom(state.version, phone) + 1 };
+  const asked = placed(state, writes);
   const change = changeSchema.safeParse(
-    asStored({ at, saw: sawBy(state, phone, writes), writes: placed(state, writes) }),
+    asStored({ at, saw: sawBy(state, phone, writes), writes: asked }),
   ).data;
-  // JSON leaves out a value it can't hold, such as `undefined`. A write that then sets nothing
-  // wasn't made, and mustn't look so.
-  if (change?.writes.some(setsNothing) === true) return null;
+  // A change JSON didn't keep exactly wasn't made as asked, and mustn't look so. Nor was a write
+  // that sets nothing.
+  if (change === undefined || !isKept(asked, change.writes)) return null;
+  if (change.writes.some(setsNothing)) return null;
   // Nor was one in a change the copy can't read, from which it takes nothing.
   const made = receiveChanges(copy, [change]);
   return made === copy ? null : made;

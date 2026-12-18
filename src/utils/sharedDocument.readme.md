@@ -10,11 +10,11 @@ Choose one of these for each thing the data needs:
 
 | Piece           | Merge rule                                                     | Example                         |
 | :-------------- | :------------------------------------------------------------- | :------------------------------ |
-| **A value**     | The latest write wins                                          | The receipt's title             |
+| **A value**     | A write replaces those its phone had heard                     | The receipt's title             |
 | **A row**       | Removed for good. New rows list after those their phone listed | A person, an item               |
-| **A row value** | The latest write wins, for each value on its own               | An item's price                 |
-| **A row given** | The earliest add wins, and it never changes                    | A person's colour               |
-| **A link**      | The latest write wins, for each pair of rows                   | Whether a person claims an item |
+| **A row value** | As a value, for each value on its own                          | An item's price                 |
+| **A row given** | One add wins, and it never changes                             | A person's colour               |
+| **A link**      | As a value, for each pair of rows                              | Whether a person claims an item |
 
 - **Store values that only make sense together as one value.** For example, a currency and its rate are one object, so a merge never mixes two phones' halves.
 - **Store values that people change separately as separate values.** For example, an item's name and price.
@@ -22,7 +22,9 @@ Choose one of these for each thing the data needs:
 
 ### When two phones write one value at once
 
-The document shows the latest write, and keeps the other until a phone that has heard both writes again. So a copy never loses a write that nobody has seen and replaced. For now nothing outside this module can see the other: `readCopy` gives one value.
+Neither phone had heard the other, so neither write was last. Every copy shows the same one, from the phone whose id sorts last, and keeps the other until a phone that has heard both writes again. So a copy never loses a write that nobody has seen and replaced. For now nothing outside this module can see the other: `readCopy` gives one value.
+
+Rows that phones add after the same row at once list in the order of their phones' ids.
 
 ## How to use it
 
@@ -36,8 +38,9 @@ if (phone !== null) {
 }
 ```
 
-- **Change a copy with `record`.** Its writes happen together, or not at all. It gives `null` when one can't be made, such as a write to a removed row.
+- **Change a copy with `record`.** Its writes happen together, or not at all. It gives `null` when one can't be made, such as a write to a removed row, one that sets nothing, or one with a value JSON wouldn't keep exactly, such as `undefined`.
 - **Make a new random phone id each time a copy is loaded, and never store it.** Two changes with one id and number leave copies different for good.
+- **Make another when `versionOf` counts more changes under the id than this load made.** Someone else has used it. [`openRoomCopy`](../sync/roomCopyStore.ts) does both.
 - **Make each row's id once, at random, where the row is added.**
 - **Make both with [`createShortId`](shortId.ts).** A document repeats its ids in every link and every value, so long ones double its size.
 - **Sync two copies** by giving `receive` what `messageFor(other, versionOf(mine))` returns. It never throws, whatever arrives.
@@ -50,9 +53,9 @@ if (phone !== null) {
 
 - **Keep a rule about the whole document,** such as a cap on a total. Phones that can't hear each other can't keep it. Show the problem instead.
 - **Merge text two people type together.** It keeps one of the two texts.
-- **Check a whole state against the changes it counts.** It's trusted. That must change before phones sync with no server: [the sidecar](sharedDocument.meta.md#whole-states-are-trusted) says how.
+- **Check a whole state against the changes it counts.** It's trusted, so take one only from the room's server, as `convex/rooms.ts` does of phones. That must change before phones sync with no server: [the sidecar](sharedDocument.meta.md#whole-states-are-trusted) says how.
 - **Say who made a change.** Any phone can write under any id, and one that lies can erase values. [The sidecar](sharedDocument.meta.md#what-one-still-can) lists what a hostile phone can still do.
-- **Say which write was last by the clock.** The latest write is the one whose phone had heard the most.
+- **Say which of two writes was made first,** by the clock or any counter. A write is after only those its phone had heard.
 
 ## Changing this module
 
@@ -72,7 +75,7 @@ Most needs don't change it. A new value, table, field or link is only a new name
 
 Every rule in `cell.ts` must give the same cells on every copy, whatever order changes arrive in.
 
-- **Never tell which of one phone's writes is later by its tick.** Use the change's number, then the write's place in it. A phone may stamp any tick.
+- **Never add a clock or counter that phones share,** to order writes or rows. One broken phone can run it to its end for every phone. Order one phone's writes by the change's number, then the write's place in it, and different phones' by what each had heard.
 - **Never take a whole state whose cells a copy couldn't hold.** `receivedStateSchema` in `state.ts` says which those are.
 - **Read each write once.** A hostile phone can send thousands of one value.
 - **Run [`sharedDocument.hostile.property.test.ts`](sharedDocument.hostile.property.test.ts) after any change here,** and add to it what a broken phone could send of anything new.

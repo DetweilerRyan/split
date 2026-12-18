@@ -24,10 +24,13 @@ const writtenSchema = z.strictObject({ value: valueSchema, at: stampSchema }).re
 type Written = z.infer<typeof writtenSchema>;
 
 export const cellSchema = z.array(writtenSchema).min(1).readonly();
-/** The writes of one value that none has replaced, the earliest first. */
+/** The writes of one value that none has replaced, in stamp order. */
 export type Cell = z.infer<typeof cellSchema>;
 
-/** The value a cell shows: its latest write's. Every copy that holds the same writes picks it. */
+/**
+ * The value a cell shows. A cell holds more than one write only when phones wrote without hearing
+ * each other, so none was last: the one from the phone whose id sorts last shows, on every copy.
+ */
 export function shownIn(cell: Cell): unknown {
   return cell.reduce(later).value;
 }
@@ -44,7 +47,7 @@ function filterCell(cell: Cell, keeps: (written: Written) => boolean): Cell {
 }
 
 /**
- * Every write in any of `cells`, the earliest first. Copies hold one write under two forms only
+ * Every write in any of `cells`, in stamp order. Copies hold one write under two forms only
  * when a phone's id was reused, or a phone is broken: `later` then picks one, the same on every
  * copy. It reads each write once, so a thousand cells cost no more than their writes.
  */
@@ -110,19 +113,18 @@ export function replacedIn(cell: Cell, changes: ReadonlyMap<string, Replacing>):
 }
 
 /**
- * Whether `writes` are ones a copy at `version` and `tick` could hold together, as a cell: one for
- * each phone, the earliest first, each from a change the copy has heard, none stamped past its
- * tick. A state with any other cell is refused. Merging needs the first three to give one answer in
- * any order. The tick is checked because no copy holds a write past its own.
+ * Whether `writes` are ones a copy at `version` could hold together, as a cell: one for each phone,
+ * in stamp order, each from a change the copy has heard. A state with any other cell is refused,
+ * since merging gives one answer in any order only over such cells.
  */
-export function isCoherent(writes: readonly Stamped[], version: Version, tick: number): boolean {
+export function isCoherent(writes: readonly Stamped[], version: Version): boolean {
   const phones = new Set(writes.map(({ at }) => changeOf(at).phone));
   return (
     phones.size === writes.length &&
     writes.every((written, index) => {
       const before = writes[index - 1];
       const inOrder = before === undefined || compareStamps(before.at, written.at) < 0;
-      return inOrder && hasHeard(version, written) && written.at[0] <= tick;
+      return inOrder && hasHeard(version, written);
     })
   );
 }
@@ -134,13 +136,13 @@ export function changeKey({ phone, seq }: Pick<ChangeStamp, 'phone' | 'seq'>): s
 /**
  * What a change of `phone`'s that writes over `cells` replaces: for each other phone with a write
  * there, how many of its changes this one had heard. Where more than `MOST_SEEN` phones have one, it
- * names those that wrote last, and the next write replaces more. Saying too little is always safe:
+ * names those last in stamp order, and the next write replaces more. Saying too little is always safe:
  * what's left stays beside the new write.
  */
 export function sawIn(cells: readonly Cell[], phone: string): Version {
   const saw = new Map<string, number>();
-  const latestFirst = cells.flat().toSorted((a, b) => compareStamps(b.at, a.at));
-  for (const { at } of latestFirst) {
+  const lastFirst = cells.flat().toSorted((a, b) => compareStamps(b.at, a.at));
+  for (const { at } of lastFirst) {
     const made = changeOf(at);
     if (made.phone === phone || (!saw.has(made.phone) && saw.size === MOST_SEEN)) continue;
     saw.set(made.phone, Math.max(made.seq, saw.get(made.phone) ?? 0));

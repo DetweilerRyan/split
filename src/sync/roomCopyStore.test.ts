@@ -168,6 +168,44 @@ describe('openRoomCopy', () => {
     await vi.waitFor(() => expect(phone.names()).toEqual(['Ana']));
   });
 
+  it('takes a new id, and can still edit, once another phone has used its own', async () => {
+    const { server, replace, names, copy } = fakeServer();
+    const ids = ['taken', 'fresh'];
+    const store = await openRoomCopy(roomId, {
+      server,
+      storage: fakeStorage().storage,
+      newPhoneId: () => ids.shift() ?? 'none left',
+      onError: vi.fn<(error: unknown) => void>(),
+    });
+    // Someone has used up every number a change under this phone's id could have.
+    const used = { ...emptyCopy().state, version: { taken: Number.MAX_SAFE_INTEGER } };
+    replace(receive(emptyCopy(), { kind: 'whole', state: used }));
+    // Once the phone has heard, it has asked for its second id.
+    await vi.waitFor(() => expect(ids).toStrictEqual([]));
+
+    expect(store.edit({ kind: 'addPerson', person: newPerson(), name: 'Ana' })).toBe(true);
+    await vi.waitFor(() => expect(names()).toEqual(['Ana']));
+    expect(versionOf(copy())).toMatchObject({ fresh: 1 });
+  });
+
+  it('keeps its id while every change under it is its own', async () => {
+    const { server, copy } = fakeServer();
+    const newPhoneId = vi.fn<() => string>(() => 'mine');
+    const store = await openRoomCopy(roomId, {
+      server,
+      storage: fakeStorage().storage,
+      newPhoneId,
+      onError: vi.fn<(error: unknown) => void>(),
+    });
+    for (const name of ['Ana', 'Bob', 'Cy']) {
+      store.edit({ kind: 'addPerson', person: newPerson(), name });
+    }
+    await vi.waitFor(() => expect(versionOf(copy())).toStrictEqual({ mine: 3 }));
+    await store.close();
+
+    expect(newPhoneId).toHaveBeenCalledOnce();
+  });
+
   it('leaves a copy a newer app stored as it is, and says to update', async () => {
     const newer = { ...emptyCopy(), state: { ...emptyCopy().state, format: 999 } };
     expect(loadCopy(newer)).toBeNull();
