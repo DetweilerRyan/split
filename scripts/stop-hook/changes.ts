@@ -118,15 +118,15 @@ function known(root: string, tree: string) {
  * then a line for each flag. A session's start and an older hook write one tree alone.
  */
 function recordedTrees(root: string, record: string | undefined): Recorded | undefined {
-  const lines = linesOf(record) ?? [];
+  const lines = linesOf(record);
   const [seen = '', checked = seen] = lines.filter((line) => TREE.test(line));
-  if (!known(root, seen) || !known(root, checked)) return undefined;
+  if (![seen, checked].every((tree) => known(root, tree))) return undefined;
   return { seen, checked, main: lines.includes('main'), gated: lines.includes('gated') };
 }
 
-/** The lines `record` holds, or nothing when there's no record. */
-function linesOf(record: string | undefined) {
-  if (record === undefined || !existsSync(record)) return undefined;
+/** The lines `record` holds, or none when there's no record. */
+function linesOf(record: string | undefined): readonly string[] {
+  if (record === undefined || !existsSync(record)) return [];
   return readFileSync(record, 'utf8').trim().split('\n');
 }
 

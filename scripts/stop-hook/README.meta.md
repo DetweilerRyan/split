@@ -23,7 +23,7 @@ How the decisions below follow from it, written after them:
 - **Early:** `npm test` and `npm run test:tooling` left the stop, and only the browser and motion tests beside a change run.
 - **Removed, the owner's call:** what the entry imports check guards is very unlikely to change in day-to-day work, so it runs only before pushing, [below](#decisions).
 - **Not deterministic, so never run:** WebKit, whose failures came under load. Motion tests run only beside a change, one file at a time.
-- **Kept, since each is fast and deterministic:** lint, and from [#471](https://github.com/DetweilerRyan/split/issues/471) formatting and the type check, [below](#it-formats-then-lints-and-type-checks-before-the-tests). All three cover the whole project, since they're fast and lint's and the type check's rules cross files.
+- **Kept, since each is fast and deterministic:** lint, and from [#471](https://github.com/DetweilerRyan/split/issues/471) formatting and the type check, [below](#it-formats-then-lints-and-type-checks-before-the-tests). Formatting changes files, so it touches only the files changed since the last stop; lint and the type check cover the whole project, since they're fast and their rules cross files.
 - **Not a gate:** the hook has always given advice, never blocked.
 
 ## Decisions
@@ -34,7 +34,7 @@ Each description of the hook below was checked against the modules in this folde
 - **It advises and never blocks.** #63 chose advice inside the session and a gate in CI, following research that recommended both ([Stop hooks](https://fbakkensen.github.io/ai/devtools/development/2026/03/27/quality-gates-for-coding-agents-how-stop-hooks-make-validation-mandatory.html)).
   - **It sends findings through `hookSpecificOutput.additionalContext`,** which the [hooks reference](https://code.claude.com/docs/en/hooks) describes as "non-error feedback for Claude". Plain output from a Stop hook never reaches Claude.
   - **Exit code 2 and `"decision": "block"` would block instead.**
-- **It advises once per stop:** it stays quiet when `stop_hook_active` is true, which means Claude is already continuing because of a stop hook. Claude Code also caps continuations in a row at 8 (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`).
+- **It advises once per stop:** it stays quiet when `stop_hook_active` is true, which means Claude is already continuing because of a stop hook, except once after the gate, [below](#it-formats-then-lints-and-type-checks-before-the-tests). That guard is the real bound on how often it makes Claude continue: Claude Code's cap of 8 continuations in a row (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`) resets on every tool call, so a continuation that calls a tool never reaches it, as the review of #473 found in the hooks reference on 2026-12-18.
 - **It runs nothing when neither the app nor tooling has changed,** so a session that only touches docs isn't slowed by a test run.
 - **It watches tooling too.** When the tooling tests left `npm test` ([#65](https://github.com/DetweilerRyan/split/issues/65)), a session editing `scripts/` would otherwise have had no advice. The owner said "Yes, watch scripts/ too" ([decisions](https://github.com/DetweilerRyan/split/issues/65#issuecomment-7091028227)).
   - **Lint runs once** for either.
@@ -129,30 +129,42 @@ The owner decided the order on [#471](https://github.com/DetweilerRyan/split/iss
 
 And, the same day ([comment](https://github.com/DetweilerRyan/split/issues/471#issuecomment-7846866987)): "so, oxcrap runs last after the tests all pass and only if they pass".
 
-On [#473](https://github.com/DetweilerRyan/split/pull/473), the same day, the owner reversed "only changed files" ([comment](https://github.com/DetweilerRyan/split/pull/473#issuecomment-7850062836)): "oxfmt is fast. should we jsut format everything just as we lint everything", then "Format everything". So the hook runs `npm run format` on the whole repository.
+The owner then decided the scope of formatting twice more on [#473](https://github.com/DetweilerRyan/split/pull/473), the same day:
 
-So a stop runs, in order: `npm run format`; `npm run lint` and `npm run typecheck`; the tests, only if both pass; oxCrap, only if every test passed. Until then a lint failure came first in the advice, but the tests still ran, and oxCrap was skipped only when a run with coverage failed.
+1. "only changed files", the first decision above.
+2. "oxfmt is fast. should we jsut format everything just as we lint everything", then "Format everything" ([comment](https://github.com/DetweilerRyan/split/pull/473#issuecomment-7850062836)), which ran `npm run format` on the whole repository.
+3. "Back to changed files" ([comment](https://github.com/DetweilerRyan/split/pull/473#issuecomment-7850346360)), after research found no published hook that formats the whole repository: every example formats the file just edited. It also found that a background subagent can still be editing in the same checkout when the main session's Stop hook fires.
+
+So a stop runs, in order: formatting of the files changed since the session's last stop; `npm run lint` and `npm run typecheck`; the tests, only if both pass; oxCrap, only if every test passed. Until #471 a lint failure came first in the advice, but the tests still ran, and oxCrap was skipped only when a run with coverage failed.
 
 - **Wrong: formatting after the other checks.** Lint and the type check would then report what formatting fixes, and the tests would run code that's about to change.
-- **Wrong: formatting only the changed files,** as the first version on #473 did. It needed path handling a whole-repository run doesn't: batches within Windows' command-line limit, a `./` before a path starting with `!` or `-`, which oxfmt read as an exclude or an option, and skipping symlinks, which oxfmt followed. The review of #473 found each.
+- **Wrong: formatting the whole repository,** or any file the session didn't change since its last stop. No published hook does, and it can rewrite a file a background subagent, or another person in a shared checkout, is still editing.
+- **Wrong: formatting on each edit, or each batch of tool calls,** with a `PostToolUse` or `PostToolBatch` hook, instead of at a stop. It misses edits made through the shell, it adds a second hook, and it rewrites files between Claude's own edits.
 - **Wrong: running the tests while lint or the type check fails.** The owner's words: "only run the tests if lint and typecheck passes."
 - **Wrong: scoring with oxCrap while a test fails,** a `real` test or a story included, though they write no coverage. The owner's words: "only if they pass".
 
 ### Decisions
 
-- **Formatting runs only once something changed since the last stop,** like every other step: a quiet stop stays quick.
-  - **The accepted risk, on #473:** another person's uncommitted, unformatted edits in a checkout a session shares get reformatted. `main` is always formatted, since the definition of done checks it, so in practice only unformatted edits change.
-  - **After formatting, the hook records the working copy again as `seen`,** so the next stop doesn't count its formatting as the session's change. Every file that changed while it formatted is checked at this stop, so an edit something else made meanwhile, such as a background command, is checked, not lost. Not taken: formatting before building the stop's tree, which would format on every stop, a quiet one included.
-  - **It names the files `npm run format` changed only beside other advice.** The owner, on #473 ([comment](https://github.com/DetweilerRyan/split/pull/473#issuecomment-7849691400)): "Stay quiet". They're no failure, advice makes Claude continue its turn, and Claude Code already tells Claude when a file it read changes.
-  - **A file `npm run format` can't parse is reported, and the stop carries on.** oxfmt formats the other files and exits 2, measured on 2026-12-18; `format-features.ts`, after it in the script, then doesn't run that stop. Lint and the type check report the syntax error too.
+- **It formats the files changed since the session's last stop, `seen`, not since `checked`,** the session's call from the review of #473, which the owner's "Back to changed files" kept. A file the session changed earlier and the hook already saw is left as it is, such as one the owner edits in an editor meanwhile. **A first stop with no record formats nothing,** since everything since the merge base would include uncommitted work from before the session.
+- **Path handling, from the review of #473:**
+  - **oxfmt runs in batches of at most 24,000 characters of paths,** and `git add` too when the hook records its formatting, under the 32,767 Windows allows a program started without a shell. Measured on 2026-12-18, a first stop on a long branch could pass more.
+  - **Each path starts `./`.** oxfmt read a path starting `!` as a pattern to leave out, which formatted the whole folder, and one starting `-` as an option.
+  - **A symlink is skipped,** checked with `lstat`: oxfmt formatted the file it points to, and one to a folder threw `EISDIR`.
+  - **oxfmt is never run with no file,** since then it formats the whole repository.
+- **oxfmt runs from its own `bin/oxfmt` on the Node running the hook,** found beside the hook as rev-dep is, in 0.1 s, not through `npm exec`, which took 0.5 s on 2026-12-18. `--no-error-on-unmatched-pattern` skips a file it doesn't format, such as a shell script, or one its config ignores, such as `package-lock.json`.
+- **`format-features.ts` runs once for each changed `.feature` file,** since it stops at the first file it can't parse.
+- **A file the formatter can't parse is reported, and the stop carries on.** oxfmt formats the other files it's given and exits 2, measured on 2026-12-18. Lint and the type check report the syntax error too.
+- **The hook's own formatting goes into `seen`, for the files it reformatted only,** built from `seen` with those files added, in an index of its own. So the next stop doesn't count it as the session's change, and an edit made to another file while the hook ran, such as by a background command, still counts. An edit made to a file the hook reformatted, in the moment between its formatting and the record, is taken in with the formatting and isn't checked. Not taken: recording the whole working copy again, which would take in such an edit to any file.
+- **It names the files it reformatted only beside other advice.** The owner, on #473 ([comment](https://github.com/DetweilerRyan/split/pull/473#issuecomment-7849691400)): "Stay quiet". They're no failure, advice makes Claude continue its turn, and Claude Code already tells Claude when a file it read changes.
 - **The record keeps two trees from #471: `seen`, what the last stop saw, and `checked`, what the last stop at which lint, the type check and every test passed saw.** The session's call, which the owner confirmed on #473 ([comment](https://github.com/DetweilerRyan/split/pull/473#issuecomment-7849691400)): "Yes, catch up". With one tree, a stop after the gate would check only what changed since it: a session that fixes a type error in another file would never run the tests of the file it first changed. So `checked` stays put while one of those fails, and a stop checks what changed since it. `seen` still moves at every stop, so a stop at which nothing changed stays quiet, and a failure is reported once until the next change.
   - **What moves `checked`:** lint, the type check and every test passing, and a stop whose changes are all outside the app and tooling, which runs none of them. A formatting failure and oxCrap's findings don't hold it back, so each is reported once; a formatting failure in code fails lint or the type check too.
-  - **A stop at which the hook itself throws moves `checked` too,** the session's call from the review of #473, so a crash on what changed, such as a command line too long for Windows, can't repeat at every stop.
+  - **A stop at which the hook itself throws moves `checked` too,** the session's call from the review of #473, which the owner's decision recorded, so a crash on what changed can't repeat at every stop.
   - **A stop with no change does nothing,** not even mark its checks as passed: otherwise a quiet stop would drop what's still to check.
   - **A first stop with no record keeps comparing with the merge base until a stop passes,** marked `main` in the record, so the advice still says "since the branch left main". The review of #473 found it said "or its start".
   - **The record is one tree id when the trees are the same and nothing's marked,** as a start and an older hook write it. Otherwise it's `seen`, `checked`, then a line for each mark.
   - **Not taken: not advancing the record at all while the gate fails.** Every stop would then lint and type check again, and repeat the same advice, while nothing changed, such as on a question-and-answer turn.
-- **A follow-up stop runs once more after the gate.** The owner, on #473 ([comment](https://github.com/DetweilerRyan/split/pull/473#issuecomment-7850025697)): "Run once more after a gate". The review found that after the gate Claude fixes the error, and its stop, with `stop_hook_active` true, was quiet, so the tests never ran in that turn. Now the record marks a stop that ended at the gate, and a follow-up stop runs every step once. Its own gate isn't marked, so a turn gets at most one more round, and a second follow-up is quiet. Wrong: a follow-up after every failure, which can loop.
+- **A follow-up stop runs once more after the gate.** The owner, on #473 ([comment](https://github.com/DetweilerRyan/split/pull/473#issuecomment-7850025697)): "Run once more after a gate". The review found that after the gate Claude fixes the error, and its next stop, with `stop_hook_active` true, was quiet, so the tests never ran in that turn. Now the record marks a stop that ended at the gate, and a follow-up stop runs every step once. Its own gate isn't marked, so a turn gets at most one more round, and a second follow-up is quiet, however many tools Claude called in between. Wrong: a follow-up after every failure, which can loop, since Claude Code's own cap resets on every tool call.
+- **A time limit of 180 s,** the session's call on #473 ([comment](https://github.com/DetweilerRyan/split/pull/473#issuecomment-7850346360)), in `.claude/settings.json`. Claude Code's default is 600 s, and the slowest stop measured took 78 s. A stop killed at the limit leaves `checked` where it was, so the next stop catches up.
 - **Lint and the type check both run before the gate,** so the advice lists every error at once, as the issue asks.
 - **The gate's line comes last before the advice's usual two lines,** not after them: the advice's last line stays "This is advice; the definition of done fails on each of these."
 - **The type check is the whole project's `tsc --noEmit`,** 1.3 s on 2026-12-18.
@@ -217,13 +229,13 @@ Measured on 2026-12-18 in the sandbox (16 cores), one stop each, with one line a
 
 ### With formatting and the gate
 
-Measured on 2026-12-18 in the sandbox (16 cores), two runs each, with other agents' tests running: the load average was 13 to 22. "Before" is the hook on `main` after #464; "after" is this hook. Each stop follows a recorded start, with one line added to `src/sync/rememberedName.ts`.
+Measured on 2026-12-18 in the sandbox (16 cores), two runs each, with other agents' tests running: the load average was 5 to 9. "Before" is the hook on `main` after #464; "after" is this hook. Each stop follows a recorded start, with one line added to `src/sync/rememberedName.ts`.
 
 | The line added                                 | Before       | After        |
 | :--------------------------------------------- | :----------- | :----------- |
-| A comment, already formatted: an ordinary stop | 7.0 to 8.7 s | 7.9 to 9.9 s |
-| A type error                                   | 7.2 to 8.4 s | 4.1 to 5.0 s |
-| An unformatted line, which the hook formats    | 7.5 to 8.6 s | 7.8 to 9.9 s |
+| A comment, already formatted: an ordinary stop | 7.6 s        | 8.4 to 8.6 s |
+| A type error                                   | 7.8 to 8.1 s | 4.4 to 4.5 s |
+| An unformatted line, which the hook formats    | 7.6 to 7.8 s | 8.5 to 8.6 s |
 
 - **An ordinary stop takes about 1 s more:** the type check, 1.3 s on an idle machine, and oxfmt on the changed files, 0.1 s.
 - **A stop with a type error is faster than before,** since the gate skips the tests and oxCrap.
@@ -244,6 +256,9 @@ Measured on 2026-12-18 in the sandbox (16 cores), two runs each, with other agen
 - **Skipping the hook while an agent prototypes,** recorded 2026-12-18. The owner, on #464 ([comment](https://github.com/DetweilerRyan/split/pull/464#issuecomment-7847238236)): "also, add a future consideration for when an agent is prototyping that we may figureout how to skip running the stop hook altogether. this stop hook is for delivery not discovery. we don't need to solve this now but i just want it recorded in a meta file so that we can get to it at some point."
   - **The hook serves delivery, not discovery.** While an agent is prototyping or exploring, early feedback on unfinished code is noise.
   - **A way to skip it then is still to be worked out.** Open questions: how a session signals that it's prototyping, and when the hook resumes.
+- **`vitest related` ignores a dynamic `import()`,** recorded 2026-12-18 from the research on #473 ([comment](https://github.com/DetweilerRyan/split/pull/473#issuecomment-7850346360)). A test that loads a changed module that way doesn't run at a stop; the definition of done runs it.
+- **`asyncRewake` for the slow stops,** recorded the same day. A stop that runs a widely used helper's importers takes 47 to 78 s, [above](#measurements). Claude Code can run a hook in the background and wake Claude when it finishes, so such a stop wouldn't hold the turn.
+- **Advice costs a turn, by design,** recorded the same day. Each piece of advice makes Claude continue, which is what the hook is for; it's why reformatting alone sends none, and why a turn gets at most one round after the gate.
 
 ## Options not taken
 
