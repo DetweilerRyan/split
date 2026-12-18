@@ -18,6 +18,8 @@ Some code in this repository may import only from certain places. [rev-dep](http
 
 **Only Vitest tests (`.test.` files), [stories](stories.md) (`.stories.tsx` files) and other `.testing` files may import a [test helper](testing/testing-conventions.md#which-project-a-test-belongs-in),** a file whose name holds `.testing.`, so test-only code can't reach the app. The same detection checks it.
 
+**Only motion tests (`.motion.browser.test.` files) and other `.motion.testing` files may import a [motion helper](testing/testing-conventions.md#which-project-a-test-belongs-in),** a file whose name holds `.motion.testing.`, since it only works on real motion or real time, which only a motion test has. A motion helper is a test helper too, so both rules hold. The same detection checks it. Wrong: a browser test imports a drawer's `drawerScrollEnds()` from `Drawer.motion.testing.ts`, and waits under reduced motion for a smooth scroll that never comes.
+
 **Only `e2e/` and the root `playwright.config.ts` may import a file under `e2e/`,** so the end-to-end suite stays its own, as [Code layout](code-layout.md#imports) says. The same detection checks it. Wrong: a service test imports the dev server's key from `e2e/`.
 
 **Only the root `playwright.config.ts`, a `*.global-setup.ts` and another file in `test-environment/` may import a file under `test-environment/`,** the services the test suites run against. A suite's root hands its tests what they need, as [Code layout](code-layout.md#imports) says. The same detection checks it. `scripts/prepare-sandbox.sh` reads it in a `node -e` string, which rev-dep doesn't see. Wrong: a script re-exports the dev server's key, and app code imports the script.
@@ -63,6 +65,7 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 - **`Restricted Direct Importers Issues`:** a file outside `app/api/` imports one inside it. Move the code both need out of `app/api/`, into the layer [Code layout](code-layout.md) gives it.
 - **`Restricted Direct Importers Issues` naming a file in `scripts/oxcrap/`:** a file outside oxCrap imports it. Write what the code needs beside it, as [_earned complexity_](code-design-principles.md#4-earned-complexity-pay-for-complexity-only-when-a-use-needs-it) allows.
 - **`Restricted Direct Importers Issues` naming a `.testing` file:** a file that isn't a Vitest test, a story or another helper imports a test helper. Move what the code needs into the module, or into a module of its own.
+- **`Restricted Direct Importers Issues` naming a `.motion.testing` file:** a file that isn't a motion test or another motion helper imports a motion helper. Move the test to its module's motion file, as [motion testing](testing/motion-testing.md#when-to-write-one) says, or wait for what the page does on simulated time instead.
 - **`Restricted Direct Importers Issues` naming a file in `src/sync/`, `src/services/` or `app/api/_<name>/`:** code below a composition root imports one of our own layers. Declare what it needs in its own terms, and have the root pass it in, as [Composition roots](composition-roots.md#the-strict-import-rule) says. Never add the file to the rule's exemptions.
 - **`Restricted Direct Importers Issues` naming a file in `e2e/`:** a file outside the end-to-end suite imports it. Move what both need to `test-environment/`, if it's about a service the tests run against.
 - **`Restricted Direct Importers Issues` naming a file in `test-environment/`:** a test or other module imports it. Have the suite's root pass the test what it needs, as [Code layout](code-layout.md#imports) says.
@@ -79,7 +82,7 @@ npx rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,o
 - **`react(jsx-filename-extension)` in `src/domain/`:** the file holds JSX, which is UI. Move it beside the component that renders it.
 - **`Unresolved Imports`:** fix the import so it resolves. Use a relative path or a declared package, not an absolute path or a computed `import()`.
 - **`Config lint` errors:** a rule's pattern matches no files, usually after a folder moved. Update the pattern in `.rev-dep.config.jsonc`.
-- **`Config lint` errors after the last `.testing` file goes:** the test-helper rule's pattern matches nothing. Remove that rule from `.rev-dep.config.jsonc`, with its tests, and add it back with the next helper. Also update the sentences that describe it, here and in [testing conventions](testing/testing-conventions.md#which-project-a-test-belongs-in).
+- **`Config lint` errors after the last `.testing` file goes:** the test-helper rule's pattern matches nothing. Remove that rule from `.rev-dep.config.jsonc`, with its tests, and add it back with the next helper. Also update the sentences that describe it, here and in [testing conventions](testing/testing-conventions.md#which-project-a-test-belongs-in). Do the same for the motion-helper rule after the last `.motion.testing` file or the last motion test goes.
 
 ## What it doesn't check
 

@@ -160,7 +160,8 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
   - the keys and the wheel, which the browser scrolls smoothly even under reduced motion;
   - the swipe, a slow drag that settles back, content that scrolls, and the discard question on a swipe;
   - while it slides away: focus on the opener, the sheet out of the accessibility tree, Tab and a tap reaching the page, the page growing, and rising again when `open` returns to `true`, as its opener does, with no tap guard running; and a jump back out of sight mid-rise.
-- **[`Sheet.testing.motion.browser.test.tsx`](Sheet.testing.motion.browser.test.tsx)** checks `atScrollWhere`, the motion tests' helper for acting at a point in a slide.
+- **[`Sheet.testing.browser.test.tsx`](Sheet.testing.browser.test.tsx)** checks that `atScrollWhere`, the helper for acting at a point in a slide, and `sheetRises` give up on the test's fake clock.
+- **[`Sheet.testing.motion.browser.test.tsx`](Sheet.testing.motion.browser.test.tsx)** checks `atScrollWhere` on a real clock.
 - **[`Sheet.stories.tsx`](Sheet.stories.tsx)** shows it open, with "Done", and with long content, at 390px and 320px, and axe checks each story.
 
 ## Changing this document
