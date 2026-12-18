@@ -1,23 +1,28 @@
 import { z } from 'zod';
 
 import type { RoomId } from '@/domain/room/roomId';
+import { LAST_PASS_HEADER, ROOM_PASS_AUDIENCE } from '@/domain/room/roomPass';
 import { type SessionUserId, sessionUserIdSchema } from '@/domain/user/sessionUserId';
 import { type Es256PrivateKey, readSignedJwt, signJwt } from '@/utils/signJwt';
 
 // Who a room pass is issued to: an id this server makes for each browser, and keeps in a cookie it
 // signs. A browser can't pick its id, or learn another's, so the id on a pass shows which browser
-// asked. convex/here.ts relies on that to keep one phone's place on a room's list from another.
+// asked. convex/here.ts relies on that to keep one phone's place on a room's list from another, and
+// convex/rooms.ts to keep one phone's changes from another.
 
 /** The cookie that holds a browser's id. Only this route is sent it, and no script can read it. */
 export const HOLDER_COOKIE = 'split-pass-holder';
+/** Its name over HTTPS. A browser takes a cookie so named only with `Secure`, and only over HTTPS. */
+export const SECURE_HOLDER_COOKIE = `__Secure-${HOLDER_COOKIE}`;
 
 /** What the cookie's token is for, so a room pass can't stand in for it, nor it for a room pass. */
 const HOLDER_AUDIENCE = 'splitsmart-pass-holder';
 
-/** A year: a browser that comes back keeps its id. */
+/** A year from the last pass: a browser that comes back keeps its id. */
 const KEPT_FOR_SECONDS = 365 * 24 * 60 * 60;
 
 const holderSchema = z.object({ aud: z.literal(HOLDER_AUDIENCE), sub: sessionUserIdSchema });
+const passSchema = z.object({ aud: z.literal(ROOM_PASS_AUDIENCE), sub: sessionUserIdSchema });
 
 export type PassHolderDeps = {
   /** The key room passes are signed with. Throws when the server has none. */
@@ -25,49 +30,86 @@ export type PassHolderDeps = {
   /** A new id, such as `createSessionUserId` makes. */
   readonly newId: () => SessionUserId;
   readonly subtle: Pick<SubtleCrypto, 'importKey' | 'sign' | 'verify'>;
+  /** Whether every page is served over HTTPS, as on Vercel, whatever address the request shows. */
+  readonly alwaysSecure: boolean;
 };
 
-/** The value of the cookie named `name` in a request's `Cookie` header, if it has one. */
-function cookieIn(header: string | null, name: string): string | undefined {
+type Asked = Pick<Request, 'headers' | 'url'>;
+
+/** Each value of the holder's cookie in a request's `Cookie` header, under either name. */
+function cookiesIn(header: string | null): readonly string[] {
   return (header ?? '')
     .split(';')
     .map((pair) => pair.trim().split('='))
-    .find(([key]) => key === name)?.[1];
+    .flatMap(([name, value]) =>
+      (name === HOLDER_COOKIE || name === SECURE_HOLDER_COOKIE) && value !== undefined
+        ? [value]
+        : [],
+    );
 }
 
 /**
- * The id of the browser that sent `request`: the one in its cookie when this server signed it, or
- * else a new one, with the `Set-Cookie` header that gives it to the browser. Throws what `key`
- * throws.
+ * Whether a request came from a page of another site, by what the browser says. A cookie isn't sent
+ * with such a request, so answering one would give the browser a new id over its own.
+ */
+export function isCrossSite(request: Pick<Request, 'headers'>): boolean {
+  return request.headers.get('sec-fetch-site') === 'cross-site';
+}
+
+/**
+ * Whether the browser reached the server over HTTPS. A proxy may pass the request on over plain
+ * HTTP, so its address alone doesn't say.
+ */
+function isSecure({ headers, url }: Asked, alwaysSecure: boolean): boolean {
+  const forwarded = headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  return alwaysSecure || forwarded === 'https' || new URL(url).protocol === 'https:';
+}
+
+/**
+ * The id this server gave the browser before: the one in the first of its cookies this server
+ * signed, or else in the last pass it sends. The pass proves no more than the cookie does: the
+ * phone already holds it. Null for a browser with neither.
+ */
+async function knownHolder(
+  { headers }: Asked,
+  { key, subtle }: PassHolderDeps,
+): Promise<SessionUserId | null> {
+  for (const sent of cookiesIn(headers.get('cookie'))) {
+    const holder = holderSchema.safeParse(await readSignedJwt(sent, key(), subtle)).data;
+    if (holder !== undefined) return holder.sub;
+  }
+  const last = headers.get(LAST_PASS_HEADER);
+  if (last === null) return null;
+  return passSchema.safeParse(await readSignedJwt(last, key(), subtle)).data?.sub ?? null;
+}
+
+/**
+ * The id of the browser that sent `request`: the one this server gave it before, or else a new
+ * one. `setCookie` is the header that has the browser keep it for a year from now. Throws what
+ * `key` throws.
  */
 export async function passHolder(
-  request: Pick<Request, 'headers' | 'url'>,
-  { key, newId, subtle }: PassHolderDeps,
-): Promise<{ readonly id: SessionUserId; readonly setCookie: string | null }> {
-  const sent = cookieIn(request.headers.get('cookie'), HOLDER_COOKIE);
-  const known =
-    sent === undefined
-      ? undefined
-      : holderSchema.safeParse(await readSignedJwt(sent, key(), subtle)).data;
-  if (known !== undefined) return { id: known.sub, setCookie: null };
-
-  const id = newId();
-  const token = await signJwt({ aud: HOLDER_AUDIENCE, sub: id }, key(), subtle);
+  request: Asked,
+  deps: PassHolderDeps,
+): Promise<{ readonly id: SessionUserId; readonly setCookie: string }> {
+  const id = (await knownHolder(request, deps)) ?? deps.newId();
+  const token = await signJwt({ aud: HOLDER_AUDIENCE, sub: id }, deps.key(), deps.subtle);
   // A page served over plain HTTP, as in development, can't be sent a `Secure` cookie.
-  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
+  const secure = isSecure(request, deps.alwaysSecure);
+  const name = secure ? SECURE_HOLDER_COOKIE : HOLDER_COOKIE;
   return {
     id,
-    setCookie: `${HOLDER_COOKIE}=${token}; Path=/api/room-pass; Max-Age=${String(KEPT_FOR_SECONDS)}; HttpOnly; SameSite=Lax${secure}`,
+    setCookie: `${name}=${token}; Path=/api/room-pass; Max-Age=${String(KEPT_FOR_SECONDS)}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`,
   };
 }
 
 /**
  * What issues passes to the browser that sent `request`, whatever id it asks under: `issue` gives
- * `issuer`'s pass for the browser's own id. `setCookie` then gives the header that tells a new
- * browser its id, or null when it had one, or no pass was issued.
+ * `issuer`'s pass for the browser's own id. `setCookie` then gives the header that has the browser
+ * keep its id, or null when no pass was issued.
  */
 export function issuerForHolder(
-  request: Pick<Request, 'headers' | 'url'>,
+  request: Asked,
   deps: PassHolderDeps,
   issuer: { readonly issue: (roomId: RoomId, userId: SessionUserId) => Promise<string> },
 ) {

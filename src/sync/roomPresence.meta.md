@@ -44,10 +44,43 @@ A second review, on 2026-12-18, held that the first one's fixes were sound and r
   - **3 s once the phone says its network changed,** since one opening on the old network is lost.
 - **A wait is never shorter than it's set to.** Spread either way, the shortest was 2.4 s.
 - **The 3 s stays.** The review suggested 5 s, as other libraries wait 10 to 30 s. The owner found a network change "took some time to reconnect" at Convex's 60 s, and 3 s is what the trial passed with.
-- **A page hidden for 2 minutes stops saying it's here.** One forgotten tab made 720 calls an hour, about half of Convex's free million a month. This replaces "hidden tabs stay listed" above. Someone who checks another app for under 2 minutes still stays.
+- **A page hidden for 2 minutes stops saying it's here.** One forgotten tab made 720 calls an hour, about half of Convex's free million a month. This replaces "hidden tabs stay listed" above. [It didn't hold, and was replaced](#after-the-third-review-and-the-research).
 - **`stop` leaves after a second without the last answer,** since one asked on a connection since closed never comes.
 - **Not done:** leaving on `visibilitychange` as well as `pagehide`, which would take a phone off each time its screen locks. The 18 s covers a page that closes without either.
 - **Not checked:** whether a `keepalive` request with an `Authorization` header is sent as a page closes in every browser. It was, in Chromium and WebKit under test.
+
+## After the third review and the research
+
+Added on 2026-12-18. A third review found the hidden-page rule didn't hold: any word from the network set a hidden page saying it's here again, for good. The owner then asked for "deep research into how others have solved these problems". [The research](https://github.com/DetweilerRyan/split/pull/463#issuecomment-7846390040) read y-websocket, Liveblocks' client, Phoenix, Socket.IO and Convex's presence component. Asked what to do, the owner said: "go ahead. drop the tick, away then gone, 10s and 25s".
+
+- **A hidden page says once that it's away, and the server keeps the time.** This replaces the 2-minute timer on the phone above. The research inferred from browser documentation that iOS stops a hidden page within seconds and Android within about a minute, so a phone can't keep a timer running. Not checked on a real phone.
+  - **Away lasts 2 minutes,** then the phone is taken off. Someone who checks another app stays listed, as away.
+  - **A page that's hidden never says it's here,** whatever the network says. Only the page showing again does.
+- **Every 10 s, gone after 25 s,** where it was 5 s and 18 s. Convex's presence component, `@convex-dev/presence`, uses the same two, by the research. It halves the calls.
+  - **The cost:** a phone that only watches notices a dead connection up to 5 s later, and a phone that vanishes stays listed 7 s longer.
+- **Nobody else notices a dead connection as fast.** y-websocket takes 45 s, Phoenix about 60 s, Socket.IO 45 s, and Convex's own client 60 s. None sets its wait from how long answers take. The 3 s stays, as the owner found 60 s too long.
+- **Each workaround answers an open issue in Convex's client,** version 1.51.2. Take one out when its issue is fixed:
+
+  | Workaround                                                         | Issue                                                                                                                        |
+  | :----------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------- |
+  | An `online` event of our own, to reconnect at once                 | [#183](https://github.com/get-convex/convex-js/issues/183): it reconnects at once only on `online`                           |
+  | Asking for a pass until one comes, and ending a request that hangs | [#181](https://github.com/get-convex/convex-js/issues/181): a token request that hangs or fails stops the client for good    |
+  | Holding a new connection until there's a pass                      | [#212](https://github.com/get-convex/convex-js/issues/212): a reconnect while a token is fetched sends queries with no token |
+  | Dropping a silent connection ourselves                             | No client ping: the server pings every 15 s, and the client waits 60 s                                                       |
+
+- **The pass route refuses a request from another site's page,** by `Sec-Fetch-Site`. A cookie isn't sent with one, so the answer would have given the browser a new id over its own.
+- **`Secure` no longer rests on the request's address alone.** A proxy may pass a request on over plain HTTP. It's set on Vercel, or when `x-forwarded-proto` says HTTPS. The cookie is then named `__Secure-`, which a browser takes only over HTTPS.
+- **The cookie is sent again with each pass,** so its year counts from the last visit.
+- **A phone sends its last pass when it asks for another.** A browser that keeps no cookies was a new holder at each renewal, and so listed twice. It's now one holder while its page is open.
+- **A phone's id belongs to the holder that first sent a change under it.** `rooms:take` skips a change under another holder's phone id. Tabs of one browser share a holder, so one may send another's unsent changes.
+  - **The cost:** a browser that keeps no cookies, reloads with changes unsent, and had sent earlier ones under that id, loses the unsent ones.
+- **A room holds at most 200 phones.** Without a limit the table grew with every new holder. Ably limits a channel to 200 members, by the research.
+- **A job takes off, each hour, phones nobody was left to take off.** The last phone in a room stayed for good.
+- **How long a connection took to open is counted from when it was dialled.** A pass that came meanwhile started the count over, so a slow link could look fast.
+- **Not done:**
+  - a limit on new holders for each IP address, as above;
+  - a `__Host-` cookie, which must be sent to every path;
+  - checking any of this on real phones, or the cookie on a deployed preview.
 
 ## Measurements
 

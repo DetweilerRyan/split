@@ -12,6 +12,12 @@ export const ROOM_PASS_ISSUER = 'https://splitsmart.invalid/room-pass';
 /** What room passes are for, as a pass's `aud` and convex/auth.config.ts name it. */
 export const ROOM_PASS_AUDIENCE = 'splitsmart-rooms';
 
+/**
+ * The header a phone sends its last pass in when it asks for another, so a browser that keeps no
+ * cookies keeps its id while its page is open.
+ */
+export const LAST_PASS_HEADER = 'x-room-pass';
+
 /** How long a pass lasts. A phone asks for another before it ends. */
 const LIFETIME_SECONDS = 60 * 60;
 

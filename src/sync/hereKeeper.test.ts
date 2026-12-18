@@ -28,13 +28,13 @@ function keeping() {
 }
 
 describe('hereKeeper', () => {
-  it('says so at once, and again 5 s after each answer', async () => {
+  it('says so at once, and again 10 s after each answer', async () => {
     const { scheduler, said, answer } = keeping();
     expect(said).toEqual(['nobody']);
     scheduler.advance(60_000);
     expect(said).toHaveLength(1);
     await answer();
-    scheduler.advance(4_999);
+    scheduler.advance(9_999);
     expect(said).toHaveLength(1);
     scheduler.advance(1);
     expect(said).toHaveLength(2);
@@ -45,7 +45,7 @@ describe('hereKeeper', () => {
     await answer();
     keeper.as('Ana');
     await answer();
-    scheduler.advance(5_000);
+    scheduler.advance(10_000);
     expect(said).toEqual(['nobody', 'Ana', 'Ana']);
   });
 
@@ -61,13 +61,13 @@ describe('hereKeeper', () => {
     expect(said).toHaveLength(2);
   });
 
-  it('waits a whole 5 s after being asked to say so now', async () => {
+  it('waits a whole 10 s after being asked to say so now', async () => {
     const { keeper, scheduler, said, answer } = keeping();
     await answer();
     scheduler.advance(4_000);
     keeper.now();
     await answer();
-    scheduler.advance(4_999);
+    scheduler.advance(9_999);
     expect(said).toHaveLength(2);
     expect(scheduler.pending()).toBe(1);
   });
@@ -75,32 +75,32 @@ describe('hereKeeper', () => {
   it('says nothing while paused, and at once when told to say so now, or who it is', async () => {
     const { keeper, scheduler, said, answer } = keeping();
     await answer();
-    keeper.pause();
+    void keeper.pause();
     scheduler.advance(60_000);
     expect(said).toHaveLength(1);
     keeper.now();
     expect(said).toHaveLength(2);
     await answer();
-    scheduler.advance(5_000);
+    scheduler.advance(10_000);
     expect(said).toHaveLength(3);
 
     // Paused while the server is yet to answer: nothing follows the answer.
-    keeper.pause();
+    void keeper.pause();
     await answer();
     scheduler.advance(60_000);
     expect(said).toHaveLength(3);
     keeper.as('Ana');
     expect(said).toEqual(['nobody', 'nobody', 'nobody', 'Ana']);
     await answer();
-    scheduler.advance(5_000);
+    scheduler.advance(10_000);
     expect(said).toHaveLength(5);
   });
 
-  it('reports a failure, and tries again after 5 s', async () => {
+  it('reports a failure, and tries again after 10 s', async () => {
     const { scheduler, onError, said, answer } = keeping();
     await answer(new Error('refused'));
     expect(onError).toHaveBeenCalledExactlyOnceWith(new Error('refused'));
-    scheduler.advance(5_000);
+    scheduler.advance(10_000);
     expect(said).toHaveLength(2);
   });
 
