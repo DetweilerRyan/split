@@ -5,7 +5,13 @@
 import { NOTICE } from './controls';
 
 /** Runs a function after a while, and tells the time: the room's scheduler, or a test's fake. */
-export type Timer = { readonly after: (ms: number, done: () => void) => () => void };
+export type Timer = {
+  readonly now: () => number;
+  readonly after: (ms: number, done: () => void) => () => void;
+};
+
+/** A notice letting taps through: until when, and what ends that early. */
+type Passing = { readonly until: number; readonly end: () => void };
 
 /**
  * Lets taps pass through each notice on `page` for `passMs` from when it appears or what it shows
@@ -18,17 +24,19 @@ export function followNotices(
   timer: Timer,
   passMs: number,
 ) {
-  // Each notice letting taps through, and what ends that early.
-  const passing = new Map<HTMLElement, () => void>();
+  const passing = new Map<HTMLElement, Passing>();
 
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element, whose style it sets.
   function passTaps(notice: HTMLElement) {
-    passing.get(notice)?.();
+    passing.get(notice)?.end();
     notice.style.pointerEvents = 'none';
     const cancel = timer.after(passMs, () => takeTaps(notice));
-    passing.set(notice, () => {
-      cancel();
-      takeTaps(notice);
+    passing.set(notice, {
+      until: timer.now() + passMs,
+      end() {
+        cancel();
+        takeTaps(notice);
+      },
     });
   }
 
@@ -49,9 +57,15 @@ export function followNotices(
   for (const notice of noticesIn(page.documentElement)) passTaps(notice);
 
   return {
+    /** Until when the notice holding `element`, if any, lets taps through: `-Infinity` if none. */
+    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+    passesUntil(element: Element): number {
+      const notice = element.closest(NOTICE);
+      return notice instanceof HTMLElement ? (passing.get(notice)?.until ?? -Infinity) : -Infinity;
+    },
     stop() {
       observer.disconnect();
-      for (const end of passing.values()) end();
+      for (const { end } of passing.values()) end();
     },
   };
 }

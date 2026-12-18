@@ -33,7 +33,8 @@ Code the guard can rely on follows [React's rules for taps](../../../docs/engine
 
 - **An ordinary browser test drives it on a fake scheduler.** Install it with `guardTaps(clock)` from [`tapGuard.testing.ts`](tapGuard.testing.ts). Await its `settled()` before moving the clock on, so the guard has seen every change first.
 - **A motion test runs it on real time,** with `guardTaps(createScheduler(window))`.
-- **Every story runs with it,** as the room does: [`.storybook/preview.ts`](../../../.storybook/preview.ts) installs it once the story has first rendered, and stops it when the story goes. A story's `play` taps a control that has just appeared or moved through `onceItTakes`, from [`tapGuard.play.testing.ts`](tapGuard.play.testing.ts), as [Stories](../../../docs/engineering/stories.md#writing-one) says.
+- **Every story runs with it,** as the room does: [`.storybook/preview.ts`](../../../.storybook/preview.ts) installs it once the story has first rendered, and stops it when the story goes. Before a story's `play` taps or hovers a control that has just appeared or moved, it awaits `whenTakesTaps(element)`, from `tapGuard.ts`, then taps once, as [Stories](../../../docs/engineering/stories.md#writing-one) says. `whenTakesTaps` resolves once the running guard would take a tap on the element, or at once if no guard runs.
+  - Wrong: tapping again and again until something happens. A tap the guard takes whose result shows late would be followed by a second one that acts too.
 - **The end-to-end tests' build turns it off,** through `NEXT_PUBLIC_TAP_GUARD=off`, which the root reads.
 
 ## What it hides
