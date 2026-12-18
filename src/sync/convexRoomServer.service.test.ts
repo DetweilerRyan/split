@@ -153,18 +153,20 @@ describe('connectToConvex', () => {
     });
   });
 
-  it('takes a whole room over changes it held, and sends it whole from then on', async () => {
+  it('takes no whole state from a phone, and still takes its changes one by one', async () => {
     const server = connect(newRoomId());
     const first = copyWith('a', ['Ana']);
     await server.take(JSON.stringify(messageFor(first, {})));
+    // A whole state can't be checked against the changes it counts, so only the server sends one.
     const whole = compact(copyWith('a', ['Bob'], first));
     await server.take(JSON.stringify(messageFor(whole, {})));
-    const later = copyWith('b', ['Cleo'], whole);
-    await server.take(JSON.stringify(messageFor(later, versionOf(whole))));
-    expect(await sent(server)).toEqual({ kind: 'whole', state: later.state });
-    expect(await sent(server, versionOf(whole))).toEqual({
+    expect(await sent(server)).toEqual({ kind: 'changes', changes: first.log });
+
+    const later = copyWith('b', ['Cleo'], first);
+    await server.take(JSON.stringify(messageFor(later, versionOf(first))));
+    expect(await sent(server, versionOf(first))).toEqual({
       kind: 'changes',
-      changes: later.log,
+      changes: later.log.slice(first.log.length),
     });
   });
 

@@ -122,7 +122,7 @@ describe('colours', () => {
     'shows somebody stored with the colour %j in the first',
     (colour) => {
       const add = {
-        at: { tick: 1, phone: 'b', seq: 1 },
+        at: { phone: 'b', seq: 1 },
         saw: {},
         writes: [
           {
@@ -154,7 +154,7 @@ describe('what phones have already stored', () => {
   // Never edit this room: phones hold rooms like it. Read "Change what a value means" in
   // sharedRoom.readme.md if it no longer shows the same.
   it('still shows the same', () => {
-    const at = [1, 'a', 1, 0];
+    const at = ['a', 1, 0];
     function cells(values: Readonly<Record<string, unknown>>) {
       return Object.fromEntries(
         Object.entries(values).map(([key, value]) => [key, [{ value, at }]]),
@@ -163,9 +163,8 @@ describe('what phones have already stored', () => {
     const exchange = { base: 'EUR', currency: 'GBP', rate: 0.85, date: '2026-12-01' };
     const storedRoom = {
       state: {
-        format: 2,
+        format: 3,
         version: { a: 1 },
-        tick: 1,
         values: cells({ title: 'Trattoria', currency: 'EUR', total: 12.5, tax: 1, exchange }),
         tables: {
           people: {

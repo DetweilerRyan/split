@@ -21,10 +21,6 @@ const SLOW_MS = 60_000;
 
 const PHONES = ['a', 'b', 'c', 'd'] as const;
 const phone = fc.constantFrom(...PHONES);
-const tick = fc.oneof(
-  { arbitrary: fc.integer({ min: 1, max: 9 }), weight: 9 },
-  fc.constant(Number.MAX_SAFE_INTEGER),
-);
 const small = fc.constantFrom('x', 'y', 1, null);
 const bookId = fc.constantFrom('b1', 'b2');
 const book = bookId.map((id) => ({ table: 'books', id }));
@@ -69,12 +65,12 @@ function changesBy(phones: readonly string[]) {
     .tuple(
       ...phones.map((name) =>
         fc
-          .array(fc.record({ tick, writes: fc.array(write, { minLength: 1, maxLength: 3 }) }), {
+          .array(fc.record({ writes: fc.array(write, { minLength: 1, maxLength: 3 }) }), {
             maxLength: 3,
           })
           .map((made) =>
             made.map((each, index) => ({
-              at: { tick: each.tick, phone: name, seq: index + 1 },
+              at: { phone: name, seq: index + 1 },
               saw: {},
               writes: each.writes,
             })),
@@ -91,13 +87,12 @@ const changes = fc
   .tuple(
     ...PHONES.map((name) =>
       fc
-        .array(
-          fc.record({ tick, saw: seen, writes: fc.array(write, { minLength: 1, maxLength: 3 }) }),
-          { maxLength: 4 },
-        )
+        .array(fc.record({ saw: seen, writes: fc.array(write, { minLength: 1, maxLength: 3 }) }), {
+          maxLength: 4,
+        })
         .map((made) =>
           made.map((each, index) => ({
-            at: { tick: each.tick, phone: name, seq: index + 1 },
+            at: { phone: name, seq: index + 1 },
             saw: each.saw,
             writes: each.writes,
           })),
@@ -156,10 +151,11 @@ describe('changes from broken or hostile phones', () => {
 
             expect(versionOf(two)).toStrictEqual(versionOf(one));
             expect(two.state).toStrictEqual(one.state);
-            expect(receive(one, whole(two)).state).toStrictEqual(one.state);
+            // A copy with nothing takes all of it, so the state is one a copy can receive.
+            expect(receive(emptyCopy(), whole(two)).state).toStrictEqual(two.state);
           },
         ),
-        // Cheap, and the orders that differ are rare: a phone whose ticks fall, seen in between.
+        // Cheap, and the orders that differ are rare: one of a phone's changes seen, and not the next.
         { numRuns: 1_000 },
       );
     },
@@ -182,35 +178,29 @@ describe('changes from broken or hostile phones', () => {
 type Counts = Readonly<Record<string, number>>;
 
 /**
- * Cells and rows whose writes are by `phones`, numbered up to `count`, and stamped up to `highest`.
- * With the phones a state's version counts, these are what a copy could hold, though no honest
- * phones made them. With others, they're what no copy could.
+ * Cells and rows whose writes are by `phones`, numbered up to `count`. With the phones a state's
+ * version counts, these are what a copy could hold, though no honest phones made them. With
+ * others, they're what no copy could.
  */
-function partsFor(phones: readonly string[], count: (phone: string) => number, highest: number) {
+function partsFor(phones: readonly string[], count: (phone: string) => number) {
   const stamp = fc
-    .tuple(fc.constantFrom(...phones), fc.nat({ max: 4 }), fc.nat({ max: 2 }), fc.nat({ max: 8 }))
-    .map(([by, seq, place, at]) => [Math.min(at + 1, highest), by, (seq % count(by)) + 1, place]);
+    .tuple(fc.constantFrom(...phones), fc.nat({ max: 4 }), fc.nat({ max: 2 }))
+    .map(([by, seq, place]) => [by, (seq % count(by)) + 1, place] as const);
   const cell = fc
     .uniqueArray(fc.record({ value: small, at: stamp }), {
       minLength: 1,
       maxLength: 4,
-      selector: ({ at }) => at[1],
+      selector: ({ at }) => at[0],
     })
-    // Earliest first, as a copy holds them. One in four has a phone twice, which no copy holds.
+    // In stamp order, as a copy holds them. One in four has a phone twice, which no copy holds.
     .chain((writes) =>
       fc.nat({ max: 7 }).map((drawn) => {
-        const sorted = writes.toSorted((a, b) =>
-          a.at[0] === b.at[0]
-            ? String(a.at[1]) < String(b.at[1])
-              ? -1
-              : 1
-            : Number(a.at[0]) - Number(b.at[0]),
-        );
+        const sorted = writes.toSorted((a, b) => (a.at[0] < b.at[0] ? -1 : 1));
         const [first] = sorted;
         if (drawn > 1 || first === undefined) return sorted;
         // A second, different write by one phone, at the end or, out of order, at the start.
-        const [at0, by, seq, place] = first.at;
-        const second = { value: 'second', at: [at0, by, seq, Number(place) + 1] };
+        const [by, seq, place] = first.at;
+        const second = { value: 'second', at: [by, seq, place + 1] as const };
         return drawn === 0 ? [...sorted, second] : [second, ...sorted];
       }),
     );
@@ -226,20 +216,17 @@ function partsFor(phones: readonly string[], count: (phone: string) => number, h
 const anyState = fc
   .record({
     version: fc.dictionary(phone, fc.integer({ min: 1, max: 5 }), { minKeys: 1 }),
-    tick: fc.oneof(fc.integer({ min: 1, max: 9 }), fc.constant(Number.MAX_SAFE_INTEGER)),
-    kind: fc.constantFrom('held', 'held', 'held', 'unheard', 'tooMany', 'tooLate'),
+    kind: fc.constantFrom('held', 'held', 'held', 'unheard', 'tooMany'),
   })
-  .chain(({ version, tick: highest, kind }) => {
+  .chain(({ version, kind }) => {
     const counts: Counts = version;
     const { cell, row } = partsFor(
       kind === 'unheard' ? PHONES : Object.keys(version),
       (by) => (counts[by] ?? 1) + (kind === 'tooMany' ? 1 : 0),
-      kind === 'tooLate' ? Number.MAX_SAFE_INTEGER : highest,
     );
     return fc.record({
-      format: fc.constant(2),
+      format: fc.constant(3),
       version: fc.constant(version),
-      tick: fc.constant(highest),
       values: fc.dictionary(fc.constantFrom('t', 'u'), cell),
       tables: fc.dictionary(
         fc.constant('books'),

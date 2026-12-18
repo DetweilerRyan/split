@@ -111,7 +111,9 @@ export async function openRoomCopy(
   roomId: RoomId,
   { server, storage, newPhoneId, onError }: RoomCopyDeps,
 ): Promise<RoomCopyStore> {
-  const phone = newPhoneId();
+  let phone = newPhoneId();
+  /** How many changes this load has made under `phone`. */
+  let made = 0;
   const listeners = new Set<() => void>();
   let copy = emptyCopy();
   let serverVersion: Version | null = null;
@@ -128,6 +130,17 @@ export async function openRoomCopy(
     for (const listener of listeners) listener();
   }
 
+  /**
+   * Takes a new id once the copy holds a change under this one that this load didn't make. Another
+   * phone has used the id, so a change made under it now could share a number with one of theirs,
+   * and be dropped unseen.
+   */
+  function keepOwnId() {
+    if ((versionOf(copy)[phone] ?? 0) <= made) return;
+    phone = newPhoneId();
+    made = 0;
+  }
+
   /** Asks for an update from now on when `unreadable`: an update is the only cure. */
   function updateIf(unreadable: boolean) {
     needsUpdate ||= unreadable;
@@ -140,6 +153,7 @@ export async function openRoomCopy(
       copy = merged ?? copy;
       return merged;
     });
+    keepOwnId();
     show();
   }
 
@@ -148,6 +162,7 @@ export async function openRoomCopy(
     const message = parseJson(await server.messageFor(JSON.stringify(versionOf(copy))));
     updateIf(!isReadable(message));
     copy = receive(copy, message);
+    keepOwnId();
     show();
     void save();
   }
@@ -182,6 +197,7 @@ export async function openRoomCopy(
       const next = editRoom(copy, phone, edit);
       if (next === null) return false;
       copy = next;
+      made += 1;
       show();
       void save();
       void sync();

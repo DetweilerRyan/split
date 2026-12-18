@@ -14,7 +14,7 @@ So the rules of the document this replaced became code:
 - **Its list of contracts** is the kit's tests, which run for every module.
 - **Its 5% rule** is a test in the kit, which works out the races from the writes it sees. A new table or link is then counted with nothing added.
 - **Its rule to plant a bug by hand for each contract** is `npm run test:mutation:merge`.
-- **Its rule to test every pair of changes** went, with the fixed kinds of change it paired. The kit compares each copy with the same writes done one by one in stamp order instead, as the sources below advise.
+- **Its rule to test every pair of changes** went, with the fixed kinds of change it paired. The kit compares each copy with what the same edits come to, worked out from what each phone had heard, as the sources below advise.
 
 **The name** `<module>.merge.property.test.ts`, not the owner's `*.merge.property.tsx`, keeps the `.property.test.ts` ending that the lint rules and test projects already match.
 

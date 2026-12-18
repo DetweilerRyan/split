@@ -7,6 +7,7 @@ import {
   type World,
   changedBy,
   heardBy,
+  shownOf,
   shuffled,
   simulatePhones,
   stored,
@@ -183,8 +184,7 @@ export function describeMerging<Edit extends { readonly kind: string }, Shown>(
 
   function checkPlain(before: Room, after: Room): void {
     changedBy(before, after).forEach((copy) => {
-      const writes = heardBy(copy, after).flatMap(({ change }) => change.writes);
-      expect(saidBy(copy)).toEqual(plainDocument(writes));
+      expect(saidBy(copy)).toEqual(plainDocument(heardBy(copy, after)));
     });
   }
 
@@ -193,7 +193,7 @@ export function describeMerging<Edit extends { readonly kind: string }, Shown>(
       const expected = plainCompeting(heardBy(copy, after));
       const held = competingIn(copy);
       held.forEach((writes, place) => expect(writes, place).toStrictEqual(expected.get(place)));
-      // Only a removal hides a value, and `says what doing every edit` checks which it hides.
+      // Only a removal hides a value, and `says what each phone’s edits come to` checks which it hides.
       const { tables } = copy.state;
       const anyRemoved = Object.values(tables).some((rows) =>
         Object.values(rows).some(({ removed }) => removed),
@@ -229,7 +229,12 @@ export function describeMerging<Edit extends { readonly kind: string }, Shown>(
   function checkSettled(room: Room): void {
     const end = settle(room);
     const server = at(end.copies, 0);
-    checkRules(subject.settled, { shown: show(server), made: heardBy(server, end) });
+    const made = heardBy(server, end);
+    checkRules(subject.settled, {
+      shown: show(server),
+      made,
+      shownOf: (writes) => shownOf(made.filter(({ edit }) => writes(edit)))?.edit,
+    });
   }
 
   function checkSpoiled(plan: Plan, drawn: Parameters<typeof spoiled>[1]): void {
@@ -250,7 +255,7 @@ export function describeMerging<Edit extends { readonly kind: string }, Shown>(
       checkEnd((room) => expectSame(settleAmongPhones(room).copies.slice(1)));
     });
 
-    it('says what doing every edit in stamp order would say', () => {
+    it('says what each phone’s edits come to, worked out from what each had heard', () => {
       checkSteps(checkPlain);
     });
 
