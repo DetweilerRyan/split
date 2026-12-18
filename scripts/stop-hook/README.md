@@ -40,7 +40,7 @@ Which files count as the app and which as tooling is `APP` and `TOOLING` in [`se
    - **It names the files it reformatted, which aren't failures,** only beside other advice.
    - **A file it can't format, such as one with a syntax error, stays as it is.** The advice gives the formatter's output, and the stop carries on.
 7. **Runs nothing more if no changed file is in the app or tooling.**
-8. **Runs `npm run lint` and `npm run typecheck`,** both on the whole project, so the advice lists every error at once.
+8. **Runs `npm run lint` and `npm run typecheck`,** both on the whole project, so the advice lists every error at once. With formatting, they add about 1 s to an ordinary stop, measured on 2026-12-18: 7.9 to 9.9 s, against 7.0 to 8.7 s before, on a busy machine. A stop with a type error took 4 to 5 s.
 9. **Stops there if either fails.** The advice gives their errors, and says the tests and oxCrap didn't run, and run at the next stop. Wrong: running the tests while lint or the type check fails.
 10. **Runs the tests the changed files need,** each run only when it has a file to name:
 
