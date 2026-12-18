@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { compareOwn, compareStamps, writeKey } from './_shared-document/stamp';
 import {
   type SharedCopy,
   type Write,
@@ -314,6 +315,230 @@ describe('receive', () => {
       expect(books(one!)).toStrictEqual(['dune', 'emma']);
       expect(books(two!)).toStrictEqual(['dune', 'emma']);
     });
+  });
+});
+
+describe('what a broken or hostile phone sends', () => {
+  function setRoom(room: unknown): Write {
+    return { kind: 'setValues', values: { room } };
+  }
+  function change(
+    tick: number,
+    phone: string,
+    seq: number,
+    saw: Readonly<Record<string, number>>,
+    room: unknown,
+  ) {
+    return { at: { tick, phone, seq }, saw, writes: [setRoom(room)] };
+  }
+  function taking(...changes: readonly object[]): SharedCopy {
+    return changes.reduce<SharedCopy>(
+      (copy, each) => receive(copy, { kind: 'changes', changes: [each] }),
+      emptyCopy(),
+    );
+  }
+  const wholeState = { format: 2, version: { a: 1 }, tick: 5, tables: {}, links: {} };
+
+  it('leaves copies the same when a phone’s ticks fall, whichever change another phone saw', () => {
+    const first = change(100, 'a', 1, {}, 'first');
+    const second = change(50, 'a', 2, {}, 'second');
+    const between = change(10, 'b', 1, { a: 1 }, 'between');
+    const [one, two] = [taking(first, between, second), taking(first, second, between)];
+
+    expect(one.state).toStrictEqual(two.state);
+    // The phone's own later change stays, though its tick is lower. The latest tick shows.
+    expect(one.state.values.room?.map(({ value }) => value)).toStrictEqual(['between', 'second']);
+    expect(readCopy(one).values.room).toBe('second');
+  });
+
+  it('keeps the later of two writes of one value in one change', () => {
+    const copy = taking({
+      ...change(1, 'a', 1, {}, 'one'),
+      writes: [setRoom('one'), setRoom('two')],
+    });
+
+    expect(copy.state.values.room).toStrictEqual([{ value: 'two', at: [1, 'a', 1, 1] }]);
+  });
+
+  it.each<readonly [string, object]>([
+    [
+      'a write from a change its version doesn’t count',
+      { room: [{ value: 'x', at: [5, 'z', 9, 0] }] },
+    ],
+    [
+      'a write numbered past what its version counts',
+      { room: [{ value: 'x', at: [5, 'a', 2, 0] }] },
+    ],
+    ['a write stamped past its tick', { room: [{ value: 'x', at: [6, 'a', 1, 0] }] }],
+    [
+      'two writes by one phone',
+      {
+        room: [
+          { value: 'x', at: [1, 'a', 1, 0] },
+          { value: 'y', at: [2, 'a', 1, 1] },
+        ],
+      },
+    ],
+  ])('takes nothing from a whole state with %s', (_what, values) => {
+    const message = { kind: 'whole', state: { ...wholeState, values } };
+
+    expect(isReadable(message)).toBe(false);
+    expect(receive(shelf, message)).toBe(shelf);
+    expect(loadCopy({ state: message.state, log: [], compacted: {} })).toBeNull();
+  });
+
+  it('takes nothing from a whole state whose writes aren’t earliest first, or whose row was added by a change it doesn’t count', () => {
+    const [early, late] = [
+      { value: 'x', at: [1, 'a', 1, 0] },
+      { value: 'y', at: [2, 'b', 1, 0] },
+    ];
+    const version = { a: 1, b: 1 };
+    const sorted = { ...wholeState, version, values: { room: [early, late] } };
+    const unsorted = { ...wholeState, version, values: { room: [late, early] } };
+    const row = {
+      added: { after: null, given: {}, at: [1, 'z', 1, 0] },
+      values: {},
+      removed: false,
+    };
+    const unknownRow = { ...wholeState, values: {}, tables: { books: { 'id:kim': row } } };
+
+    expect(receive(emptyCopy(), { kind: 'whole', state: sorted }).state.values).toStrictEqual(
+      sorted.values,
+    );
+    expect(receive(shelf, { kind: 'whole', state: unsorted })).toBe(shelf);
+    expect(receive(shelf, { kind: 'whole', state: unknownRow })).toBe(shelf);
+  });
+
+  it('can still be changed by every phone after a whole state that claims a change it doesn’t hold', () => {
+    const before = written(emptyCopy(), 'a', [setRoom('Hall')]);
+    const copy = receive(before, {
+      kind: 'whole',
+      state: { ...wholeState, version: { a: 1, evil: 1 }, values: {} },
+    });
+
+    // A copy that has heard a change and holds nothing of it has replaced it: the value is gone.
+    expect(readCopy(copy).values).toStrictEqual({});
+    expect(readCopy(written(copy, 'b', [setRoom('Study')])).values.room).toBe('Study');
+  });
+
+  it('refuses a value nested too deep to merge, and takes one at the limit', () => {
+    function nested(depth: number): unknown {
+      return Array.from({ length: depth }).reduce<unknown>((inner) => [inner], '[{"');
+    }
+
+    expect(record(shelf, 'a', [setRoom(nested(32))])).not.toBeNull();
+    expect(record(shelf, 'a', [setRoom(nested(33))])).toBeNull();
+    expect(record(shelf, 'a', [setRoom({ a: { b: nested(31) } })])).toBeNull();
+    const deep = { at: { tick: 9, phone: 'z', seq: 1 }, saw: {}, writes: [setRoom(nested(4_900))] };
+    expect(receive(shelf, { kind: 'changes', changes: [deep] })).toBe(shelf);
+  });
+
+  it('counts how deep a value nests, not how many lists it holds or what its text says', () => {
+    function nested(depth: number): unknown {
+      return Array.from({ length: depth }).reduce<unknown>((inner) => [inner], 0);
+    }
+    function taken(room: unknown): boolean {
+      return record(shelf, 'a', [setRoom(room)]) !== null;
+    }
+
+    // Many lists side by side, and many objects, are each one deep.
+    expect(taken(Array.from({ length: 40 }, () => [{}, []]))).toBe(true);
+    expect(taken(Array.from({ length: 40 }, () => ({ a: { b: 1 } })))).toBe(true);
+    // Brackets in text aren't lists, whether or not a quote or a backslash comes before them.
+    expect(taken('['.repeat(40))).toBe(true);
+    expect(taken(`"${'{'.repeat(40)}`)).toBe(true);
+    expect(taken(`\\"${'['.repeat(40)}`)).toBe(true);
+    // Lists after text that ends in a quote or a backslash still count.
+    expect(taken(['"', nested(31)])).toBe(true);
+    expect(taken(['"', nested(32)])).toBe(false);
+    expect(taken(['\\', nested(32)])).toBe(false);
+    expect(taken(['\\"', nested(32)])).toBe(false);
+    expect(taken({ a: nested(32) })).toBe(false);
+  });
+
+  it('tells a phone’s writes apart, and in order, by change and place, never by tick', () => {
+    expect(writeKey([9, 'a', 2, 1])).toBe(writeKey([1, 'a', 2, 1]));
+    expect(
+      new Set(
+        [
+          [1, 'a', 2, 1],
+          [1, 'b', 2, 1],
+          [1, 'a', 3, 1],
+          [1, 'a', 2, 0],
+        ].map((at) => writeKey(at as never)),
+      ).size,
+    ).toBe(4);
+    expect(compareOwn([1, 'a', 2, 0], [9, 'a', 1, 5])).toBeGreaterThan(0);
+    expect(compareOwn([9, 'a', 1, 5], [1, 'a', 2, 0])).toBeLessThan(0);
+    expect(compareOwn([1, 'a', 2, 0], [1, 'a', 2, 1])).toBeLessThan(0);
+    expect(compareOwn([1, 'a', 2, 3], [1, 'a', 2, 1])).toBeGreaterThan(0);
+    expect(compareOwn([1, 'a', 2, 1], [5, 'a', 2, 1])).toBe(0);
+    // Stamps go by tick, then phone, then change, then place.
+    expect(compareStamps([1, 'a', 2, 0], [1, 'a', 1, 5])).toBeGreaterThan(0);
+    expect(compareStamps([1, 'a', 1, 0], [1, 'a', 2, 5])).toBeLessThan(0);
+    expect(compareStamps([1, 'a', 2, 0], [1, 'a', 2, 5])).toBeLessThan(0);
+  });
+
+  it('merges thousands of writes of one value, from as many phones, in well under a second', () => {
+    const changes = Array.from({ length: 6_000 }, (_, n) => change(1, `p${String(n)}`, 1, {}, n));
+    const started = performance.now();
+    const flooded = receive(emptyCopy(), { kind: 'changes', changes });
+    const merged = receive(flooded, messageFor(compact(flooded), {}));
+    const after = written(merged, 'z', [setRoom('Mine')]);
+    const took = performance.now() - started;
+
+    expect(flooded.state.values.room).toHaveLength(6_000);
+    expect(readCopy(after).values.room).toBe('Mine');
+    // It took over 20 s when each write was compared with every other.
+    expect(took).toBeLessThan(2_000);
+  });
+
+  it('takes thousands of changes that each wait for the one after, in well under a second', () => {
+    const count = 6_000;
+    const changes = Array.from({ length: count }, (_, n) =>
+      change(1, `p${String(n)}`, 1, n + 1 < count ? { [`p${String(n + 1)}`]: 1 } : {}, n),
+    );
+    const started = performance.now();
+    const copy = receive(emptyCopy(), { kind: 'changes', changes });
+
+    expect(Object.keys(versionOf(copy))).toHaveLength(count);
+    expect(copy.state.values.room).toStrictEqual([{ value: 0, at: [1, 'p0', 1, 0] }]);
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+
+  it('takes thousands of changes that all wait for the last, in well under a second', () => {
+    const count = 6_000;
+    const changes = Array.from({ length: count }, (_, n) =>
+      change(1, `p${String(n)}`, 1, n + 1 < count ? { [`p${String(count - 1)}`]: 1 } : {}, n),
+    );
+    const started = performance.now();
+    const copy = receive(emptyCopy(), { kind: 'changes', changes });
+
+    expect(Object.keys(versionOf(copy))).toHaveLength(count);
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+
+  it('takes changes in the order they came, but for those that had to wait', () => {
+    const [a1, a2, b1, c1] = [
+      change(1, 'a', 1, {}, 'a1'),
+      change(2, 'a', 2, { c: 1 }, 'a2'),
+      change(3, 'b', 1, {}, 'b1'),
+      change(4, 'c', 1, {}, 'c1'),
+    ];
+    const copy = receive(emptyCopy(), { kind: 'changes', changes: [b1, a2, a1, c1, a1] });
+
+    expect(copy.log).toStrictEqual([b1, a1, c1, a2]);
+  });
+
+  it('takes one of two changes a phone numbered alike, and a change that waits for itself never', () => {
+    const copy = taking(
+      change(1, 'a', 1, {}, 'one'),
+      change(2, 'a', 1, {}, 'other'),
+      change(3, 'b', 1, { b: 1 }, 'self'),
+    );
+
+    expect(versionOf(copy)).toStrictEqual({ a: 1 });
+    expect(readCopy(copy).values.room).toBe('one');
   });
 });
 
