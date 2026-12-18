@@ -70,6 +70,16 @@ function sheetCovers(x: number, y: number) {
   return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 }
 
+/** Whether a sheet that's leaving still covers any of `element`, as the guard reads a cover. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+function sheetCoversAnyOf(element: Element) {
+  const panel = document.querySelector('[data-tap-layer="cover"]');
+  if (panel?.closest('[data-leaving]') === null || panel === null) return false;
+  const box = element.getBoundingClientRect();
+  const cover = panel.getBoundingClientRect();
+  return cover.top < box.bottom && cover.bottom > box.top;
+}
+
 /** A pointer event's place on screen, at `point`. */
 function pointAt(point: { readonly x: number; readonly y: number }) {
   return { clientX: point.x, clientY: point.y };
@@ -258,6 +268,62 @@ describe('the tap guard during a view transition', () => {
     await wait(HOLD_MS);
     await userEvent.click(cy);
     expect(onTap).toHaveBeenCalledExactlyOnceWith('Cy');
+  });
+});
+
+describe('the tap guard as a sheet slides away, on its clock', () => {
+  it('keeps what a closing sheet still covers waiting until 500 ms after it’s uncovered', async () => {
+    const onBread = vi.fn();
+    function Page() {
+      const [sheetUp, setSheetUp] = useState(true);
+      return (
+        <div className="flex h-dvh flex-col justify-end">
+          <button className="h-16 w-full" onClick={onBread}>
+            Claim the bread
+          </button>
+          {sheetUp && (
+            <CallerOfSheet
+              title="Who are you on this bill?"
+              applies="nothing"
+              onClose={vi.fn()}
+              onGone={() => setSheetUp(false)}
+            >
+              {/* Tall, so it covers the bread for most of its slide. */}
+              <p className="h-[80dvh]">Pick yourself.</p>
+            </CallerOfSheet>
+          )}
+        </div>
+      );
+    }
+    const { settled } = guarded();
+    const screen = await render(<Page />);
+    const sheet = screen.getByRole('dialog', { name: 'Who are you on this bill?' });
+    await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
+    await settled();
+    const bread = screen.getByRole('button', { name: 'Claim the bread' }).element();
+    const point = middleOf(bread);
+    // When the leaving sheet first no longer covers any of the bread, on the page's clock.
+    const uncoveredAt = atScrollWhere(
+      () => document.querySelector('[data-leaving]') !== null && !sheetCoversAnyOf(bread),
+      () => performance.now(),
+      { waitingFor: 'a scroll of the leaving sheet that uncovers the bread' },
+    );
+    await userEvent.keyboard('{Escape}');
+    const at = await uncoveredAt;
+    await expect.element(sheet).not.toBeInTheDocument();
+
+    // About 300 ms after it was uncovered: too soon. Tapped at once, where the bread is, so the
+    // tap lands when the test says; `userEvent`'s round trip would land it later.
+    await wait(Math.max(0, Math.round(at + 300 - performance.now())));
+    // A machine too slow to tap within the hold fails here, rather than at the tap.
+    expect(performance.now() - at).toBeLessThan(HOLD_MS);
+    expect(tapAt(point)).toBe(bread);
+    expect(onBread).not.toHaveBeenCalled();
+
+    // About 600 ms after: it has been uncovered for 500 ms, so the tap is taken.
+    await wait(Math.max(0, Math.round(at + 600 - performance.now())));
+    expect(tapAt(point)).toBe(bread);
+    expect(onBread).toHaveBeenCalledOnce();
   });
 });
 

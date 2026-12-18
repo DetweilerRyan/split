@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
-import { cdp, commands, server, userEvent } from 'vitest/browser';
+import { cdp, server, userEvent } from 'vitest/browser';
 
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
-// oxlint-disable-next-line motion/no-real-time -- one test below times the guard on a fake clock while a sheet really slides away, which no motion test may do; #438 leaves where it belongs to the owner.
-import { atScrollWhere, CallerOfSheet } from './Sheet.testing';
+import { CallerOfSheet } from './Sheet.testing';
 import { whenTakesTaps } from './tapGuard';
 import { guardTaps } from './tapGuard.testing';
 
@@ -455,62 +454,6 @@ describe('the tap guard with a sheet', () => {
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledOnce();
   });
-
-  it('keeps what a closing sheet still covers waiting until 500 ms after it’s uncovered', async () => {
-    // The sheet slides away for real, on a fake clock: under reduced motion it would uncover
-    // both buttons at once. #438 asks the owner where this test belongs.
-    // oxlint-disable-next-line motion/no-real-time -- as above.
-    await commands.emulateReducedMotion(false);
-    // oxlint-disable-next-line motion/no-real-time -- as above.
-    onTestFinished(() => commands.emulateReducedMotion(true));
-    const onTop = vi.fn();
-    const onBottom = vi.fn();
-    const { clock, settled } = guarded();
-    function Page() {
-      const [sheetUp, setSheetUp] = useState(true);
-      return (
-        <div className="flex h-dvh flex-col justify-between">
-          <button onClick={onTop}>Rename the receipt</button>
-          <button onClick={onBottom}>Claim the bread</button>
-          {sheetUp && (
-            <CallerOfSheet
-              title="Is that you?"
-              applies="nothing"
-              onClose={vi.fn()}
-              onGone={() => setSheetUp(false)}
-            >
-              <p>Bob joined 5 minutes ago.</p>
-            </CallerOfSheet>
-          )}
-        </div>
-      );
-    }
-    const screen = await render(<Page />);
-    const sheet = screen.getByRole('dialog', { name: 'Is that you?' });
-    await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport();
-    await settled();
-    clock.advance(HOLD_MS);
-    const bread = screen.getByRole('button', { name: 'Claim the bread' }).element();
-    // Once the sheet starts to leave, and while its panel still covers the bread: a second later.
-    const later = atScrollWhere(
-      () => sheet.query()?.hasAttribute('data-leaving') === true && !uncovered(bread),
-      () => clock.advance(1000),
-      { waitingFor: 'a scroll of the leaving sheet that still covers the bread' },
-    );
-    await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
-    await later;
-    await expect.element(sheet).not.toBeInTheDocument();
-    await settled();
-    // What the sheet uncovered as it began to leave waited 500 ms from then, a second ago by now.
-    await userEvent.click(screen.getByRole('button', { name: 'Rename the receipt' }));
-    expect(onTop).toHaveBeenCalledOnce();
-    // The bread, uncovered only later, waits 500 ms from then.
-    await userEvent.click(screen.getByRole('button', { name: 'Claim the bread' }));
-    expect(onBottom).not.toHaveBeenCalled();
-    clock.advance(HOLD_MS);
-    await userEvent.click(screen.getByRole('button', { name: 'Claim the bread' }));
-    expect(onBottom).toHaveBeenCalledOnce();
-  });
 });
 
 describe('the tap guard with a notice', () => {
@@ -587,11 +530,3 @@ describe('the tap guard with a notice', () => {
     expect(onNotice).not.toHaveBeenCalled();
   });
 });
-
-/** Whether nothing a leaving sheet shows still covers `element`'s top. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
-function uncovered(element: Element) {
-  const box = element.getBoundingClientRect();
-  const panel = document.querySelector('[data-tap-layer="cover"]')?.getBoundingClientRect();
-  return panel === undefined || panel.top >= box.bottom || panel.bottom <= box.top;
-}
