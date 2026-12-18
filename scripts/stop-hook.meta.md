@@ -102,21 +102,25 @@ Later the same day the owner added, on #464: "make sure that scoping oxcrap to c
 
 ## Measurements
 
-Measured on 2026-12-18 in the sandbox (16 cores), one stop each, with one line added to the file named. "Before" is the hook on `main`, comparing with the merge base. "Without oxCrap" is this hook before the owner kept oxCrap at a stop. "With oxCrap" is the hook as it is, a stop following a recorded start, with coverage, the motion tests beside the change and oxCrap; a range is two or three runs. Other agents share the machine, so the times vary: the load average was 4 to 13.
+Measured on 2026-12-18 in the sandbox (16 cores), one stop each, with one line added to the file named. "Before" is the hook on `main`, comparing with the merge base. "Without oxCrap" is this hook before the owner kept oxCrap at a stop. "With oxCrap" is the hook once it ran oxCrap, with coverage and the motion tests beside the change, with the load average at 4 to 13. "After the review" is the hook as it is, after the independent review's fixes, with the load average at 13 to 30, since other agents shared the machine. A stop follows a recorded start, and a range is two or three runs.
 
-| Changed file                                                     | Before | Without oxCrap | With oxCrap |
-| :--------------------------------------------------------------- | :----- | :------------- | :---------- |
-| `src/sync/rememberedName.ts`, a small sync module                | 265 s  | 8 to 13 s      | 12 to 18 s  |
-| `RoomLink.tsx`, a component with a browser test                  | 272 s  | 11 to 16 s     | 16 to 23 s  |
-| `InviteCard.tsx`, with a browser test, a motion test and a story |        | 14 to 20 s     | 22 to 23 s  |
-| `scripts/check-shared-folders.ts`, a tooling script              | 42 s   | 4 to 7 s       | 6 s         |
-| `scripts/oxcrap/check.ts`, oxCrap's own code                     |        |                | 5 to 9 s    |
-| `src/domain/money/amount.ts`, which 35 unit test files import    |        | 11 to 16 s     | 14 to 17 s  |
-| `.oxlintrc.json`, with its 63 real tests beside it               |        | 18 to 25 s     | 19 to 25 s  |
-| `package.json`, which runs lint and the entry imports check      |        | 7 s            | 8 s         |
-| `src/components/ui/Sheet.tsx`                                    | 283 s  | 72 to 77 s     | 79 to 85 s  |
-| `src/utils/sharedDocument.ts`, on `spike/convex-trial`           |        | 50 s           |             |
+| Changed file                                                                    | Before | Without oxCrap | With oxCrap | After the review |
+| :------------------------------------------------------------------------------ | :----- | :------------- | :---------- | :--------------- |
+| `src/sync/rememberedName.ts`, a small sync module                               | 265 s  | 8 to 13 s      | 12 to 18 s  | 17 s             |
+| `RoomLink.tsx`, a component with a browser test                                 | 272 s  | 11 to 16 s     | 16 to 23 s  | 21 to 35 s       |
+| `InviteCard.tsx`, with a browser test, a motion test and a story                |        | 14 to 20 s     | 22 to 23 s  | 31 to 51 s       |
+| `usePeopleInPlace.ts`, which no test beside it covers                           |        |                |             | 14 s             |
+| `scripts/check-shared-folders.ts`, a tooling script                             | 42 s   | 4 to 7 s       | 6 s         | 8 s              |
+| `scripts/oxcrap/check.ts`, oxCrap's own code                                    |        |                | 5 to 9 s    | 7 s              |
+| `src/domain/money/amount.ts`, which 35 unit test files import                   |        | 11 to 16 s     | 14 to 17 s  | 21 s             |
+| `.oxlintrc.json`, with its 63 real tests beside it                              |        | 18 to 25 s     | 19 to 25 s  | 25 s             |
+| `package.json`, which runs lint and the entry imports check                     |        | 7 s            | 8 s         | 10 s             |
+| `animations.testing.ts`, a helper 3 motion tests import                         |        |                |             | 55 s             |
+| `viewerLocale.testing.tsx`, a helper 15 browser, 2 motion and 12 stories import |        |                |             | 78 to 82 s       |
+| `src/components/ui/Sheet.tsx`                                                   | 283 s  | 72 to 77 s     | 79 to 85 s  | 87 s             |
+| `src/utils/sharedDocument.ts`, on `spike/convex-trial`                          |        | 50 s           |             |                  |
 
+- **The review's fixes add no step to an ordinary stop:** the "After the review" times are higher with the machine two to three times as busy.
 - **oxCrap and coverage add 1 to 8 s to an app stop.** The `real` project's own `vitest related` is about 1.3 s of it, and a motion test beside the change the rest for `InviteCard.tsx`.
 - **A change to `Sheet.tsx` doesn't get under a minute.** Its browser test takes 60 s alone, and it's the one test the change most needs; its motion test now runs too. [#465](https://github.com/DetweilerRyan/split/issues/465) is about the browser test.
 - **`sharedDocument.ts` took 50 s without oxCrap,** under a minute but not well under: its 7 related test files took 35 s, most of it property tests. It isn't on `main`, so it wasn't measured again. That branch's own hook stopped at 134 s, since a unit test failed in its first run.
