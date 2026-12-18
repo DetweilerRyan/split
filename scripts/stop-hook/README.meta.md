@@ -191,6 +191,12 @@ Measured on 2026-12-18 in the sandbox (16 cores), one stop each, with one line a
 - **A stop names more files than Windows' command line holds,** 8,191 characters in `cmd`, which runs `npm` there. Each Vitest run passes all its files in one command. The first stop on a long branch can, and so can an ordinary stop whose browser run names every unit test the change affects again: `amount.ts`'s 35 unit test files are about 1,500 characters. Linux and macOS run npm without a shell, and hold far more. Not done: splitting a run, which would split its coverage report.
 - **Vitest learns to narrow a browser project by imports:** drop the tests named by file name for it.
 
+## Future considerations
+
+- **Skipping the hook while an agent prototypes,** recorded 2026-12-18. The owner, on #464 ([comment](https://github.com/DetweilerRyan/split/pull/464#issuecomment-7847238236)): "also, add a future consideration for when an agent is prototyping that we may figureout how to skip running the stop hook altogether. this stop hook is for delivery not discovery. we don't need to solve this now but i just want it recorded in a meta file so that we can get to it at some point."
+  - **The hook serves delivery, not discovery.** While an agent is prototyping or exploring, early feedback on unfinished code is noise.
+  - **A way to skip it then is still to be worked out.** Open questions: how a session signals that it's prototyping, and when the hook resumes.
+
 ## Options not taken
 
 - **Running on every stop while the branch has changes,** as the hook first did: every stop ran the whole suite, and repeated old failures.
