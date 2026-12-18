@@ -6,6 +6,7 @@ import {
   type Version,
   emptyCopy,
   isReadable,
+  joinCopies,
   loadCopy,
   messageFor,
   missing,
@@ -95,10 +96,28 @@ function oneAtATime(job: () => Promise<void>, onError: (error: unknown) => void)
   };
 }
 
-/** `copy` merged with what's stored, which another tab may have changed; null if it's unreadable. */
+/**
+ * `copy` joined with what's stored, which another tab may have changed; null if it's unreadable.
+ * It keeps each change either holds unsent, so this load can send what an earlier one, or another
+ * tab, never did.
+ */
 function mergedWith(stored: unknown, copy: SharedCopy): SharedCopy | null {
   const other = stored === undefined ? emptyCopy() : loadCopy(stored);
-  return other === null ? null : receive(copy, messageFor(other, versionOf(copy)));
+  return other === null ? null : joinCopies(copy, other);
+}
+
+/** A function that calls `job` the first time it's called, and never again. */
+function once(job: () => void): () => void {
+  let done = false;
+  return () => {
+    if (!done) job();
+    done = true;
+  };
+}
+
+/** How many changes `copy` holds under `phone`'s id. */
+function changesUnder(copy: SharedCopy, phone: string): number {
+  return versionOf(copy)[phone] ?? 0;
 }
 
 /** Whether a server at version `held` is known to hold every change `copy` does. */
@@ -118,6 +137,10 @@ export async function openRoomCopy(
   let copy = emptyCopy();
   let serverVersion: Version | null = null;
   let needsUpdate = false;
+  /** Tells `onError`, once, that the server lacks changes this phone can't send. */
+  const sayStuck = once(() => {
+    onError(new Error('The server lacks changes this phone can’t send one by one.'));
+  });
   let state = shown();
 
   function shown(): RoomCopyState {
@@ -136,7 +159,7 @@ export async function openRoomCopy(
    * and be dropped unseen.
    */
   function keepOwnId() {
-    if ((versionOf(copy)[phone] ?? 0) <= made) return;
+    if (changesUnder(copy, phone) <= made) return;
     phone = newPhoneId();
     made = 0;
   }
@@ -151,9 +174,10 @@ export async function openRoomCopy(
       const merged = mergedWith(stored, copy);
       updateIf(merged === null);
       copy = merged ?? copy;
+      // Before anything else runs, so no edit is made under an id another phone has used.
+      keepOwnId();
       return merged;
     });
-    keepOwnId();
     show();
   }
 
@@ -169,7 +193,14 @@ export async function openRoomCopy(
 
   async function push(held: Version) {
     if (isHeldBy(held, copy)) return;
-    await server.take(JSON.stringify(messageFor(copy, held)));
+    const message = messageFor(copy, held);
+    // The server takes no whole state from a phone. This happens only when the server has lost
+    // changes it once sent this phone whole, and nothing here can put them back.
+    if (message.kind === 'whole') {
+      sayStuck();
+      return;
+    }
+    await server.take(JSON.stringify(message));
   }
 
   const save = oneAtATime(mergeWithStored, onError);

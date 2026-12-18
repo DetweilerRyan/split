@@ -6,6 +6,7 @@ import {
   type Write,
   compact,
   emptyCopy,
+  joinCopies,
   isReadable,
   loadCopy,
   messageFor,
@@ -114,6 +115,9 @@ describe('record', () => {
     ['a value JSON leaves out, deep in a value', [setTitle('emma', { en: { text: undefined } })]],
     ['a value JSON turns to another', [setTitle('emma', { toJSON: () => 'Emma' })]],
     ['a value JSON turns to nothing', [setTitle('emma', { toJSON: () => null })]],
+    ['a map, which JSON stores as an empty object', [setTitle('emma', new Map([['en', 'Emma']]))]],
+    ['a set', [setTitle('emma', new Set(['Emma']))]],
+    ['a pattern', [setTitle('emma', /Emma/)]],
     [
       'a list JSON turns to something else',
       [setTitle('emma', Object.assign([1], { toJSON: () => ({ 0: 1 }) }))],
@@ -815,6 +819,81 @@ describe('writes of one value made at once', () => {
 
     expect(versionOf(copy)).toStrictEqual({ a: 2, b: 1, z: 1 });
     expect(competing(copy)).toBe(1);
+  });
+});
+
+describe('joinCopies', () => {
+  /** `copy` as one that took it whole holds it: with no log, and `upTo` of each phone compacted. */
+  function tookWhole(copy: SharedCopy): SharedCopy {
+    return receive(emptyCopy(), messageFor(compact(copy), {}));
+  }
+  /** What a server that holds `held` is sent by `copy`, and ends with. */
+  function sentTo(held: SharedCopy, copy: SharedCopy) {
+    const message = messageFor(copy, versionOf(held));
+    return { kind: message.kind, after: receive(held, message) };
+  }
+
+  it('keeps a change one copy holds unsent, where receiving the other whole would forget it', () => {
+    const loaded = tookWhole(shelf);
+    const edited = written(loaded, 'b', [setTitle('emma', 'Emma!')]);
+    const joined = joinCopies(emptyCopy(), edited);
+
+    expect(joined).toStrictEqual(edited);
+    // The server holds the shelf, and is sent the one change, not a whole state it would refuse.
+    const { kind, after } = sentTo(shelf, joined);
+    expect(kind).toBe('changes');
+    expect(readCopy(after).rows('books')[0]?.values).toStrictEqual({ title: 'Emma!' });
+  });
+
+  it('keeps what each of two tabs holds unsent, in either order', () => {
+    const loaded = tookWhole(shelf);
+    const left = written(loaded, 'b', [setTitle('emma', 'Left')]);
+    const right = written(written(loaded, 'c', [addBook('kim')]), 'c', [setTitle('kim', 'Kim')]);
+
+    for (const joined of [joinCopies(left, right), joinCopies(right, left)]) {
+      expect(joined.state).toStrictEqual(receive(left, messageFor(compact(right), {})).state);
+      expect(joined.compacted).toStrictEqual({ a: 2 });
+      expect(joined.log.map(({ at }) => `${at.phone} ${String(at.seq)}`).toSorted()).toStrictEqual([
+        'b 1',
+        'c 1',
+        'c 2',
+      ]);
+      expect(sentTo(shelf, joined).kind).toBe('changes');
+      expect(sentTo(shelf, joined).after.state).toStrictEqual(joined.state);
+    }
+  });
+
+  it('keeps each change once, and each phone’s in the order it made them', () => {
+    const more = written(shelf, 'a', [addBook('kim'), addBook('it')]);
+    // One holds the phone's first two changes, the other its last three.
+    const early = receive(emptyCopy(), { kind: 'changes', changes: more.log.slice(0, 2) });
+    const late = { ...more, log: more.log.slice(1), compacted: { a: 1 } };
+
+    for (const joined of [joinCopies(early, late), joinCopies(late, early)]) {
+      expect(joined.log).toStrictEqual(more.log);
+      expect(joined.compacted).toStrictEqual({});
+    }
+  });
+
+  it('gives up a phone’s earlier changes when the other’s begin past where they end', () => {
+    const more = written(shelf, 'a', [addBook('kim'), addBook('it')]);
+    // One holds only the first change, the other only the fourth: the middle two are in neither.
+    const early = receive(emptyCopy(), { kind: 'changes', changes: more.log.slice(0, 1) });
+    const late = { ...more, log: more.log.slice(3), compacted: { a: 3 } };
+
+    for (const joined of [joinCopies(early, late), joinCopies(late, early)]) {
+      expect(joined.compacted).toStrictEqual({ a: 3 });
+      expect(joined.log).toStrictEqual(more.log.slice(3));
+      expect(joined.state).toStrictEqual(more.state);
+    }
+  });
+
+  it('joins a copy with itself, or with an empty one, to the same copy', () => {
+    const edited = written(tookWhole(shelf), 'b', [setTitle('emma', 'Emma!')]);
+
+    expect(joinCopies(edited, edited)).toStrictEqual(edited);
+    expect(joinCopies(edited, emptyCopy())).toStrictEqual(edited);
+    expect(joinCopies(shelf, emptyCopy())).toStrictEqual(shelf);
   });
 });
 

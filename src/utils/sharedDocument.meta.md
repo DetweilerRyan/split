@@ -22,8 +22,8 @@ Earlier in that session the owner set how copies sync: "i'd like to also encorpo
 - **A change this app can't read isn't claimed.** `roomChanges.ts` held it, and said its version had it. Not claiming it is simpler, and loses nothing: an updated app asks for it again. The phone that made it can't reach others through an older server until that updates, so the server deploys first.
 - **A copy that dropped its log sends its whole state.** After merging one, a copy keeps the rest of its own log, so it can still send its own unsent changes one by one.
 - **A removal drops what it hides,** as part of every merge. Removals never clear, so dropping early or late ends the same.
-- **One add of an id keeps its place: the first in stamp order.** Ids are random, so two adds of one id need a bug or a hostile phone. Keeping the last let a repeated add hide every row.
-- **Rows in a ring list last,** each ring entered at its smallest id. No honest phone makes one: it adds a row after one it lists. A hostile one could otherwise hide every row.
+- **One add of an id keeps its place: the first in stamp order.** Ids are random, so two adds of one id need a bug, a hostile phone, or a module that names rows itself, as the receipt room's seed names items. Keeping the last let a repeated add hide every row.
+- **Rows in a ring, or put after one in a ring, list last,** started from in the order of their ids. So one may list before the row it was put after, the same on every copy. No honest phone makes one: it adds a row after one it lists. A hostile one could otherwise hide every row.
 - **A new phone id each load, not a save before each send.** A change sent but never saved comes back from the copy that got it.
 - **Different writes that share a stamp pick the larger as JSON with sorted keys,** so storage that reorders keys changes nothing.
 - **Row keys carry a prefix,** since a row's id may be `__proto__`, which zod drops from a record.
@@ -60,7 +60,7 @@ Added on 2026-12-18, after an independent review of [#461](https://github.com/De
 - **Lose another phone's edit, unseen.** A change sent under a phone's id and its next number takes that number on every copy that hears it first. The phone's own change is then dropped there, the versions match, and the phone shows as synced. Yjs skips a second struct under one client and clock in the same way, without comparing them (`encoding.js` in 13.6.33).
   - **A phone that sees more changes under its id than it made takes a new id,** as Yjs does (`Transaction.js`: "Changed the client-id because another client seems to be using it"). It can't notice a forged change that shares a number with one of its own.
 - **Erase what a copy holds, or leave copies different,** with a false whole state: one that counts a change and holds nothing from it, or something else. Version vectors can't tell either from a true one. The server takes no whole state from a phone, so this needs the server itself, or a path that skips it. [Whole states are trusted](#whole-states-are-trusted) says more.
-- **Use up a phone's numbers,** with one change at the highest number. The phone takes a new id when it hears of it.
+- **Use up a phone's numbers,** with a whole state that counts the highest number for it. Only the server sends whole states, so this needs the server itself. A change at the highest number does nothing: it waits for those before it.
 - **Grow a document to Convex's limit,** with rows or with writes of one value. A flood of one value clears 64 writes at a time.
 
 ### Whole states are trusted
@@ -69,11 +69,12 @@ The owner decided on 2026-12-18, of a whole state and a change that disagree: "a
 
 - **A whole state is taken as a full account of the changes it counts.** Nothing checks it against the changes themselves.
 - **That's safe while the server sends every whole state, and takes none.** `rooms:take` merges only single changes, so each whole state a phone receives is one the server built from changes. This was added on 2026-12-18; before it, someone with the room's link could send the server a false one.
-  - **The cost:** a server that lost a room can't get back from a phone what the phone only ever held as a whole state. The phone then never shows as synced.
+  - **The cost:** a server that lost a room can't get back from a phone what the phone only ever held as a whole state. The phone then never shows as synced, and its store says so once.
+  - **A phone must then never need to send one.** Its first version did, after a reload: it loaded its stored copy as a whole state, and forgot which changes were unsent. The fourth review found an edit lost that way. `joinCopies` now joins a device's own copies and keeps both logs.
 - **Peer to peer needs a real remedy first.** With no server, any phone's whole state reaches every other. [Kleppmann](https://martin.kleppmann.com/papers/bft-crdt-papoc22.pdf) shows version counts can't tell a false account from a true one, in section 2.3.1. The two remedies known:
   - **only a party every phone trusts sends whole states,** which peer to peer rules out;
   - **changes named by a hash of what they say and what they follow,** as that paper sets out, so no two changes share a name. That alone checks changes, not whole states: phones must then sync by changes only, or a whole state must come with proof, such as a signature from a party they trust.
-- **Keep every change as it was received until then.** Each design that can be checked checks changes, never states. `convex/rooms.ts` stores each change's JSON as the phone sent it, so hashes or signatures can be added over the old log.
+- **Keep every change as it was received until then.** Each design that can be checked checks changes, never states. `convex/rooms.ts` stores each change as parsed and written out again, so with its keys in the schema's order, not the sender's. A hash or signature must be worked out over that form, or the server must start keeping the text as sent.
 - **[#466](https://github.com/DetweilerRyan/split/issues/466) tracks it.**
 
 ## No clock that phones share
@@ -83,8 +84,9 @@ Added on 2026-12-18. The owner asked for "deep research into how others have sol
 - **A stamp was `[tick, phone, seq, write]`,** the tick one more than the highest its phone had seen. It showed, of writes made at once, the one whose phone had heard the most.
 - **One change at the highest tick spoiled it for every phone.** Each later stamp tied on it, and an honest row could list out of place.
 - **Yjs has no such clock.** It orders rows by what each was put after, then by client id (`Item.js`, lines 466 to 474), and a map's value is its list's last item. Loro works its counter out from the changes a change follows, and ignores the one declared.
-- **Nothing is lost that was real.** A write made after hearing another replaces it, by what its change saw. Of writes made without hearing each other, none was first.
-- **What changed for people:** of writes made at once, the phone whose id sorts last shows, where it was the phone that had heard the most. Ids are random, so neither favours anyone.
+- **No order between phones is lost.** A write made after hearing another replaces it, by what its change saw. Of writes made without hearing each other, none was first.
+- **A lean towards the newer write is lost.** The tick favoured the phone that had heard more. A phone back from a day offline now shows its old write over today's about half the time. Both are kept, and nothing yet shows a person the other. Yjs maps behave the same.
+- **What changed for people:** of writes made at once, the phone whose id sorts last shows, where it was the phone that had heard the most. Ids are random, so neither favours anyone over many loads. Within one load, a phone's id wins or loses every tie against another's.
 - **Rows put after the same row list by phone id.** A phone adds a row after the last it lists, so such rows were added at once.
 
 ## Short ids and stamps
@@ -110,7 +112,7 @@ Added on 2026-12-17. The owner said: "i feel like our ids are too long. the urn 
 
 Taken on [#461](https://github.com/DetweilerRyan/split/pull/461) on 2026-12-17 and 18.
 
-- **`npm run test:mutation:merge`:** 775 of 807 planted bugs caught, 96.0%, in about 25 minutes. Read one by one, those left don't change what the module does, or were there before. It fails under 95%.
+- **`npm run test:mutation:merge`:** 827 of 864 planted bugs caught, 95.7%, in about 25 minutes. Read one by one, those left don't change what the module does, or were there before. It fails under 95%.
   - **Honest tests alone weren't enough.** Before the hostile tests, 96.9% of planted bugs were caught, and none of the three failures a review found.
   - **It found gaps its author had missed.** No test made several writes in one change, no two phones added one id, and every run started from a full document.
 - **Room sizes,** as Convex stores them, with ids of 12 characters and stamps as lists:

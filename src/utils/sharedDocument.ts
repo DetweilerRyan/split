@@ -191,6 +191,12 @@ function setsNothing(write: Change['writes'][number]): boolean {
   return setsOnly && Object.keys(write.values).length === 0;
 }
 
+/** Whether `value` is a list, or an object of no class, which JSON keeps as it is. */
+function isPlain(value: object): boolean {
+  const kind: unknown = Object.getPrototypeOf(value);
+  return kind === Object.prototype || kind === Array.prototype || kind === null;
+}
+
 /**
  * Whether JSON kept `asked` exactly as `stored`. It leaves out `undefined`, and turns `NaN` and a
  * date into something else. It follows `asked` only as deep as `stored` goes, which has a limit.
@@ -198,6 +204,8 @@ function setsNothing(write: Change['writes'][number]): boolean {
 function isKept(asked: unknown, stored: unknown): boolean {
   if (typeof asked !== 'object' || asked === null) return asked === stored;
   if (typeof stored !== 'object' || stored === null) return false;
+  // A `Map`, a `Set` or a pattern would be stored as an empty object.
+  if (!isPlain(asked)) return false;
   if (Array.isArray(asked) !== Array.isArray(stored)) return false;
   const [parts, kept] = [Object.entries(asked), new Map(Object.entries(stored))];
   return parts.length === kept.size && parts.every(([key, part]) => isKept(part, kept.get(key)));
@@ -378,6 +386,52 @@ export function receive(copy: SharedCopy, message: unknown): SharedCopy {
   return read.kind === 'changes'
     ? receiveChanges(copy, read.changes)
     : receiveWhole(copy, read.state);
+}
+
+/**
+ * Up to which of `phone`'s changes the copies together can't send one by one. Each holds the
+ * phone's changes from past its own mark up to its version. Where the one with the lower mark
+ * reaches the other's, their logs join with no gap, and the lower mark stands.
+ */
+function joinedMark(a: SharedCopy, b: SharedCopy, phone: string): number {
+  const [low, high] =
+    heldFrom(a.compacted, phone) <= heldFrom(b.compacted, phone) ? [a, b] : [b, a];
+  const reaches = heldFrom(low.state.version, phone) >= heldFrom(high.compacted, phone);
+  return heldFrom((reaches ? low : high).compacted, phone);
+}
+
+/** `changes` with each phone's in the order it made them, and each once. Phones keep their places. */
+function inOwnOrder(changes: readonly Change[]): readonly Change[] {
+  const once = new Map(changes.map((change) => [waitKey(change.at.phone, change.at.seq), change]));
+  const byPhone = Map.groupBy(once.values(), ({ at }) => at.phone);
+  const next = new Map<string, number>();
+  return [...once.values()].flatMap(({ at: { phone } }) => {
+    const own = (byPhone.get(phone) ?? []).toSorted((x, y) => x.at.seq - y.at.seq);
+    const index = next.get(phone) ?? 0;
+    next.set(phone, index + 1);
+    return own.slice(index, index + 1);
+  });
+}
+
+/**
+ * Two copies kept on one device, as one: such as a tab's, and the one another tab stored. It holds
+ * what both do, and can still send one by one every change that either could. `receive` can't do
+ * this: it would take the other's as a whole state, and forget which of its changes were unsent.
+ * Only join copies this device made. Another's would be trusted as a whole state is.
+ */
+export function joinCopies(mine: SharedCopy, other: SharedCopy): SharedCopy {
+  const state = mergeStates(mine.state, other.state);
+  const marks = Object.keys(state.version).map(
+    (phone) => [phone, joinedMark(mine, other, phone)] as const,
+  );
+  const compacted: Version = Object.fromEntries(marks.filter(([, mark]) => mark > 0));
+  return {
+    state,
+    log: inOwnOrder([...mine.log, ...other.log]).filter(
+      ({ at }) => at.seq > heldFrom(compacted, at.phone),
+    ),
+    compacted,
+  };
 }
 
 /** `copy` without its log, to save space. It sends its whole state from then on. */
