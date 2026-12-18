@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   advice,
   crapFindings,
-  entryImportsFail,
   failure,
   lintFails,
   notLoaded,
@@ -22,7 +21,7 @@ function ending(since: string) {
 }
 
 describe('advice', () => {
-  it('gives each section in order, lint first and the entry imports check last, then what it compared with', () => {
+  it('gives each section in order, lint first and oxCrap’s last, then what it compared with', () => {
     expect(
       advice(
         {
@@ -30,32 +29,23 @@ describe('advice', () => {
           tests: ['unit', 'browser'],
           unscored: ['unscored'],
           crap: ['crap'],
-          entryImports: ['entry imports'],
         },
         'the branch left main',
       ),
-    ).toBe(
-      `lint\n\nunit\n\nbrowser\n\nunscored\n\ncrap\n\nentry imports\n\n${ending('the branch left main')}`,
-    );
+    ).toBe(`lint\n\nunit\n\nbrowser\n\nunscored\n\ncrap\n\n${ending('the branch left main')}`);
   });
 
   it('says nothing without a section', () => {
     expect(
-      advice(
-        { lint: [], tests: [], unscored: [], crap: [], entryImports: [] },
-        'the branch left main',
-      ),
+      advice({ lint: [], tests: [], unscored: [], crap: [] }, 'the branch left main'),
     ).toBeUndefined();
   });
 });
 
 describe('the sections', () => {
-  it('shows the last 40 lines of lint and of the entry imports check', () => {
+  it('shows the last 40 lines of lint', () => {
     expect(lintFails(lines(41))).toBe(
       `\`npm run lint\` fails. Fix it first:\n${lines(41).slice('line 1\n'.length)}`,
-    );
-    expect(entryImportsFail('app/page.tsx imports zod statically')).toBe(
-      '`npm run check:entry-imports` fails:\napp/page.tsx imports zod statically',
     );
   });
 

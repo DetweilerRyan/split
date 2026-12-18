@@ -12,7 +12,6 @@ function only(planned: Partial<Plan>): Plan {
     tooling: [],
     toolingBeside: [],
     scored: { app: [], tooling: [] },
-    entryImports: false,
     ...planned,
   };
 }
@@ -44,12 +43,11 @@ describe('watched', () => {
 });
 
 describe('plan', () => {
-  it('gives a changed module to `vitest related`, scores it, and runs the entry imports check', () => {
+  it('gives a changed module to `vitest related`, and scores it', () => {
     expect(plan(['src/grade.ts'], repository(['src/grade.ts']))).toStrictEqual(
       only({
         unit: ['src/grade.ts'],
         scored: { app: ['src/grade.ts'], tooling: [] },
-        entryImports: true,
       }),
     );
   });
@@ -76,7 +74,6 @@ describe('plan', () => {
         ],
         beside: ['app/card/Card.browser.test.tsx', 'app/card/Card.motion.browser.test.tsx'],
         stories: ['app/card/Card.stories.tsx'],
-        entryImports: true,
       }),
     );
     expect(plan(['app/card/Card.tsx'], repository(files))).toMatchObject({
@@ -96,14 +93,13 @@ describe('plan', () => {
       only({
         beside: ['app/card/Card.browser.test.tsx', 'app/card/Card.motion.browser.test.tsx'],
         stories: ['src/list/List.stories.tsx'],
-        entryImports: true,
       }),
     );
   });
 
   it('runs the tests beside a deleted file, but neither names nor scores the file', () => {
     expect(plan(['src/rate.ts'], repository(['src/rate.test.ts']))).toStrictEqual(
-      only({ unit: ['src/rate.test.ts'], entryImports: true }),
+      only({ unit: ['src/rate.test.ts'] }),
     );
   });
 
@@ -132,7 +128,6 @@ describe('plan', () => {
         unit: ['src/list/list.testing.ts', 'src/table/Table.test.ts', 'src/table/table.testing.ts'],
         beside: ['app/room/Room.motion.browser.test.tsx'],
         stories: ['src/other/Other.stories.tsx'],
-        entryImports: true,
       }),
     );
   });
@@ -148,7 +143,7 @@ describe('plan', () => {
     );
   });
 
-  it('runs the tooling tests a changed script affects or sits beside, and no entry imports check', () => {
+  it('runs the tooling tests a changed script affects or sits beside', () => {
     const files = ['scripts/tool.real.test.ts', 'scripts/tool.sh', 'scripts/tooling.test.ts'];
 
     expect(plan(['scripts/tool.sh'], repository(files))).toStrictEqual(
@@ -173,7 +168,6 @@ describe('plan', () => {
     expect(plan(files, repository(files))).toMatchObject({
       unit: ['src/grade.ts'],
       tooling: ['scripts/tool.ts'],
-      entryImports: true,
     });
   });
 
@@ -188,9 +182,7 @@ describe('plan', () => {
       '.storybook/main.ts',
     ];
 
-    expect(plan(['package.json', '.storybook/main.ts'], repository(files))).toStrictEqual(
-      only({ entryImports: true }),
-    );
+    expect(plan(['package.json', '.storybook/main.ts'], repository(files))).toStrictEqual(only({}));
     // Named to `vitest run`: given vitest.config.real.test.ts, `vitest related` runs every test.
     expect(plan(['vitest.config.ts', '.oxlintrc.json'], repository(files))).toStrictEqual(
       only({
@@ -200,15 +192,14 @@ describe('plan', () => {
           'vitest.config.real.test.ts',
         ],
         toolingBeside: ['oxlintrc.real.test.ts', 'vitest.config.real.test.ts'],
-        entryImports: true,
       }),
     );
   });
 
   it.each(['instrumentation-client.ts', 'next.config.ts', 'tsconfig.json'])(
-    'counts a change to %s as an app change, running only the entry imports check',
+    'runs nothing for a change to %s, which has no test beside it',
     (file) => {
-      expect(plan([file], repository([file]))).toStrictEqual(only({ entryImports: true }));
+      expect(plan([file], repository([file]))).toStrictEqual(only({}));
     },
   );
 });

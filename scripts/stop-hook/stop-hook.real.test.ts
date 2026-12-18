@@ -26,10 +26,10 @@ const hookOutput = z.object({
   hookSpecificOutput: z.object({ hookEventName: z.string(), additionalContext: z.string() }),
 });
 
-// Fakes of the npm scripts the hook runs. `lint` fails when LINT_FAILS is set, and
-// `check:entry-imports` when a file named entry-imports-fails exists. Each adds its name to
-// npm-runs, and so do `test`, `test:tooling`, `oxcrap:app` and `oxcrap:tooling`, which the hook
-// must not run: it runs Vitest and oxCrap on the changed files itself.
+// Fakes of the npm scripts. `lint`, which the hook runs, fails when LINT_FAILS is set. Each adds
+// its name to npm-runs, and so do `check:entry-imports`, `test`, `test:tooling`, `oxcrap:app` and
+// `oxcrap:tooling`, which the hook must not run: it runs Vitest and oxCrap on the changed files
+// itself, and leaves the entry imports check to the definition of done.
 function named(name: string, then = '') {
   return `node -e "require('fs').appendFileSync('npm-runs', '${name}\\n'); ${then}"`;
 }
@@ -38,10 +38,7 @@ const scripts = {
     'lint',
     "if (process.env.LINT_FAILS) { console.log('lint: 1 problem'); process.exit(1) }",
   ),
-  'check:entry-imports': named(
-    'check:entry-imports',
-    "if (require('fs').existsSync('entry-imports-fails')) { console.log('app/page.tsx imports zod statically'); process.exit(1) }",
-  ),
+  'check:entry-imports': named('check:entry-imports'),
   test: named('test'),
   'test:tooling': named('test:tooling'),
   'oxcrap:app': named('oxcrap:app'),
@@ -148,7 +145,7 @@ function repository() {
     'node_modules/.bin/vitest': fakeVitest,
     'scripts/oxcrap/oxcrap.ts': fakeOxCrap,
     '.gitignore':
-      'node_modules\nentry-imports-fails\nvitest-fails\nvitest-loads\nvitest-related\nvitest-runs\nnpm-runs\noxcrap-fails\noxcrap-runs\n',
+      'node_modules\nvitest-fails\nvitest-loads\nvitest-related\nvitest-runs\nnpm-runs\noxcrap-fails\noxcrap-runs\n',
     'src/keep.ts': 'export const keep = 1;\n',
     // The repository's own oxCrap configs, which say which changed files the hook scores, and the
     // `@/` alias rev-dep follows to find a test helper's importers.
@@ -215,12 +212,12 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     );
   });
 
-  it('runs lint, the tests a changed module affects, oxCrap on it, and the entry imports check, and never the full tests', () => {
+  it('runs lint, the tests a changed module affects and oxCrap on it, and never the entry imports check or the full tests', () => {
     const cwd = repository();
     write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
 
     expect(hook(cwd, { stop_hook_active: false })).toMatchObject({ status: 0, stdout: '' });
-    expect(runs(cwd, 'npm-runs')).toStrictEqual(['lint', 'check:entry-imports']);
+    expect(runs(cwd, 'npm-runs')).toStrictEqual(['lint']);
     expect(runs(cwd, 'vitest-runs')).toStrictEqual([
       `${UNIT} src/grade.ts`,
       `${REAL} src/grade.ts`,
@@ -282,14 +279,13 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     ]);
   });
 
-  it('gives oxCrap’s findings on the changed files as advice, after the tests’ and before the entry imports check’s', () => {
+  it('gives oxCrap’s findings on the changed files it scores as advice', () => {
     const cwd = repository();
     write(cwd, {
       'src/grade.ts': 'export const grade = 1;\n',
       'src/grade.test.ts': 'export {};\n',
       'src/.hidden/rate.ts': 'export {};\n',
       'oxcrap-fails': '',
-      'entry-imports-fails': '',
     });
 
     const { context } = hook(cwd, { stop_hook_active: false });
@@ -298,7 +294,6 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     expect(context).toBe(
       "oxCrap reports on the changed files, with the coverage of only the tests the hook ran; `npm test && npm run oxcrap:app` scores them with every test's:\n" +
         'CRAP findings:\nsrc/grade.ts:1:8: grade: CRAP 56, complexity 7, coverage 0%.\n\n' +
-        '`npm run check:entry-imports` fails:\napp/page.tsx imports zod statically\n\n' +
         'The hook checked only what changed since the branch left main; the definition of done runs every check.\n' +
         'This is advice; the definition of done fails on each of these.',
     );

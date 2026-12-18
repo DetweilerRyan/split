@@ -7,9 +7,11 @@ import { posix } from 'node:path';
 
 // What counts as a change, and what each kind runs. A path in both runs both.
 /**
- * The app's code, its test setup, and the files the entry imports check reads: lint, the app's
- * tests that the change affects or that sit beside it, oxCrap on the changed files it scores, and
- * `npm run check:entry-imports`.
+ * The app's code, its test setup, and its root config: lint, the app's tests that the change
+ * affects or that sit beside it, and oxCrap on the changed files it scores. `tsconfig.json`,
+ * `next.config.ts` and `instrumentation-client.ts` run lint and any test beside them; the entry
+ * imports check, which reads them, runs only in the definition of done, as the owner decided on
+ * #464.
  */
 export const APP = [
   'src',
@@ -99,8 +101,6 @@ export type Plan = {
   readonly toolingBeside: readonly string[];
   /** The changed files each of oxCrap's configs scores. */
   readonly scored: { readonly app: readonly string[]; readonly tooling: readonly string[] };
-  /** Whether the entry imports check runs. */
-  readonly entryImports: boolean;
 };
 
 /** The changed files in the app or tooling: those a stop checks. */
@@ -176,6 +176,5 @@ export function plan(changed: readonly string[], lookup: Lookup): Plan {
       app: existing.filter((file) => lookup.scoredBy(file) === 'app'),
       tooling: existing.filter((file) => lookup.scoredBy(file) === 'tooling'),
     },
-    entryImports: changed.some(within(APP)),
   };
 }

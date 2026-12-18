@@ -1,12 +1,12 @@
-// Puts a stop's steps together: what changed, lint, the tests the changes need, oxCrap on the
-// changed files, and the entry imports check, into the advice for Claude. Everything that runs a
+// Puts a stop's steps together: what changed, lint, the tests the changes need, and oxCrap on the
+// changed files, into the advice for Claude. Everything that runs a
 // program or reads a file is passed in, so its tests pass fakes.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 
 import { join } from 'node:path';
 
-import { advice, entryImportsFail, failure, lintFails, NO_BASELINE, testsFail } from './advice.ts';
+import { advice, failure, lintFails, NO_BASELINE, testsFail } from './advice.ts';
 import type { Stop } from './changes.ts';
 import type { Result } from './command.ts';
 import { CONFIGS, type Config, crap, loadedIn, type OxCrap, unscored } from './crap.ts';
@@ -124,8 +124,8 @@ function testsAndCrap(root: string, planned: Plan, work: string, tools: Tools): 
 }
 
 /** The sections a step's failure adds: `text` of its output, or none when it passed. */
-function failed(result: Result | undefined, text: (output: string) => string) {
-  return result === undefined || result.status === 0 ? [] : [text(result.output)];
+function failed(result: Result, text: (output: string) => string) {
+  return result.status === 0 ? [] : [text(result.output)];
 }
 
 /** The advice for Claude at a stop, or nothing when there's nothing to say. */
@@ -146,15 +146,8 @@ function stop(cwd: string, session: string | undefined, tools: Tools): string | 
     // The coverage reports of this stop's tests, deleted once oxCrap has read them.
     tools.remove(work);
   }
-  const entryImports = planned.entryImports ? tools.npm(root, 'check:entry-imports') : undefined;
-  return advice(
-    {
-      lint: failed(lint, lintFails),
-      ...checked,
-      entryImports: failed(entryImports, entryImportsFail),
-    },
-    changes.since,
-  );
+  // No entry imports check: the owner left it to the definition of done, on #464.
+  return advice({ lint: failed(lint, lintFails), ...checked }, changes.since);
 }
 
 /**
