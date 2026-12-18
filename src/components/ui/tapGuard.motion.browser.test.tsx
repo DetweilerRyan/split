@@ -88,20 +88,24 @@ function sheetCoversAnyOf(element: Element) {
 
 /**
  * Follows a sheet's scrolls from now, as it rises or leaves, until the test ends. Returns what
- * says when the last one so far came, on the page's clock: `-Infinity` before any. The guard reads
- * where a control in the sheet is at that scroll's frame, after its event, so it can't have seen
- * the control still any sooner.
+ * says when the scroll before the last one so far came, on the page's clock: the last one's, if
+ * it's the only one, and `-Infinity` before any. The guard can see a control in the sheet move to
+ * where a scroll leaves it up to a frame before that scroll's event reaches the page, as it did in
+ * both browsers, so it can't have seen the control still any sooner than the scroll before.
  */
-function lastSheetScroll() {
-  let at = -Infinity;
+function sheetStoppedScrolling() {
+  let last = -Infinity;
+  let before = -Infinity;
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
   function scrolled({ target }: Event) {
-    if (target instanceof HTMLDialogElement) at = performance.now();
+    if (!(target instanceof HTMLDialogElement)) return;
+    before = last;
+    last = performance.now();
   }
   const listening = { capture: true, passive: true } as const;
   window.addEventListener('scroll', scrolled, listening);
   onTestFinished(() => window.removeEventListener('scroll', scrolled, listening));
-  return () => at;
+  return () => (before === -Infinity ? last : before);
 }
 
 /**
@@ -246,17 +250,20 @@ describe('the tap guard as a sheet rises', () => {
     const screen = await render(<Opener onYes={onYes} />);
     guarded();
     const risen = sheetRises({ scheduler: createScheduler(window) });
-    const lastScroll = lastSheetScroll();
+    const stoppedAt = sheetStoppedScrolling();
     document.body.dispatchEvent(new Event('touchmove', { bubbles: true }));
     await userEvent.click(screen.getByRole('button', { name: 'Change who you are' }));
     await risen;
-    const stopped = lastScroll();
+    const stopped = stoppedAt();
     const yes = screen.getByRole('button', { name: 'Yes, I’m Bob' });
     // About 300 ms after the rise stopped: too soon.
     await wait(Math.max(0, Math.round(stopped + 300 - performance.now())));
-    tapWithinTheHold(yes.element(), { at: stopped, what: 'the rise stopped' });
+    tapWithinTheHold(yes.element(), { at: stopped, what: 'the rise’s last scroll but one' });
     expect(onYes).not.toHaveBeenCalled();
-    await tapOnceItTakesTaps(yes.element(), { at: stopped, what: 'the rise stopped' });
+    await tapOnceItTakesTaps(yes.element(), {
+      at: stopped,
+      what: 'the rise’s last scroll but one',
+    });
     expect(onYes).toHaveBeenCalledOnce();
   });
 
@@ -272,7 +279,7 @@ describe('the tap guard as a sheet rises', () => {
     guarded();
     const opener = screen.getByRole('button', { name: 'Change who you are' }).element();
     const risen = sheetRises({ scheduler: createScheduler(window) });
-    const lastScroll = lastSheetScroll();
+    const stoppedAt = sheetStoppedScrolling();
     // Opened from a script, or the keyboard, as the page scrolls: a click with no tap.
     const opened = atScrollWhere(
       () => true,
@@ -284,13 +291,16 @@ describe('the tap guard as a sheet rises', () => {
     await userEvent.wheel(document.body, { delta: { y: 200 } });
     await opened;
     await risen;
-    const stopped = lastScroll();
+    const stopped = stoppedAt();
     const yes = screen.getByRole('button', { name: 'Yes, I’m Bob' });
     // About 300 ms after the rise stopped: too soon.
     await wait(Math.max(0, Math.round(stopped + 300 - performance.now())));
-    tapWithinTheHold(yes.element(), { at: stopped, what: 'the rise stopped' });
+    tapWithinTheHold(yes.element(), { at: stopped, what: 'the rise’s last scroll but one' });
     expect(onYes).not.toHaveBeenCalled();
-    await tapOnceItTakesTaps(yes.element(), { at: stopped, what: 'the rise stopped' });
+    await tapOnceItTakesTaps(yes.element(), {
+      at: stopped,
+      what: 'the rise’s last scroll but one',
+    });
     expect(onYes).toHaveBeenCalledOnce();
   });
 });
