@@ -55,7 +55,7 @@ describeMerging<ShelfEdit, Shelf>('a bookshelf', {
   - **Write a value as given, not as a toggle of what's shown.** Two phones that show the same would toggle alike, and never disagree.
   - **Offer few values to choose from,** some of them blank or odd.
 - **`always`:** a rule every copy keeps at every moment, even after a broken phone writes junk.
-- **`settled`:** a rule that needs to know what was done. `made` lists every edit, latest last. For example, each item has the price it was last given.
+- **`settled`:** a rule that needs to know what was done. `made` lists every edit, in the order phones made them. Of edits to one value made at once, none is last: ask `shownOf` which one shows. For example, each item has the price it was last given.
 - **Check a rule against `made`, not against another copy.** A merge that's wrong the same way everywhere still agrees with itself.
 
 ### When one fails

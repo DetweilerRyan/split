@@ -103,9 +103,22 @@ export const message = query({
   },
 });
 
+/** `message` when it's one of single changes. The server takes no whole state from a phone. */
+function changesIn(message: unknown): unknown {
+  const isChanges =
+    typeof message === 'object' &&
+    message !== null &&
+    'kind' in message &&
+    message.kind === 'changes';
+  return isChanges ? message : null;
+}
+
 /**
- * Merges a sync message a phone sends, in JSON, into the server's copy. It takes what it can and
+ * Merges the changes a phone sends, in JSON, into the server's copy. It takes what it can and
  * never refuses: the version it then holds tells the phone what it took.
+ *
+ * It takes nothing from a whole state. No copy can check one against the changes it counts, so
+ * only the server sends them, and every phone's whole state is then one the server made.
  */
 export const take = mutation({
   args: { roomId: v.string(), message: v.string() },
@@ -115,7 +128,7 @@ export const take = mutation({
     if (parseRoomId(roomId) === null) throw new Error(`"${roomId}" isn't a room's id.`);
     const row = await rowOf(ctx.db, roomId);
     const before = copyIn(row);
-    const after = receive(before, parseJson(text));
+    const after = receive(before, changesIn(parseJson(text)));
     if (missing(versionOf(after), versionOf(before)).length === 0) return null;
     const stored = {
       roomId,

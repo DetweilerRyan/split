@@ -29,7 +29,7 @@ import {
 // clears. Each rule gives one answer in any order and grouping, and so does all of it.
 
 /** The layout of a stored document. Raise it when an older app would misread a new one. */
-const FORMAT = 2;
+const FORMAT = 3;
 
 const cellsSchema = z.record(nameSchema, cellSchema).readonly();
 
@@ -49,8 +49,16 @@ export type Row = z.infer<typeof rowSchema>;
 
 // The prefix keeps a row whose id is `__proto__` an ordinary key.
 const ROW_PREFIX = 'id:';
-/** Each row under its `rowKey`. */
-const rowsSchema = z.record(z.string().startsWith(ROW_PREFIX), rowSchema).readonly();
+/** Each row under its `rowKey`: the prefix, then an id a write could name, so any row can be edited. */
+const rowsSchema = z
+  .record(
+    z
+      .string()
+      .startsWith(ROW_PREFIX)
+      .refine((key) => idSchema.safeParse(key.slice(ROW_PREFIX.length)).success),
+    rowSchema,
+  )
+  .readonly();
 
 const linkEndsSchema = z.tuple([nameSchema, idSchema, nameSchema, idSchema]).readonly();
 
@@ -72,8 +80,6 @@ export const stateSchema = z
   .strictObject({
     format: z.literal(FORMAT),
     version: versionSchema,
-    /** The highest tick of any change held, which a phone's next stamp goes past. */
-    tick: z.int().min(0),
     values: cellsSchema,
     tables: z.record(nameSchema, rowsSchema).readonly(),
     links: z.record(nameSchema, linksSchema).readonly(),
@@ -101,7 +107,7 @@ export const receivedStateSchema = stateSchema.refine((state) => {
   const added: readonly (readonly Stamped[])[] = Object.values(state.tables).flatMap((rows) =>
     Object.values(rows).flatMap((row) => (row.added === null ? [] : [[row.added]])),
   );
-  return [...cellsIn(state), ...added].every((cell) => isCoherent(cell, state.version, state.tick));
+  return [...cellsIn(state), ...added].every((cell) => isCoherent(cell, state.version));
 });
 
 type Table<T> = Readonly<Record<string, T>>;
@@ -109,7 +115,6 @@ type Table<T> = Readonly<Record<string, T>>;
 export const EMPTY_STATE: State = {
   format: FORMAT,
   version: {},
-  tick: 0,
   values: {},
   tables: {},
   links: {},
@@ -269,7 +274,6 @@ function join(states: readonly State[]): State {
   return {
     format: FORMAT,
     version: mergeVersions(states.map((state) => state.version)),
-    tick: states.reduce((tick, state) => Math.max(tick, state.tick), 0),
     values: mergeTables(
       states.map((state) => state.values),
       joinCells,
@@ -364,7 +368,6 @@ function statesOf({ at, writes }: Change): readonly State[] {
   return writes.map((write, index) => ({
     ...EMPTY_STATE,
     version: { [at.phone]: at.seq },
-    tick: at.tick,
     ...stateOfWrite(write, stampOf(at, index)),
   }));
 }

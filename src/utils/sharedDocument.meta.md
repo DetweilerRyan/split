@@ -22,8 +22,8 @@ Earlier in that session the owner set how copies sync: "i'd like to also encorpo
 - **A change this app can't read isn't claimed.** `roomChanges.ts` held it, and said its version had it. Not claiming it is simpler, and loses nothing: an updated app asks for it again. The phone that made it can't reach others through an older server until that updates, so the server deploys first.
 - **A copy that dropped its log sends its whole state.** After merging one, a copy keeps the rest of its own log, so it can still send its own unsent changes one by one.
 - **A removal drops what it hides,** as part of every merge. Removals never clear, so dropping early or late ends the same.
-- **The earliest add of an id keeps its place.** Each row is then after one stamped earlier, so honest rows can't form a ring. Keeping the latest let a repeated add hide every row.
-- **A row placed after a later-stamped one goes first.** No honest phone makes one. A hostile one could otherwise hide every row in a ring.
+- **One add of an id keeps its place: the first in stamp order.** Ids are random, so two adds of one id need a bug or a hostile phone. Keeping the last let a repeated add hide every row.
+- **Rows in a ring list last,** each ring entered at its smallest id. No honest phone makes one: it adds a row after one it lists. A hostile one could otherwise hide every row.
 - **A new phone id each load, not a save before each send.** A change sent but never saved comes back from the copy that got it.
 - **Different writes that share a stamp pick the larger as JSON with sorted keys,** so storage that reorders keys changes nothing.
 - **Row keys carry a prefix,** since a row's id may be `__proto__`, which zod drops from a record.
@@ -39,16 +39,16 @@ Added on 2026-12-17, as the first step of letting a part choose how it resolves.
 - **No cap on how many writes a cell keeps.** Say it's two, and one copy holds writes 5, 6 and 7, so it drops 5. Then write 8 replaces 6 and 7, and that copy holds only 8. A copy that heard 8 before 5 holds both.
 - **A hostile phone can still grow a document without end,** as it already could by adding rows.
 - **Two changes under one phone id and number leave copies different for good,** as before: each copy takes the one it hears first, and their versions then match, so neither asks again. [Kleppmann](https://martin.kleppmann.com/papers/bft-crdt-papoc22.pdf) describes it in section 2.3.1. A whole-state merge makes them agree, by dropping both writes. Phone ids are random and never reused, so this needs a bug or a hostile phone.
-- **Older apps can't read format 2, nor newer ones format 1.** Only test deployments ever stored format 1.
+- **Each format reads only its own.** Format 3 dropped the tick from format 2's stamps. Only test deployments ever stored formats 1 and 2.
 
 ## What a hostile phone can't do
 
 Added on 2026-12-18, after an independent review of [#461](https://github.com/DetweilerRyan/split/pull/461) reproduced three failures that honest phones can't cause. The owner asked for the review to stress "researching best practices for the technologies being used", then said "fix the review findings".
 
-- **A write is named by its phone, its change's number and its place in the change, never its tick.** A phone may stamp any tick. With ticks deciding which of one phone's writes was later, the same changes left two copies different, with nothing more to sync. This is how [delta-state CRDTs](https://arxiv.org/abs/1603.01529) name writes. The tick now only picks which write shows.
-- **A whole state is refused unless a copy could hold it:** in each cell one write for each phone, earliest first, each from a change its version counts, none stamped past its tick. The same paper's merge gives one answer in any order only when what a copy has heard covers what it holds.
+- **A write is named by its phone, its change's number and its place in the change.** Stamps also had a tick then, which a phone may set to anything. With ticks deciding which of one phone's writes was later, the same changes left two copies different, with nothing more to sync. This is how [delta-state CRDTs](https://arxiv.org/abs/1603.01529) name writes. [The tick has since gone](#no-clock-that-phones-share).
+- **A whole state is refused unless a copy could hold it:** in each cell one write for each phone, in stamp order, each from a change its version counts, and each row under an id a write could name. The same paper's merge gives one answer in any order only when what a copy has heard covers what it holds.
   - **Without the check,** one state with a write from a change it didn't count left a value nobody could change: every later write said it had seen that change, and waited for it for good.
-- **Merging reads each write once.** It compared each with every other, so 4,000 writes of one value took 5.5 s to receive, and every merge after took seconds. [Riak](https://docs.riak.com/riak/kv/latest/learn/concepts/causal-context/index.html) warns of the same cost. 6,000 now take about 0.2 s, on the sandbox.
+- **Merging reads each write once.** It compared each with every other, so 4,000 writes of one value took 5.5 s to receive, and every merge after took seconds. [Riak](https://docs.riak.com/riak/kv/latest/learn/concepts/causal-context/index.html) warns that many writes of one value kept together cost latency and memory. 6,000 now take about 0.2 s, on the sandbox.
 - **A value nests at most 32 deep.** One 4,900 deep fitted the size limit, and merging it ran out of stack.
 - **`record` gives null if the copy didn't take its own change.** It guards against an edit that looks made and isn't.
 - **[`sharedDocument.hostile.property.test.ts`](sharedDocument.hostile.property.test.ts) plays what honest phones never send,** to several copies in different orders. Each check was seen to fail with its fix taken out.
@@ -56,11 +56,11 @@ Added on 2026-12-18, after an independent review of [#461](https://github.com/De
 
 ### What one still can
 
-- **Erase what a copy holds.** A whole state that counts a change and holds nothing from it says the change was replaced. Version vectors can't tell that from a lie.
-- **Leave copies different, with nothing to sync.** A whole state that counts a change, and says it wrote something else, does it: a copy that took the change first ends unlike one that took the state first. [Whole states are trusted](#whole-states-are-trusted) says why that's accepted for now.
-- **Write as any phone,** since nothing proves who sends a change. A room's link is the only key.
-- **Use up a phone's numbers.** A whole state that counts the highest number for a phone leaves it no next one, so it can't edit until its page reloads under a new id. Other phones can.
-- **Set the tick to its highest.** Every later stamp then ties on it. Rows that different phones add after may list out of order, and of writes made at once the larger phone id shows.
+- **Write as any phone,** since nothing in a change proves who sent it. A room's link is the only key.
+- **Lose another phone's edit, unseen.** A change sent under a phone's id and its next number takes that number on every copy that hears it first. The phone's own change is then dropped there, the versions match, and the phone shows as synced. Yjs skips a second struct under one client and clock in the same way, without comparing them (`encoding.js` in 13.6.33).
+  - **A phone that sees more changes under its id than it made takes a new id,** as Yjs does (`Transaction.js`: "Changed the client-id because another client seems to be using it"). It can't notice a forged change that shares a number with one of its own.
+- **Erase what a copy holds, or leave copies different,** with a false whole state: one that counts a change and holds nothing from it, or something else. Version vectors can't tell either from a true one. The server takes no whole state from a phone, so this needs the server itself, or a path that skips it. [Whole states are trusted](#whole-states-are-trusted) says more.
+- **Use up a phone's numbers,** with one change at the highest number. The phone takes a new id when it hears of it.
 - **Grow a document to Convex's limit,** with rows or with writes of one value. A flood of one value clears 64 writes at a time.
 
 ### Whole states are trusted
@@ -68,20 +68,33 @@ Added on 2026-12-18, after an independent review of [#461](https://github.com/De
 The owner decided on 2026-12-18, of a whole state and a change that disagree: "accept and document that whole states are trusted. be sure to record that we'll need a real solution when we introduce peer to peer".
 
 - **A whole state is taken as a full account of the changes it counts.** Nothing checks it against the changes themselves.
-- **That's safe enough while the server sends every whole state.** A phone sends the server changes, or its own whole state, and the server merges with this same code. Someone with the room's link can still send the server a false one.
+- **That's safe while the server sends every whole state, and takes none.** `rooms:take` merges only single changes, so each whole state a phone receives is one the server built from changes. This was added on 2026-12-18; before it, someone with the room's link could send the server a false one.
+  - **The cost:** a server that lost a room can't get back from a phone what the phone only ever held as a whole state. The phone then never shows as synced.
 - **Peer to peer needs a real remedy first.** With no server, any phone's whole state reaches every other. [Kleppmann](https://martin.kleppmann.com/papers/bft-crdt-papoc22.pdf) shows version counts can't tell a false account from a true one, in section 2.3.1. The two remedies known:
   - **only a party every phone trusts sends whole states,** which peer to peer rules out;
-  - **changes named by a hash of what they say and what they follow,** as that paper sets out, so no two changes share a name.
+  - **changes named by a hash of what they say and what they follow,** as that paper sets out, so no two changes share a name. That alone checks changes, not whole states: phones must then sync by changes only, or a whole state must come with proof, such as a signature from a party they trust.
+- **Keep every change as it was received until then.** Each design that can be checked checks changes, never states. `convex/rooms.ts` stores each change's JSON as the phone sent it, so hashes or signatures can be added over the old log.
 - **[#466](https://github.com/DetweilerRyan/split/issues/466) tracks it.**
+
+## No clock that phones share
+
+Added on 2026-12-18. The owner asked for "deep research into how others have solved these problems", and "digging into yjs's source code". [The research](https://github.com/DetweilerRyan/split/pull/461#issuecomment-7846389609) found that only this engine ordered rows by a counter phones share. Asked whether to keep the tick, the owner said: "drop the tick".
+
+- **A stamp was `[tick, phone, seq, write]`,** the tick one more than the highest its phone had seen. It showed, of writes made at once, the one whose phone had heard the most.
+- **One change at the highest tick spoiled it for every phone.** Each later stamp tied on it, and an honest row could list out of place.
+- **Yjs has no such clock.** It orders rows by what each was put after, then by client id (`Item.js`, lines 466 to 474), and a map's value is its list's last item. Loro works its counter out from the changes a change follows, and ignores the one declared.
+- **Nothing is lost that was real.** A write made after hearing another replaces it, by what its change saw. Of writes made without hearing each other, none was first.
+- **What changed for people:** of writes made at once, the phone whose id sorts last shows, where it was the phone that had heard the most. Ids are random, so neither favours anyone.
+- **Rows put after the same row list by phone id.** A phone adds a row after the last it lists, so such rows were added at once.
 
 ## Short ids and stamps
 
 Added on 2026-12-17. The owner said: "i feel like our ids are too long. the urn prefix is unessesary and we can possibly reduce the size in other ways", then "yes, add the shorter ids and records to 461".
 
-- **Ids of 12 letters and digits,** about 71 bits. They need only be unique within one room. Yjs names a device by 32 random bits, and [Loro](https://loro.dev/docs/concepts/peerid_management) by 64.
+- **Ids of 12 letters and digits,** about 71 bits. They need only be unique within one room. Yjs 13 names each loaded document by 32 random bits (`Doc.js`), and [Loro](https://loro.dev/docs/concepts/peerid_management) by 64.
 - **A room's id stays a UUID,** since whoever has it can open the room.
 - **Always keep the room's id beside one of these** wherever rooms meet, such as in a table across rooms.
-- **A stamp is a list,** `[tick, phone, seq, write]`, since one is stored with every value. A change's own stamp stays an object, as there's one for each change.
+- **A stamp is a list,** `[phone, seq, write]`, since one is stored with every value. A change's own stamp stays an object, as there's one for each change.
 - **Not taken:**
   - **Numbering phones and rows,** as Automerge does, which would save about a third more. Each copy would number them its own way, so equal copies would no longer look equal.
   - **Compressing the room.** It saves about 90%, but Convex's runtime has no `CompressionStream`, so it needs a library. It can be added later, where a room is stored.
@@ -95,9 +108,9 @@ Added on 2026-12-17. The owner said: "i feel like our ids are too long. the urn 
 
 ## Measurements
 
-Taken on [#448](https://github.com/DetweilerRyan/split/pull/448) on 2026-12-17.
+Taken on [#461](https://github.com/DetweilerRyan/split/pull/461) on 2026-12-17 and 18.
 
-- **`npm run test:mutation:merge`:** 742 of 765 planted bugs caught, 97.0%, in about 15 minutes. Read one by one, those left don't change what the module does, or were there before. It fails under 95%.
+- **`npm run test:mutation:merge`:** 775 of 807 planted bugs caught, 96.0%, in about 25 minutes. Read one by one, those left don't change what the module does, or were there before. It fails under 95%.
   - **Honest tests alone weren't enough.** Before the hostile tests, 96.9% of planted bugs were caught, and none of the three failures a review found.
   - **It found gaps its author had missed.** No test made several writes in one change, no two phones added one id, and every run started from a full document.
 - **Room sizes,** as Convex stores them, with ids of 12 characters and stamps as lists:

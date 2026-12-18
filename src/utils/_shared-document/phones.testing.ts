@@ -11,7 +11,6 @@ import {
 } from '@/utils/sharedDocument';
 
 import { type Fault, type Plan, type Step, NAMES, PHONES, at } from './plans.testing';
-import { compareStamps, stampOf } from './stamp';
 import type { Change } from './write';
 
 // Phones that edit one document offline, reload, and sync over a faulty network, as a plan says.
@@ -32,9 +31,33 @@ export type Made<Edit, Shown> = { readonly edit: Edit; readonly before: Shown };
 /** The room every copy ends with once all have synced, and every edit that went into it. */
 export type Settled<Edit, Shown> = {
   readonly shown: Shown;
-  /** In the order their stamps put them, so the last to write something wins. */
+  /** In the order the phones made them. Of edits made without hearing each other, none is last. */
   readonly made: readonly Made<Edit, Shown>[];
+  /**
+   * Of the edits `writes` takes, which must all write one same value, the one whose write shows:
+   * one that no other of them replaced, having heard it. When several weren't, every copy picks
+   * the same one. Undefined when it takes none.
+   */
+  readonly shownOf: (writes: (edit: Edit) => boolean) => Edit | undefined;
 };
+
+/** Which of `made`, all of which write one same value, a document shows, as `Settled` says. */
+export function shownOf<Edit, Shown>(
+  made: readonly Recorded<Edit, Shown>[],
+): Recorded<Edit, Shown> | undefined {
+  const unreplaced = made.filter(
+    ({ change: { at } }) =>
+      !made.some(
+        (other) =>
+          other.change.at !== at &&
+          (other.change.at.phone === at.phone
+            ? other.change.at.seq > at.seq
+            : (other.knew[at.phone] ?? 0) >= at.seq),
+      ),
+  );
+  // Last by phone id, which is how every copy picks among writes that none replaced.
+  return unreplaced.toSorted((a, b) => (a.change.at.phone > b.change.at.phone ? -1 : 1))[0];
+}
 
 export type MergeSubject<Edit extends { readonly kind: string }, Shown> = {
   /** Makes an edit, or gives null when it isn't allowed. */
@@ -179,15 +202,13 @@ function reload<Edit, Shown>(
   };
 }
 
-/** The edits a copy has heard, in stamp order. One lost with a phone's saves never happened. */
+/** The edits a copy has heard, in the order they were made. One lost with a phone's saves never happened. */
 export function heardBy<Edit, Shown>(
   copy: SharedCopy,
   room: World<Edit, Shown>,
 ): readonly Recorded<Edit, Shown>[] {
   const version = versionOf(copy);
-  return room.made
-    .filter(({ change }) => (version[change.at.phone] ?? 0) >= change.at.seq)
-    .toSorted((a, b) => compareStamps(stampOf(a.change.at, 0), stampOf(b.change.at, 0)));
+  return room.made.filter(({ change }) => (version[change.at.phone] ?? 0) >= change.at.seq);
 }
 
 /** How phones draw and make `subject`'s edits. */

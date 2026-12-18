@@ -144,41 +144,42 @@ describeMerging<RoomEdit, ShownRoom>('a room', {
       );
     },
     'each person has the name they were last given': (room) => {
-      const named = room.made.flatMap(({ edit }) =>
-        edit.kind === 'addPerson' || edit.kind === 'renamePerson' ? [edit] : [],
-      );
-      named.forEach(({ person }) => {
-        const shown = room.shown.participants.find(({ id }) => id === person);
-        if (shown === undefined) return;
-        expect(shown.name).toBe(named.findLast((each) => each.person === person)?.name.trim());
+      room.shown.participants.forEach((shown) => {
+        const last = room.shownOf(
+          (edit) =>
+            (edit.kind === 'addPerson' || edit.kind === 'renamePerson') && edit.person === shown.id,
+        );
+        if (last?.kind !== 'addPerson' && last?.kind !== 'renamePerson') return;
+        expect(shown.name).toBe(last.name.trim());
       });
     },
     'each item has the price it was last given': (room) => {
       room.shown.items.forEach((item) => {
-        const last = room.made
-          .flatMap(({ edit }) =>
-            (edit.kind === 'addItem' || edit.kind === 'changeItem') && edit.item === item.id
-              ? [edit.fields]
-              : [],
-          )
-          .findLast(({ eur: price }) => price !== undefined);
-        if (last === undefined) return;
-        expect(item.eur).toStrictEqual({ kind: 'valid', value: last.eur });
+        const last = room.shownOf(
+          (edit) =>
+            (edit.kind === 'addItem' || edit.kind === 'changeItem') &&
+            edit.item === item.id &&
+            edit.fields.eur !== undefined,
+        );
+        if (last?.kind !== 'addItem' && last?.kind !== 'changeItem') return;
+        expect(item.eur).toStrictEqual({ kind: 'valid', value: last.fields.eur });
       });
     },
     'each claim is as it was last made or taken back': (room) => {
-      const claims = madeOf(room, 'claim');
       room.shown.items.forEach((item) => {
         room.shown.participants.forEach(({ id }) => {
-          const last = claims.findLast((each) => each.item === item.id && each.people.includes(id));
-          expect(item.claims[id]).toBe(last?.claimed ?? false);
+          const last = room.shownOf(
+            (edit) => edit.kind === 'claim' && edit.item === item.id && edit.people.includes(id),
+          );
+          expect(item.claims[id]).toBe(last?.kind === 'claim' ? last.claimed : false);
         });
       });
     },
     'a rate is the last one set, and only while the receipt is in the currency it’s from': (
       room,
     ) => {
-      const last = madeOf(room, 'setExchange').at(-1);
+      const last = room.shownOf((edit) => edit.kind === 'setExchange');
+      if (last !== undefined && last.kind !== 'setExchange') return;
       const fits = last !== undefined && last.base === room.shown.currency;
       expect(room.shown.rate).toBe(fits ? (last.to?.rate ?? null) : null);
     },

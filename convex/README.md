@@ -8,11 +8,11 @@ The [service tests](../docs/engineering/testing/service-testing.md) deploy it to
 
 A phone calls these through [`connectToConvex`](../src/sync/convexRoomServer.ts). Versions and sync messages cross as JSON text.
 
-| Function        | What it does                                                                                                                           |
-| :-------------- | :------------------------------------------------------------------------------------------------------------------------------------- |
-| `rooms:version` | Says which changes the server holds. A phone subscribes to it, and syncs when it changes                                               |
-| `rooms:message` | Gives a phone what it lacks: single changes, or the whole state when it's over 500 changes behind or the server lacks them one by one  |
-| `rooms:take`    | Merges what a phone sends, in one transaction. It skips what it already has or can't read; only a room id that isn't one makes it fail |
+| Function        | What it does                                                                                                                                                       |
+| :-------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rooms:version` | Says which changes the server holds. A phone subscribes to it, and syncs when it changes                                                                           |
+| `rooms:message` | Gives a phone what it lacks: single changes, or the whole state when it's over 500 changes behind                                                                  |
+| `rooms:take`    | Merges the changes a phone sends, in one transaction. It skips what it already has or can't read, and any whole state; only a room id that isn't one makes it fail |
 
 Each fails for a phone without a pass that opens the room.
 

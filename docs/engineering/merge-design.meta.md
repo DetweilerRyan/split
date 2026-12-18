@@ -41,7 +41,7 @@ The owner asked in the same session: "i wan't you to very thoroughly review 448 
 - **A phone that reloaded after a failed save** reused sequence numbers, and its copy and the server's differed for good. [Kleppmann](https://martin.kleppmann.com/papers/bft-crdt-papoc22.pdf) shows two copies with "identical version vectors, even though they have delivered different sets of updates".
 - **A change an older app skipped** was never applied after it updated.
 - **A repeated join or item** hid rows, up to the whole list.
-- **A tick of 2^53** made every later stamp equal, so a claim couldn't be undone. [Hybrid logical clocks](https://cse.buffalo.edu/tech-reports/2014-04.pdf) "ignore reception of messages" too far ahead of the receiver's clock. Kleppmann's paper asks that refusing be "a deterministic function of the update itself", or copies differ.
+- **A tick of 2^53** made every later stamp equal, so a claim couldn't be undone. Stamps have had no tick since 2026-12-18, as [the shared document's sidecar](../../src/utils/sharedDocument.meta.md#no-clock-that-phones-share) says. [Hybrid logical clocks](https://cse.buffalo.edu/tech-reports/2014-04.pdf) "ignore reception of messages" too far ahead of the receiver's clock. Kleppmann's paper asks that refusing be "a deterministic function of the update itself", or copies differ.
 - **Item ids such as `constructor`** threw, and a whole room was merged unchecked.
 
 ## How to change the shape later
