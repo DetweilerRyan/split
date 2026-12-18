@@ -1,6 +1,6 @@
 # Stop hook
 
-[`stop-hook.ts`](stop-hook.ts) is this repository's Claude Code Stop hook, set in [`.claude/settings.json`](../../.claude/settings.json). It runs each time a Claude Code session in this repository finishes a turn. It formats what the session changed since its last stop, lints and type checks the project, tests the changes, scores the changed code with oxCrap, and gives Claude what fails as advice. Claude can then fix it before you see the turn's result. The same settings run it as the SessionStart hook, where it only records the working copy.
+[`stop-hook.ts`](stop-hook.ts) is this repository's Claude Code Stop hook, set in [`.claude/settings.json`](../../.claude/settings.json). It runs each time a Claude Code session in this repository finishes a turn. Once the session has changed something since its last stop, it formats the repository, lints and type checks it, tests the changes, scores the changed code with oxCrap, and gives Claude what fails as advice. Claude can then fix it before you see the turn's result. The same settings run it as the SessionStart hook, where it only records the working copy.
 
 ## Goal
 
@@ -9,7 +9,7 @@ The hook gives an agent early, incremental, deterministic feedback while it work
 Hold any change to the hook to each of these:
 
 - **Early:** fast enough to run at every stop.
-- **Incremental:** a stop runs only when something changed, and what changed decides which checks run and on which files. A check may cover the whole repository when it's fast and its rules need it, such as lint's cross-file rules and type checking ([#471](https://github.com/DetweilerRyan/split/issues/471)). A check that changes files, as formatting does, touches only the files the session changed. A stop never repeats work that grows with the repository, such as the full test suite or every browser test.
+- **Incremental:** a stop runs only when something changed, and what changed decides which checks run and on which files. A check may cover the whole repository when it's fast and its rules need it, such as lint's cross-file rules and type checking ([#471](https://github.com/DetweilerRyan/split/issues/471))., and formatting, which is as fast ([#473](https://github.com/DetweilerRyan/split/pull/473)). A stop never repeats work that grows with the repository, such as the full test suite or every browser test.
 - **Deterministic:** the same change gives the same advice. Nothing flaky, and nothing that depends on the time, the machine's load or the order things run in.
 - **Not a gate:** it never blocks a session, always exits 0, and leaves completeness to the definition of done.
 
@@ -27,21 +27,22 @@ Which files count as the app and which as tooling is `APP` and `TOOLING` in [`se
 
 ### When a session stops
 
-1. **Stays quiet if Claude is already continuing because of a stop hook,** so it advises at most once per stop.
-2. **Works out which files changed since this session's last stop whose checks all ran and passed,** or since its start. It builds a git tree of the working copy, new files included, and compares it with the trees it recorded then. So an edit made any way counts, through a tool, a shell command, a commit or a checkout. It builds the tree in an index of its own, and never touches the repository's index or stash. Wrong: comparing with `main` at every stop, which checks the whole branch again each time.
-3. **Without a record for the session, compares with the merge base** with `origin/main`, or `main` if there's no `origin/main`. A session with no `session_id` never has one.
+1. **Stays quiet if Claude is already continuing because of a stop hook,** so it advises at most once per stop, unless the stop before ended at the gate, step 9. Then this follow-up stop runs every step once more, so the tests run in the same turn. Its own gate isn't recorded, so a turn gets at most one more round. Wrong: a follow-up stop after every failure, which can loop.
+2. **Works out which files changed since this session's last stop at which lint, the type check and the tests passed,** or since its start. It builds a git tree of the working copy, new files included, and compares it with the trees it recorded then. So an edit made any way counts, through a tool, a shell command, a commit or a checkout. It builds the tree in an index of its own, and never touches the repository's index or stash. Wrong: comparing with `main` at every stop, which checks the whole branch again each time.
+3. **Without a record for the session, compares with the merge base** with `origin/main`, or `main` if there's no `origin/main`, and keeps comparing with it until a stop passes. A session with no `session_id` never has a record.
 4. **Stays quiet, and runs nothing, if nothing changed since its last stop.**
 5. **Keeps two trees per session,** in the repository's git folder:
    - **The working copy it last saw,** recorded before the checks run, so what they find is reported once, and again only after the next change.
-   - **The working copy at its last stop whose checks all ran and passed.** While lint, the type check or a test fails, it stays where it was, so the files changed since then are checked again at the next stop that changes anything, even a stop that changes only the fix. Wrong: checking at the next stop only what changed since the stop that failed, which never runs the first change's tests.
-6. **Formats the changed files in place first,** with `npm run format`'s tools: oxfmt on each, and [`format-features.ts`](../format-features.ts) on each `.feature` file. So every later check sees formatted code. Wrong: formatting after the other checks.
-   - **Only the files the session changed, any file oxfmt formats,** docs included. Wrong: reformatting a file the session didn't change.
-   - **It adds its own formatting to the tree it last saw, for those files only,** so the next stop doesn't count it as the session's change, and an edit made elsewhere while it ran still counts.
-   - **It names the files it reformatted, which aren't failures,** only beside other advice.
+   - **The working copy at its last stop at which lint, the type check and every test passed.** Only those advance it, and a stop that changes nothing in the app or tooling, which runs none of them. A formatting failure and oxCrap's findings don't hold it back: each is reported once. While one of them fails, it stays where it was, so the files changed since then are checked again at the next stop that changes anything, even a stop that changes only the fix. Wrong: checking at the next stop only what changed since the stop that failed, which never runs the first change's tests.
+   - **A stop at which the hook itself fails moves it forward too,** so a crash on what changed can't repeat at every stop.
+6. **Runs `npm run format` on the whole repository first,** as lint covers it, so every later check sees formatted code. Wrong: formatting after the other checks. Wrong: formatting only the changed files, which needs the path handling a whole-repository run doesn't, such as for a symlink or a path starting with `!`.
+   - **It then records the working copy again,** so the next stop doesn't count its formatting as the session's change. A file it changed is checked at this stop, whoever changed it, so an edit made while it ran isn't lost.
+   - **It names the files it changed, which aren't failures,** only beside other advice.
    - **A file it can't format, such as one with a syntax error, stays as it is.** The advice gives the formatter's output, and the stop carries on.
+   - **It reformats any unformatted file in the checkout,** such as another person's uncommitted edit in a checkout a session shares. The owner accepted that on #473.
 7. **Runs nothing more if no changed file is in the app or tooling.**
-8. **Runs `npm run lint` and `npm run typecheck`,** both on the whole project, so the advice lists every error at once. With formatting, they add about 1 s to an ordinary stop, measured on 2026-12-18: 7.9 to 9.9 s, against 7.0 to 8.7 s before, on a busy machine. A stop with a type error took 4 to 5 s.
-9. **Stops there if either fails.** The advice gives their errors, and says the tests and oxCrap didn't run, and run at the next stop. Wrong: running the tests while lint or the type check fails.
+8. **Runs `npm run lint` and `npm run typecheck`,** both on the whole project, so the advice lists every error at once.
+9. **Stops there if either fails.** The advice gives their errors, and says the tests and oxCrap didn't run, and run once they're fixed, at the follow-up stop in step 1. Wrong: running the tests while lint or the type check fails.
 10. **Runs the tests the changed files need,** each run only when it has a file to name:
 
     | Changed file                                    | What runs                                                                                                                                      |
@@ -88,12 +89,12 @@ This is advice; the definition of done fails on each of these.
 With a type error, the stop ends before the tests:
 
 ```text
-The hook formatted src/vouchers/redeem.ts in place, as `npm run format` would.
+`npm run format` changed src/vouchers/redeem.ts.
 
 `npm run typecheck` fails. Fix it first:
 src/vouchers/redeem.ts(12,7): error TS2322: Type 'string' is not assignable to type 'Voucher'.
 
-The tests and oxCrap didn't run, since lint or the type check fails. They run at the next stop.
+The tests and oxCrap didn't run, since lint or the type check fails. Once you've fixed it, the hook runs them all when you stop.
 
 The hook checked only what changed since this session's last stop, or its start; the definition of done runs every check.
 This is advice; the definition of done fails on each of these.
@@ -123,26 +124,25 @@ It prints the JSON it would send Claude, or nothing.
 
 ## Changing it
 
-[`stop-hook.ts`](stop-hook.ts) only reads its input, records a session's start with [`changes.ts`](changes.ts), runs [`run.ts`](run.ts) at a stop with the real git, formatters, npm, Vitest, oxCrap and file system that [`tools.ts`](tools.ts) gathers, and prints. The modules beside it do the work, each with its own tests:
+[`stop-hook.ts`](stop-hook.ts) only reads its input, records a session's start with [`changes.ts`](changes.ts), runs [`run.ts`](run.ts) at a stop with the real git, npm, Vitest, oxCrap and file system that [`tools.ts`](tools.ts) gathers, and prints. The modules beside it do the work, each with its own tests:
 
-| Module                     | Holds                                                                                                                            | Tested by                                                                     |
-| :------------------------- | :------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
-| [`run.ts`](run.ts)         | A stop's steps put together; git, Vitest, oxCrap and the file system are passed in                                               | [`run.test.ts`](run.test.ts), with fakes                                      |
-| [`input.ts`](input.ts)     | The hook's JSON input                                                                                                            | [`input.test.ts`](input.test.ts)                                              |
-| [`changes.ts`](changes.ts) | The working copy's tree, the baseline, the records, their two trees and their pruning, the changed files, and a file's importers | [`changes.real.test.ts`](changes.real.test.ts), on throwaway git repositories |
-| [`format.ts`](format.ts)   | Formatting the changed files in place with `npm run format`'s tools, and which it changed                                        | [`format.test.ts`](format.test.ts), and the real tests                        |
-| [`select.ts`](select.ts)   | Which paths count as changes (`APP` and `TOOLING`), and the plan of what runs for them; it runs nothing                          | [`select.test.ts`](select.test.ts)                                            |
-| [`vitest.ts`](vitest.ts)   | Each Vitest run's arguments, with coverage or without, and reading its JSON report                                               | [`vitest.test.ts`](vitest.test.ts)                                            |
-| [`crap.ts`](crap.ts)       | Which changed files each `.oxcraprc.json` scores, which a test loaded, and oxCrap's run                                          | [`crap.test.ts`](crap.test.ts)                                                |
-| [`advice.ts`](advice.ts)   | The text of each section of the advice, and their order                                                                          | [`advice.test.ts`](advice.test.ts)                                            |
-| [`command.ts`](command.ts) | Starting a program, quoting an argument, and the hook's own temporary folders, and pruning a killed hook's                       | [`command.real.test.ts`](command.real.test.ts), and the real tests            |
-| [`tools.ts`](tools.ts)     | The real tools `run.ts` is given                                                                                                 | The real tests                                                                |
+| Module                     | Holds                                                                                                                                             | Tested by                                                                     |
+| :------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------- |
+| [`run.ts`](run.ts)         | A stop's steps put together; git, Vitest, oxCrap and the file system are passed in                                                                | [`run.test.ts`](run.test.ts), with fakes                                      |
+| [`input.ts`](input.ts)     | The hook's JSON input                                                                                                                             | [`input.test.ts`](input.test.ts)                                              |
+| [`changes.ts`](changes.ts) | The working copy's tree, the baseline, the records, their two trees, the gate's mark and their pruning, the changed files, and a file's importers | [`changes.real.test.ts`](changes.real.test.ts), on throwaway git repositories |
+| [`select.ts`](select.ts)   | Which paths count as changes (`APP` and `TOOLING`), and the plan of what runs for them; it runs nothing                                           | [`select.test.ts`](select.test.ts)                                            |
+| [`vitest.ts`](vitest.ts)   | Each Vitest run's arguments, with coverage or without, and reading its JSON report                                                                | [`vitest.test.ts`](vitest.test.ts)                                            |
+| [`crap.ts`](crap.ts)       | Which changed files each `.oxcraprc.json` scores, which a test loaded, and oxCrap's run                                                           | [`crap.test.ts`](crap.test.ts)                                                |
+| [`advice.ts`](advice.ts)   | The text of each section of the advice, and their order                                                                                           | [`advice.test.ts`](advice.test.ts)                                            |
+| [`command.ts`](command.ts) | Starting a program, quoting an argument, and the hook's own temporary folders, and pruning a killed hook's                                        | [`command.real.test.ts`](command.real.test.ts), and the real tests            |
+| [`tools.ts`](tools.ts)     | The real tools `run.ts` is given                                                                                                                  | The real tests                                                                |
 
 - **Which paths count as changes, and what runs for each:** [`select.ts`](select.ts). Keep a stop to what the changed files need: the definition of done runs the rest.
 - **Which files oxCrap scores:** the two `.oxcraprc.json` files themselves. The hook reads them; don't copy their rules into it.
-- **Its end-to-end tests:** [`stop-hook.real.test.ts`](stop-hook.real.test.ts) runs the hook on throwaway git repositories, with fake npm scripts, a fake Vitest and a fake oxCrap, and the real rev-dep, oxfmt and `format-features.ts`. Add a case to a module's own tests for a change to its rules, and one here only for a change to how they're put together.
+- **Its end-to-end tests:** [`stop-hook.real.test.ts`](stop-hook.real.test.ts) runs the hook on throwaway git repositories, with fake npm scripts, a fake Vitest and a fake oxCrap, and the real rev-dep and oxfmt, which the fake `npm run format` runs. Add a case to a module's own tests for a change to its rules, and one here only for a change to how they're put together.
 - **Turning it off:** remove its entries from `.claude/settings.json`.
-- **Making a session's next stop compare with the merge base:** delete its file, which holds one tree id, or two while a stop's checks fail, from the `claude-stop-hook` folder that `git rev-parse --git-path claude-stop-hook` names. Records older than 7 days are deleted on their own. The hook keeps nothing else there: its temporary index and coverage reports go in folders of its own in the system's temporary folder, deleted when it's done. Those a killed hook left are deleted after a day, at a later start or stop: only folders named `splitsmart-stop-hook-*`.
+- **Making a session's next stop compare with the merge base:** delete its file, which holds a tree id, or while a stop's checks fail two and a line for each flag, from the `claude-stop-hook` folder that `git rev-parse --git-path claude-stop-hook` names. Records older than 7 days are deleted on their own. The hook keeps nothing else there: its temporary index and coverage reports go in folders of its own in the system's temporary folder, deleted when it's done. Those a killed hook left are deleted after a day, at a later start or stop: only folders named `splitsmart-stop-hook-*`.
 
 ## Changing this document
 

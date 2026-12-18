@@ -50,6 +50,35 @@ export function command(
   };
 }
 
+/**
+ * How many characters of paths one command line may take: well under the 32,767 Windows allows a
+ * program started without a shell, leaving room for the program and its other arguments.
+ */
+export const PATHS_LENGTH = 24_000;
+
+/**
+ * `paths` in order, in batches whose paths take at most `length` characters with a space each, so
+ * no command line grows past what Windows allows. A longer path goes in a batch of its own.
+ */
+export function chunks(
+  paths: readonly string[],
+  length: number = PATHS_LENGTH,
+): readonly (readonly string[])[] {
+  const batches: string[][] = [];
+  let size = 0;
+  for (const path of paths) {
+    const last = batches.at(-1);
+    if (last !== undefined && size + path.length + 1 <= length) {
+      last.push(path);
+      size += path.length + 1;
+    } else {
+      batches.push([path]);
+      size = path.length + 1;
+    }
+  }
+  return batches;
+}
+
 /** What the name of each of the hook's own temporary folders starts with. */
 const OWN_FOLDER = 'splitsmart-stop-hook-';
 

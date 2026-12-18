@@ -6,6 +6,7 @@ import {
   failure,
   formatFails,
   GATED,
+  GATED_AGAIN,
   lintFails,
   NONE,
   notLoaded,
@@ -72,7 +73,10 @@ describe('the sections', () => {
       `\`npm run typecheck\` fails. Fix it first:\n${lines(41).slice('line 1\n'.length)}`,
     );
     expect(GATED).toBe(
-      "The tests and oxCrap didn't run, since lint or the type check fails. They run at the next stop.",
+      "The tests and oxCrap didn't run, since lint or the type check fails. Once you've fixed it, the hook runs them all when you stop.",
+    );
+    expect(GATED_AGAIN).toBe(
+      "The tests and oxCrap didn't run, since lint or the type check still fails. They run at the next stop.",
     );
   });
 
