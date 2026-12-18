@@ -10,7 +10,7 @@ const presence = joinRoomPresence(
   { server, page: window, scheduler, onError: reportError },
 );
 presence.as(person); // once they've joined
-server.watchHere((here) => show(peopleOn(here, phone)), reportError);
+server.watchHere(phone, (here) => show(peopleOn(here, phone)), reportError);
 presence.stop(); // as the room closes, before `server.close()`
 ```
 
@@ -18,21 +18,24 @@ presence.stop(); // as the room closes, before `server.close()`
 - **`server`** comes from `connectToConvex`, whose `socket` is `createDroppableSocket(window)`.
 - **Show nobody while `peopleOn` gives null.** The list may then hold phones that left long ago.
 - **Show `unnamed` phones as someone who hasn't joined.**
+- **`stop` takes the phone off once the server has answered what it last said.** A page that closes can't wait, so its phone may stay listed for 18 s.
 
 ## How a phone stays connected
 
 A connection can die without either end knowing, as when a phone moves from Wi-Fi to mobile data. Asking something and waiting for an answer is the only sure test.
 
-| What happens                              | What the phone does                                              |
-| :---------------------------------------- | :--------------------------------------------------------------- |
-| Every 5 s                                 | Says it's here, which checks the connection                      |
-| A request goes 3 s without an answer      | Drops the connection and opens another. The 3 s doubles, to 30 s |
-| Someone touches the page                  | Checks, unless it did within 2 s                                 |
-| The kind of network changes (not Safari)  | Checks                                                           |
-| The page shows again                      | Checks, or opens a connection when there's none                  |
-| The phone comes back online               | Opens another connection                                         |
-| A connection opens and the pass has ended | Holds it until there's a new pass                                |
-| The page closes                           | Takes itself off the list                                        |
+| What happens                                           | What the phone does                                              |
+| :----------------------------------------------------- | :--------------------------------------------------------------- |
+| Every 5 s                                              | Says it's here, which checks the connection                      |
+| Nothing comes for 3 s while a request waits            | Drops the connection and opens another. The 3 s doubles, to 30 s |
+| Answers are slow                                       | Waits twice as long as the slowest of the last four, up to 30 s  |
+| It's waiting for a pass                                | Drops nothing                                                    |
+| Someone touches the page                               | Checks, unless it did within 2 s                                 |
+| The kind of network changes (not Safari)               | Checks                                                           |
+| The page shows again                                   | Checks, or opens a connection when there's none and none opening |
+| The phone comes back online                            | Opens another connection                                         |
+| A connection opens with no pass, or one that has ended | Holds it until there's a pass                                    |
+| The page closes                                        | Takes itself off the list                                        |
 
 ## Its parts
 
@@ -46,6 +49,13 @@ A connection can die without either end knowing, as when a phone moves from Wi-F
 
 - **Keep `GONE_AFTER_MS` in `convex/here.ts` over three times `SAY_EVERY_MS` in `hereKeeper.ts`,** so one lost message takes nobody off.
 - **Never call `hurry` for a tap.** Each call starts the 3 s over, so tapping would keep a dead connection.
+- **Run the service tests after any change to how these parts are joined.** They kill and slow real connections to a local backend. The unit tests use fakes, and pass with the parts unjoined.
+
+## What it doesn't do
+
+- **Stop someone with the room's link filling the list.** One id lists at most 8 phones, but a browser picks its id, and our server gives one IP address 30 passes a minute. A phone always sees itself, but may miss others past the first 100.
+- **Take a hidden tab off the list.** Its timers still run, so it stays while the browser lets them.
+- **Say who a person is.** A phone says which person it is, and nothing checks it.
 - **Try a change on two real phones.** Browsers under test say they're online when a phone wouldn't.
 
 The reasons and measurements are in [roomPresence.meta.md](roomPresence.meta.md). Read it only when changing or questioning this module.

@@ -63,8 +63,12 @@ describe('roomPassKeeper', () => {
     const token = `head.${claims}.signature`;
     const { pass, clock } = keeper(() => Promise.resolve({ status: 'issued', token }));
     clock.mockReturnValue(5);
-    expect(pass.hasExpired()).toBe(false);
-    await pass.next();
+    // Before the first pass there's none to connect with.
+    expect([pass.hasExpired(), pass.isAsking()]).toEqual([true, false]);
+    const first = pass.next();
+    expect(pass.isAsking()).toBe(true);
+    await first;
+    expect([pass.hasExpired(), pass.isAsking()]).toEqual([false, false]);
 
     clock.mockReturnValue(57_004);
     expect(pass.hasExpired()).toBe(false);
@@ -118,5 +122,18 @@ describe('roomPassKeeper', () => {
     expect(await pass.next()).toBeNull();
     expect(ask).toHaveBeenCalledTimes(1);
     expect(waits).toEqual([1_000]);
+  });
+
+  it('stops waiting to ask again as soon as it is stopped', async () => {
+    const cancelled = vi.fn<() => void>();
+    const scheduler = { after: () => cancelled };
+    const ask = vi.fn<RoomPassDeps['askForPass']>().mockRejectedValue(new Error('offline'));
+    const pass = roomPassKeeper({ askForPass: ask, scheduler, clock: () => 0, onError: vi.fn() });
+    const next = pass.next();
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+    await Promise.resolve();
+    pass.stop();
+    expect(await next).toBeNull();
+    expect(cancelled).toHaveBeenCalledTimes(1);
   });
 });
