@@ -181,7 +181,59 @@ type Walked = {
   readonly parent?: Walked | null;
   readonly computed?: boolean;
   readonly property?: { readonly type: string; readonly name?: unknown };
+  readonly name?: unknown;
+  readonly object?: Walked;
+  readonly callee?: Walked;
+  readonly expression?: unknown;
+  readonly left?: unknown;
 };
+
+/** The kinds of node that wrap an expression and read nothing more of it. */
+const WRAPPERS: ReadonlySet<string> = new Set([
+  'ChainExpression',
+  'TSNonNullExpression',
+  'TSAsExpression',
+  'TSSatisfiesExpression',
+  'ParenthesizedExpression',
+]);
+
+/** The `Promise` methods that wait for every promise, or any, of what they're given. */
+const PROMISE_COMBINATORS: ReadonlySet<string> = new Set(['all', 'allSettled', 'any', 'race']);
+
+/**
+ * The expression `node` is the start of, up through each member it's read from, each call of it,
+ * and each wrapper, as `document.getAnimations().map(…)` from `document.getAnimations`, and the
+ * members read on the way.
+ */
+function chainFrom(node: Walked): { readonly top: Walked; readonly members: readonly Walked[] } {
+  let top = node;
+  const members: Walked[] = [];
+  for (let up = top.parent; up !== undefined && up !== null; up = up.parent) {
+    const continues =
+      (up.type === 'MemberExpression' && up.object === top) ||
+      (up.type === 'CallExpression' && up.callee === top) ||
+      (WRAPPERS.has(up.type) && up.expression === top);
+    if (!continues) break;
+    if (up.type === 'MemberExpression') members.push(up);
+    top = up;
+  }
+  return { top, members };
+}
+
+/** Whether `node` is `Promise.all(…)`, or another of the combinators, of the global `Promise`. */
+function isPromiseCombinator(node: Walked): boolean {
+  if (node.type !== 'CallExpression') return false;
+  const { callee } = node;
+  const object = callee?.object;
+  return (
+    callee?.type === 'MemberExpression' &&
+    callee.computed !== true &&
+    object?.type === 'Identifier' &&
+    object.name === 'Promise' &&
+    typeof callee.property?.name === 'string' &&
+    PROMISE_COMBINATORS.has(callee.property.name)
+  );
+}
 
 /** `node` with whatever wraps it in a type or in brackets taken off, as `window` in `(window as Window)`. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
@@ -212,22 +264,25 @@ function inLoop(node: Walked): boolean {
 }
 
 /**
- * Whether what `node` reads is waited on: its `finished` read, as `el.animate(…).finished`, or
- * awaited in the same function, as `await Promise.all(document.getAnimations().map(…))`.
+ * Whether what `node` reads is waited on: its `finished` read, as `el.animate(…).finished`, the
+ * read itself awaited, as `await document.activeViewTransition?.finished`, or a `Promise.all` over
+ * it awaited, as `await Promise.all(document.getAnimations().map(…))`. Not an `await` of something
+ * else it's handed to, as `await expect(document.getAnimations()).toStrictEqual([])`.
  */
 function waitedOn(node: Walked): boolean {
-  for (let at = node.parent; at !== undefined && at !== null; at = at.parent) {
-    if (at.type === 'AwaitExpression') return true;
-    if (FUNCTIONS.has(at.type)) return false;
-    if (
-      at.type === 'MemberExpression' &&
-      at.computed !== true &&
-      at.property?.name === 'finished'
-    ) {
-      return true;
-    }
+  const { top, members } = chainFrom(node);
+  if (members.some((member) => member.computed !== true && member.property?.name === 'finished')) {
+    return true;
   }
-  return false;
+  const { parent } = top;
+  if (parent?.type === 'AwaitExpression') return true;
+  if (parent === undefined || parent === null || !isPromiseCombinator(parent)) return false;
+  return chainFrom(parent).top.parent?.type === 'AwaitExpression';
+}
+
+/** Whether `node` is assigned to, as `row.onanimationend` in `row.onanimationend = done`. */
+function assigned(node: Walked): boolean {
+  return node.parent?.type === 'AssignmentExpression' && node.parent.left === node;
 }
 
 const REAL_TIME_WHY =
@@ -285,7 +340,7 @@ export const noRealTime: Rule = {
         if (name === 'emulateReducedMotion') {
           context.report({ node, messageId: 'motion', data: { name } });
         }
-        if (name.startsWith('on') && ANIMATION_EVENTS.has(name.slice(2))) {
+        if (name.startsWith('on') && ANIMATION_EVENTS.has(name.slice(2)) && assigned(node)) {
           context.report({ node, messageId: 'event', data: { name: name.slice(2) } });
         }
       },

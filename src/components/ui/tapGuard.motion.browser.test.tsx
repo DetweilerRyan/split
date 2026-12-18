@@ -14,6 +14,9 @@ import { guardTaps } from './tapGuard.testing';
 /** How long a control must stay still before it takes a tap: #441's 500 ms. */
 const HOLD_MS = 500;
 
+/** How much later than its hold a test lets the guard take a tap, for frames and a loaded machine. */
+const SLACK_MS = 300;
+
 /**
  * Resolves after `ms` of real time: the guard's hold, which these tests check a person meets, as
  * the owner asked on #441.
@@ -355,9 +358,12 @@ describe('the tap guard as a sheet slides away, on its clock', () => {
     expect(tapAt(point)).toBe(bread);
     expect(onBread).not.toHaveBeenCalled();
 
-    // Once the guard says the bread takes taps: no sooner than 500 ms after it was uncovered.
+    // Once the guard says the bread takes taps: no sooner than 500 ms after it was uncovered, and
+    // not much later. The ceiling leaves room for a frame or two, and a loaded machine's lag.
     await whenTakesTaps(bread);
-    expect(performance.now() - covered).toBeGreaterThanOrEqual(HOLD_MS);
+    const held = performance.now() - covered;
+    expect(held).toBeGreaterThanOrEqual(HOLD_MS);
+    expect(held).toBeLessThan(HOLD_MS + SLACK_MS);
     expect(tapAt(point)).toBe(bread);
     expect(onBread).toHaveBeenCalledOnce();
   });

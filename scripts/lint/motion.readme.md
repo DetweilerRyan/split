@@ -79,7 +79,7 @@ A browser test, `<module>.browser.test.ts(x)` but not a motion test, runs under 
 - **A helper that waits on real motion or a real clock,** imported by name: `sheetRises`, `atScrollWhere`, `animationsWithin` and `createScheduler`.
 - **A module of motion tests' helpers:** `animations.testing` and `usePeopleInPlace.testing`, whose helpers record what the page plays or wait for it, or for a scroll, to end.
 - **A wait for an animation or a transition:** a listener added for `animationstart`, `animationend`, `animationcancel`, `animationiteration`, `transitionrun`, `transitionstart`, `transitionend` or `transitioncancel`, and a handler set as the same name after `on`, as `row.onanimationend = done`.
-- **An animation waited on:** `getAnimations`, `activeViewTransition` or `animate`, as any object's member, when it's awaited in the same function or its `finished` is read, as `await Promise.all(document.getAnimations().map(…))` or `row.animate(keyframes, 300).finished`.
+- **An animation waited on:** `getAnimations`, `activeViewTransition` or `animate`, as any object's member, when its `finished` is read, when it's awaited itself, or when a `Promise.all`, `allSettled`, `any` or `race` over it is awaited, as `row.animate(keyframes, 300).finished` or `await Promise.all(document.getAnimations().map(…))`.
 - **Motion turned back on:** `emulateReducedMotion`, as any object's member.
 - **A retry at a pace of its own:** an `interval` option given to `expect.poll`, `expect.element`, `vi.waitFor` or `vi.waitUntil`, as a wait for something to stay still for a while does.
 
@@ -101,7 +101,7 @@ To fix one, check the outcome alone, which shows at once under reduced motion, o
 - **Vitest's retrying assertions,** at their own pace, with a `timeout` or not.
 - **A fake scheduler's time,** and the tap guard on it, as `guardTaps(clock)` and its `settled()`.
 - **A frame,** `requestAnimationFrame`, outside a loop. On a fake clock, a frame is the page rendering what the test's last step changed, not time passing.
-- **Animations read and checked at once,** as `expect(document.getAnimations()).toStrictEqual([])`, or inside a retry's callback, as `expect.poll(() => document.activeViewTransition)`. Under reduced motion there are none to wait for.
+- **Animations read and checked,** as `await expect(document.getAnimations()).toStrictEqual([])`, or inside a retry's callback, as `expect.poll(() => document.activeViewTransition)`. Under reduced motion there are none to wait for. The same holds for a fake's `animate` handed to an assertion, and an `onanimationend` only read.
 - **A promise,** such as a fake's answer the test settles by hand with `Promise.withResolvers`, and a listener for an event that isn't an animation's, such as a dialog's `close`.
 
 ### What it doesn't report
@@ -111,6 +111,11 @@ To fix one, check the outcome alone, which shows at once under reduced motion, o
 - **A frame after a frame without a loop,** as a frame's callback that asks for the next one, or a loop around a helper that waits for a frame.
 - **An animation's end reached another way:** an `animate()` whose result is kept and its `finished` read later, a JSX handler such as `onAnimationEnd`, or a listener whose event name isn't written out, as `addEventListener(name, done)`.
 - **The browser's own animated scrolling,** after a key, the wheel or a finger, which reduced motion doesn't stop and a test reaches through `userEvent` or `cdp()`, and a wait for its `scrollend`, which the rule can't tell from an instant scroll's. [Motion testing](../../docs/engineering/testing/motion-testing.md#when-to-write-one) says when a test needs it.
+
+### What it reports that doesn't wait on real time
+
+- **A loop that renders and waits one frame each time round,** such as drawing rows one by one on a fake clock. Render them all, then wait one frame.
+- **A fake's own `animate` awaited,** as `await fake.animate()`, which the rule can't tell from an element's.
 
 ## Tests
 
