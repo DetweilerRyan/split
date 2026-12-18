@@ -147,16 +147,18 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   await vi.waitFor(() => expect(coupons()).toStrictEqual([]), { timeout: 100 });
   ```
 
+- **Move the app's own timers on a fake clock in a motion test, if the test needs to,** such as a notice that shows after 5 s, while animations play on real time. Pass the scheduler to each helper that takes one, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) says. The tap guard is the exception, below.
+  - Wrong: waiting 5 s of real time in a motion test for a notice that has no animation to check.
 - **Run the app's tap guard on real time in a motion test,** with `guardTaps(createScheduler(window))` from [`tapGuard.testing.ts`](../../../src/components/ui/tapGuard.testing.ts). A motion test shows what a person gets.
   - Wrong: `guardTaps(fakeScheduler())` in a motion test, moving the clock on past the 500 ms by hand.
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
   - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.
-- **Record what a change plays with `animationsWithin`, from `app/r/[room]/_room-view/animations.testing.ts`.** The examples' other helpers are made up, in its style.
+- **Record what a change plays with `animationsWithin`, from `app/r/[room]/_room-view/animations.motion.testing.ts`.** The examples' other helpers are made up, in its style.
   - **It records each CSS animation and CSS transition,** a transition by the property it moves, such as `opacity`. It doesn't record an animation a script starts with `element.animate`. So `expect(await played).toStrictEqual([])` checks that no CSS animation or transition played.
   - **A hover or focus transition counts too,** such as one on a button the test has just tapped, so `toStrictEqual([])` fails on it as on any other.
   - **Given an element, it records only on that element and inside it.** Pass the part the test is about when something outside it may play, such as a hover where the pointer was left by an earlier file. A recording narrowed to an element misses a view transition's animations, so don't narrow a test of one.
-- **Use the helpers in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts` for a list `usePeopleInPlace` lays out.**
-- **When a test of motion elsewhere needs them, move the helpers it needs to a test module both can import,** in the same change. Update the rule above with its path.
+- **Use the helpers in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts` and `usePeopleInPlace.motion.testing.ts` for a list `usePeopleInPlace` lays out.**
+- **When a test of motion elsewhere needs them, move the helpers it needs to a test module both can import,** in the same change: a `.motion.testing` module for a helper that only works on real motion or real time, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) says. Update the rule above with its path.
 
 ### Screenshots and pixels
 

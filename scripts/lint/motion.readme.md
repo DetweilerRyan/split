@@ -1,6 +1,6 @@
 # `motion/no-wait` and `motion/no-real-time`
 
-Two [oxlint](https://oxc.rs/docs/guide/usage/linter.html) JS plugin rules about what a browser test waits for. `motion/no-wait` refuses the waits a [motion test](../../docs/engineering/testing/motion-testing.md) builds for itself. [`motion/no-real-time`](#motionno-real-time) refuses waits on real time or real motion in any other browser test.
+Two [oxlint](https://oxc.rs/docs/guide/usage/linter.html) JS plugin rules about what a browser test waits for. `motion/no-wait` refuses the waits a [motion test](../../docs/engineering/testing/motion-testing.md) builds for itself. [`motion/no-real-time`](#motionno-real-time) refuses waits on real time or real motion in any other browser test, and in a test helper.
 
 ## `motion/no-wait`
 
@@ -52,7 +52,7 @@ To fix one, make a wait the testing documents allow: an assertion that retries, 
 
 A clean run doesn't prove a motion test makes only the waits the documents allow. The rule doesn't report:
 
-- **A wait inside a helper,** such as one in a `.testing.ts` file, since it sees only the file it checks. The documents' rules hold there too.
+- **A wait inside a helper,** such as one in a `.testing.ts` file, since it sees only the file it checks. The documents' rules hold there too, and `motion/no-real-time` checks a `.testing` file, but not a `.motion.testing` one.
 - **A retry used to wait rather than to assert,** such as `expect.poll(() => true)`, which syntax can't tell from an assertion.
 - **A loop of your own,** such as `while (!done()) await userEvent.tab()`, which syntax can't tell from a loop that does work.
 - **An action inside an assertion's callback,** such as pausing animations inside `expect.poll`. [Component and hook testing](../../docs/engineering/testing/component-and-hook-testing.md#writing-one) keeps actions outside the assertion.
@@ -65,27 +65,26 @@ A clean run doesn't prove a motion test makes only the waits the documents allow
 
 ## `motion/no-real-time`
 
-A browser test, `<module>.browser.test.ts(x)` but not a motion test, runs under reduced motion on simulated time, as [testing conventions](../../docs/engineering/testing/testing-conventions.md#which-project-a-test-belongs-in) says. This rule refuses what can be told from syntax of a wait on real time or real motion there.
+A browser test, `<module>.browser.test.ts(x)` but not a motion test, runs under reduced motion on simulated time, and a test helper, `<module>.testing.ts(x)` but not a motion helper, works on simulated time and real time, as [testing conventions](../../docs/engineering/testing/testing-conventions.md#which-project-a-test-belongs-in) says. This rule refuses what can be told from syntax of a wait on real time or real motion in either.
 
 ### Using it
 
-- **Where it's on:** `.oxlintrc.json` turns it on for `**/*.browser.test.ts` and `**/*.browser.test.tsx`, and the motion files' override turns it off for them.
+- **Where it's on:** `.oxlintrc.json` turns it on for `**/*.browser.test.ts`, `**/*.browser.test.tsx` and `**/*.testing.*`. Overrides after those turn it off for motion tests and for motion helpers, `**/*.motion.testing.*`.
 - **Requirements:** those of `motion/no-wait`.
 
 ### What it reports
 
 - **A timer that waits for time to pass:** the globals `setTimeout`, `setInterval` and `requestIdleCallback`, wherever they're named, and the same names read from `window`, `globalThis` or `self`, cast or not, as `(window as Window).setTimeout`.
 - **A frame after a frame:** `requestAnimationFrame` in a loop's body, or in the function a `new` expression in one is given, as `while (moving()) await new Promise(requestAnimationFrame)`.
-- **A helper that waits on real motion or a real clock,** imported by name: `sheetRises`, `atScrollWhere`, `animationsWithin` and `createScheduler`.
-- **A module of motion tests' helpers:** `animations.testing` and `usePeopleInPlace.testing`, whose helpers record what the page plays or wait for it, or for a scroll, to end.
+- **The real scheduler,** `createScheduler`, imported by name. A helper takes its scheduler from the test.
 - **A wait for an animation or a transition:** a listener added for `animationstart`, `animationend`, `animationcancel`, `animationiteration`, `transitionrun`, `transitionstart`, `transitionend` or `transitioncancel`, and a handler set as the same name after `on`, as `row.onanimationend = done`.
 - **An animation waited on:** `getAnimations`, `activeViewTransition` or `animate`, as any object's member, when its `finished` is read, when it's awaited itself, or when a `Promise.all`, `allSettled`, `any` or `race` over it is awaited, as `row.animate(keyframes, 300).finished` or `await Promise.all(document.getAnimations().map(…))`.
 - **Motion turned back on:** `emulateReducedMotion`, as any object's member.
 - **A retry at a pace of its own:** an `interval` option given to `expect.poll`, `expect.element`, `vi.waitFor` or `vi.waitUntil`, as a wait for something to stay still for a while does.
 
 ```ts
-// ❌ Waits for a sheet to rise, which it does at once under reduced motion
-import { sheetRises } from '@/components/ui/Sheet.testing';
+// ❌ Times the app on the page's real clock
+import { createScheduler } from '@/utils/scheduler';
 
 // ❌ Waits for something to stay still over 600 ms
 await expect.poll(() => still(), { interval: 200 }).toBe(true);
@@ -94,7 +93,7 @@ await expect.poll(() => still(), { interval: 200 }).toBe(true);
 clock.advance(HOLD_MS);
 ```
 
-To fix one, check the outcome alone, which shows at once under reduced motion, or move the test to its module's motion file, as [motion testing](../../docs/engineering/testing/motion-testing.md#when-to-write-one) says.
+To fix one in a browser test, check the outcome alone, which shows at once under reduced motion, or move the test to its module's motion file, as [motion testing](../../docs/engineering/testing/motion-testing.md#when-to-write-one) says. In a helper, wait for what the page does, or time it on the scheduler the test passes; move a helper that only works on real time to its module's `.motion.testing` file, as [testing conventions](../../docs/engineering/testing/testing-conventions.md#which-project-a-test-belongs-in) says.
 
 ### What it allows
 
@@ -103,10 +102,11 @@ To fix one, check the outcome alone, which shows at once under reduced motion, o
 - **A frame,** `requestAnimationFrame`, outside a loop. On a fake clock, a frame is the page rendering what the test's last step changed, not time passing.
 - **Animations read and checked,** as `await expect(document.getAnimations()).toStrictEqual([])`, or inside a retry's callback, as `expect.poll(() => document.activeViewTransition)`. Under reduced motion there are none to wait for. The same holds for a fake's `animate` handed to an assertion, and an `onanimationend` only read.
 - **A promise,** such as a fake's answer the test settles by hand with `Promise.withResolvers`, and a listener for an event that isn't an animation's, such as a dialog's `close`.
+- **A helper from a `.testing` file,** which works on simulated time. A motion helper, from a `.motion.testing` file, is refused by rev-dep instead, as [dependency direction](../../docs/engineering/dependency-direction.md) says.
 
 ### What it doesn't report
 
-- **A wait inside a helper,** such as `onAPhone` in `JoiningScreen.testing.tsx`, as for `motion/no-wait`.
+- **A wait inside a helper the file imports,** as for `motion/no-wait`. The rule checks the helper's own file when it's a `.testing` one.
 - **A timer or helper reached another way:** destructured from `window`, read from an alias of it, as `const page = window; page.setTimeout(…)`, imported under a namespace, as `import * as sheet from './Sheet.testing'`, or through a module that re-exports it.
 - **A frame after a frame without a loop,** as a frame's callback that asks for the next one, or a loop around a helper that waits for a frame.
 - **An animation's end reached another way:** an `animate()` whose result is kept and its `finished` read later, a JSX handler such as `onAnimationEnd`, or a listener whose event name isn't written out, as `addEventListener(name, done)`.
@@ -122,7 +122,7 @@ To fix one, check the outcome alone, which shows at once under reduced motion, o
 - **[`motion.test.ts`](motion.test.ts)** runs each case of both rules through oxlint's `RuleTester`.
 - **[`motion.property.test.ts`](motion.property.test.ts)** writes random test files for each rule, from a small grammar that knows which lines the rule must report:
   - for `motion/no-wait`, motion test files: waits the documents allow, waits built from a timer, a frame or a promise, and look-alikes;
-  - for `motion/no-real-time`, browser test files: simulated waits, waits on real time or real motion, and look-alikes.
+  - for `motion/no-real-time`, browser test and helper files: simulated waits, waits on real time or real motion, and look-alikes.
 - **[`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts)** runs the real oxlint with the repository's config, to check the files each rule is on for.
 
 ## Changing this document
