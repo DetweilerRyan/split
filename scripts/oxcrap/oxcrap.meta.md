@@ -375,7 +375,7 @@ This section describes the code on 2026-12-01, when [#201](https://github.com/De
   - **[clig.dev](https://clig.dev/):** "The primary output for your command should go to `stdout`. … Log messages, errors, and so on should all be sent to `stderr`."
   - **The counterexample is stylelint 16,** which moved its problems to standard error and broke integrations that read standard output ([migration guide](https://stylelint.io/migration-guide/to-16)).
 - **The README said to set `pipefail` before piping,** since a pipeline otherwise exits with its last command's status, and `| grep` would hide a failing check.
-- **The Stop hook and CI needed no change.** [`stop-hook.ts`](../stop-hook/stop-hook.ts) joined standard output and standard error, so it showed the same text. CI read only `npm run oxcrap`'s exit status.
+- **The Stop hook and CI needed no change.** The hook joined standard output and standard error, as its [`command.ts`](../stop-hook/command.ts) still does, so it showed the same text. CI read only `npm run oxcrap`'s exit status.
 - **The stream steps sit beside `sees exactly:` rather than splitting it.** The owner chose a `sees exactly:` that reads both streams on [#197](https://github.com/DetweilerRyan/split/pull/197#issuecomment-7294366203), so #199 added steps that say a stream is empty instead of one step per stream.
 
 ### The line format
@@ -440,7 +440,7 @@ The modules on 2026-12-11:
 | [`check.ts`](check.ts)           | The rules, on plain data                                                                        | [`check.test.ts`](check.test.ts), [`check.property.test.ts`](check.property.test.ts)                     |
 
 - **On 2026-12-11, every module but `oxcrap.ts` took plain values,** such as source text, or a `Host` of file-system calls. Only `oxcrap.ts` touched the real file system, and nothing ran a program.
-- **[`../stop-hook/`](../stop-hook/stop-hook.ts) is outside this folder** because it's the project's hook, not part of the CRAP script. On 2026-11-23, [`../stop-hook.real.test.ts`](../stop-hook/stop-hook.real.test.ts), now in `../stop-hook/`, tested it with fake npm scripts.
+- **[The Stop hook](../stop-hook/README.md) is outside this folder** because it's the project's hook, not part of the CRAP script. On 2026-11-23, its real test tested it with fake npm scripts, as [its end-to-end test](../stop-hook/stop-hook.real.test.ts) still does.
 - **On 2026-12-11, the modules imported each other with `.ts` extensions,** which Node needs to run them by stripping types. So `tsconfig.json` set `allowImportingTsExtensions`, which `noEmit` permits.
 
 ### Nothing imported from outside the folder

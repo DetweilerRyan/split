@@ -10,7 +10,7 @@ import { advice, entryImportsFail, failure, lintFails, NO_BASELINE, testsFail } 
 import type { Stop } from './changes.ts';
 import type { Result } from './command.ts';
 import { CONFIGS, type Config, crap, loadedIn, type OxCrap, unscored } from './crap.ts';
-import { parseInput } from './input.ts';
+import type { HookInput } from './input.ts';
 import { type Lookup, type Plan, plan, watched } from './select.ts';
 import { argumentsOf, type Coverage, RUNS, shown, testsIn, type VitestRun } from './vitest.ts';
 
@@ -18,7 +18,6 @@ import { argumentsOf, type Coverage, RUNS, shown, testsIn, type VitestRun } from
 export type Tools = {
   /** What changed, through git: changes.ts. */
   readonly changes: {
-    readonly recordStart: (cwd: string, session: string | undefined) => void;
     readonly atStop: (cwd: string, session: string | undefined) => Stop | undefined;
   };
   /** What the plan needs to know of the repository at `root`. */
@@ -159,23 +158,12 @@ function stop(cwd: string, session: string | undefined, tools: Tools): string | 
 }
 
 /**
- * What the hook prints for its JSON input, `json`, run in `cwd`. A stop gets advice, or why the
- * hook couldn't run, as advice too. A session's start only records the working copy, and prints
- * nothing to Claude, since its output would go into the session's context as it starts.
+ * What the hook prints at a stop, for its input, `input`, run in `cwd`: advice, or why the hook
+ * couldn't run, as advice too. A session's start doesn't come here: stop-hook.ts records it with
+ * changes.ts alone.
  */
-export function run(json: unknown, cwd: string, tools: Tools): Outcome {
-  const input = parseInput(json);
+export function run(input: HookInput, cwd: string, tools: Tools): Outcome {
   const where = input.cwd ?? cwd;
-  if (input.event === 'SessionStart') {
-    try {
-      tools.changes.recordStart(where, input.session_id);
-      return {};
-    } catch (error) {
-      // A starting session has done nothing yet to advise on, and its first stop falls back to
-      // the merge base.
-      return { error: failure(error) };
-    }
-  }
   // Advise once: when Claude is already continuing because of a stop hook, let it stop.
   if (input.stop_hook_active === true) return {};
   try {

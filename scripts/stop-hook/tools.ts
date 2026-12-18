@@ -6,14 +6,14 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { atStop, importersOf, recordStart } from './changes.ts';
+import { atStop, importersOf } from './changes.ts';
 import { command, ownFolder } from './command.ts';
 import { oxcrap, scoredIn } from './crap.ts';
 import type { Tools } from './run.ts';
 import { vitest } from './vitest.ts';
 
 export const tools: Tools = {
-  changes: { recordStart, atStop },
+  changes: { atStop },
   lookup: (root) => ({
     exists: (file) => existsSync(join(root, file)),
     filesIn: (folder) => (existsSync(join(root, folder)) ? readdirSync(join(root, folder)) : []),

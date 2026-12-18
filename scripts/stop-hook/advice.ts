@@ -17,9 +17,17 @@ function listed(files: readonly string[]) {
 /** What the hook says when it has neither a record nor `main` to compare with. */
 export const NO_BASELINE = "The Stop hook couldn't find origin/main or main to compare with.";
 
-/** Why the hook couldn't run, from what it threw. */
+/** Whether `error` says a module couldn't be found: a package missing from node_modules. */
+function missingModule(error: unknown) {
+  const code: unknown =
+    typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+  return code === 'ERR_MODULE_NOT_FOUND' || code === 'MODULE_NOT_FOUND';
+}
+
+/** Why the hook couldn't run, from what it threw, and what to do when a package is missing. */
 export function failure(error: unknown): string {
-  return `The Stop hook couldn't run: ${error instanceof Error ? error.message : String(error)}`;
+  const why = `The Stop hook couldn't run: ${error instanceof Error ? error.message : String(error)}`;
+  return missingModule(error) ? `${why}\nRun \`npm ci\` to install the packages it needs.` : why;
 }
 
 export function lintFails(output: string): string {

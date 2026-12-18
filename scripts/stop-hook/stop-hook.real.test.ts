@@ -304,11 +304,16 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     );
   });
 
-  it('deletes its own temporary folders, coverage reports included, after oxCrap has read them', () => {
+  it('deletes its own temporary folders, coverage reports included, after oxCrap has read them, and those a killed hook left', () => {
     const cwd = repository();
     const temporary = mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-test-tmp-'));
     onTestFinished(() => rmSync(temporary, { recursive: true }));
     write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    // Left by a hook killed in 1970, and another program's folder of the same age.
+    for (const name of ['splitsmart-stop-hook-killed', 'other-program']) {
+      write(temporary, { [`${name}/index`]: '' });
+      utimesSync(join(temporary, name), 0, 0);
+    }
 
     hook(cwd, { stop_hook_active: false, session_id: 'session-1' }, { TMPDIR: temporary });
 
@@ -317,6 +322,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     expect(readdirSync(temporary).filter((name) => name.startsWith('splitsmart-'))).toStrictEqual(
       [],
     );
+    expect(readdirSync(temporary)).toContain('other-program');
     expect(readdirSync(join(cwd, '.git/claude-stop-hook'))).toStrictEqual(['session-1']);
   });
 
@@ -444,7 +450,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     );
   });
 
-  it('says why it can’t run, and exits 0, when a package it imports isn’t installed', () => {
+  it('records a session’s start without the packages, and says at a stop to run `npm ci`, exiting 0', () => {
     const cwd = repository();
     // A copy of the hook with no node_modules beside it or above it.
     const copy = mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-test-'));
@@ -460,14 +466,18 @@ describe('stop-hook', { timeout: 60_000 }, () => {
       });
     }
 
-    const start = run({ hook_event_name: 'SessionStart' });
-    const stop = run({ stop_hook_active: false });
+    const start = run({ hook_event_name: 'SessionStart', session_id: 'session-1' });
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    const stop = run({ stop_hook_active: false, session_id: 'session-1' });
 
-    expect(start).toMatchObject({ status: 0, stdout: '' });
-    expect(start.stderr).toMatch(/^The Stop hook couldn't run: Cannot find package /);
+    // A start needs only git.
+    expect(start).toMatchObject({ status: 0, stdout: '', stderr: '' });
+    expect(readFileSync(join(cwd, '.git/claude-stop-hook/session-1'), 'utf8')).toMatch(
+      /^[0-9a-f]{40}$/,
+    );
     expect(stop).toMatchObject({ status: 0, stderr: '' });
     expect(hookOutput.parse(JSON.parse(stop.stdout)).hookSpecificOutput.additionalContext).toMatch(
-      /^The Stop hook couldn't run: Cannot find package /,
+      /^The Stop hook couldn't run: Cannot find package '[^']+' imported from [^\n]+\nRun `npm ci` to install the packages it needs\.$/,
     );
   });
 });
