@@ -278,12 +278,9 @@ function useClosing(
       }
     },
     // The browser closed the dialog itself, such as for a close request the page can't cancel.
-    // React's development-mode double effect closes the dialog and opens it again, and the browser
-    // still fires that `close` afterwards: it's stale once the dialog is open again. A sheet sliding
-    // away sent focus on as it closed the dialog.
     closed(dialog: SheetScroller) {
-      if (dialog.open || leaving(dialog)) return;
-      focusOnClose?.current?.focus();
+      if (closeHandled(dialog)) return;
+      sendFocus(focusOnClose);
       closed.current = true;
       onClose();
       gone.call();
@@ -370,7 +367,7 @@ function slideAway(dialog: SheetScroller, gone: () => void, focusOnClose: FocusT
   dialog.toggleAttribute(LEAVING, true);
   dialog.toggleAttribute('inert', true);
   dialog.close();
-  focusOnClose?.current?.focus();
+  sendFocus(focusOnClose);
   dialog.scrollTo({ top: 0 });
   if (atTop(dialog)) gone();
 }
@@ -405,6 +402,20 @@ const RISING_BACK = 'data-rising-back';
  * utility reads. It's not `inert` itself, which is about input, not looks.
  */
 const LEAVING = 'data-leaving';
+
+/**
+ * Whether a `close` the dialog fired has nothing left to do. React's development-mode double effect
+ * closes the dialog and opens it again, and the browser still fires that `close` afterwards, stale
+ * once the dialog is open again. A sheet sliding away sent focus on as it closed the dialog.
+ */
+function closeHandled(dialog: SheetScroller) {
+  return dialog.open || leaving(dialog);
+}
+
+/** Sends focus to `focusOnClose`, if the caller gave one and it's on the page. */
+function sendFocus(focusOnClose: FocusTarget | undefined) {
+  focusOnClose?.current?.focus();
+}
 
 /** Whether the sheet is on its way out, after `slideAway`. */
 function leaving(dialog: SheetScroller) {
