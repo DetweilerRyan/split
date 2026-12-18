@@ -179,9 +179,9 @@ describe('crap', () => {
 });
 
 describe('unscored', () => {
-  it('says why only when a run with coverage failed and there were files to score', () => {
+  it('says why only when a test failed and there were files to score', () => {
     expect(unscored(['src/a.ts'], false)).toStrictEqual([
-      "oxCrap didn't score src/a.ts, since a test run that fails writes no coverage report.",
+      "oxCrap didn't score src/a.ts, since a test this stop ran fails. It scores it at the next stop whose tests all pass.",
     ]);
     expect(unscored(['src/a.ts'], true)).toStrictEqual([]);
     expect(unscored([], false)).toStrictEqual([]);

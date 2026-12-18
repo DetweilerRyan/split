@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Stop } from './changes.ts';
 import type { Result } from './command.ts';
+import type { Formatted } from './format.ts';
 import type { HookInput } from './input.ts';
 import { run, type Tools } from './run.ts';
 import { repository } from './select.testing.ts';
@@ -16,6 +17,8 @@ type Options = {
   readonly imports?: Readonly<Record<string, readonly string[]>>;
   /** The npm scripts that fail. */
   readonly npmFails?: readonly string[];
+  /** The files formatting changes, and the output of each formatter run that fails. */
+  readonly formats?: Formatted;
   /** Fails a Vitest run whose arguments include this. */
   readonly vitestFails?: string;
   readonly oxcrap?: Result;
@@ -33,6 +36,12 @@ function fakes(changes: Stop | undefined, options: Options = {}) {
         calls.push(`changes ${cwd} ${String(session)}`);
         return changes;
       },
+      formatted: (_, session, formatted) => calls.push(`formatted ${formatted.join(' ')}`.trim()),
+      passed: (_, session) => calls.push(`passed ${String(session)}`),
+    },
+    format: (_, formatting) => {
+      calls.push(`format ${formatting.join(' ')}`);
+      return options.formats ?? { reformatted: [], failures: [] };
     },
     lookup: () => repository(files, options.imports),
     npm: (_, script) => {
@@ -95,7 +104,19 @@ describe('run, as a session stops', () => {
 
     expect(run(stop, '/repo', outside.tools)).toStrictEqual({});
     expect(run(stop, '/repo', docs.tools)).toStrictEqual({});
-    expect(docs.calls).toStrictEqual(['changes /repo session-1']);
+    expect(docs.calls).toStrictEqual([
+      'changes /repo session-1',
+      'format README.md docs/guide.test.ts',
+      'formatted',
+      'passed session-1',
+    ]);
+  });
+
+  it('says nothing, and formats nothing, when nothing changed since the last stop, and leaves what it left to check waiting', () => {
+    const { tools, calls } = fakes(changed());
+
+    expect(run(stop, '/repo', tools)).toStrictEqual({});
+    expect(calls).toStrictEqual(['changes /repo session-1']);
   });
 
   it('looks for changes in the input’s folder, or without one in the hook’s', () => {
@@ -116,7 +137,7 @@ describe('run, as a session stops', () => {
     expect(calls).toStrictEqual(['changes /repo session-1']);
   });
 
-  it('runs lint, the tests a changed module affects, and oxCrap on it with their coverage, and no entry imports check', () => {
+  it('formats the changed files, then runs lint, the type check, the tests a changed module affects, and oxCrap on it with their coverage, and no entry imports check', () => {
     const { tools, calls } = fakes(changed('src/grade.ts'), {
       reports: { '/work/unit/coverage-final.json': coverageOf('src/grade.ts') },
     });
@@ -124,14 +145,86 @@ describe('run, as a session stops', () => {
     expect(run(stop, '/repo', tools)).toStrictEqual({});
     expect(calls).toStrictEqual([
       'changes /repo session-1',
+      'format src/grade.ts',
+      'formatted',
       'npm lint',
+      'npm typecheck',
       'folder',
       `${UNIT} src/grade.ts`,
       `${REAL} src/grade.ts`,
       'oxcrap scripts/oxcrap/oxcrap.ts --coverage /work/unit/coverage-final.json src/grade.ts',
       'remove /work',
+      'passed session-1',
     ]);
   });
+
+  it('formats only the changed files that still exist, and records what it reformatted', () => {
+    const { tools, calls } = fakes(changed('src/grade.ts', 'src/gone.ts', 'README.md'), {
+      files: ['src/grade.ts', 'README.md'],
+      formats: { reformatted: ['src/grade.ts'], failures: [] },
+    });
+
+    run(stop, '/repo', tools);
+
+    expect(calls.slice(1, 3)).toStrictEqual([
+      'format src/grade.ts README.md',
+      'formatted src/grade.ts',
+    ]);
+  });
+
+  it('names the files it reformatted only beside another section, since they’re no failure', () => {
+    const formats = { reformatted: ['src/grade.ts', 'README.md'], failures: [] };
+    const reports = { '/work/unit/coverage-final.json': coverageOf('src/grade.ts') };
+    const quiet = fakes(changed('src/grade.ts', 'README.md'), { formats, reports });
+    const failing = fakes(changed('src/grade.ts', 'README.md'), {
+      formats,
+      npmFails: ['lint'],
+    });
+
+    expect(run(stop, '/repo', quiet.tools)).toStrictEqual({});
+    expect(run(stop, '/repo', failing.tools).advice).toMatch(
+      /^The hook formatted src\/grade\.ts, README\.md in place, as `npm run format` would\.\n\n`npm run lint` fails\./,
+    );
+  });
+
+  it('says formatting fails, and carries on with lint, the type check and the tests', () => {
+    const { tools, calls } = fakes(changed('src/grade.ts'), {
+      formats: { reformatted: [], failures: ['src/grade.ts: Expected `)` but found `EOF`'] },
+      reports: { '/work/unit/coverage-final.json': coverageOf('src/grade.ts') },
+    });
+
+    expect(run(stop, '/repo', tools).advice).toBe(
+      'Formatting fails, so the files it names stay as they are:\nsrc/grade.ts: Expected `)` but found `EOF`\n\n' +
+        ENDING,
+    );
+    expect(calls).toContain('npm typecheck');
+    expect(calls).toContain(`${UNIT} src/grade.ts`);
+  });
+
+  it.each([
+    [['lint'], '`npm run lint` fails. Fix it first:\nlint fails\n\n'],
+    [['typecheck'], '`npm run typecheck` fails. Fix it first:\ntypecheck fails\n\n'],
+    [
+      ['lint', 'typecheck'],
+      '`npm run lint` fails. Fix it first:\nlint fails\n\n`npm run typecheck` fails. Fix it first:\ntypecheck fails\n\n',
+    ],
+  ])(
+    'stops when %j fails: runs both, but neither the tests nor oxCrap, and doesn’t record the stop as passed',
+    (failing, failures) => {
+      const { tools, calls } = fakes(changed('src/grade.ts'), { npmFails: failing });
+
+      expect(run(stop, '/repo', tools)).toStrictEqual({
+        advice: `${failures}The tests and oxCrap didn't run, since lint or the type check fails. They run at the next stop.\n\n${ENDING}`,
+      });
+      expect(calls).toStrictEqual([
+        'changes /repo session-1',
+        'format src/grade.ts',
+        'formatted',
+        'npm lint',
+        'npm typecheck',
+      ]);
+    },
+  );
 
   it('runs the unit tests again with the browser tests, so oxCrap reads one report of both', () => {
     const { tools, calls } = fakes(changed('app/card/Card.tsx'), {
@@ -165,21 +258,39 @@ describe('run, as a session stops', () => {
     expect(calls.filter((call) => call.startsWith('oxcrap'))).toStrictEqual([]);
   });
 
-  it('gives lint’s failure first, then the tests’, and why oxCrap didn’t score last', () => {
-    const { tools, calls } = fakes(changed('src/grade.ts'), {
-      npmFails: ['lint'],
-      vitestFails: '--project unit',
-    });
+  it('gives the tests’ failures, then why oxCrap didn’t score, and doesn’t record the stop as passed', () => {
+    const { tools, calls } = fakes(changed('src/grade.ts'), { vitestFails: '--project unit' });
 
     expect(run(stop, '/repo', tools)).toStrictEqual({
       advice:
-        '`npm run lint` fails. Fix it first:\nlint fails\n\n' +
         'The unit tests the changes affect fail. Run them again with `npx vitest related --run --project unit --coverage.enabled=false --passWithNoTests src/grade.ts`:\nFAIL adds up\n\n' +
-        "oxCrap didn't score src/grade.ts, since a test run that fails writes no coverage report.\n\n" +
+        "oxCrap didn't score src/grade.ts, since a test this stop ran fails. It scores it at the next stop whose tests all pass.\n\n" +
         ENDING,
     });
-    expect(calls.filter((call) => call.startsWith('oxcrap'))).toStrictEqual([]);
+    expect(calls.filter((call) => /^(oxcrap|passed)/.test(call))).toStrictEqual([]);
   });
+
+  it.each([
+    ['a real test', '--project real', ['src/grade.ts', 'scripts/oxcrap/check.ts']],
+    ['a story', '--project storybook', ['app/card/Card.tsx', 'app/card/Card.stories.tsx']],
+    ['a tooling real test', 'vitest.tooling-real.config.ts', ['scripts/oxcrap/check.ts']],
+  ])(
+    'scores nothing with oxCrap when %s fails, though it writes no coverage',
+    (_, failing, files) => {
+      const { tools, calls } = fakes(changed(...files), {
+        vitestFails: failing,
+        reports: {
+          '/work/unit/coverage-final.json': coverageOf('src/grade.ts', 'app/card/Card.tsx'),
+          '/work/tooling/coverage-final.json': coverageOf('scripts/oxcrap/check.ts'),
+        },
+      });
+
+      const { advice } = run(stop, '/repo', tools);
+
+      expect(advice).toContain('since a test this stop ran fails. It scores');
+      expect(calls.filter((call) => /^(oxcrap|passed)/.test(call))).toStrictEqual([]);
+    },
+  );
 
   it('runs no oxCrap when a browser test beside the change fails, and says why', () => {
     const { tools, calls } = fakes(changed('app/card/Card.tsx'), {
@@ -193,7 +304,7 @@ describe('run, as a session stops', () => {
       'The tests beside the changes fail. Run them again with `npx vitest run --project unit --project "browser (chromium)" --project "motion (chromium)" --coverage.enabled=false --passWithNoTests app/card/Card.browser.test.tsx`:\nFAIL adds up',
     );
     expect(advice).toContain(
-      "oxCrap didn't score app/card/Card.tsx, since a test run that fails writes no coverage report.",
+      "oxCrap didn't score app/card/Card.tsx, since a test this stop ran fails. It scores it at the next stop whose tests all pass.",
     );
     expect(calls.filter((call) => call.startsWith('oxcrap'))).toStrictEqual([]);
   });
@@ -223,12 +334,16 @@ describe('run, as a session stops', () => {
     expect(run(stop, '/repo', tools)).toStrictEqual({});
     expect(calls).toStrictEqual([
       'changes /repo session-1',
+      'format scripts/oxcrap/check.ts scripts/tool.real.test.ts',
+      'formatted',
       'npm lint',
+      'npm typecheck',
       'folder',
       'vitest related --run -c vitest.tooling.config.ts --passWithNoTests --coverage.reportsDirectory=/work/tooling scripts/oxcrap/check.ts scripts/tool.real.test.ts',
       'vitest related --run -c vitest.tooling-real.config.ts --passWithNoTests scripts/oxcrap/check.ts scripts/tool.real.test.ts',
       'oxcrap scripts/oxcrap/oxcrap.ts -c scripts/oxcrap/.oxcraprc.json --coverage /work/tooling/coverage-final.json scripts/oxcrap/check.ts',
       'remove /work',
+      'passed session-1',
     ]);
   });
 
@@ -238,7 +353,7 @@ describe('run, as a session stops', () => {
     });
 
     expect(run(stop, '/repo', tools).advice).toContain(
-      "oxCrap didn't score scripts/oxcrap/check.ts, since a test run that fails writes no coverage report.",
+      "oxCrap didn't score scripts/oxcrap/check.ts, since a test this stop ran fails. It scores it at the next stop whose tests all pass.",
     );
     expect(calls.filter((call) => call.startsWith('oxcrap'))).toStrictEqual([]);
   });

@@ -4,9 +4,14 @@ import {
   advice,
   crapFindings,
   failure,
+  formatFails,
+  GATED,
   lintFails,
+  NONE,
   notLoaded,
+  reformatted,
   testsFail,
+  typecheckFails,
   unscored,
 } from './advice.ts';
 
@@ -21,31 +26,53 @@ function ending(since: string) {
 }
 
 describe('advice', () => {
-  it('gives each section in order, lint first and oxCrap’s last, then what it compared with', () => {
+  it('gives each section in the order a stop runs its checks, formatting first and oxCrap’s last, then what it compared with', () => {
     expect(
       advice(
         {
-          lint: ['lint'],
-          tests: ['unit', 'browser'],
-          unscored: ['unscored'],
           crap: ['crap'],
+          unscored: ['unscored'],
+          tests: ['unit', 'browser'],
+          gated: ['gated'],
+          typecheck: ['typecheck'],
+          lint: ['lint'],
+          format: ['format'],
+          reformatted: ['reformatted'],
         },
         'the branch left main',
       ),
-    ).toBe(`lint\n\nunit\n\nbrowser\n\nunscored\n\ncrap\n\n${ending('the branch left main')}`);
+    ).toBe(
+      `reformatted\n\nformat\n\nlint\n\ntypecheck\n\ngated\n\nunit\n\nbrowser\n\nunscored\n\ncrap\n\n${ending('the branch left main')}`,
+    );
   });
 
-  it('says nothing without a section', () => {
+  it('says nothing without a section, or with only the files it reformatted, which are no failure', () => {
+    expect(advice(NONE, 'the branch left main')).toBeUndefined();
     expect(
-      advice({ lint: [], tests: [], unscored: [], crap: [] }, 'the branch left main'),
+      advice({ ...NONE, reformatted: ['reformatted'] }, 'the branch left main'),
     ).toBeUndefined();
   });
 });
 
 describe('the sections', () => {
-  it('shows the last 40 lines of lint', () => {
+  it('names the files the hook reformatted, and shows the last 40 lines of a formatter that fails', () => {
+    expect(reformatted(['src/a.ts', 'app/r/[room]/b.ts'])).toBe(
+      'The hook formatted src/a.ts, "app/r/[room]/b.ts" in place, as `npm run format` would.',
+    );
+    expect(formatFails(lines(41))).toBe(
+      `Formatting fails, so the files it names stay as they are:\n${lines(41).slice('line 1\n'.length)}`,
+    );
+  });
+
+  it('shows the last 40 lines of lint and of the type check, and says the tests wait for both', () => {
     expect(lintFails(lines(41))).toBe(
       `\`npm run lint\` fails. Fix it first:\n${lines(41).slice('line 1\n'.length)}`,
+    );
+    expect(typecheckFails(lines(41))).toBe(
+      `\`npm run typecheck\` fails. Fix it first:\n${lines(41).slice('line 1\n'.length)}`,
+    );
+    expect(GATED).toBe(
+      "The tests and oxCrap didn't run, since lint or the type check fails. They run at the next stop.",
     );
   });
 
@@ -66,7 +93,10 @@ describe('the sections', () => {
 
   it('says why oxCrap didn’t score files, and which no test loaded', () => {
     expect(unscored(['src/a.ts', 'app/r/[room]/b.ts'])).toBe(
-      'oxCrap didn\'t score src/a.ts, "app/r/[room]/b.ts", since a test run that fails writes no coverage report.',
+      'oxCrap didn\'t score src/a.ts, "app/r/[room]/b.ts", since a test this stop ran fails. It scores them at the next stop whose tests all pass.',
+    );
+    expect(unscored(['src/a.ts'])).toBe(
+      "oxCrap didn't score src/a.ts, since a test this stop ran fails. It scores it at the next stop whose tests all pass.",
     );
     expect(notLoaded(['src/a.ts'], 'npm run full')).toBe(
       'No test this stop ran loads src/a.ts; `npm run full` scores it.',
