@@ -33,6 +33,8 @@ declare module 'vitest' {
     readonly convexUrl: string;
     /** The private key that signs the room passes that backend takes, as the server's variable. */
     readonly roomPassPrivateKey: string;
+    /** That backend's admin key, which may run the functions Convex runs by the clock. */
+    readonly convexAdminKey: string;
   }
 }
 
@@ -105,6 +107,7 @@ async function startConvex(project: Provider): Promise<Stop> {
     const passKeys = newRoomPassKeys();
     convex('env', 'set', 'ROOM_PASS_PUBLIC_KEYS', passKeys.publicKeys);
     project.provide('roomPassPrivateKey', passKeys.privateKey);
+    project.provide('convexAdminKey', key);
     // `npm run typecheck` checks the functions, and nothing uses the generated code.
     convex('deploy', '--typecheck=disable', '--codegen=disable');
   } catch (error) {

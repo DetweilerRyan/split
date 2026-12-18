@@ -1,7 +1,7 @@
 import type { Scheduler } from '@/utils/scheduler';
 
 /** How long a phone waits before it says again that it's here. convex/here.ts says when it's gone. */
-const SAY_EVERY_MS = 5_000;
+const SAY_EVERY_MS = 10_000;
 
 export type HereDeps<Person> = {
   /** Tells the server this phone is here, as `person`. Settles once the server has heard. */
@@ -57,10 +57,11 @@ export function hereKeeper<Person>(first: Person, { say, scheduler, onError }: H
       paused = false;
       speak();
     },
-    /** Says nothing more until `now` or `as`, so the server takes the phone off once it's quiet. */
-    pause() {
+    /** Says nothing more until `now` or `as`. Settles once the server has answered what was said. */
+    pause(): Promise<void> {
       paused = true;
       cancel?.();
+      return run;
     },
     /** Says nothing more. Settles once the server has answered what was already said. */
     stop(): Promise<void> {

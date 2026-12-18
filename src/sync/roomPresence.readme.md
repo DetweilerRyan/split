@@ -18,26 +18,28 @@ presence.stop(); // as the room closes, before `server.close()`
 - **`server`** comes from `connectToConvex`, whose `socket` is `createDroppableSocket(window)`.
 - **Show nobody while `peopleOn` gives null.** The list may then hold phones that left long ago.
 - **Show `unnamed` phones as someone who hasn't joined.**
-- **`stop` takes the phone off once the server has answered what it last said,** or after a second without that answer. A page that closes can't wait, so its phone may stay listed for 18 s.
+- **Show each person in `away` as away,** not gone. Their page is hidden, as when their phone is locked. The server takes them off after 2 minutes of it.
+- **Ask for passes with `requestRoomToken`,** giving it `signal`, and `last` in the header [`LAST_PASS_HEADER`](../domain/room/roomPass.ts) when it isn't null. `newAbort` is `() => new AbortController()`.
+- **`stop` takes the phone off once the server has answered what it last said,** or after a second without that answer. A page that closes can't wait, so its phone may stay listed for 25 s, or for 2 minutes if it was hidden first.
 
 ## How a phone stays connected
 
 A connection can die without either end knowing, as when a phone moves from Wi-Fi to mobile data. Asking something and waiting for an answer is the only sure test.
 
-| What happens                                           | What the phone does                                              |
-| :----------------------------------------------------- | :--------------------------------------------------------------- |
-| Every 5 s                                              | Says it's here, which checks the connection                      |
-| Nothing comes for 3 s while a request waits            | Drops the connection and opens another. The 3 s doubles, to 30 s |
-| Answers are slow, or the connection was slow to open   | Waits twice as long as the slowest of the last four, up to 30 s  |
-| A connection is opening                                | Gives it 10 s, or 3 s once the phone says its network changed    |
-| It has no pass, and is waiting for one                 | Drops nothing for silence. It asks again after 10 s unanswered   |
-| The page has been hidden for 2 minutes                 | Stops saying it's here, so the server takes it off 18 s later    |
-| Someone touches the page                               | Checks, unless it did within 2 s                                 |
-| The kind of network changes (not Safari)               | Checks                                                           |
-| The page shows again                                   | Checks, or opens a connection when there's none and none opening |
-| The phone comes back online                            | Opens another connection                                         |
-| A connection opens with no pass, or one that has ended | Holds it until there's a pass                                    |
-| The page closes                                        | Takes itself off the list                                        |
+| What happens                                           | What the phone does                                                                                    |
+| :----------------------------------------------------- | :----------------------------------------------------------------------------------------------------- |
+| Every 10 s                                             | Says it's here, which checks the connection                                                            |
+| Nothing comes for 3 s while a request waits            | Drops the connection and opens another. The 3 s doubles, to 30 s                                       |
+| Answers are slow, or the connection was slow to open   | Waits twice as long as the slowest of the last four, up to 30 s                                        |
+| A connection is opening                                | Gives it 10 s, or 3 s once the phone says its network changed                                          |
+| It has no pass, and is waiting for one                 | Drops nothing for silence. It ends a request unanswered for 10 s, and asks again                       |
+| The page is hidden                                     | Says once that it's away, then nothing until the page shows. The server lists it as away for 2 minutes |
+| Someone touches the page                               | Checks, unless it did within 2 s                                                                       |
+| The kind of network changes (not Safari)               | Checks                                                                                                 |
+| The page shows again                                   | Checks, or opens a connection when there's none and none opening                                       |
+| The phone comes back online                            | Opens another connection                                                                               |
+| A connection opens with no pass, or one that has ended | Holds it until there's a pass                                                                          |
+| The page closes                                        | Takes itself off the list                                                                              |
 
 ## Its parts
 
@@ -49,7 +51,9 @@ A connection can die without either end knowing, as when a phone moves from Wi-F
 
 ## Changing it
 
-- **Keep `GONE_AFTER_MS` in `convex/here.ts` over three times `SAY_EVERY_MS` in `hereKeeper.ts`,** so one lost message takes nobody off.
+- **Keep `GONE_AFTER_MS` in `convex/here.ts` over twice `SAY_EVERY_MS` in `hereKeeper.ts`,** so one lost message takes nobody off.
+- **Never have a hidden page say it's here on a timer.** A phone's browser stops a hidden page within seconds, so the server keeps the time. Only `check` in `roomPresence.ts` says so, and not while hidden.
+- **Look at Convex's issues the sidecar lists before changing a workaround,** and take one out when its issue is fixed.
 - **Each wait is up to a fifth longer than the tables say,** so phones cut off together don't come back together.
 - **Never call `hurry` for a tap.** Each call starts the 3 s over, so tapping would keep a dead connection.
 - **Try a change on two real phones.** Browsers under test say they're online when a phone wouldn't.
@@ -57,7 +61,8 @@ A connection can die without either end knowing, as when a phone moves from Wi-F
 
 ## What it doesn't do
 
-- **Stop someone with the room's link filling the list.** One holder lists at most 8 phones. But a program that sends no cookie is a new holder each time it asks, and our server gives one IP address 30 passes a minute. A phone always sees itself, but may miss others past the first 100.
+- **Stop someone with the room's link filling the list.** One holder lists at most 8 phones. But a program that sends no cookie is a new holder each time it asks, and our server gives one IP address 30 passes a minute. A room holds at most 200 phones, so a full one puts nobody new on its list. A phone on it always sees itself, but may miss others past the first 100.
+- **Notice a dead connection from a hidden page.** It says nothing while hidden, and checks as soon as it shows.
 - **Say who a person is.** A phone says which person it is, and nothing checks it.
 
 The reasons and measurements are in [roomPresence.meta.md](roomPresence.meta.md). Read it only when changing or questioning this module.

@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
 import { roomIdSchema } from '@/domain/room/roomId';
-import { roomPassClaims } from '@/domain/room/roomPass';
+import { LAST_PASS_HEADER, roomPassClaims } from '@/domain/room/roomPass';
 import { createSessionUserId } from '@/domain/user/sessionUserId';
 import { roomPassKey } from '@/env';
 import { signJwt } from '@/utils/signJwt';
 
 import { newRoomPassKeys } from '../../../../scripts/room-pass-keys';
-import { HOLDER_COOKIE, issuerForHolder, passHolder } from './passHolder';
+import {
+  HOLDER_COOKIE,
+  SECURE_HOLDER_COOKIE,
+  isCrossSite,
+  issuerForHolder,
+  passHolder,
+} from './passHolder';
 
 function newId() {
   return createSessionUserId(() => crypto.randomUUID());
@@ -18,10 +24,14 @@ function keyOf(privateKey: string) {
 }
 
 const key = keyOf(newRoomPassKeys().privateKey);
-const deps = { key: () => key, newId, subtle: crypto.subtle };
+const deps = { key: () => key, newId, subtle: crypto.subtle, alwaysSecure: false };
 
-function requestWith(cookie: string | null, url = 'https://split.example/api/room-pass') {
-  return { url, headers: new Headers(cookie === null ? {} : { cookie }) };
+function requestWith(
+  cookie: string | null,
+  url = 'https://split.example/api/room-pass',
+  more: Readonly<Record<string, string>> = {},
+) {
+  return { url, headers: new Headers({ ...(cookie === null ? {} : { cookie }), ...more }) };
 }
 
 /** The cookie a browser would send back after being given `setCookie`. */
@@ -39,16 +49,27 @@ describe('passHolder', () => {
     expect(first.id).not.toBe(second.id);
     expect(first.setCookie).toMatch(
       new RegExp(
-        `^${HOLDER_COOKIE}=[\\w-]+\\.[\\w-]+\\.[\\w-]+; Path=/api/room-pass; Max-Age=31536000; HttpOnly; SameSite=Lax; Secure$`,
+        `^${SECURE_HOLDER_COOKIE}=[\\w-]+\\.[\\w-]+\\.[\\w-]+; Path=/api/room-pass; Max-Age=31536000; HttpOnly; SameSite=Lax; Secure$`,
       ),
     );
   });
 
-  it('gives a browser that sends its cookie back the same id, and no new cookie', async () => {
+  it('gives a browser that sends its cookie back the same id, and the cookie for a year more', async () => {
     const first = await passHolder(requestWith(null), deps);
     const cookie = `theme=dark; ${sentBack(first.setCookie)}; other=1`;
+    const again = await passHolder(requestWith(cookie), deps);
 
-    expect(await passHolder(requestWith(cookie), deps)).toEqual({ id: first.id, setCookie: null });
+    expect(again.id).toBe(first.id);
+    expect(again.setCookie).toMatch(/Max-Age=31536000/);
+  });
+
+  it('takes the first cookie it signed, when a browser sends several', async () => {
+    const first = await passHolder(requestWith(null), deps);
+    const [, token = ''] = sentBack(first.setCookie).split('=');
+    // One under each name, as after a move to HTTPS, and one that anyone could have set.
+    const cookie = `${HOLDER_COOKIE}=a.b.c; ${SECURE_HOLDER_COOKIE}=${token}; ${HOLDER_COOKIE}=${token}`;
+
+    expect((await passHolder(requestWith(cookie), deps)).id).toBe(first.id);
   });
 
   it('leaves `Secure` off for a page served over plain HTTP, which couldn’t be sent it', async () => {
@@ -57,7 +78,40 @@ describe('passHolder', () => {
       deps,
     );
 
-    expect(setCookie).toMatch(/; SameSite=Lax$/);
+    expect(setCookie).toMatch(new RegExp(`^${HOLDER_COOKIE}=.*; SameSite=Lax$`));
+  });
+
+  it.each([
+    ['a proxy says the browser used HTTPS', { 'x-forwarded-proto': 'https, http' }, false],
+    ['every page is served over HTTPS', {}, true],
+  ])(
+    'keeps `Secure` on a request passed on over plain HTTP, when %s',
+    async (_what, more, alwaysSecure) => {
+      const { setCookie } = await passHolder(
+        requestWith(null, 'http://10.0.0.7:3000/api/room-pass', more),
+        { ...deps, alwaysSecure },
+      );
+
+      expect(setCookie).toMatch(new RegExp(`^${SECURE_HOLDER_COOKIE}=.*; Secure$`));
+    },
+  );
+
+  it('gives a browser that keeps no cookie the id on the last pass it sends', async () => {
+    const room = roomIdSchema.parse('urn:split:room:3f2b1c4d-1111-4222-8333-444455556666');
+    const id = newId();
+    const last = await signJwt(roomPassClaims(room, id, 0), key, crypto.subtle);
+    const forged = await signJwt(
+      roomPassClaims(room, id, 0),
+      keyOf(newRoomPassKeys().privateKey),
+      crypto.subtle,
+    );
+
+    expect(
+      (await passHolder(requestWith(null, undefined, { [LAST_PASS_HEADER]: last }), deps)).id,
+    ).toBe(id);
+    expect(
+      (await passHolder(requestWith(null, undefined, { [LAST_PASS_HEADER]: forged }), deps)).id,
+    ).not.toBe(id);
   });
 
   it.each<readonly [string, () => Promise<string>]>([
@@ -87,8 +141,8 @@ describe('passHolder', () => {
   ])('makes a new id for a browser that sends %s', async (_what, value) => {
     const holder = await passHolder(requestWith(`${HOLDER_COOKIE}=${await value()}`), deps);
 
-    expect(holder.setCookie).not.toBeNull();
     expect(holder.id).toMatch(/^urn:split:user:session:/);
+    expect(holder.setCookie).toContain(`${SECURE_HOLDER_COOKIE}=`);
   });
 
   it('takes a cookie whose token was changed for a new browser', async () => {
@@ -104,7 +158,6 @@ describe('passHolder', () => {
     );
 
     expect(changed.id).not.toBe(first.id);
-    expect(changed.setCookie).not.toBeNull();
   });
 
   it('fails as the key does, when the server has none', async () => {
@@ -133,9 +186,9 @@ describe('issuerForHolder', () => {
     const again = issuerForHolder(requestWith(sentBack(first.setCookie())), deps, issuer);
 
     expect(pass).toBe(`pass for ${String(issued[0])}`);
-    expect(first.setCookie()).toContain(`${HOLDER_COOKIE}=`);
+    expect(first.setCookie()).toContain(`${SECURE_HOLDER_COOKIE}=`);
     expect(await again.issue(room)).toBe(pass);
-    expect(again.setCookie()).toBeNull();
+    expect(again.setCookie()).toContain(`${SECURE_HOLDER_COOKIE}=`);
   });
 
   it('gives no cookie when no pass was issued, and fails as the issuer did', async () => {
@@ -144,5 +197,20 @@ describe('issuerForHolder', () => {
 
     await expect(toHolder.issue(room)).rejects.toThrow('no key');
     expect(toHolder.setCookie()).toBeNull();
+  });
+});
+
+describe('isCrossSite', () => {
+  it.each([
+    ['cross-site', true],
+    ['same-origin', false],
+    ['same-site', false],
+    ['none', false],
+  ])('says whether a request the browser calls %s came from another site', (site, expected) => {
+    expect(isCrossSite({ headers: new Headers({ 'sec-fetch-site': site }) })).toBe(expected);
+  });
+
+  it('lets through a request that doesn’t say, as an older browser’s', () => {
+    expect(isCrossSite({ headers: new Headers() })).toBe(false);
   });
 });

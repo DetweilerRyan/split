@@ -9,8 +9,7 @@ import {
   type GuardTokenRequestDeps,
   guardTokenRequest,
 } from '../_room-token/roomTokenGuard';
-import { issuerForHolder } from './_room-pass-route/passHolder';
-import { roomPassIssuer } from './_room-pass-route/roomPassIssuer';
+import { roomPassRoute } from './_room-pass-route/roomPassRoute';
 
 // Issues the pass a phone opens a room on Convex with, as src/domain/room/roomPass.ts says. Anyone
 // with a room's link gets one. The pass is issued to an id this server keeps for the browser in a
@@ -31,28 +30,24 @@ const guardDeps: GuardTokenRequestDeps = { clock: performance, readCapped, isRat
 function key() {
   return roomPassKey({ ROOM_PASS_PRIVATE_KEY: process.env.ROOM_PASS_PRIVATE_KEY });
 }
-const passIssuer = roomPassIssuer({
+
+const answer = roomPassRoute({
   key,
+  guard: (request) => guardTokenRequest(request, guardDeps, guardConfig),
+  answerWith: (granter, body, request) =>
+    issueRoomToken(granter, body, {
+      path: new URL(request.url).pathname,
+      routePath: '/api/room-pass',
+      routeType: 'route',
+      method: request.method,
+    }),
   now: () => Temporal.Now.instant().epochMilliseconds,
+  newId: () => createSessionUserId(() => crypto.randomUUID()),
   subtle: crypto.subtle,
+  // Vercel serves every page over HTTPS, and sets this on each deployment.
+  alwaysSecure: process.env.VERCEL === '1',
 });
 
 export async function POST(request: Request): Promise<Response> {
-  const guarded = await guardTokenRequest(request, guardDeps, guardConfig);
-  if (guarded.status === 'refused') return guarded.response;
-  const toHolder = issuerForHolder(
-    request,
-    { key, newId: () => createSessionUserId(() => crypto.randomUUID()), subtle: crypto.subtle },
-    passIssuer,
-  );
-  const issue = toHolder.issue.bind(toHolder);
-  const answer = await issueRoomToken({ ...passIssuer, issue }, guarded.body, {
-    path: new URL(request.url).pathname,
-    routePath: '/api/room-pass',
-    routeType: 'route',
-    method: request.method,
-  });
-  const setCookie = toHolder.setCookie();
-  if (setCookie !== null) answer.headers.append('Set-Cookie', setCookie);
-  return answer;
+  return answer(request);
 }
