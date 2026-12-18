@@ -125,19 +125,19 @@ function testsAndCrap(root: string, planned: Plan, work: string, tools: Tools): 
     ...planned.beside,
     ...(again ? testsIn(root, tools.readJson(unitList)) : []),
   ];
-  const browserPassed = passes(RUNS.beside, planned.beside.length > 0 ? besideFiles : [], {
+  passes(RUNS.beside, planned.beside.length > 0 ? besideFiles : [], {
     report: browser,
   });
   passes(RUNS.stories, planned.stories);
   // Tooling. oxCrap's own coverage comes from the tooling unit tests only.
   const toolingReport = join(work, 'tooling');
-  const toolingPassed = passes(RUNS.toolingUnit, planned.tooling, { report: toolingReport });
+  passes(RUNS.toolingUnit, planned.tooling, { report: toolingReport });
   passes(RUNS.toolingReal, planned.tooling);
   passes(RUNS.toolingBeside, planned.toolingBeside);
 
   // oxCrap only once every test the stop ran passed, the real tests and stories too, as the owner
   // decided on #471.
-  const passed = failures.length === 0 && unitPassed && browserPassed && toolingPassed;
+  const passed = failures.length === 0;
   const appReport = planned.beside.length > 0 ? browser : unit;
   return {
     tests: failures,
