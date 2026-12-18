@@ -1,6 +1,16 @@
 {
   "autoMemoryEnabled": false,
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/stop-hook.ts\""
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

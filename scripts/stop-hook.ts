@@ -1,18 +1,17 @@
 #!/usr/bin/env node
-// The Claude Code Stop hook in .claude/settings.json. When a session stops with changes in the app
-// (APP below), it runs lint, the tests (which write the coverage report), the CRAP check and the
-// entry imports check; with changes in tooling (TOOLING below), lint, the tooling tests and
-// oxCrap's own CRAP check. It gives Claude what fails as advice:
-// `hookSpecificOutput.additionalContext`, which lets the session carry on and act on it. It never
-// blocks, and always exits 0. CI runs the same checks and fails on them. Its README is
-// stop-hook.readme.md beside it.
+// The Claude Code Stop hook in .claude/settings.json, which also runs it when a session starts.
+// When a session stops, it works out which files changed since the session's last stop, and runs
+// only what they need: lint, the entry imports check, and the tests they affect or sit beside. It
+// gives Claude what fails as advice: `hookSpecificOutput.additionalContext`, which lets the session
+// carry on and act on it. When a session starts, it only records the working copy to compare the
+// first stop with. It never blocks, and always exits 0. The definition of done runs every check in
+// full and fails on them. Its README is stop-hook.readme.md beside it.
 //
 // Usage: node scripts/stop-hook.ts, with the hook's JSON input on stdin.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -22,14 +21,14 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { join, posix, resolve } from 'node:path';
 
 import { requireStarted } from './spawned.ts';
 
 // What counts as a change, and what each kind runs. A path in both runs both.
 /**
- * The app's code, its test setup, and the files the entry imports check reads: lint, `npm test`,
- * `npm run oxcrap:app` and `npm run check:entry-imports`.
+ * The app's code, its test setup, and the files the entry imports check reads: lint, the app's
+ * tests that the change affects or that sit beside it, and `npm run check:entry-imports`.
  */
 const APP = [
   'src',
@@ -40,13 +39,9 @@ const APP = [
   'vitest.config.ts',
   'vitest.config.browser.test.ts',
   '.storybook',
-  '.oxcraprc.json',
   'package.json',
 ] as const;
-/**
- * Tooling and its tests: lint, `npm run test:tooling` and `npm run oxcrap:tooling`, which scores
- * oxCrap's own code.
- */
+/** Tooling and its tests: lint, and the tooling tests that the change affects or that sit beside it. */
 const TOOLING = [
   'scripts',
   'vitest.tooling.config.ts',
@@ -60,9 +55,28 @@ const TOOLING = [
   'e2e/thisMachine.ts',
   'e2e/thisMachine.test.ts',
 ] as const;
-const WATCHED = [...new Set([...APP, ...TOOLING])];
-/** How long a session's fingerprint is kept after its last stop. */
+/**
+ * The folders whose imports Vitest follows: `vitest related` is given a changed file only from
+ * these. A changed file anywhere else, such as `package.json` or a Vitest config, runs only the
+ * tests beside it, by name: naming one to `vitest related` would run every test there is.
+ */
+const APP_SOURCE = ['src', 'app'] as const;
+const TOOLING_SOURCE = ['scripts', 'e2e'] as const;
+const SOURCE = [...APP_SOURCE, ...TOOLING_SOURCE] as const;
+const TEST = /\.test\.tsx?$/;
+const BROWSER_TEST = /\.browser\.test\.tsx?$/;
+const MOTION_TEST = /\.motion\.browser\.test\.tsx?$/;
+/** Whether a file runs in a browser, named to Vitest: a browser test or a story. */
+function inBrowser(file: string) {
+  return BROWSER_TEST.test(file) || file.endsWith('.stories.tsx');
+}
+/** How long a session's record is kept after its last stop. */
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** `argument` as a shell takes it, and as the advice shows it: in double quotes unless it's plain. */
+function quoted(argument: string) {
+  return /^[\w./:=@-]+$/.test(argument) ? argument : `"${argument}"`;
+}
 
 function run(
   command: string,
@@ -72,48 +86,39 @@ function run(
 ) {
   // On Windows, npm is npm.cmd, which Node runs only through a shell.
   const shell = process.platform === 'win32' && command === 'npm';
-  const result = spawnSync(shell ? `${command} ${args.join(' ')}` : command, shell ? [] : args, {
-    cwd,
-    shell,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', ...env },
-  });
+  const result = spawnSync(
+    shell ? [command, ...args].map(quoted).join(' ') : command,
+    shell ? [] : args,
+    {
+      cwd,
+      shell,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', ...env },
+    },
+  );
   requireStarted(command, result.error);
-  return { status: result.status, output: `${result.stdout}${result.stderr}`.trim() };
+  return {
+    status: result.status,
+    stdout: result.stdout,
+    output: `${result.stdout}${result.stderr}`.trim(),
+  };
 }
 
 function tail(text: string, lines: number) {
   return text.split('\n').slice(-lines).join('\n');
 }
 
-/**
- * A hash of the work in WATCHED: the commit, every change git sees there since it, and the
- * contents of new files. It changes with any edit, however it was made: an Edit, a Bash command
- * or a commit.
- */
-function fingerprint(root: string) {
-  const hash = createHash('sha256');
-  hash.update(run('git', ['rev-parse', 'HEAD'], root).output);
-  hash.update(
-    run('git', ['diff', 'HEAD', '--no-ext-diff', '--binary', '--', ...WATCHED], root).output,
-  );
-  const untracked = run(
-    'git',
-    ['ls-files', '--others', '--exclude-standard', '-z', '--', ...WATCHED],
-    root,
-  );
-  for (const file of untracked.output.split('\0').filter(Boolean).sort()) {
-    hash.update(`\0${file}\0`).update(readFileSync(join(root, file)));
-  }
-  return hash.digest('hex');
+/** Whether a file is one of `paths` or inside one. */
+function within(paths: readonly string[]) {
+  return (file: string) => paths.some((path) => file === path || file.startsWith(`${path}/`));
 }
 
 /**
- * The file holding a session's fingerprint from its last stop, inside the repository's git folder
- * (a worktree's own), so it's never committed and each worktree keeps its own. Old ones are pruned.
+ * The folder holding each session's record, inside the repository's git folder (a worktree's own),
+ * so it's never committed and each worktree keeps its own. Old records are pruned.
  */
-function stateFile(root: string, session: string) {
+function recordsFolder(root: string) {
   const folder = resolve(
     root,
     run('git', ['rev-parse', '--git-path', 'claude-stop-hook'], root).output,
@@ -126,125 +131,260 @@ function stateFile(root: string, session: string) {
     const now = performance.timeOrigin + performance.now();
     if (now - statSync(path).mtimeMs > KEEP_MS) rmSync(path, { force: true });
   }
+  return folder;
+}
+
+/**
+ * The file in `folder` holding the tree of a session's working copy at its last stop, or at its
+ * start. An empty session id names no session, so it keeps no record.
+ */
+function recordOf(folder: string, session: string | undefined) {
+  if (session === undefined || session === '') return undefined;
   return join(folder, session.replace(/[^\w-]/g, '_'));
 }
 
 /**
- * What the app's tests and CRAP check say, or nothing when both pass. It runs `npm test` without
- * the motion tests and WebKit first, as the owner asked on #409, which vitest.config.ts leaves out
- * when SPLITSMART_QUICK_TESTS is 1. The motion tests' coverage is then missing, so a score can only
- * come out higher; WebKit's runs write none. So when oxCrap reports anything, it runs `npm test`
- * again in full, and reports what oxCrap says of that run instead: no CRAP advice rests on the
- * partial report.
+ * The id of a git tree of the working copy as it is now: every file git doesn't ignore, staged or
+ * not, new files included. Two trees differ by exactly the files that changed between them, however
+ * each was changed: an Edit, a Bash command, a commit or a checkout. It's built in an index of its
+ * own in `folder`, so the repository's index and stash are never touched.
  */
-function appCrap(root: string): string | undefined {
-  // The second run sets the variable empty, so one the hook inherited can't shorten it too.
-  for (const skip of ['1', '']) {
-    const tests = run('npm', ['test', '--silent'], root, { SPLITSMART_QUICK_TESTS: skip });
-    if (tests.status !== 0) {
-      return `\`npm test\` fails, so it wrote no coverage report and no CRAP score was calculated. Fix the tests first:\n${tail(tests.output, 60)}`;
-    }
-    const crap = run('npm', ['run', 'oxcrap:app', '--silent'], root);
-    if (crap.status === 0) return undefined;
-    if (skip === '') return `\`npm run oxcrap:app\` reports:\n${tail(crap.output, 80)}`;
+function workingTree(root: string, folder: string) {
+  const index = join(folder, `index.${String(process.pid)}`);
+  const env = { GIT_INDEX_FILE: index };
+  try {
+    // Starts from the commit, so a tracked file that .gitignore names stays in the tree. In a
+    // repository with no commit yet this fails, and the tree is then built from nothing.
+    run('git', ['read-tree', 'HEAD'], root, env);
+    const added = run('git', ['add', '--all'], root, env);
+    if (added.status !== 0) throw new Error(`git add failed: ${added.output}`);
+    const tree = run('git', ['write-tree'], root, env);
+    if (tree.status !== 0) throw new Error(`git write-tree failed: ${tree.output}`);
+    return tree.stdout.trim();
+  } finally {
+    rmSync(index, { force: true });
   }
-  return undefined;
 }
 
-/** The fields of the hook's JSON input that `advice` reads. */
+/** What a stop compares the working copy with, and how the advice names it. */
+type Baseline = { readonly tree: string; readonly since: string };
+
+/**
+ * The session's recorded tree, or without one the merge base with `origin/main`, or `main`. A
+ * record git no longer has, such as one an older hook wrote, counts as none.
+ */
+function baseline(root: string, record: string | undefined): Baseline | undefined {
+  const recorded =
+    record !== undefined && existsSync(record) ? readFileSync(record, 'utf8').trim() : '';
+  if (
+    /^[0-9a-f]+$/.test(recorded) &&
+    run('git', ['cat-file', '-e', `${recorded}^{tree}`], root).status === 0
+  ) {
+    return { tree: recorded, since: "this session's last stop, or its start" };
+  }
+  const main = ['origin/main', 'main'].find(
+    (ref) => run('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], root).status === 0,
+  );
+  if (main === undefined) return undefined;
+  return {
+    tree: run('git', ['merge-base', main, 'HEAD'], root).stdout.trim(),
+    since: 'the branch left main',
+  };
+}
+
+/**
+ * The tests and stories beside `file`: those in its folder named for the same module, the name up
+ * to its first dot. So `Card.tsx`, `Card.testing.ts` and `Card.stories.tsx` each give
+ * `Card.browser.test.tsx`, and `.oxlintrc.json` gives `oxlintrc.real.test.ts`. A test that runs its
+ * module as a program doesn't import it, so only its name ties the two.
+ */
+function beside(root: string, file: string): readonly string[] {
+  const folder = posix.dirname(file);
+  const named = `${posix.basename(file).replace(/^\./, '').replace(/\..*$/, '')}.`;
+  if (!existsSync(join(root, folder))) return [];
+  return readdirSync(join(root, folder))
+    .filter((name) => name.startsWith(named) && (TEST.test(name) || inBrowser(name)))
+    .map((name) => posix.join(folder, name));
+}
+
+/** What Vitest says of the tests `args` runs, or nothing when they pass. */
+function vitest(root: string, tests: string, args: readonly string[]): readonly string[] {
+  // Through npm, as `npm test` runs it, so the tests find the programs in node_modules/.bin.
+  const result = run('npm', ['exec', '--no', '--', 'vitest', ...args], root);
+  if (result.status === 0) return [];
+  const again = `npx vitest ${args.map(quoted).join(' ')}`;
+  return [`${tests} fail. Run them again with \`${again}\`:\n${tail(result.output, 60)}`];
+}
+
+/** What fails of the tests the changed files in `watched` need, each failing run as a section. */
+function failingTests(root: string, watched: readonly string[]): readonly string[] {
+  // The files to check: each changed file that still exists, and the tests and stories beside
+  // every changed one. Never a motion test, as the owner decided on #409.
+  const files = [
+    ...new Set([
+      ...watched.filter((file) => existsSync(join(root, file))),
+      ...watched.flatMap((file) => beside(root, file)),
+    ]),
+  ]
+    .filter((file) => !MOTION_TEST.test(file))
+    .toSorted();
+  // Run by name: `vitest related` doesn't narrow a browser project, so a browser test or a story
+  // is named to `vitest run`. So is a test outside the source folders, since `vitest related` runs
+  // every test when given a file named like a Vitest config, as vitest.config.real.test.ts is.
+  const named = files.filter(
+    (file) => inBrowser(file) || (TEST.test(file) && !within(SOURCE)(file)),
+  );
+  // The rest of the source folders' files go to `vitest related`, which runs each test named, and
+  // each test that imports a module named.
+  const followed = files.filter((file) => within(SOURCE)(file) && !inBrowser(file));
+  const off = '--coverage.enabled=false';
+  const nodeProjects = ['--project', 'unit', '--project', 'real'];
+  const quiet = '--passWithNoTests';
+  // Each run and the files it's given; one given no files isn't run.
+  const tests: readonly (readonly [string, readonly string[], readonly string[]])[] = [
+    [
+      'The unit tests the changes affect',
+      ['related', '--run', ...nodeProjects, off, quiet],
+      followed.filter(within(APP_SOURCE)),
+    ],
+    [
+      'The tests and stories beside the changes',
+      [
+        'run',
+        ...nodeProjects,
+        '--project',
+        'browser (chromium)',
+        '--project',
+        'storybook',
+        off,
+        quiet,
+      ],
+      // vitest.config.ts leaves scripts/ out, so nothing there runs in its projects.
+      named.filter((file) => !within(TOOLING_SOURCE)(file)),
+    ],
+    [
+      'The tooling unit tests the changes affect',
+      ['related', '--run', '-c', 'vitest.tooling.config.ts', off, quiet],
+      followed.filter(within(TOOLING_SOURCE)),
+    ],
+    [
+      'The tooling real tests the changes affect',
+      ['related', '--run', '-c', 'vitest.tooling-real.config.ts', quiet],
+      followed.filter(within(TOOLING_SOURCE)),
+    ],
+    [
+      'The tooling real tests beside the changes',
+      ['run', '-c', 'vitest.tooling-real.config.ts', quiet],
+      named.filter((file) => !within(SOURCE)(file) && !inBrowser(file)),
+    ],
+  ];
+  return tests.flatMap(([name, args, given]) =>
+    given.length > 0 ? vitest(root, name, [...args, ...given]) : [],
+  );
+}
+
+/** The fields of the hook's JSON input that the hook reads. */
 type HookInput = {
+  readonly event: 'SessionStart' | 'Stop';
   readonly cwd?: string;
   readonly stop_hook_active?: boolean;
   readonly session_id?: string;
 };
 
-/** The hook's JSON input, keeping each field `advice` reads only when it has the type it should. */
+/**
+ * The hook's JSON input, keeping each field the hook reads only when it has the type it should.
+ * Any event but SessionStart is a stop, as input written by hand with no event is.
+ */
 function parseInput(json: unknown): HookInput {
-  if (typeof json !== 'object' || json === null) return {};
+  if (typeof json !== 'object' || json === null) return { event: 'Stop' };
+  const event = 'hook_event_name' in json ? json.hook_event_name : undefined;
   const cwd = 'cwd' in json ? json.cwd : undefined;
   const active = 'stop_hook_active' in json ? json.stop_hook_active : undefined;
   const session = 'session_id' in json ? json.session_id : undefined;
   return {
+    event: event === 'SessionStart' ? 'SessionStart' : 'Stop',
     ...(typeof cwd === 'string' ? { cwd } : {}),
     ...(typeof active === 'boolean' ? { stop_hook_active: active } : {}),
     ...(typeof session === 'string' ? { session_id: session } : {}),
   };
 }
 
+/** The repository `input` is in, or nothing outside one. */
+function repositoryOf(input: HookInput) {
+  const top = run('git', ['rev-parse', '--show-toplevel'], input.cwd ?? process.cwd());
+  return top.status === 0 ? top.output : undefined;
+}
+
+/**
+ * Records the working copy as a session starts, for its first stop to compare with. Claude Code
+ * also starts a session on a resume, a compaction and a `/clear`, so a session that has a record
+ * keeps it: what it changed before then is still to check.
+ */
+function recordStart(input: HookInput) {
+  const root = repositoryOf(input);
+  if (root === undefined) return;
+  const folder = recordsFolder(root);
+  const record = recordOf(folder, input.session_id);
+  if (record !== undefined && !existsSync(record)) writeFileSync(record, workingTree(root, folder));
+}
+
 /** The advice for Claude, or nothing when there's nothing to say. */
 function advice(input: HookInput) {
   // Advise once: when Claude is already continuing because of a stop hook, let it stop.
   if (input.stop_hook_active === true) return undefined;
-  const top = run('git', ['rev-parse', '--show-toplevel'], input.cwd ?? process.cwd());
-  if (top.status !== 0) return undefined;
-  const root = top.output;
-  const base = ['origin/main', 'main'].find(
-    (ref) => run('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], root).status === 0,
-  );
-  if (base === undefined) return `The Stop hook couldn't find origin/main or main to compare with.`;
-  const mergeBase = run('git', ['merge-base', base, 'HEAD'], root).output;
-  function changedIn(paths: readonly string[]) {
-    return (
-      run('git', ['diff', '--quiet', mergeBase, '--', ...paths], root).status !== 0 ||
-      run('git', ['ls-files', '--others', '--exclude-standard', '--', ...paths], root).output !== ''
-    );
+  const root = repositoryOf(input);
+  if (root === undefined) return undefined;
+  const folder = recordsFolder(root);
+  const record = recordOf(folder, input.session_id);
+  const before = baseline(root, record);
+  const tree = workingTree(root, folder);
+  // Recorded before the checks run, so whatever they report is reported once, not on every stop
+  // after. Written at every stop, so a session still stopping keeps its record.
+  if (record !== undefined) writeFileSync(record, tree);
+  if (before === undefined) {
+    return `The Stop hook couldn't find origin/main or main to compare with.`;
   }
-  const app = changedIn(APP);
-  const tooling = changedIn(TOOLING);
-  if (!app && !tooling) return undefined;
-
-  // Stay quiet when nothing in WATCHED changed since this session's last stop. It's saved before
-  // the checks run, so whatever they report is reported once, not on every stop after.
-  // An empty session id names no session, so it keeps no state.
-  if (input.session_id !== undefined && input.session_id !== '') {
-    const state = stateFile(root, input.session_id);
-    const now = fingerprint(root);
-    if (existsSync(state) && readFileSync(state, 'utf8') === now) return undefined;
-    mkdirSync(dirname(state), { recursive: true });
-    writeFileSync(state, now);
-  }
+  const diff = run('git', ['diff', '--name-only', '--no-renames', '-z', before.tree, tree], root);
+  if (diff.status !== 0) throw new Error(`git diff failed: ${diff.output}`);
+  const watched = diff.stdout.split('\0').filter(within([...APP, ...TOOLING]));
+  if (watched.length === 0) return undefined;
 
   const sections: string[] = [];
   const lint = run('npm', ['run', 'lint', '--silent'], root);
   if (lint.status !== 0)
     sections.push(`\`npm run lint\` fails. Fix it first:\n${tail(lint.output, 40)}`);
-  if (app) {
-    const crap = appCrap(root);
-    if (crap !== undefined) sections.push(crap);
+  sections.push(...failingTests(root, watched));
+  if (watched.some(within(APP))) {
     const entryImports = run('npm', ['run', 'check:entry-imports', '--silent'], root);
     if (entryImports.status !== 0) {
       sections.push(`\`npm run check:entry-imports\` fails:\n${tail(entryImports.output, 40)}`);
     }
   }
-  if (tooling) {
-    // Empty, so one the hook inherited can't shorten vitest.config.ts's projects, which the
-    // tooling's tests load.
-    const tools = run('npm', ['run', 'test:tooling', '--silent'], root, {
-      SPLITSMART_QUICK_TESTS: '',
-    });
-    if (tools.status !== 0) {
-      sections.push(
-        `\`npm run test:tooling\` fails, so no CRAP score was calculated for oxCrap. Fix the tests first:\n${tail(tools.output, 60)}`,
-      );
-    } else {
-      const crap = run('npm', ['run', 'oxcrap:tooling', '--silent'], root);
-      if (crap.status !== 0) {
-        sections.push(`\`npm run oxcrap:tooling\` reports:\n${tail(crap.output, 80)}`);
-      }
-    }
-  }
   if (sections.length === 0) return undefined;
-  // oxCrap already says where to get help, so this only says what kind of message it is.
-  return `${sections.join('\n\n')}\n\nThis is advice; the definition of done fails on each of these.`;
+  return `${sections.join('\n\n')}\n\nThe hook checked only what changed since ${before.since}; the definition of done runs every check.\nThis is advice; the definition of done fails on each of these.`;
 }
 
-/** The advice for the hook's input on stdin, or why the hook couldn't run. */
+/** Why the hook couldn't run, from what it threw. */
+function failure(error: unknown) {
+  return `The Stop hook couldn't run: ${error instanceof Error ? error.message : String(error)}`;
+}
+
+/** What to tell Claude for the hook's input on stdin: the advice, why the hook couldn't run, or nothing. */
 function adviceForStdin(): string | undefined {
   try {
     const stdin = readFileSync(0, 'utf8').trim();
-    return advice(stdin !== '' ? parseInput(JSON.parse(stdin)) : {});
+    const input = parseInput(stdin !== '' ? JSON.parse(stdin) : {});
+    if (input.event === 'Stop') return advice(input);
+    try {
+      recordStart(input);
+    } catch (error) {
+      // Not to Claude: a starting session has done nothing yet to advise on, and its first stop
+      // falls back to the merge base.
+      console.error(failure(error));
+    }
+    return undefined;
   } catch (error) {
-    return `The Stop hook couldn't run: ${error instanceof Error ? error.message : String(error)}`;
+    return failure(error);
   }
 }
 

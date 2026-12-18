@@ -6,7 +6,7 @@ The hook came with the CRAP check, which the owner decided on [#63](https://gith
 
 ## Decisions
 
-Each description of the hook below was checked against `stop-hook.ts` on 2026-12-11, except where a bullet gives its own date.
+Each description of the hook below was checked against `stop-hook.ts` on 2026-12-18, except where a bullet gives its own date.
 
 - **The hook is the project's own script, not a mode of oxCrap.** It's where this project's choices live: which folders count as changes, and what runs in which order. On 2026-11-23, #64 had it run `npm run lint`, `npm test` and `npm run oxcrap`, in that order. oxCrap stays independent of them, and of Claude Code. It began as oxCrap's `--hook` mode, and moved here when oxCrap stopped running the tests ([feedback](https://github.com/DetweilerRyan/split/pull/64#issuecomment-7085342018)).
 - **It advises and never blocks.** #63 chose advice inside the session and a gate in CI, following research that recommended both ([Stop hooks](https://fbakkensen.github.io/ai/devtools/development/2026/03/27/quality-gates-for-coding-agents-how-stop-hooks-make-validation-mandatory.html)).
@@ -14,41 +14,106 @@ Each description of the hook below was checked against `stop-hook.ts` on 2026-12
   - **Exit code 2 and `"decision": "block"` would block instead.**
 - **It advises once per stop:** it stays quiet when `stop_hook_active` is true, which means Claude is already continuing because of a stop hook. Claude Code also caps continuations in a row at 8 (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`).
 - **It runs nothing when neither the app nor tooling has changed,** so a session that only touches docs isn't slowed by a test run.
-- **It watches tooling too, and runs only what a change needs.** When the tooling tests left `npm test` ([#65](https://github.com/DetweilerRyan/split/issues/65)), a session editing `scripts/` would otherwise have had no advice. The owner said "Yes, watch scripts/ too" ([decisions](https://github.com/DetweilerRyan/split/issues/65#issuecomment-7091028227)).
-  - **An app change** runs `npm test` and oxCrap.
-  - **A tooling change** runs `npm run test:tooling`, then oxCrap's own score.
+- **It watches tooling too.** When the tooling tests left `npm test` ([#65](https://github.com/DetweilerRyan/split/issues/65)), a session editing `scripts/` would otherwise have had no advice. The owner said "Yes, watch scripts/ too" ([decisions](https://github.com/DetweilerRyan/split/issues/65#issuecomment-7091028227)).
   - **Lint runs once** for either.
-  - **Beyond `src/`, `app/` and `scripts/`,** the session on #65 added, with [#66](https://github.com/DetweilerRyan/split/pull/66) on 2026-11-23, the root files each suite depended on: `vitest.config.ts`, `vitest.config.browser.test.ts` and `.oxcraprc.json` for the app; `vitest.tooling.config.ts`, `.oxlintrc.json`, and `.rev-dep.config.jsonc` with its test, for tooling; and `package.json` for both, since scripts and dependencies live there. Later changes added more. The owner had said an app change is `src/` or `app/`, "as now", so the pull request lists these under "Decisions made".
-- **It stays quiet when nothing it watches changed since the session's last stop,** by comparing a fingerprint of the work.
-  - **Why:** an [independent review](https://github.com/DetweilerRyan/split/pull/64#issuecomment-7087852542) noted that, comparing only with the merge base, every stop on a branch with changes ran lint and the whole suite, Q&A turns included, and repeated any failure left from earlier. After research, the owner said "add the fingerprint and fix the review findings".
-  - **What the research found:** Claude Code's Stop input has no "changed this turn" field, and its docs suggest a Stop hook that scans the working tree ([hooks reference](https://code.claude.com/docs/en/hooks)). Its `FileChanged` event can't watch folders, since its matcher takes literal file names. The common community pattern, a `PostToolUse` hook marking Edit and Write as dirty, misses edits made through Bash ([one test](https://pub.towardsai.net/does-your-claude-code-hook-see-every-edit-an-edit-write-matcher-saw-3-of-7-5ca1defab37e) saw 3 of 7 edits).
-  - **What the fingerprint hashes:** the commit, `git diff HEAD` for the watched folders, and untracked files' names and contents. So it changes however an edit was made.
-  - **Where it's kept:** one file per `session_id`, in `git rev-parse --git-path claude-stop-hook`. That keeps it out of the working tree, uncommitted and per worktree. It's saved before the checks run, so a failure is reported once, and again after the next change. Files older than 7 days are deleted.
-  - **It also guards against a reported bug,** where `stop_hook_active` stays false on repeated fires ([issue #54360](https://github.com/anthropics/claude-code/issues/54360), closed without a fix): unchanged work stays quiet whatever that flag says.
-- **On Windows, npm runs through a shell,** because it's `npm.cmd` there, which Node won't start without one.
-- **It runs lint first and the tests second, and oxCrap only when the tests pass,** since a failing test run writes no coverage report.
+  - **Beyond `src/`, `app/` and `scripts/`,** the session on #65 added, with [#66](https://github.com/DetweilerRyan/split/pull/66) on 2026-11-23, the root files each suite depended on: `vitest.config.ts`, `vitest.config.browser.test.ts` and `.oxcraprc.json` for the app; `vitest.tooling.config.ts`, `.oxlintrc.json`, and `.rev-dep.config.jsonc` with its test, for tooling; and `package.json` for both, since scripts and dependencies live there. Later changes added more. The owner had said an app change is `src/` or `app/`, "as now", so the pull request lists these under "Decisions made". `.oxcraprc.json` left the list on 2026-12-18, when the hook stopped running oxCrap.
+- **On Windows, npm runs through a shell,** because it's `npm.cmd` there, which Node won't start without one. From 2026-12-18 the hook passes arguments with spaces and brackets, such as `browser (chromium)` and `app/r/[room]/`, so it wraps each such argument in double quotes for that shell. No test covers this: the tests run on Linux.
 - **It runs the entry imports check on app changes,** as the owner decided on #297 ([decisions](https://github.com/DetweilerRyan/split/pull/297#issuecomment-7558854857)). The check ran inside `npm run lint` until #297 moved it to a script of its own on 2026-12-09, since it needs a Turbopack compile.
   - **`instrumentation-client.ts`, `next.config.ts` and `tsconfig.json` count as app changes,** since the check reads Next's graph, which they shape: `tsconfig.json`'s `paths` alias decides how imports resolve.
-  - **It runs whether the tests pass or not,** since it doesn't read the coverage report. It adds about 3 s, measured on 2026-12-09.
-- **It runs the app's tests without the motion tests,** as the owner decided on [#409](https://github.com/DetweilerRyan/split/pull/409#issuecomment-7723672703), on 2026-12-15: "run them alone but let's not run them everytime we stop". The motion project took 32 to 33 seconds on 2026-12-15, and `npm test` without it 76 seconds, against 103 with it. The definition of done still runs them.
-  - **WebKit is left out too, as the session's call on #405, on 2026-12-15, following the owner's #409 decision.** #405 added WebKit to the browser and motion projects, which put about 49 seconds on every stop, while oxCrap reads no coverage from WebKit's runs. Measured on 2026-12-15 in the sandbox (16 cores, other agents mostly idle): `npm test` took 154 s in full and 75 s with `SPLITSMART_QUICK_TESTS=1`. The full run after an oxCrap finding still includes WebKit. The variable was `SPLITSMART_SKIP_MOTION` until then, renamed for what it now leaves out.
-  - **How:** the hook sets `SPLITSMART_QUICK_TESTS=1`, and `vitest.config.ts` then excludes every file from the `motion` project and lists only the Chromium instance of each browser project. `npm test`'s filter for a WebKit instance then matches nothing, which Vitest allows while other projects match. So `npm test` stays the one command both run, and the hook names no project list of its own.
-  - **Why oxCrap's advice stays true,** the session's call on #409: leaving tests out can only lower a function's coverage, so its score can only go up. A run without findings would have none with the motion tests either. When the partial run has a finding, the hook runs `npm test` again in full, with the variable set empty so one it inherited can't skip motion there, and reports oxCrap on that, so no advice rests on the partial report. The one case it misses is a `@crap-allow` comment whose numbers match the partial run's score but not the full run's; comments are written from the full run, as the definition of done's `npm run oxcrap` is, so that would take a comment written by hand from a partial run.
-  - **Measured on 2026-12-15,** without the motion tests' coverage: 22 functions' scores changed, and none crossed the limits, so `npm run oxcrap:app` found nothing either way. Three were left exactly at the CRAP limit of 30 with no coverage: `settleScrolls` in `usePeopleInPlace.ts`, and `playedOf` and `animationsWithin` in `usePeopleInPlace.testing.ts`. One more branch in any of them would make the partial run find it, and the hook would then pay for the full run.
-  - **Options not taken:** scoring the partial report with a note, which would give advice the definition of done doesn't; skipping oxCrap on a stop, which would drop the advice the hook was built for; and the hook running Vitest's projects itself, which would copy `npm test`'s command into the hook.
-- **It doesn't add its own pointer to the CRAP procedure.** oxCrap already ends its findings with `Get help:`, from `helpUrl` in [`.oxcraprc.json`](../.oxcraprc.json) and [`oxcrap/.oxcraprc.json`](oxcrap/.oxcraprc.json).
+  - **It runs whether the tests pass or not.** It took 4 to 5 s on 2026-12-18.
+- **It never runs the motion tests,** as the owner decided on [#409](https://github.com/DetweilerRyan/split/pull/409#issuecomment-7723672703), on 2026-12-15: "run them alone but let's not run them everytime we stop". The definition of done still runs them. WebKit is left out too, as the session's call on #405, on 2026-12-15, following that decision.
 - **No skill.** A hook defined in a skill runs only after the skill is invoked, a hook can't invoke a skill, and [`AGENTS.md`](../AGENTS.md) sends every agent to `docs/engineering/` for procedures.
+
+## It checks only what changed since the session's last stop
+
+The owner asked for this in a Claude Code session on 2026-12-17 and 2026-12-18:
+
+- "while the reivews are running go ahead and investigate whey the stop hook is taking so long to run. ideally it should be well under a minute"
+- The session recommended: "check only what changed since the last stop: lint, imports, the unit tests it affects, and the browser tests beside it. ... The full tests and complexity check would still run before a pull request is done, but you'd hear about those problems later." The owner answered: "yes, change the stop hook".
+
+### Why the hook was slow
+
+Measured on 2026-12-17 in the sandbox (16 cores), on a branch with app and tooling changes: each of about 15 stops in one session took 260 to 330 s.
+
+- **It ran `npm test` twice at every stop.** The first run left out the motion tests, so oxCrap scored `animationsWithin`, in `animations.testing.ts`, with no coverage: CRAP 56. Only the motion tests cover it. The hook then ran `npm test` again in full, 150 to 176 s, as it did for any finding on the partial report. The full run's oxCrap found nothing. The file was the same on `main`, so every app stop on every branch paid for both runs.
+- **It ran `npm run test:tooling`, 39 s, at every stop,** since it compared with the merge base with `main`, and the branch had changed tooling.
+- **The browser project takes about 60 s however many workers it has,** since one file, `Sheet.browser.test.tsx`, took 60 s alone on 2026-12-18: 46 tests of more than a second each. Every other browser test file took about 2 s.
+- **`vitest related` doesn't narrow a browser project:** given two sync modules on 2026-12-18, it ran all 54 browser test files.
+- **The rest was quick,** on 2026-12-18 with the machine idle: lint 3 s, the entry imports check 4 to 5 s, the whole `unit` project 4 s without coverage and 6 s with, all the tooling unit tests 4 s, the tooling real tests 31 s, oxCrap's features 5 s, every story 14 s.
+
+### Decisions
+
+- **It compares git trees of the working copy.** Each stop builds one with `git add --all` and `git write-tree`, in an index of its own (`GIT_INDEX_FILE`), and `git diff --name-only` gives the files that differ from the last one. A tree takes in every file git doesn't ignore, so an edit counts however it was made, and a new or deleted file does too. It took 0.15 s on 2026-12-18.
+  - **It replaced the fingerprint,** a hash of the commit, `git diff HEAD` and untracked files, which said that something had changed but not what.
+  - **A commit of what the last stop saw changes no file,** so it no longer makes the hook check again. A commit, checkout or rebase that changes files does.
+  - **The tree and its new files' contents stay in the repository as objects nothing refers to,** until git's own garbage collection removes them, after two weeks by default. A record whose tree is gone counts as no record.
+  - **Where it's kept:** one file per `session_id`, in `git rev-parse --git-path claude-stop-hook`. That keeps it out of the working tree, uncommitted and per worktree. It's saved before the checks run, so a failure is reported once, and again after the next change. Files older than 7 days are deleted.
+  - **It also guards against a reported bug,** where `stop_hook_active` stays false on repeated fires ([issue #54360](https://github.com/anthropics/claude-code/issues/54360), closed without a fix): unchanged work stays quiet whatever that flag says.
+  - **Why not compare with `main`:** an [independent review](https://github.com/DetweilerRyan/split/pull/64#issuecomment-7087852542) of #64 noted that every stop on a branch with changes then ran the whole suite, Q&A turns included. The fingerprint, which the owner asked for then ("add the fingerprint and fix the review findings"), kept unchanged stops quiet. A changed stop still checked the whole branch.
+- **A SessionStart hook records the first tree,** so a session's first stop checks what the session changed, not the whole branch.
+  - **What the [hooks reference](https://code.claude.com/docs/en/hooks) said on 2026-12-18:** SessionStart fires "when a session begins or resumes", with `source` one of `startup`, `resume`, `clear`, `compact` and `fork`. Its input has `session_id`, `cwd` and `hook_event_name`, as a Stop hook's has. It can't block, and Claude Code adds its plain standard output to Claude's context.
+  - **It never replaces a record,** since a resume and a compaction also fire it, and what the session changed before them is still unchecked. The reference doesn't say whether `session_id` survives a resume or a `/clear`. If it doesn't, the session records the working copy as it is then, which is right for a session that has changed nothing yet.
+  - **It's the same script,** which reads `hook_event_name` from its input, so both hooks share how a tree is built and where it's kept.
+  - **It prints nothing, even when it fails,** since its output would go into Claude's context. It writes why on standard error.
+  - **Without a record, a stop falls back to the merge base with `main`,** as a session has none when it started before the SessionStart hook existed, or when the hook is run by hand.
+- **It runs `vitest related` for files in `src/`, `app/`, `scripts/` and `e2e/`,** which runs each test it's given and each test that imports a module it's given. A change to a module many others import still runs many tests: `amount.ts` ran 35 unit test files, in 4 s.
+- **It names the tests beside each changed file too.** A real test runs its module as a program, without importing it, and `vitest related` doesn't narrow a browser project. So a file's name is the only tie: a test or story in the same folder, named for the same module up to the first dot.
+- **It runs a story that changed or sits beside a changed file,** in the `storybook` project. A story is a test, and one story file took 5 to 6 s. Not taken: leaving stories to the definition of done, which would let a component change break its story unnoticed for a whole session.
+- **A file that can affect every test runs only the tests beside it,** such as `package.json`, a Vitest config, `tsconfig.json` or a file in `.storybook/`. All it could rightly run is everything, which is what the owner asked the hook to stop doing. The definition of done runs everything before a pull request is done.
+  - **Such a file is never given to `vitest related`.** Vitest's `forceRerunTriggers` default, `**/package.json` and `**/{vitest,vite}.config.*`, makes `related` run every test when given a matching file. `vitest.config.real.test.ts` matches it too: given that one test, `related` ran all 27 tooling real test files. So a test outside the source folders is named to `vitest run`.
+- **It runs Vitest through `npm exec`,** not `node node_modules/vitest/vitest.mjs`. Run without npm on 2026-12-18, 68 of the tooling real tests failed: each starts oxlint, which said "Failed to find type-aware linter executable".
+- **It doesn't run oxCrap, `npm test` or `npm run test:tooling`.** A partial run's coverage report gives findings the full run doesn't, which is what doubled every stop. The definition of done runs all three.
+  - **`SPLITSMART_QUICK_TESTS` went with them.** It existed so the hook's `npm test` could leave out the motion tests and WebKit, and `vitest.config.ts` read it. Nothing else set it.
+  - **oxCrap's features don't run either:** they're `test:tooling`'s Playwright run, not Vitest's, and nothing ties a changed file to a scenario.
+- **The advice says what the hook compared with,** so Claude doesn't read a quiet stop as the whole definition of done passing.
+
+### Measurements
+
+Measured on 2026-12-18 in the sandbox (16 cores), one stop each, with one line added to the file named. "Before" is the hook on `main`, comparing with the merge base. "After" is a stop following a recorded start, and a range is two or three runs of it. Other agents share the machine, so the times vary.
+
+| Changed file                                                  | Before | After      |
+| :------------------------------------------------------------ | :----- | :--------- |
+| `src/sync/rememberedName.ts`, a small sync module             | 265 s  | 8 to 13 s  |
+| `RoomLink.tsx`, a component with a browser test               | 272 s  | 11 to 16 s |
+| `InviteCard.tsx`, a component with a browser test and a story |        | 14 to 20 s |
+| `scripts/check-shared-folders.ts`, a tooling script           | 42 s   | 4 to 7 s   |
+| `src/domain/money/amount.ts`, which 35 unit test files import |        | 11 to 16 s |
+| `.oxlintrc.json`, with its 63 real tests beside it            |        | 18 to 25 s |
+| `package.json`, which runs lint and the entry imports check   |        | 7 s        |
+| `src/components/ui/Sheet.tsx`                                 | 283 s  | 72 to 77 s |
+| `src/utils/sharedDocument.ts`, on `spike/convex-trial`        |        | 50 s       |
+
+- **A change to `Sheet.tsx` doesn't get under a minute.** Its browser test takes 60 s alone, and it's the one test the change most needs.
+- **`sharedDocument.ts` took 50 s,** under a minute but not well under: its 7 related test files took 35 s, most of it property tests. That branch's own hook stopped at 134 s, since a unit test failed in its first run.
+- **Recording a session's start took 0.15 s.**
 
 ## What would reopen this
 
-- **The suite grows slow enough that the hook delays sessions noticeably:** run only the tests related to the change in the hook, and keep the full run in CI. A partial run's coverage report then needs oxCrap to know which functions it covers, so revisit its stale-report rule too.
+- **A stop takes more than a minute for an ordinary change:** find the slow test first. A browser test file that takes a minute alone, or property tests that take half a minute, slows the definition of done too.
+- **Sessions finish with failures the hook didn't report,** such as a CRAP finding or a test that imports nothing the session changed: weigh running more at a stop against the wait. Running oxCrap at a stop needs it to know which functions a partial report covers.
+- **The first stop on a long branch names more files than Windows' command line holds,** about 8,000 characters: on 2026-12-18 the hook passed every file in one command. Only a stop with no record compares with the whole branch.
+- **Vitest learns to narrow a browser project by imports:** drop the tests named by file name for it.
 
 ## Options not taken
 
 - **Running on every stop while the branch has changes,** as the hook first did: every stop ran the whole suite, and repeated old failures.
-- **A `PostToolUse` hook marking edits as dirty:** it misses edits made through Bash, and it adds a second hook.
-- **`FileChanged`:** it can't watch a folder.
+- **A `PostToolUse` hook marking edits as dirty:** it misses edits made through Bash, and it adds a second hook ([one test](https://pub.towardsai.net/does-your-claude-code-hook-see-every-edit-an-edit-write-matcher-saw-3-of-7-5ca1defab37e) saw 3 of 7 edits).
+- **`FileChanged`:** it can't watch a folder, since its matcher takes literal file names.
 - **Reading the turn's tool calls from the transcript:** it depends on the transcript's format, and misses Bash edits too.
+- **Keeping the partial `npm test` and fixing the one false finding,** by covering `animationsWithin` outside the motion tests: the next function only they cover would double every stop again, and each stop would still take 100 s.
+- **Scoring only the functions a partial run covers:** oxCrap would need to know which those are.
+- **`git stash create` for the tree:** it leaves out untracked files, and it reads the repository's index.
+- **Running the checks at once, not one after another:** an ordinary stop is already 4 to 16 s, so it would save a few seconds for more code.
+- **Running every browser test when a module without one beside it changes:** 60 s a stop.
+
+## Until 2026-12-18
+
+What the hook did before it checked only what changed, kept for the decisions it records.
+
+- **An app change ran `npm test` and oxCrap, and a tooling change `npm run test:tooling` and oxCrap's own score.** It ran lint first and the tests second, and oxCrap only when the tests passed, since a failing test run writes no coverage report.
+- **It ran the app's tests without the motion tests and WebKit** by setting `SPLITSMART_QUICK_TESTS=1`, called `SPLITSMART_SKIP_MOTION` until #405. Measured on 2026-12-15: `npm test` took 154 s in full and 75 s with it.
+- **When the partial run had a CRAP finding, it ran `npm test` again in full,** the session's call on #409, so that no advice rested on the partial report. Measured on 2026-12-15, no function crossed the limits without the motion tests' coverage, and three sat exactly at the CRAP limit of 30 with none. By 2026-12-17 one had crossed it.
+- **It didn't add its own pointer to the CRAP procedure,** since oxCrap ends its findings with `Get help:`.
 
 ## The advice's last line
 
