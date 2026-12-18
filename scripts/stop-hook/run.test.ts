@@ -86,6 +86,7 @@ function changed(...files: readonly string[]): Extract<Stop, { readonly since: s
     since: "this session's last stop, or its start",
     files,
     recent: files,
+    pulled: false,
     interrupted: false,
   };
 }
@@ -171,6 +172,31 @@ describe('run, as a session stops', () => {
 
     expect(run(stop, '/repo', tools)).toStrictEqual({});
     expect(calls).toStrictEqual(['changes /repo session-1']);
+  });
+
+  it('runs lint and the type check only after a pull that brought no change of the session’s own, and says what they find', () => {
+    const pull = { ...changed(), pulled: true };
+    const clean = fakes(pull);
+    const failing = fakes(pull, { npmFails: ['typecheck'] });
+    const docs = fakes({ ...changed('README.md'), pulled: true });
+
+    expect(run(stop, '/repo', clean.tools)).toStrictEqual({});
+    expect(clean.calls).toStrictEqual([
+      'changes /repo session-1',
+      'formatted',
+      'npm lint',
+      'npm typecheck',
+      'passed session-1',
+      'finished session-1',
+    ]);
+    expect(run(stop, '/repo', failing.tools).advice).toMatch(/^`npm run typecheck` fails\./);
+    expect(failing.calls).toContain('gated session-1');
+    expect(failing.calls).not.toContain('passed session-1');
+    run(stop, '/repo', docs.tools);
+    expect(docs.calls.filter((call) => call.startsWith('npm'))).toStrictEqual([
+      'npm lint',
+      'npm typecheck',
+    ]);
   });
 
   it('looks for changes in the input’s folder, or without one in the hook’s', () => {

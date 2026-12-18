@@ -255,6 +255,26 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} src/grade.ts from unit`]);
   });
 
+  it('runs lint and the type check only, at a stop after a pull of origin/main with no change of the session’s own', () => {
+    const cwd = repository();
+    hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+    // A pull request merged into origin/main, which the session then pulls.
+    git(cwd, 'checkout', '--quiet', 'main');
+    write(cwd, { 'src/merged.ts': 'export const merged = 1;\n' });
+    commit(cwd, 'a pull request merged into main');
+    git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git(cwd, 'checkout', '--quiet', 'work');
+    git(cwd, 'merge', '--quiet', '--ff-only', 'origin/main');
+
+    expect(hook(cwd, { stop_hook_active: false, session_id: 'session-1' })).toMatchObject({
+      status: 0,
+      stdout: '',
+    });
+    expect(runs(cwd, 'npm-runs')).toStrictEqual(['lint', 'typecheck']);
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([]);
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
+  });
+
   it('checks a session’s first stop against the working copy its start recorded, not against main', () => {
     const cwd = repository();
     write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
@@ -498,7 +518,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     // A start needs only git.
     expect(start).toMatchObject({ status: 0, stdout: '', stderr: '' });
     expect(readFileSync(join(cwd, '.git/claude-stop-hook/session-1'), 'utf8')).toMatch(
-      /^[0-9a-f]{40}$/,
+      /^[0-9a-f]{40}\nhead [0-9a-f]{40}$/,
     );
     expect(stop).toMatchObject({ status: 0, stderr: '' });
     expect(hookOutput.parse(JSON.parse(stop.stdout)).hookSpecificOutput.additionalContext).toMatch(

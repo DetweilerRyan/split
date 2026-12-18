@@ -72,7 +72,7 @@ const SINCE_MAIN = 'the branch left main';
 function stopAt(cwd: string, session: string | undefined) {
   const stop = finishedStop(cwd, session);
   if (stop?.since === undefined) return stop;
-  const { recent: _recent, interrupted, ...rest } = stop;
+  const { recent: _recent, pulled: _pulled, interrupted, ...rest } = stop;
   expect(interrupted).toBe(false);
   return rest;
 }
@@ -177,7 +177,7 @@ describe('changes', { timeout: 60_000 }, () => {
       since: SINCE_PASSED,
       files: ['src/fix.ts', 'src/grade.ts'],
     });
-    expect(readFileSync(record, 'utf8')).toMatch(/^[0-9a-f]{40}$/);
+    expect(readFileSync(record, 'utf8')).toMatch(/^[0-9a-f]{40}\nhead [0-9a-f]{40}$/);
 
     write(cwd, { 'src/rate.ts': 'export const rate = 1;\n' });
     expect(stopAt(cwd, 'session-1')).toStrictEqual({
@@ -318,7 +318,7 @@ describe('changes', { timeout: 60_000 }, () => {
     write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
     passingStop(cwd, 'session-1');
     const record = join(cwd, '.git/claude-stop-hook/session-1');
-    expect(readFileSync(record, 'utf8')).toMatch(/^[0-9a-f]{40}$/);
+    expect(readFileSync(record, 'utf8')).toMatch(/^[0-9a-f]{40}\nhead [0-9a-f]{40}$/);
 
     writeFileSync(record, 'a'.repeat(64));
 
@@ -455,6 +455,290 @@ describe('changes', { timeout: 60_000 }, () => {
 
     expect(recordsFolder(worktree)).toBe(join(cwd, '.git/worktrees/worktree/claude-stop-hook'));
     expect(existsSync(join(cwd, '.git/claude-stop-hook'))).toBe(false);
+  });
+});
+
+/**
+ * A clone of a repository standing in for GitHub, `upstream`, both on `main` with one commit, so
+ * the clone has an `origin/main`.
+ */
+function cloned() {
+  const upstream = repository();
+  git(upstream, 'checkout', '--quiet', 'main');
+  const cwd = join(folder(), 'clone');
+  git(upstream, 'clone', '--quiet', upstream, cwd);
+  return { upstream, cwd };
+}
+
+/** Commits `files` to main in `upstream`, as a pull request merged by someone else. */
+function merge(upstream: string, files: Readonly<Record<string, string>>) {
+  write(upstream, files);
+  commit(upstream, 'a pull request merged into main');
+}
+
+/** Runs `git merge` in `cwd` with `args`, as the test's own user. */
+function gitMerge(cwd: string, ...args: readonly string[]) {
+  return spawnSync(
+    'git',
+    ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'merge', '--quiet', ...args],
+    { cwd, encoding: 'utf8' },
+  );
+}
+
+const MERGED = { 'src/merged.ts': 'export const merged = 1;\n' };
+/** A file of two exports, far enough apart for git to merge a change to each. */
+function twoLines(a: number, b: number) {
+  return `export const a = ${a};\n\nexport const b = ${b};\n`;
+}
+
+// Each case moves the session's working copy onto a newer origin/main, which it didn't write. The
+// owner decided the rule on #476: a file only main changed doesn't count.
+describe('changes, when origin/main moves', { timeout: 60_000 }, () => {
+  it('counts no file at a stop right after a fast-forward pull with no other change, and says it pulled', () => {
+    const { upstream, cwd } = cloned();
+    recordStart(cwd, 'session-1');
+    merge(upstream, { ...MERGED, 'src/keep.ts': 'export const keep = 2;\n' });
+
+    git(cwd, 'pull', '--quiet', '--ff-only');
+
+    expect(atStop(cwd, 'session-1')).toStrictEqual({
+      root: cwd,
+      since: SINCE_LAST_STOP,
+      files: [],
+      recent: [],
+      pulled: true,
+      interrupted: false,
+    });
+    // Marked as started, since lint and the type check run: killed there, the next stop says so.
+    write(cwd, { 'src/rate.ts': 'export const rate = 1;\n' });
+    expect(finishedStop(cwd, 'session-1')).toMatchObject({
+      files: ['src/rate.ts'],
+      pulled: false,
+      interrupted: true,
+    });
+  });
+
+  it('leaves out a file two pulls changed, with a stop that passed between them', () => {
+    const { upstream, cwd } = cloned();
+    recordStart(cwd, 'session-1');
+    merge(upstream, MERGED);
+    git(cwd, 'pull', '--quiet', '--ff-only');
+    passingStop(cwd, 'session-1');
+    merge(upstream, { 'src/merged.ts': 'export const merged = 2;\n' });
+
+    git(cwd, 'pull', '--quiet', '--ff-only');
+
+    expect(finishedStop(cwd, 'session-1')).toMatchObject({ files: [], pulled: true });
+  });
+
+  it('counts only the edits at a stop after a pull with uncommitted edits, not the pull, nor an edit an earlier stop saw', () => {
+    const { upstream, cwd } = cloned();
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/seen.ts': 'export const seen = 1;\n' });
+    passingStop(cwd, 'session-1');
+    merge(upstream, MERGED);
+
+    write(cwd, { 'src/keep.ts': 'export const keep = 2;\n' });
+    git(cwd, 'pull', '--quiet', '--ff-only');
+    write(cwd, { 'src/rate.ts': 'export const rate = 1;\n' });
+
+    expect(finishedStop(cwd, 'session-1')).toMatchObject({
+      files: ['src/keep.ts', 'src/rate.ts'],
+      recent: ['src/keep.ts', 'src/rate.ts'],
+      pulled: true,
+    });
+  });
+
+  it('still checks what changed before a pull at a stop whose checks didn’t pass, without the pull’s files', () => {
+    const { upstream, cwd } = cloned();
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    stopAt(cwd, 'session-1');
+    merge(upstream, MERGED);
+
+    git(cwd, 'pull', '--quiet', '--ff-only');
+    expect(stopAt(cwd, 'session-1')).toStrictEqual({
+      root: cwd,
+      since: SINCE_PASSED,
+      files: ['src/grade.ts'],
+    });
+
+    write(cwd, { 'src/fix.ts': 'export const fix = 1;\n' });
+    expect(stopAt(cwd, 'session-1')).toStrictEqual({
+      root: cwd,
+      since: SINCE_PASSED,
+      files: ['src/fix.ts', 'src/grade.ts'],
+    });
+  });
+
+  it('counts the branch’s files not yet checked, and the files both sides changed, at a stop after rebasing onto main', () => {
+    const { upstream, cwd } = cloned();
+    write(upstream, { 'src/shared.ts': twoLines(1, 1) });
+    commit(upstream, 'a file both change');
+    git(cwd, 'pull', '--quiet', '--ff-only');
+    git(cwd, 'checkout', '--quiet', '-b', 'work');
+    recordStart(cwd, 'unchecked');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n', 'src/shared.ts': twoLines(1, 2) });
+    commit(cwd, 'the branch’s own work');
+    passingStop(cwd, 'checked');
+    merge(upstream, { ...MERGED, 'src/shared.ts': twoLines(2, 1) });
+
+    git(cwd, 'fetch', '--quiet');
+    git(cwd, 'rebase', '--quiet', 'origin/main');
+
+    expect(readFileSync(join(cwd, 'src/shared.ts'), 'utf8')).toBe(twoLines(2, 2));
+    expect(stopAt(cwd, 'unchecked')).toMatchObject({ files: ['src/grade.ts', 'src/shared.ts'] });
+    expect(stopAt(cwd, 'checked')).toMatchObject({ files: ['src/shared.ts'] });
+  });
+
+  it('counts the file the session resolved, and not the merge’s others, at a stop after a merge of main with a conflict', () => {
+    const { upstream, cwd } = cloned();
+    git(cwd, 'checkout', '--quiet', '-b', 'work');
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/keep.ts': 'export const keep = 2;\n' });
+    commit(cwd, 'the branch’s own work');
+    passingStop(cwd, 'session-1');
+    merge(upstream, { ...MERGED, 'src/keep.ts': 'export const keep = 3;\n' });
+    git(cwd, 'fetch', '--quiet');
+
+    expect(gitMerge(cwd, '--no-edit', 'origin/main').status).not.toBe(0);
+    write(cwd, { 'src/keep.ts': 'export const keep = 5;\n' });
+    commit(cwd, 'merge main');
+
+    expect(stopAt(cwd, 'session-1')).toMatchObject({ files: ['src/keep.ts'] });
+  });
+
+  it('counts a change of the session’s own that a merge of main replaced with main’s version', () => {
+    const { upstream, cwd } = cloned();
+    git(cwd, 'checkout', '--quiet', '-b', 'work');
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/keep.ts': 'export const keep = 2;\n' });
+    commit(cwd, 'the branch’s own work');
+    passingStop(cwd, 'session-1');
+    merge(upstream, { ...MERGED, 'src/keep.ts': 'export const keep = 3;\n' });
+    git(cwd, 'fetch', '--quiet');
+
+    expect(gitMerge(cwd, '--no-edit', '-X', 'theirs', 'origin/main').status).toBe(0);
+
+    expect(readFileSync(join(cwd, 'src/keep.ts'), 'utf8')).toBe('export const keep = 3;\n');
+    expect(stopAt(cwd, 'session-1')).toMatchObject({ files: ['src/keep.ts'] });
+  });
+
+  it('counts the files two branches differ in, but not what main changed between their bases, at a stop after a checkout of a branch on a newer main', () => {
+    const { upstream, cwd } = cloned();
+    git(cwd, 'checkout', '--quiet', '-b', 'work');
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    commit(cwd, 'the branch’s own work');
+    passingStop(cwd, 'session-1');
+    merge(upstream, MERGED);
+    git(cwd, 'fetch', '--quiet');
+
+    git(cwd, 'checkout', '--quiet', '-b', 'other', 'origin/main');
+    write(cwd, { 'src/other.ts': 'export const other = 1;\n' });
+    commit(cwd, 'another branch’s work');
+
+    expect(stopAt(cwd, 'session-1')).toMatchObject({ files: ['src/grade.ts', 'src/other.ts'] });
+  });
+
+  it('counts every file that differs from the last stop that passed when the merge base doesn’t descend from that stop’s, as after a checkout of a branch on an older main', () => {
+    const { upstream, cwd } = cloned();
+    const older = git(cwd, 'rev-parse', 'HEAD').trim();
+    merge(upstream, MERGED);
+    git(cwd, 'pull', '--quiet', '--ff-only');
+    git(cwd, 'checkout', '--quiet', '-b', 'work');
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    commit(cwd, 'the branch’s own work');
+    passingStop(cwd, 'session-1');
+
+    git(cwd, 'checkout', '--quiet', '-b', 'old', older);
+
+    expect(finishedStop(cwd, 'session-1')).toMatchObject({
+      files: ['src/grade.ts', 'src/merged.ts'],
+      pulled: false,
+    });
+  });
+
+  it('keeps comparing a first stop with no record with the merge base as main moves, without what main brought', () => {
+    const { upstream, cwd } = cloned();
+    git(cwd, 'checkout', '--quiet', '-b', 'work');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    commit(cwd, 'the branch’s own work');
+    expect(stopAt(cwd, 'session-1')).toMatchObject({ since: SINCE_MAIN, files: ['src/grade.ts'] });
+    merge(upstream, MERGED);
+
+    git(cwd, 'pull', '--quiet', '--rebase', 'origin', 'main');
+    expect(stopAt(cwd, 'session-1')).toStrictEqual({
+      root: cwd,
+      since: SINCE_MAIN,
+      files: ['src/grade.ts'],
+    });
+  });
+
+  it('leaves out the session’s own commits once it pushes them to origin/main, the case the README names', () => {
+    const { cwd } = cloned();
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    commit(cwd, 'committed on main');
+
+    git(cwd, 'push', '--quiet', 'origin', 'HEAD:refs/heads/pushed');
+    git(cwd, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+
+    expect(stopAt(cwd, 'session-1')).toMatchObject({ files: [] });
+  });
+
+  it('counts no pull after a stop that was killed', () => {
+    const { upstream, cwd } = cloned();
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    atStop(cwd, 'session-1');
+    merge(upstream, MERGED);
+
+    git(cwd, 'pull', '--quiet', '--ff-only');
+
+    expect(finishedStop(cwd, 'session-1')).toMatchObject({
+      files: [],
+      pulled: true,
+      interrupted: true,
+    });
+  });
+
+  it('counts a pull as a change with a record that names no commit git knows, or none, as an older hook’s', () => {
+    const { upstream, cwd } = cloned();
+    for (const session of ['older', 'unknown']) recordStart(cwd, session);
+    const records = join(cwd, '.git/claude-stop-hook');
+    const [tree = ''] = readFileSync(join(records, 'older'), 'utf8').split('\n');
+    writeFileSync(join(records, 'older'), tree);
+    writeFileSync(join(records, 'unknown'), `${tree}\nhead ${'a'.repeat(40)}`);
+    merge(upstream, MERGED);
+
+    git(cwd, 'pull', '--quiet', '--ff-only');
+
+    for (const session of ['older', 'unknown']) {
+      expect(stopAt(cwd, session)).toMatchObject({ files: ['src/merged.ts'] });
+    }
+  });
+
+  it('uses origin/main only, never a local main, for what a pull brought', () => {
+    const cwd = repository();
+    recordStart(cwd, 'session-1');
+    git(cwd, 'checkout', '--quiet', 'main');
+    write(cwd, MERGED);
+    commit(cwd, 'on the local main');
+    git(cwd, 'checkout', '--quiet', 'work');
+
+    expect(gitMerge(cwd, '--ff-only', 'main').status).toBe(0);
+
+    expect(stopAt(cwd, 'session-1')).toMatchObject({ files: ['src/merged.ts'] });
+  });
+
+  it('has nothing to compare with when the branch shares no commit with main', () => {
+    const { cwd } = cloned();
+    git(cwd, 'checkout', '--quiet', '--orphan', 'unrelated');
+    commit(cwd, 'a history of its own');
+
+    expect(stopAt(cwd, 'session-1')).toStrictEqual({ root: cwd, since: undefined });
   });
 });
 

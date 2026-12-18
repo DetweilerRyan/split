@@ -2,8 +2,9 @@
 // temporary index, compared with the trees recorded for the session at its last stop or its start,
 // or without them with the merge base with main. The record also takes in the hook's own
 // formatting, keeps what changed until lint, the type check and the tests pass, and says when a
-// stop ended at the gate. Also which files import a
-// given one, through rev-dep. Its tests run git and rev-dep on throwaway repositories.
+// stop ended at the gate, and leaves out a file only `origin/main` changed, as a pull brings it.
+// Also which files import a given one, through rev-dep. Its tests run git and rev-dep on throwaway
+// repositories.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 
@@ -99,7 +100,9 @@ export function workingTree(root: string): string {
  * `main` says `checked` is the merge base with main, from a first stop with no record. `gated` says
  * the last stop ended at the lint and type check gate, so a follow-up stop runs once more.
  * `started` says the last stop began its checks and hasn't finished them: if the next stop still
- * finds it, that stop was killed, as at the hook's time limit.
+ * finds it, that stop was killed, as at the hook's time limit. `head` and `checkedHead` are the
+ * commits `HEAD` named when `seen` and `checked` were taken, or nothing before the first commit or
+ * from an older hook.
  */
 type Recorded = {
   readonly seen: string;
@@ -107,12 +110,18 @@ type Recorded = {
   readonly main: boolean;
   readonly gated: boolean;
   readonly started: boolean;
+  readonly head: string | undefined;
+  readonly checkedHead: string | undefined;
 };
 
 /** The flags a record can hold, each a line of its own. */
 const FLAGS = ['main', 'gated', 'started'] as const;
 
 const TREE = /^[0-9a-f]+$/;
+
+/** How a record's lines name the commits `HEAD` named when `seen` and `checked` were taken. */
+const HEAD = 'head ';
+const CHECKED_HEAD = 'checked-head ';
 
 /** Whether git has `tree`, a tree id. */
 function known(root: string, tree: string) {
@@ -128,13 +137,21 @@ function recordedTrees(root: string, record: string | undefined): Recorded | und
   const [seen = '', checked = seen] = lines.filter((line) => TREE.test(line));
   if (![seen, checked].every((tree) => known(root, tree))) return undefined;
   const flags = new Set(lines);
+  const head = valueOf(lines, HEAD);
   return {
     seen,
     checked,
     main: flags.has('main'),
     gated: flags.has('gated'),
     started: flags.has('started'),
+    head,
+    checkedHead: valueOf(lines, CHECKED_HEAD) ?? head,
   };
+}
+
+/** What the line of `lines` starting `prefix` names, or nothing without one. */
+function valueOf(lines: readonly string[], prefix: string) {
+  return lines.find((line) => line.startsWith(prefix))?.slice(prefix.length);
 }
 
 /** The lines `record` holds, or none when there's no record. */
@@ -153,12 +170,103 @@ function writeRecord(record: string | undefined, trees: Recorded) {
   if (record === undefined) return;
   const flags = flagsOf(trees);
   const both = trees.seen !== trees.checked || flags.length > 0;
-  writeFileSync(record, [trees.seen, ...(both ? [trees.checked] : []), ...flags].join('\n'));
+  writeFileSync(
+    record,
+    [trees.seen, ...(both ? [trees.checked] : []), ...flags, ...headLines(trees)].join('\n'),
+  );
 }
 
-/** A record of `tree` alone, as a passing stop leaves it. */
-function only(tree: string): Recorded {
-  return { seen: tree, checked: tree, main: false, gated: false, started: false };
+/** The lines naming the commits of `trees`: `checked`'s only when it's not `seen`'s. */
+function headLines({ head, checkedHead }: Recorded) {
+  const lines = head === undefined ? [] : [`${HEAD}${head}`];
+  return checkedHead === undefined || checkedHead === head
+    ? lines
+    : [...lines, `${CHECKED_HEAD}${checkedHead}`];
+}
+
+/** A record of `tree` alone, taken at the commit `head`, as a passing stop leaves it. */
+function only(tree: string, head: string | undefined): Recorded {
+  return {
+    seen: tree,
+    checked: tree,
+    main: false,
+    gated: false,
+    started: false,
+    head,
+    checkedHead: head,
+  };
+}
+
+/** The commit `rev` names, or nothing, as for `HEAD` before the first commit. */
+function commitOf(root: string, rev: string): string | undefined {
+  const found = command('git', ['rev-parse', '--verify', '--quiet', `${rev}^{commit}`], root);
+  return found.status === 0 ? found.stdout.trim() : undefined;
+}
+
+/** The merge base of `commit` with `main`, or nothing without both, or when they share no commit. */
+function mergeBase(
+  root: string,
+  main: string | undefined,
+  commit: string | undefined,
+): string | undefined {
+  if (main === undefined || commit === undefined) return undefined;
+  const base = command('git', ['merge-base', main, commit], root);
+  return base.status === 0 ? base.stdout.trim() : undefined;
+}
+
+/**
+ * The files `moved` names, which main changed between two merge bases, that `checked` still had at
+ * the older one's version, and the working copy has at the newer one's: those not in
+ * `checkedChanged`, which `checked` changed from the older, nor in `nowChanged`, which the working
+ * copy changed from the newer.
+ */
+export function upstreamOnly(
+  moved: readonly string[],
+  checkedChanged: readonly string[],
+  nowChanged: readonly string[],
+): ReadonlySet<string> {
+  const own = new Set([...checkedChanged, ...nowChanged]);
+  return new Set(moved.filter((file) => !own.has(file)));
+}
+
+/**
+ * The files only `origin/main` changed between `before.checked` and `tree`, as a pull, rebase or
+ * merge of it brings them, which the owner decided on #476 don't count as the session's change. With
+ * B0, the merge base with `origin/main` of the commit `checked` was taken at, and B1, of `head`:
+ * each file B0 and B1 differ in that `checked` had at B0's version and `tree` has at B1's. None
+ * without `origin/main`, either commit, or a merge base, or when B1 doesn't descend from B0.
+ */
+function leftOut(
+  root: string,
+  before: Recorded,
+  tree: string,
+  head: string | undefined,
+): ReadonlySet<string> {
+  const bases = movedBases(root, before.checkedHead, head);
+  if (bases === undefined) return new Set();
+  const [from, to] = bases;
+  return upstreamOnly(
+    changedFiles(root, from, to),
+    changedFiles(root, from, before.checked),
+    changedFiles(root, to, tree),
+  );
+}
+
+/**
+ * B0 and B1, the merge bases with `origin/main` of the commits `checked` was taken at and of
+ * `head`, when B1 descends from B0 and isn't it. Otherwise nothing.
+ */
+function movedBases(
+  root: string,
+  checkedHead: string | undefined,
+  head: string | undefined,
+): readonly [string, string] | undefined {
+  const main = commitOf(root, 'origin/main');
+  const from = mergeBase(root, main, checkedHead);
+  const to = mergeBase(root, main, head);
+  if (from === undefined || to === undefined || from === to) return undefined;
+  const descends = command('git', ['merge-base', '--is-ancestor', from, to], root).status === 0;
+  return descends ? [from, to] : undefined;
 }
 
 /**
@@ -187,9 +295,10 @@ export function baseline(root: string, record: string | undefined): Baseline | u
       command('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], root).status === 0,
   );
   if (main === undefined) return undefined;
-  const base = command('git', ['merge-base', main, 'HEAD'], root).stdout.trim();
+  const base = mergeBase(root, main, 'HEAD');
+  if (base === undefined) return undefined;
   const tree = command('git', ['rev-parse', `${base}^{tree}`], root).stdout.trim();
-  return { ...only(tree), main: true, since: 'the branch left main', recorded: false };
+  return { ...only(tree, base), main: true, since: 'the branch left main', recorded: false };
 }
 
 /** The files that differ between two trees, from the root, deleted ones included. */
@@ -208,12 +317,15 @@ export function recordStart(cwd: string, session: string | undefined): void {
   const root = repositoryOf(cwd);
   if (root === undefined) return;
   const record = recordIn(root, session);
-  if (record !== undefined && !existsSync(record)) writeFileSync(record, workingTree(root));
+  if (record !== undefined && !existsSync(record)) {
+    writeRecord(record, only(workingTree(root), commitOf(root, 'HEAD')));
+  }
 }
 
 /**
  * What changed at a stop: the repository; `files`, changed since `since`, which the checks check;
- * and `recent`, changed since the session's last stop, which the hook formats. Or no baseline.
+ * `recent`, changed since the session's last stop, which the hook formats; and `pulled`, whether
+ * it left out files only `origin/main` changed. Or no baseline.
  */
 export type Stop =
   | {
@@ -221,6 +333,7 @@ export type Stop =
       readonly since: string;
       readonly files: readonly string[];
       readonly recent: readonly string[];
+      readonly pulled: boolean;
       readonly interrupted: boolean;
     }
   | { readonly root: string; readonly since: undefined };
@@ -242,31 +355,40 @@ export function atStop(cwd: string, session: string | undefined): Stop | undefin
   const record = recordIn(root, session);
   const recorded = baseline(root, record);
   const tree = workingTree(root);
+  const head = commitOf(root, 'HEAD');
   if (recorded === undefined) {
-    writeRecord(record, only(tree));
+    writeRecord(record, only(tree, head));
     return { root, since: undefined };
   }
   const before = recorded.started ? afterKill(recorded) : recorded;
-  const found = changedSince(root, before, tree);
-  writeRecord(record, { ...before, seen: tree, gated: false, started: found.files.length > 0 });
+  const found = changedSince(root, before, tree, head);
+  const started = found.files.length > 0 || found.pulled;
+  writeRecord(record, { ...before, seen: tree, head, gated: false, started });
   return { root, since: before.since, ...found, interrupted: recorded.started };
 }
 
 /** `recorded` with `checked` moved to what its killed stop saw, as after a crash. */
 function afterKill(recorded: Baseline): Baseline {
-  const moved = { ...only(recorded.seen), started: true };
+  const moved = { ...only(recorded.seen, recorded.head), started: true };
   return { ...moved, since: sinceOf(moved), recorded: recorded.recorded };
 }
 
 /**
- * The files changed in `tree` since `before.checked`, none when nothing changed since
- * `before.seen`, and those changed since `before.seen` when the record holds it.
+ * The files changed in `tree`, taken at the commit `head`, since `before.checked`, none when
+ * nothing changed since `before.seen`, and those changed since `before.seen` when the record holds
+ * it, each but the files only `origin/main` changed, and whether there were any.
  */
-function changedSince(root: string, before: Baseline, tree: string) {
+function changedSince(root: string, before: Baseline, tree: string, head: string | undefined) {
   const sinceSeen = changedFiles(root, before.seen, tree);
-  const recent = before.recorded ? sinceSeen : [];
-  if (sinceSeen.length === 0 || before.checked === before.seen) return { files: sinceSeen, recent };
-  return { files: changedFiles(root, before.checked, tree), recent };
+  if (sinceSeen.length === 0) return { files: sinceSeen, recent: [], pulled: false };
+  const sinceChecked =
+    before.checked === before.seen ? sinceSeen : changedFiles(root, before.checked, tree);
+  const left = leftOut(root, before, tree, head);
+  return {
+    files: sinceChecked.filter((file) => !left.has(file)),
+    recent: before.recorded ? sinceSeen.filter((file) => !left.has(file)) : [],
+    pulled: left.size > 0,
+  };
 }
 
 /** Runs `change` on the session's record in the repository at `root`, when it has one. */
@@ -324,7 +446,7 @@ function treeWith(root: string, base: string, files: readonly string[]) {
  * crashes, so a crash on what changed can't repeat at every stop.
  */
 export function passed(root: string, session: string | undefined): void {
-  update(root, session, (recorded) => only(recorded.seen));
+  update(root, session, (recorded) => only(recorded.seen, recorded.head));
 }
 
 /** Records that the session's stop finished its checks, however they ended. */

@@ -181,18 +181,22 @@ type Found = {
   readonly session: string | undefined;
   readonly since: string;
   readonly files: readonly string[];
+  /** Whether it left out files only `origin/main` changed, as a pull brings them. */
+  readonly pulled: boolean;
   /** Whether it follows a stop that ended at the gate, in the same turn. */
   readonly followUp: boolean;
 };
 
 /**
  * Lint and the type check, then only if both pass the tests and oxCrap, on `found.files`, after
- * the formatting that gave `sections`. Records whether the stop ended at the gate, or passed.
+ * the formatting that gave `sections`. Records whether the stop ended at the gate, or passed. After
+ * a pull with no app or tooling change of the session's own, lint and the type check only, as the
+ * owner decided on #476, so what main brought that breaks the session's code still shows.
  */
 function checks(found: Found, sections: Sections, tools: Tools): string | undefined {
   const { root, session, since } = found;
   const changed = watched(found.files);
-  if (changed.length === 0) {
+  if (changed.length === 0 && !found.pulled) {
     tools.changes.passed(root, session);
     return advice(sections, since);
   }
@@ -204,6 +208,10 @@ function checks(found: Found, sections: Sections, tools: Tools): string | undefi
     if (!found.followUp) tools.changes.gated(root, session);
     const gate = found.followUp ? GATED_AGAIN : GATED;
     return advice({ ...sections, lint, typecheck, gated: [gate] }, since);
+  }
+  if (changed.length === 0) {
+    tools.changes.passed(root, session);
+    return advice(sections, since);
   }
   // 4. The tests, and 5. oxCrap, only if they all passed. No entry imports check: the owner left
   // it to the definition of done, on #464.
@@ -224,8 +232,9 @@ function stop(
   if (changes.since === undefined) return NO_BASELINE;
   const { root, since } = changes;
   const interrupted = changes.interrupted ? [INTERRUPTED] : [];
-  // Nothing changed since the last stop: what it found stands, and what it left to check waits.
-  if (changes.files.length === 0) return advice({ ...NONE, interrupted }, since);
+  // Nothing changed since the last stop, or no file but a pull's: what it found stands, and what it
+  // left to check waits.
+  if (changes.files.length === 0 && !changes.pulled) return advice({ ...NONE, interrupted }, since);
   try {
     // 1. Formatting, in place, of the files changed since the session's last stop, first, so every
     // later check sees formatted code, as the owner decided on #471 and again on #473. The record
@@ -242,7 +251,8 @@ function stop(
       format: failures.map(formatFails),
     };
     const files = [...new Set([...changes.files, ...reformattedFiles])].toSorted();
-    return checks({ root, session, since, files, followUp }, sections, tools);
+    const { pulled } = changes;
+    return checks({ root, session, since, files, pulled, followUp }, sections, tools);
   } catch (error) {
     // A crash on what changed would otherwise repeat at every stop after, whatever its cause, the
     // environment's included.
