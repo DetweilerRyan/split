@@ -83,6 +83,17 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - **[Component and hook testing](component-and-hook-testing.md#writing-one) lists this window among the exceptions to its ban on waits of your own.**
   - **Make the window long enough for any animation the change could play to start and finish.**
   - **After the window, assert on the page without waiting again:** the window is long enough for what the change plays to finish.
+  - **When the action that makes the change can outlast any window, record until the change has played instead,** as a `userEvent` tap's round trip can on a busy machine. Start `recordAnimations` before the action, wait for the change to show, then for `document.activeViewTransition?.finished`, and stop it.
+
+  ```ts
+  // ✅ From before the tap until its slide has played, however long the tap takes to land
+  const recording = recordAnimations();
+  await userEvent.click(screen.getByRole('heading', { name: 'Vouchers' }));
+  await expect.element(screen.getByText('SPRING10')).not.toBeInTheDocument();
+  await document.activeViewTransition?.finished;
+  expect(moves(recording.stop())).toHaveLength(1);
+  ```
+
 - **Make only the waits [component and hook testing](component-and-hook-testing.md#writing-one) allows,** and the recording window above. [`motion/no-wait`](../../../scripts/lint/motion.readme.md) says which of the others `npm run lint` refuses in a motion file.
   - **Wait through a helper that names what it waits for,** such as a made-up `scrollStops()`. Wrong: `await new Promise((resolve) => document.addEventListener('scroll', resolve, { once: true }))` in the test.
 - **Read each token from the page's computed style,** so the test follows the stylesheet.
@@ -149,11 +160,16 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 
 - **Move the app's own timers on a fake clock in a motion test, if the test needs to,** such as a notice that shows after 5 s, while animations play on real time. Pass the scheduler to each helper that takes one, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) says. The tap guard is the exception, below.
   - Wrong: waiting 5 s of real time in a motion test for a notice that has no animation to check.
+  - **Move the clock, or scroll, only once the page has handled the input before it.** `cdp()` answers once Chromium has taken a touch, which can be before the page's passive listeners have run, so a timer the touch starts may not exist yet when the clock moves. Send a finger's touches through a helper that waits for the page to handle each, as `putAFingerOn`, `wiggleTheFinger` and `liftTheFinger` in [`JoiningScreen.testing.tsx`](../../../app/r/[room]/_room-view/_joining-screen/JoiningScreen.testing.tsx) do.
+  - Wrong: `await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })`, then `clock.advance(150)`.
 - **Run the app's tap guard on real time in a motion test,** with `guardTaps(createScheduler(window))` from [`tapGuard.testing.ts`](../../../src/components/ui/tapGuard.testing.ts). A motion test shows what a person gets.
   - Wrong: `guardTaps(fakeScheduler())` in a motion test, moving the clock on past the 500 ms by hand.
+  - **Send a tap the guard should ignore at once, and first check it comes within the hold.** Press and click what the browser hit-tests at the control's middle, and time the hold from a moment the guard can't have seen the control still before, such as the last scroll of a sheet's rise. A busy machine then fails at that check, naming why, rather than letting the tap through by chance. `userEvent`'s round trip can outlast the 500 ms on a busy machine.
+  - Wrong: `await userEvent.click(yes)` 300 ms after a sheet rose, then expecting the guard to have ignored it.
+  - **Check how long the guard holds with `whenTakesTaps`, from the same moment:** no sooner than 500 ms after it, and no later than a ceiling that leaves room for a frame or two and a busy machine's lag.
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
   - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.
-- **Record what a change plays with `animationsWithin`, from `app/r/[room]/_room-view/animations.motion.testing.ts`.** The examples' other helpers are made up, in its style.
+- **Record what a change plays with `animationsWithin`, or `recordAnimations`, from `app/r/[room]/_room-view/animations.motion.testing.ts`.** The examples' other helpers are made up, in its style.
   - **It records each CSS animation and CSS transition,** a transition by the property it moves, such as `opacity`. It doesn't record an animation a script starts with `element.animate`. So `expect(await played).toStrictEqual([])` checks that no CSS animation or transition played.
   - **A hover or focus transition counts too,** such as one on a button the test has just tapped, so `toStrictEqual([])` fails on it as on any other.
   - **Given an element, it records only on that element and inside it.** Pass the part the test is about when something outside it may play, such as a hover where the pointer was left by an earlier file. A recording narrowed to an element misses a view transition's animations, so don't narrow a test of one.
