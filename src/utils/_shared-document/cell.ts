@@ -112,8 +112,8 @@ export function replacedIn(cell: Cell, changes: ReadonlyMap<string, Replacing>):
 /**
  * Whether `writes` are ones a copy at `version` and `tick` could hold together, as a cell: one for
  * each phone, the earliest first, each from a change the copy has heard, none stamped past its
- * tick. Merging gives one answer in any order only over such cells, so a state with any other is
- * refused.
+ * tick. A state with any other cell is refused. Merging needs the first three to give one answer in
+ * any order. The tick is checked because no copy holds a write past its own.
  */
 export function isCoherent(writes: readonly Stamped[], version: Version, tick: number): boolean {
   const phones = new Set(writes.map(({ at }) => changeOf(at).phone));

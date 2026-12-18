@@ -185,6 +185,12 @@ function placed(state: State, writes: readonly Write[]): readonly PlacedWrite[] 
   return made;
 }
 
+/** Whether `write` is one that only sets values, and sets none. */
+function setsNothing(write: Change['writes'][number]): boolean {
+  const setsOnly = write.kind === 'setValues' || write.kind === 'setRow';
+  return setsOnly && Object.keys(write.values).length === 0;
+}
+
 /**
  * `copy` once `phone` has made `writes`, together. Null, and nothing recorded, when a write can't
  * be made: to a row that isn't listed, of an id used before, or past a limit in `write.ts`.
@@ -207,7 +213,10 @@ export function record(
   const change = changeSchema.safeParse(
     asStored({ at, saw: sawBy(state, phone, writes), writes: placed(state, writes) }),
   ).data;
-  // A copy takes nothing from a change it can't read. The edit then wasn't made, and mustn't look so.
+  // JSON leaves out a value it can't hold, such as `undefined`. A write that then sets nothing
+  // wasn't made, and mustn't look so.
+  if (change?.writes.some(setsNothing) === true) return null;
+  // Nor was one in a change the copy can't read, from which it takes nothing.
   const made = receiveChanges(copy, [change]);
   return made === copy ? null : made;
 }
@@ -292,7 +301,9 @@ function offer({ held, taken, parked }: Taking, first: Change): void {
     if (wait === undefined) {
       held.set(next.at.phone, next.at.seq);
       taken.push(next);
-      offered.push(...(parked.get(waitKey(next.at.phone, next.at.seq)) ?? []));
+      // One at a time: a list of a hundred thousand, spread into one call, runs out of stack.
+      for (const woken of parked.get(waitKey(next.at.phone, next.at.seq)) ?? [])
+        offered.push(woken);
     } else {
       const waiting = parked.get(wait) ?? [];
       waiting.push(next);

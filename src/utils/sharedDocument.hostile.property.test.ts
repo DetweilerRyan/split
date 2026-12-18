@@ -16,6 +16,9 @@ import {
 // honest copy would hold. sharedDocument.merge.property.test.ts plays only honest phones, whose
 // stamps always rise. Copies must still end the same here, and stay editable.
 
+/** Each property makes hundreds of documents, which takes seconds with coverage on a busy machine. */
+const SLOW_MS = 60_000;
+
 const PHONES = ['a', 'b', 'c', 'd'] as const;
 const phone = fc.constantFrom(...PHONES);
 const tick = fc.oneof(
@@ -59,6 +62,29 @@ const write = fc.oneof(
     value: small,
   }),
 );
+
+/** A few changes for each of `phones`, numbered in order as any change must be, else anything. */
+function changesBy(phones: readonly string[]) {
+  return fc
+    .tuple(
+      ...phones.map((name) =>
+        fc
+          .array(fc.record({ tick, writes: fc.array(write, { minLength: 1, maxLength: 3 }) }), {
+            maxLength: 3,
+          })
+          .map((made) =>
+            made.map((each, index) => ({
+              at: { tick: each.tick, phone: name, seq: index + 1 },
+              saw: {},
+              writes: each.writes,
+            })),
+          ),
+      ),
+    )
+    .map((made) => made.flat());
+}
+/** Changes by phones no whole state here counts, so none can disagree with one. */
+const changesByOthers = changesBy(['y', 'z']);
 
 /** A few changes for each phone, numbered in order as any change must be, and otherwise anything. */
 const changes = fc
@@ -110,39 +136,47 @@ function whole(copy: SharedCopy) {
 }
 
 describe('changes from broken or hostile phones', () => {
-  it('leave every copy the same, in whatever order and batches they arrive', () => {
-    fc.assert(
-      fc.property(
-        changes,
-        fc.array(fc.nat(), { minLength: 40, maxLength: 40 }),
-        fc.integer({ min: 1, max: 5 }),
-        (made, keys, batch) => {
-          const shuffled = made
-            .map((change, index) => ({ change, key: keys[index % keys.length] ?? 0 }))
-            .toSorted((a, b) => a.key - b.key)
-            .map(({ change }) => change);
-          const [one, two] = [
-            sentAll(emptyCopy(), made, 100),
-            sentAll(emptyCopy(), shuffled, batch),
-          ];
+  it(
+    'leave every copy the same, in whatever order and batches they arrive',
+    () => {
+      fc.assert(
+        fc.property(
+          changes,
+          fc.array(fc.nat(), { minLength: 40, maxLength: 40 }),
+          fc.integer({ min: 1, max: 5 }),
+          (made, keys, batch) => {
+            const shuffled = made
+              .map((change, index) => ({ change, key: keys[index % keys.length] ?? 0 }))
+              .toSorted((a, b) => a.key - b.key)
+              .map(({ change }) => change);
+            const [one, two] = [
+              sentAll(emptyCopy(), made, 100),
+              sentAll(emptyCopy(), shuffled, batch),
+            ];
 
-          expect(versionOf(two)).toStrictEqual(versionOf(one));
-          expect(two.state).toStrictEqual(one.state);
-          expect(receive(one, whole(two)).state).toStrictEqual(one.state);
-        },
-      ),
-      // Cheap, and the orders that differ are rare: a phone whose ticks fall, seen in between.
-      { numRuns: 1_000 },
-    );
-  });
+            expect(versionOf(two)).toStrictEqual(versionOf(one));
+            expect(two.state).toStrictEqual(one.state);
+            expect(receive(one, whole(two)).state).toStrictEqual(one.state);
+          },
+        ),
+        // Cheap, and the orders that differ are rare: a phone whose ticks fall, seen in between.
+        { numRuns: 1_000 },
+      );
+    },
+    SLOW_MS,
+  );
 
-  it('leave every value one that any phone can still change', () => {
-    fc.assert(
-      fc.property(changes, (made) => {
-        expectEditable(sentAll(emptyCopy(), made, 100));
-      }),
-    );
-  });
+  it(
+    'leave every value one that any phone can still change',
+    () => {
+      fc.assert(
+        fc.property(changes, (made) => {
+          expectEditable(sentAll(emptyCopy(), made, 100));
+        }),
+      );
+    },
+    SLOW_MS,
+  );
 });
 
 type Counts = Readonly<Record<string, number>>;
@@ -162,8 +196,7 @@ function partsFor(phones: readonly string[], count: (phone: string) => number, h
       maxLength: 4,
       selector: ({ at }) => at[1],
     })
-    // One phone twice, which no copy holds, once in a while.
-    // Earliest first, as a copy holds them. One in eight has a phone twice, which no copy holds.
+    // Earliest first, as a copy holds them. One in four has a phone twice, which no copy holds.
     .chain((writes) =>
       fc.nat({ max: 7 }).map((drawn) => {
         const sorted = writes.toSorted((a, b) =>
@@ -173,7 +206,12 @@ function partsFor(phones: readonly string[], count: (phone: string) => number, h
               : 1
             : Number(a.at[0]) - Number(b.at[0]),
         );
-        return drawn > 0 ? sorted : [...sorted, ...sorted.slice(0, 1)];
+        const [first] = sorted;
+        if (drawn > 1 || first === undefined) return sorted;
+        // A second, different write by one phone, at the end or, out of order, at the start.
+        const [at0, by, seq, place] = first.at;
+        const second = { value: 'second', at: [at0, by, seq, Number(place) + 1] };
+        return drawn === 0 ? [...sorted, second] : [second, ...sorted];
       }),
     );
   const row = fc.record({
@@ -226,38 +264,61 @@ function holding(state: unknown): SharedCopy {
 }
 
 describe('whole states from broken or hostile phones', () => {
-  it('merge to the same in any order and grouping, with each other and with changes', () => {
-    fc.assert(
-      fc.property(anyState, anyState, changes, (x, y, made) => {
-        const [a, b, c] = [holding(x), holding(y), sentAll(emptyCopy(), made, 100)];
-        const ab = receive(a, whole(b));
+  it(
+    'merge to the same in any order and grouping, with each other and with changes',
+    () => {
+      fc.assert(
+        fc.property(anyState, anyState, changes, (x, y, made) => {
+          const [a, b, c] = [holding(x), holding(y), sentAll(emptyCopy(), made, 100)];
+          const ab = receive(a, whole(b));
 
-        expect(ab.state).toStrictEqual(receive(b, whole(a)).state);
-        expect(receive(ab, whole(c)).state).toStrictEqual(
-          receive(a, whole(receive(b, whole(c)))).state,
-        );
-        expect(receive(ab, whole(b)).state).toStrictEqual(ab.state);
-        expect(receive(a, whole(a)).state).toStrictEqual(a.state);
-      }),
-    );
-  });
+          expect(ab.state).toStrictEqual(receive(b, whole(a)).state);
+          expect(receive(ab, whole(c)).state).toStrictEqual(
+            receive(a, whole(receive(b, whole(c)))).state,
+          );
+          expect(receive(ab, whole(b)).state).toStrictEqual(ab.state);
+          expect(receive(a, whole(a)).state).toStrictEqual(a.state);
+        }),
+      );
+    },
+    SLOW_MS,
+  );
 
-  it('leave every value one that any phone can still change, alone or merged', () => {
-    fc.assert(
-      fc.property(anyState, anyState, changes, (x, y, made) => {
-        const merged = sentAll(receive(holding(x), whole(holding(y))), made, 100);
-        expectEditable(holding(x));
-        expectEditable(merged);
-      }),
-    );
-  });
+  it(
+    'give the same whether a copy takes one before or after changes by other phones',
+    () => {
+      fc.assert(
+        fc.property(anyState, changesByOthers, (x, made) => {
+          const stateFirst = sentAll(holding(x), made, 100);
+          const changesFirst = receive(sentAll(emptyCopy(), made, 100), whole(holding(x)));
+
+          expect(changesFirst.state).toStrictEqual(stateFirst.state);
+        }),
+      );
+    },
+    SLOW_MS,
+  );
+
+  it(
+    'leave every value one that any phone can still change, alone or merged',
+    () => {
+      fc.assert(
+        fc.property(anyState, anyState, changes, (x, y, made) => {
+          const merged = sentAll(receive(holding(x), whole(holding(y))), made, 100);
+          expectEditable(holding(x));
+          expectEditable(merged);
+        }),
+      );
+    },
+    SLOW_MS,
+  );
 
   it('are taken often enough to test, and refused often enough to matter', () => {
     // oxlint-disable-next-line property/no-random -- measures how often the states above are taken, which no single input can. Its seed is fixed.
     const states = fc.sample(anyState, { numRuns: 200, seed: 1 });
     const taken = states.filter((state) => versionOf(holding(state)) !== versionOf(emptyCopy()));
 
-    expect(taken.length).toBeGreaterThan(50);
+    expect(taken.length).toBeGreaterThan(30);
     expect(taken.length).toBeLessThan(150);
     // Making the states is slow with coverage on, and a loaded machine.
   }, 60_000);

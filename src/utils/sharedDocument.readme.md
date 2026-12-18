@@ -50,6 +50,7 @@ if (phone !== null) {
 
 - **Keep a rule about the whole document,** such as a cap on a total. Phones that can't hear each other can't keep it. Show the problem instead.
 - **Merge text two people type together.** It keeps one of the two texts.
+- **Check a whole state against the changes it counts.** It's trusted. That must change before phones sync with no server: [the sidecar](sharedDocument.meta.md#whole-states-are-trusted) says how.
 - **Say who made a change.** Any phone can write under any id, and one that lies can erase values. [The sidecar](sharedDocument.meta.md#what-one-still-can) lists what a hostile phone can still do.
 - **Say which write was last by the clock.** The latest write is the one whose phone had heard the most.
 
@@ -58,7 +59,7 @@ if (phone !== null) {
 Most needs don't change it. A new value, table, field or link is only a new name.
 
 - **Its parts are in `_shared-document/`:** `stamp.ts` orders writes, `cell.ts` says which writes of a value are kept and which one shows, `state.ts` merges, `listOrder.ts` orders rows, `version.ts` finds what's missing, and `write.ts` says what can be written.
-- **Run `npm run test:mutation:merge` after any change.** It plants about 610 bugs here, takes about 7 minutes, and fails when the tests miss too many.
+- **Run `npm run test:mutation:merge` after any change.** It plants about 740 bugs here, takes about 15 minutes, and fails when the tests miss too many.
 
 ### Add a kind of write
 
