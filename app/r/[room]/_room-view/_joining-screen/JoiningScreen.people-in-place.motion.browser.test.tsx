@@ -18,7 +18,9 @@ import {
 // Where the names on the joining screen end up as others join and leave (#397): a name landing
 // above keeps the top name in place, and the room someone removed left closes at the person's own
 // scroll or tap, or at once off the screen. How the names move is in
-// JoiningScreen.motion.browser.test.tsx.
+// JoiningScreen.motion.browser.test.tsx. These check only where the names end up, but wait for the
+// page's fades and the browser's own scrolling to end, on real time, so they're motion tests too
+// (#438).
 
 describe('someone another phone adds', () => {
   it('keeps the name at the top of the screen where it is when a name lands above it, off the screen', async () => {

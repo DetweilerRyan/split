@@ -1,7 +1,7 @@
 // What the joining screen's people-in-place tests share (#397): the receipt and its people, the
 // screen rendered as the room's store shows it, and the fingers and scrolls a person makes over it.
-// Its motion tests are in JoiningScreen.motion.browser.test.tsx, and the rest in
-// JoiningScreen.people-in-place.browser.test.tsx.
+// Its motion tests are in JoiningScreen.motion.browser.test.tsx, and the rest, which wait on the
+// browser's own scrolling and fades, in JoiningScreen.people-in-place.motion.browser.test.tsx.
 
 import { assert, expect, onTestFinished } from 'vitest';
 import { render } from 'vitest-browser-react';

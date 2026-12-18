@@ -61,8 +61,11 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
 - **Interact with `userEvent` from `vitest/browser`.** Don't add `@testing-library/user-event`, and don't dispatch DOM events by hand.
 - **Assert with `await expect.element(locator)`.** It retries until the assertion passes or times out, so don't add waits, sleeps or retry loops of your own.
   - **For a value no locator reaches,** such as where an element sits, assert with `expect.poll` or `vi.waitFor`, which retry the same way.
-  - **Three exceptions:** waiting for animations to start or to finish, and for a scroll to start or to end, both below, and [Motion testing](motion-testing.md#writing-one)'s recording window.
-- **Wait for animations to start or to finish, not for time to pass.**
+  - **Three exceptions:** waiting for animations to start or to finish, in a motion test, and for a scroll to start or to end, both below, and [Motion testing](motion-testing.md#writing-one)'s recording window.
+- **Run a browser test under reduced motion, on simulated time,** as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) says. The project turns reduced motion on, so the app's movement, such as a sheet's rise, has happened once its outcome shows. Wait for nothing more.
+  - **A test that needs real motion or time is a motion test.** Move it to the module's motion file, as [Motion testing](motion-testing.md#when-to-write-one) says.
+  - **Don't turn reduced motion off in a browser test.** Wrong: `commands.emulateReducedMotion(false)`, then `sheetRises()`, in `Sheet.browser.test.tsx`.
+- **In a motion test, wait for animations to start or to finish, not for time to pass.**
   - **During a view transition, measure the live page without waiting.** Its layout is already final; only the transition's snapshots move.
   - **Wait for the change's animations to finish before checking what the person sees or taps.** That covers:
     - pixels;

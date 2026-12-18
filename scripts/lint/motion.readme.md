@@ -1,15 +1,19 @@
-# `motion/no-wait`
+# `motion/no-wait` and `motion/no-real-time`
 
-An [oxlint](https://oxc.rs/docs/guide/usage/linter.html) JS plugin rule that refuses the waits a [motion test](../../docs/engineering/testing/motion-testing.md) builds for itself. [Component and hook testing](../../docs/engineering/testing/component-and-hook-testing.md#writing-one) bans waits of a test's own, apart from the exceptions it lists, and this rule refuses what can be told from syntax. It follows globals through oxlint's scope analysis, so it needs no type information.
+Two [oxlint](https://oxc.rs/docs/guide/usage/linter.html) JS plugin rules about what a browser test waits for. `motion/no-wait` refuses the waits a [motion test](../../docs/engineering/testing/motion-testing.md) builds for itself. [`motion/no-real-time`](#motionno-real-time) refuses waits on real time or real motion in any other browser test.
+
+## `motion/no-wait`
+
+`motion/no-wait` refuses the waits a motion test builds for itself. [Component and hook testing](../../docs/engineering/testing/component-and-hook-testing.md#writing-one) bans waits of a test's own, apart from the exceptions it lists, and this rule refuses what can be told from syntax. It follows globals through oxlint's scope analysis, so it needs no type information.
 
 The plugin is one file, [`motion.ts`](motion.ts), with no runtime dependencies. Its only import is a type from `oxlint/plugins-dev`.
 
-## Using it
+### Using it
 
 - **Where it's on:** `.oxlintrc.json` loads it as a JS plugin, and turns the rule on for motion files only: `**/*.motion.browser.test.ts` and `**/*.motion.browser.test.tsx`.
 - **Requirements:** an oxlint with JS plugins, which are alpha and outside semver, and a Node.js that runs TypeScript by stripping types. The rule is tested on oxlint 1.93.0.
 
-## What it reports
+### What it reports
 
 - **A timer or a frame:** the globals `setTimeout`, `setInterval`, `requestAnimationFrame` and `requestIdleCallback`, wherever they're named, called or not, and the same names read from `window`, `globalThis` or `self`, as `window.setTimeout` or `self['setTimeout']`.
 - **A promise built in the file:** `new Promise(…)` and `Promise.withResolvers()`, of the global `Promise`. A wait for an event goes in a helper that names it instead.
@@ -36,7 +40,7 @@ await scrollStarts();
 
 To fix one, make a wait the testing documents allow: an assertion that retries, a wait for animations or a scroll to start or to end, or a recording window.
 
-## What it allows
+### What it allows
 
 - **Vitest's retrying assertions:** `expect.element`, `expect.poll` and `vi.waitFor`.
 - **Awaiting what the page gives:** an animation's `finished`, `document.activeViewTransition?.finished`, and `Promise.all` or `Promise.resolve`.
@@ -44,7 +48,7 @@ To fix one, make a wait the testing documents allow: an assertion that retries, 
 - **A fake scheduler's time,** such as `wait(149)` or `scheduler.advance(1)`, which a test moves by hand.
 - **A name that isn't the global:** another object's method or key, such as a fake's `clock.setTimeout` or `{ setTimeout: 1 }`, a local that shadows a timer or `Promise`, and `Promise` as a type.
 
-## What it doesn't report
+### What it doesn't report
 
 A clean run doesn't prove a motion test makes only the waits the documents allow. The rule doesn't report:
 
@@ -59,12 +63,56 @@ A clean run doesn't prove a motion test makes only the waits the documents allow
   - the browser's global `scheduler`, as `scheduler.postTask(f, { delay: 100 })` or `scheduler.yield()`. The rule can't tell it from a fake scheduler a test names `scheduler`, as the repository's tests do.
 - **A wait in any other test,** since `.oxlintrc.json` turns it on for motion files only.
 
+## `motion/no-real-time`
+
+A browser test, `<module>.browser.test.ts(x)` but not a motion test, runs under reduced motion on simulated time, as [testing conventions](../../docs/engineering/testing/testing-conventions.md#which-project-a-test-belongs-in) says. This rule refuses what can be told from syntax of a wait on real time or real motion there.
+
+### Using it
+
+- **Where it's on:** `.oxlintrc.json` turns it on for `**/*.browser.test.ts` and `**/*.browser.test.tsx`, and the motion files' override turns it off for them.
+- **Requirements:** those of `motion/no-wait`.
+
+### What it reports
+
+- **A timer that waits for time to pass:** the globals `setTimeout`, `setInterval` and `requestIdleCallback`, wherever they're named, and the same names read from `window`, `globalThis` or `self`.
+- **A helper that waits on real motion or a real clock,** imported by name: `sheetRises`, `atScrollWhere`, `animationsWithin` and `createScheduler`.
+- **A module of motion tests' helpers:** `animations.testing` and `usePeopleInPlace.testing`, whose helpers record what the page plays or wait for it, or for a scroll, to end.
+- **A wait for an animation or a transition:** a listener added for `animationstart`, `animationend`, `animationcancel`, `animationiteration`, `transitionrun`, `transitionstart`, `transitionend` or `transitioncancel`.
+- **What reads or turns on motion:** `getAnimations`, `activeViewTransition` and `emulateReducedMotion`, as any object's member.
+- **A retry at a pace of its own:** an `interval` option given to `expect.poll` or `vi.waitFor`, as a wait for something to stay still for a while does.
+
+```ts
+// ❌ Waits for a sheet to rise, which it does at once under reduced motion
+import { sheetRises } from '@/components/ui/Sheet.testing';
+
+// ❌ Waits for something to stay still over 600 ms
+await expect.poll(() => still(), { interval: 200 }).toBe(true);
+
+// ✅ Moves a fake scheduler on by hand
+clock.advance(HOLD_MS);
+```
+
+To fix one, check the outcome alone, which shows at once under reduced motion, or move the test to its module's motion file, as [motion testing](../../docs/engineering/testing/motion-testing.md#when-to-write-one) says.
+
+### What it allows
+
+- **Vitest's retrying assertions,** at their own pace, with a `timeout` or not.
+- **A fake scheduler's time,** and the tap guard on it, as `guardTaps(clock)` and its `settled()`.
+- **A frame,** `requestAnimationFrame`. On a fake clock, a frame is the page rendering what the test's last step changed, not time passing.
+- **A promise,** such as a fake's answer the test settles by hand with `Promise.withResolvers`, and a listener for an event that isn't an animation's, such as `scrollend` or `close`.
+
+### What it doesn't report
+
+- **A wait inside a helper,** such as `onAPhone` in `JoiningScreen.testing.tsx`, as for `motion/no-wait`.
+- **A timer or helper reached another way:** destructured from `window`, imported under a namespace, as `import * as sheet from './Sheet.testing'`, or through a module that re-exports it.
+- **The browser's own animated scrolling,** after a key, the wheel or a finger, which reduced motion doesn't stop and a test reaches through `userEvent` or `cdp()`. [Motion testing](../../docs/engineering/testing/motion-testing.md#when-to-write-one) says when a test needs it.
+
 ## Tests
 
-- **[`motion.test.ts`](motion.test.ts)** runs each case through oxlint's `RuleTester`.
-- **[`motion.property.test.ts`](motion.property.test.ts)** writes random motion test files from a small grammar that knows which lines the rule must report: waits the documents allow, waits built from a timer, a frame or a promise, and look-alikes.
-- **[`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts)** runs the real oxlint with the repository's config, to check the files the rule is on for.
+- **[`motion.test.ts`](motion.test.ts)** runs each case of both rules through oxlint's `RuleTester`.
+- **[`motion.property.test.ts`](motion.property.test.ts)** writes random motion test files, for `motion/no-wait`, from a small grammar that knows which lines the rule must report: waits the documents allow, waits built from a timer, a frame or a promise, and look-alikes.
+- **[`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts)** runs the real oxlint with the repository's config, to check the files each rule is on for.
 
 ## Changing this document
 
-The reasons for the rule, and the options not taken, are in [motion.meta.md](motion.meta.md). Read it only when changing or questioning the rule.
+The reasons for the rules, and the options not taken, are in [motion.meta.md](motion.meta.md). Read it only when changing or questioning them.

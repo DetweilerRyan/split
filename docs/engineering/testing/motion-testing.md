@@ -2,7 +2,7 @@
 
 ## What this kind of test is
 
-A test that records, seeks or times the animations a page plays, or emulates reduced motion, is a motion test. Its file is `<module>.motion.browser.test.tsx`, beside the module it covers, or `<module>.motion.browser.test.ts` when it holds no JSX. It runs in Vitest's `motion` project, in the order [`vitest.config.ts`](../../../vitest.config.ts) sets, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it.
+A test that records, seeks or times the animations a page plays, emulates reduced motion, or needs real motion or a real clock to check what it checks, is a motion test. Its file is `<module>.motion.browser.test.tsx`, beside the module it covers, or `<module>.motion.browser.test.ts` when it holds no JSX. It runs in Vitest's `motion` project, in the order [`vitest.config.ts`](../../../vitest.config.ts) sets, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) in testing conventions describes it.
 
 A motion test is a [component or hook test](component-and-hook-testing.md) too, and follows that document's rules as well as this one's. [React](../react.md#motion) says how motion is written, and [Layout and motion](../../user-experience/layout-and-motion.md#animation) says which motion to use.
 
@@ -25,8 +25,12 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 ### When to write one
 
 - **Put each motion test in its module's motion file.** The technique decides, not the feature.
-- **Keep a test that checks only the outcome in the module's other browser test.** Do so even when motion produces the outcome, such as a gap held until the person scrolls.
-- **Waiting for animations to start or to finish, then checking only the outcome, doesn't make a test a motion test.** [Component and hook testing](component-and-hook-testing.md#writing-one) owns that wait.
+- **Put a test here when it needs real motion or time, though it records nothing.** The `browser` project runs under reduced motion, on simulated time, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) says. A test belongs here when that would change what it checks:
+  - **it acts or reads mid-movement,** such as a tap on the page while a sheet slides away;
+  - **it relies on the browser's own animated scrolling,** after a key, the wheel or a finger, with the snapping that follows, which reduced motion doesn't stop;
+  - **it times a real clock,** such as `atScrollWhere`'s own wait.
+- **Keep a test that checks only the outcome in the module's other browser test.** Do so even when motion produces the outcome, such as a gap held until the person scrolls, as long as the outcome shows under reduced motion.
+- **Checking only the outcome doesn't make a test a motion test.** Under reduced motion, the browser project's test has no animation to wait for: the outcome has shown once it's there.
 
   ```ts
   // ✅ In VoucherList.motion.browser.test.tsx: it records what the change plays
@@ -39,10 +43,9 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   // ✅ In VoucherList.browser.test.tsx: it checks only where the vouchers end up
   it('keeps the next voucher in place until the person scrolls', async () => {});
 
-  // ✅ In VoucherList.browser.test.tsx: it waits for the animations, then checks only where the vouchers end up
+  // ✅ In VoucherList.browser.test.tsx: under reduced motion, it checks only where the vouchers end up
   it('closes the gap a redeemed voucher left at a tap', async () => {
     await expect.element(screen.getByText('SPRING10')).not.toBeInTheDocument();
-    await animationsEnd(); // made up: waits as component and hook testing says
     await userEvent.click(screen.getByRole('heading', { name: 'Vouchers' }));
     await expect.poll(() => voucherTop('AUTUMN5')).toBe(120);
   });
@@ -54,6 +57,9 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 
   // ❌ In VoucherList.motion.browser.test.tsx: it checks only the outcome, so it belongs in the other file
   it('keeps the next voucher in place until the person scrolls', async () => {});
+
+  // ✅ In VoucherList.motion.browser.test.tsx: it taps mid-slide, which reduced motion would skip
+  it('lets a tap through to the voucher below as the redeemed one slides away', async () => {});
   ```
 
 - **Test that a view transition starts, or doesn't, for each kind of change the component handles.** React starts one only for a Transition, a Suspense reveal or `useDeferredValue`.
