@@ -35,7 +35,7 @@ export function personHref(id: string) {
 }
 
 /** Online, with Bob here too. */
-export const onlineWithBob: WhoIsHereLetIn = {
+const onlineWithBob: WhoIsHereLetIn = {
   status: 'online',
   here: [{ id: 'peer-1', name: bob.name, participantId: bob.id }],
 };
