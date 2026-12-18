@@ -149,6 +149,45 @@ async function tapOnceItTakesTaps(
   expect(tapAt(middleOf(element))).toBe(element);
 }
 
+/**
+ * Calls `act` once, as soon as a sheet on the page is marked as leaving, before the browser draws
+ * any of its slide, until the test ends. Returns what says what `act` gave: `undefined` until then.
+ */
+function onceASheetLeaves<Result>(act: () => Result) {
+  let result: Result | undefined;
+  const observer = new MutationObserver(() => {
+    if (document.querySelector('[data-leaving]') === null) return;
+    observer.disconnect();
+    result = act();
+  });
+  observer.observe(document.body, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['data-leaving'],
+  });
+  onTestFinished(() => observer.disconnect());
+  return () => result;
+}
+
+/**
+ * When the view transition now playing ends, on the page's clock: the latest end of its
+ * animations, which the guard holds what it moved through. `undefined` until it has animations, and
+ * while any is still to start.
+ */
+function transitionEnds(): number | undefined {
+  const ends = document.getAnimations().flatMap(({ effect, startTime }) => {
+    if (!(effect instanceof KeyframeEffect)) return [];
+    if (effect.pseudoElement?.startsWith('::view-transition') !== true) return [];
+    return [
+      startTime === null
+        ? Number.NaN
+        : Number(startTime) + Number(effect.getComputedTiming().endTime),
+    ];
+  });
+  if (ends.length === 0 || ends.some(Number.isNaN)) return undefined;
+  return Math.max(...ends);
+}
+
 /** A pointer event's place on screen, at `point`. */
 function pointAt(point: { readonly x: number; readonly y: number }) {
   return { clientX: point.x, clientY: point.y };
@@ -185,22 +224,19 @@ describe('the tap guard as a sheet slides away', () => {
     await expect.element(close).toBeInViewport({ ratio: 1 });
     const bread = screen.getByRole('button', { name: 'Claim the bread' }).element();
     const point = middleOf(bread);
-    // At the first scroll of the leaving sheet, while it still covers the bread: where the browser
-    // sends a tap there, and a press and its click sent to it, as a mouse's are. Not `userEvent`,
-    // whose round trip lets the slide end first (#428), as Sheet's tests say. A machine too busy to
-    // draw a frame of the slide before it passes the bread fails here, naming why.
-    const midSlide = atScrollWhere(
-      () => document.querySelector('[data-leaving]') !== null,
-      () => (sheetCovers(point.x, point.y) ? tapAt(point) : 'slid past'),
-      { waitingFor: 'a scroll of the leaving sheet', scheduler: createScheduler(window) },
-    );
+    // As the sheet starts to leave, before its slide's first frame, so still over the bread: where
+    // the browser sends a tap there, and a press and its click sent to it, as a mouse's are. Not
+    // `userEvent`, whose round trip lets the slide end first (#428), as Sheet's tests say, and not
+    // at a scroll of the slide, which a busy machine can draw only once it has passed the bread.
+    const tapped = onceASheetLeaves(() => ({
+      covered: sheetCovers(point.x, point.y),
+      hit: tapAt(point),
+    }));
     // Escape closes it at once, though its close button is still too new to take a tap.
     await userEvent.keyboard('{Escape}');
-    const hit = await midSlide;
-    expect(
-      hit,
-      'The leaving sheet had slid past the bread by its first scroll, so no tap could land while it covered the bread: the machine was too slow to draw the slide.',
-    ).not.toBe('slid past');
+    await expect.poll(tapped, { message: 'The sheet never started leaving.' }).toBeDefined();
+    const { covered, hit } = tapped() ?? {};
+    expect(covered).toBe(true);
     // The sheet is inert as it leaves, so the browser sends the tap to the bread beneath.
     expect(hit).toBe(bread);
     await expect.element(sheet).not.toBeInTheDocument();
@@ -351,12 +387,12 @@ describe('the tap guard during a view transition', () => {
     const screen = await render(<Rows onTap={onTap} />);
     guarded();
     await userEvent.click(screen.getByRole('button', { name: 'Put Cy first' }));
-    await expect.poll(() => document.activeViewTransition ?? null).not.toBeNull();
+    await expect.poll(transitionEnds).toBeDefined();
+    const ended = transitionEnds() ?? Number.NaN;
     await document.activeViewTransition?.finished;
-    // At once, as a mouse does, where `userEvent`'s round trip would land it later. The guard holds
-    // what moved from its last frame of the transition, a frame or so before `finished` resolves.
+    // The guard holds what moved until its last read while the transition plays, at its last frame.
     const cy = screen.getByRole('button', { name: 'Cy' });
-    expect(tapAt(middleOf(cy.element()))).toBe(cy.element());
+    tapWithinTheHold(cy.element(), { at: ended, what: 'the view transition ended' });
     expect(onTap).not.toHaveBeenCalled();
     await wait(HOLD_MS);
     await userEvent.click(cy);

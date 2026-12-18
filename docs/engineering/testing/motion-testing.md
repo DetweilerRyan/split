@@ -165,7 +165,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 - **Run the app's tap guard on real time in a motion test,** with `guardTaps(createScheduler(window))` from [`tapGuard.testing.ts`](../../../src/components/ui/tapGuard.testing.ts). A motion test shows what a person gets.
   - Wrong: `guardTaps(fakeScheduler())` in a motion test, moving the clock on past the 500 ms by hand.
   - **Send a tap the guard should ignore at once, and first check it comes within the hold.** Press and click what the browser hit-tests at the control's middle, and time the hold from a moment the guard can't have seen the control still before, such as the scroll before the last of a sheet's rise: the guard can see a scroll's move a frame before its event. A busy machine then fails at that check, naming why, rather than letting the tap through by chance. `userEvent`'s round trip can outlast the 500 ms on a busy machine.
-  - Wrong: `await userEvent.click(yes)` 300 ms after a sheet rose, then expecting the guard to have ignored it.
+  - Wrong: `await userEvent.click(confirm)` 300 ms after a sheet rose, then expecting the guard to have ignored it.
   - **Check how long the guard holds with `whenTakesTaps`, from the same moment:** no sooner than 500 ms after it, and no later than a ceiling that leaves room for a frame or two and a busy machine's lag.
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
   - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.

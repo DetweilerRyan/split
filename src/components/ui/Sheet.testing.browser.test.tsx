@@ -32,11 +32,11 @@ async function renderLongPage() {
   return { scrollTo: (top: number) => window.scrollTo({ top, behavior: 'instant' }) };
 }
 
-/** Resolves once a scroll of the page itself ends: its next `scrollend`, sent to the document. */
-function pageScrollEnds() {
+/** Resolves once the next scroll on the page ends, of the page or anything in it. */
+function scrollEnds() {
   return new Promise((resolve) => {
     // oxlint-disable-next-line motion/no-real-time -- the end of an instant scroll the test makes, which comes on simulated time too.
-    document.addEventListener('scrollend', resolve, { once: true });
+    document.addEventListener('scrollend', resolve, { capture: true, once: true });
   });
 }
 
@@ -83,15 +83,6 @@ describe('atScrollWhere', () => {
 });
 
 describe('sheetRises', () => {
-  it('resolves at the end of a scroll, and stops the test’s clock', async () => {
-    const list = await renderList();
-    const clock = fakeScheduler();
-    const risen = sheetRises({ scheduler: clock });
-    list.scrollTo(200);
-    await risen;
-    expect(clock.pending()).toBe(0);
-  });
-
   it('resolves once a sheet has risen under reduced motion', async () => {
     const clock = fakeScheduler();
     const risen = sheetRises({ scheduler: clock });
@@ -105,16 +96,23 @@ describe('sheetRises', () => {
     await expect.element(screen.getByRole('dialog', { name: 'Split the bill?' })).toBeInViewport();
   });
 
-  it('waits on through the end of a scroll of the page itself', async () => {
+  it('waits on through the end of a scroll of the page, or of anything but a sheet', async () => {
     const list = await renderList();
-    const { scrollTo } = await renderLongPage();
+    const page = await renderLongPage();
     const clock = fakeScheduler();
     const risen = sheetRises({ scheduler: clock });
-    const pageEnded = pageScrollEnds();
-    scrollTo(200);
+    const pageEnded = scrollEnds();
+    page.scrollTo(200);
     await pageEnded;
-    expect(clock.pending()).toBe(1);
+    const listEnded = scrollEnds();
     list.scrollTo(200);
+    await listEnded;
+    expect(clock.pending()).toBe(1);
+    await render(
+      <CallerOfSheet title="Split the bill?" applies="nothing" onClose={vi.fn()} onGone={vi.fn()}>
+        <p>Everyone pays for what they had.</p>
+      </CallerOfSheet>,
+    );
     await risen;
     expect(clock.pending()).toBe(0);
   });
