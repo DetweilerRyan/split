@@ -21,21 +21,22 @@ export default defineSchema({
     seq: v.number(),
     change: v.string(),
   }).index('by_change', ['roomId', 'phone', 'seq']),
-  /** Each phone in a room now, and who it is, or null before it says. */
+  /**
+   * Each phone in a room now, and who it is, or null before it says. `owner` is who the pass that
+   * put it there was issued to. A row is found by owner and phone together, so only its owner
+   * reaches it.
+   */
   here: defineTable({
     roomId: v.string(),
+    owner: v.string(),
     phone: v.string(),
     person: v.union(v.string(), v.null()),
-    /** Who the pass that put the phone here was issued to. Only that browser may change the row. */
-    owner: v.string(),
-  })
-    .index('by_phone', ['roomId', 'phone'])
-    .index('by_owner', ['roomId', 'owner']),
+  }).index('by_phone', ['roomId', 'owner', 'phone']),
   /**
    * When each phone last said it's here, in milliseconds since 1970 by the server's clock. Apart
    * from `here`, so a phone that only says so again sends nothing to the others.
    */
-  heard: defineTable({ roomId: v.string(), phone: v.string(), at: v.number() })
-    .index('by_phone', ['roomId', 'phone'])
+  heard: defineTable({ roomId: v.string(), owner: v.string(), phone: v.string(), at: v.number() })
+    .index('by_phone', ['roomId', 'owner', 'phone'])
     .index('by_time', ['roomId', 'at']),
 });

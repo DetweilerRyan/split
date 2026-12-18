@@ -10,6 +10,7 @@ function following() {
     onOnline: () => heard.push('online'),
     onNetworkChange: () => heard.push('network'),
     onWake: () => heard.push('wake'),
+    onHide: () => heard.push('hide'),
     onStir: () => heard.push('stir'),
     onLeave: () => heard.push('leave'),
   });
@@ -34,16 +35,18 @@ describe('followPhone', () => {
     expect(heard).toEqual(['stir', 'network', 'stir']);
   });
 
-  it('hears the page show again, not hide', () => {
+  it('hears the page hide, and show again, however the browser says so', () => {
     const { send, document, heard } = following();
     document.hidden = true;
     send('visibilitychange');
     send('pageshow');
-    expect(heard).toEqual([]);
+    expect(heard).toEqual(['hide']);
     document.hidden = false;
     send('visibilitychange');
     send('pageshow', { persisted: true });
-    expect(heard).toEqual(['wake', 'wake']);
+    // A page the browser froze and thawed.
+    send('resume');
+    expect(heard).toEqual(['hide', 'wake', 'wake', 'wake']);
   });
 
   it('hears a touch, and the page closing', () => {
@@ -55,7 +58,7 @@ describe('followPhone', () => {
 
   it('hears nothing once stopped', () => {
     const { stop, listening } = following();
-    expect(listening()).toBe(6);
+    expect(listening()).toBe(7);
     stop();
     expect(listening()).toBe(0);
   });
@@ -67,7 +70,14 @@ describe('followPhone', () => {
     const navigator = { onLine: true };
     const stop = followPhone(
       { ...page, navigator },
-      { onOnline: ignore, onNetworkChange: ignore, onWake: ignore, onStir, onLeave: ignore },
+      {
+        onOnline: ignore,
+        onNetworkChange: ignore,
+        onWake: ignore,
+        onHide: ignore,
+        onStir,
+        onLeave: ignore,
+      },
     );
     send('pointerdown');
     stop();

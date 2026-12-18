@@ -72,6 +72,30 @@ describe('hereKeeper', () => {
     expect(scheduler.pending()).toBe(1);
   });
 
+  it('says nothing while paused, and at once when told to say so now, or who it is', async () => {
+    const { keeper, scheduler, said, answer } = keeping();
+    await answer();
+    keeper.pause();
+    scheduler.advance(60_000);
+    expect(said).toHaveLength(1);
+    keeper.now();
+    expect(said).toHaveLength(2);
+    await answer();
+    scheduler.advance(5_000);
+    expect(said).toHaveLength(3);
+
+    // Paused while the server is yet to answer: nothing follows the answer.
+    keeper.pause();
+    await answer();
+    scheduler.advance(60_000);
+    expect(said).toHaveLength(3);
+    keeper.as('Ana');
+    expect(said).toEqual(['nobody', 'nobody', 'nobody', 'Ana']);
+    await answer();
+    scheduler.advance(5_000);
+    expect(said).toHaveLength(5);
+  });
+
   it('reports a failure, and tries again after 5 s', async () => {
     const { scheduler, onError, said, answer } = keeping();
     await answer(new Error('refused'));
@@ -96,6 +120,8 @@ describe('hereKeeper', () => {
     expect(stopped).not.toHaveBeenCalled();
     await answered.answer();
     expect(stopped).toHaveBeenCalledTimes(1);
+    // Nothing is left waiting to say so again.
+    expect(answered.scheduler.pending()).toBe(0);
     answered.scheduler.advance(60_000);
     expect(answered.said).toEqual(['nobody']);
   });
