@@ -17,7 +17,7 @@ import {
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 
-import { command, ownFolder } from './command.ts';
+import { command, ownFolder, pruneOwnFolders } from './command.ts';
 
 /** How long a session's record is kept after its last stop. */
 export const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
@@ -30,7 +30,8 @@ export function repositoryOf(cwd: string): string | undefined {
 
 /**
  * The folder holding each session's record, inside the repository's git folder (a worktree's own),
- * so it's never committed and each worktree keeps its own. Records older than `KEEP_MS` are pruned.
+ * so it's never committed and each worktree keeps its own. Records older than `KEEP_MS` are pruned,
+ * and so are the hook's own temporary folders that a killed hook left.
  */
 export function recordsFolder(root: string): string {
   const folder = resolve(
@@ -48,6 +49,7 @@ export function recordsFolder(root: string): string {
     const modified = statSync(path, { throwIfNoEntry: false })?.mtimeMs;
     if (modified !== undefined && now - modified > KEEP_MS) rmSync(path, { force: true });
   }
+  pruneOwnFolders(now);
   return folder;
 }
 
@@ -156,16 +158,16 @@ export function atStop(cwd: string, session: string | undefined): Stop | undefin
   return { root, since: before.since, files: changedFiles(root, before.tree, tree) };
 }
 
-/** rev-dep's program, from the packages beside this hook. */
-const REV_DEP = createRequire(import.meta.url).resolve('rev-dep/bin.js');
-
 /**
  * The files in `root` that import `file` directly, as rev-dep finds them, through `tsconfig.json`'s
  * `paths` too. It reads new files as well as committed ones, and leaves out what `.gitignore`
  * lists.
  */
 export function importersOf(root: string, file: string): readonly string[] {
-  const found = command(process.execPath, [REV_DEP, 'imported-by', '--file', file], root);
+  // Found when it's run, not when this module loads, so a session's start, which needs only git,
+  // records the working copy even before `npm ci`.
+  const revDep = createRequire(import.meta.url).resolve('rev-dep/bin.js');
+  const found = command(process.execPath, [revDep, 'imported-by', '--file', file], root);
   if (found.status !== 0) throw new Error(`rev-dep imported-by failed: ${found.output}`);
   return found.stdout
     .split('\n')

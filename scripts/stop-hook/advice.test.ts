@@ -96,4 +96,21 @@ describe('the sections', () => {
     expect(failure(new Error('git failed'))).toBe("The Stop hook couldn't run: git failed");
     expect(failure('no git')).toBe("The Stop hook couldn't run: no git");
   });
+
+  it.each(['ERR_MODULE_NOT_FOUND', 'MODULE_NOT_FOUND'])(
+    'says to run `npm ci` when a package is missing, as %s says',
+    (code) => {
+      const missing = Object.assign(new Error("Cannot find package 'ignore'"), { code });
+
+      expect(failure(missing)).toBe(
+        "The Stop hook couldn't run: Cannot find package 'ignore'\nRun `npm ci` to install the packages it needs.",
+      );
+    },
+  );
+
+  it('says nothing of `npm ci` for an error with another code', () => {
+    const failed = Object.assign(new Error('EEXIST: file already exists'), { code: 'EEXIST' });
+
+    expect(failure(failed)).toBe("The Stop hook couldn't run: EEXIST: file already exists");
+  });
 });

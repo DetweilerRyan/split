@@ -4,7 +4,7 @@
 // namespaces or parameter properties.
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -50,10 +50,35 @@ export function command(
   };
 }
 
+/** What the name of each of the hook's own temporary folders starts with. */
+const OWN_FOLDER = 'splitsmart-stop-hook-';
+
+/** How long one of the hook's own temporary folders is kept: far longer than any stop takes. */
+export const OWN_FOLDER_MS = 24 * 60 * 60 * 1000;
+
 /**
  * A new, empty folder of the hook's own, in the system's temporary folder, so two hooks running at
  * once, even on two machines sharing the checkout, never share one.
  */
 export function ownFolder(): string {
-  return mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-'));
+  return mkdtempSync(join(tmpdir(), OWN_FOLDER));
+}
+
+/** Whether `path` was last changed more than `OWN_FOLDER_MS` before `now`. Gone, it wasn't. */
+function stale(path: string, now: number) {
+  const modified = statSync(path, { throwIfNoEntry: false })?.mtimeMs;
+  return modified !== undefined && now - modified > OWN_FOLDER_MS;
+}
+
+/**
+ * Deletes the hook's own folders in `folder`, the system's temporary folder by default, last
+ * changed more than `OWN_FOLDER_MS` before `now`. A hook deletes its own when it's done, so these
+ * are what a hook that was killed left behind. Only names with the hook's prefix are touched, and
+ * one another hook deleted first is skipped.
+ */
+export function pruneOwnFolders(now: number, folder: string = tmpdir()): void {
+  const own = readdirSync(folder).filter((entry) => entry.startsWith(OWN_FOLDER));
+  for (const path of own.map((name) => join(folder, name))) {
+    if (stale(path, now)) rmSync(path, { force: true, recursive: true });
+  }
 }

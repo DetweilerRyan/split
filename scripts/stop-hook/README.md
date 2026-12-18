@@ -6,11 +6,11 @@ It never blocks a session and always exits 0. The [definition of done](../../AGE
 
 ## What it does
 
-The app is `src/`, `app/`, `instrumentation-client.ts`, `next.config.ts`, `tsconfig.json`, `vitest.config.ts`, `vitest.config.browser.test.ts`, `.storybook/` and `package.json`. Tooling is `scripts/`, `vitest.tooling.config.ts`, `.oxlintrc.json`, `.rev-dep.config.jsonc`, `rev-dep.config.real.test.ts`, `stryker.config.json`, `vitest.tooling-real.config.ts`, `vitest.config.real.test.ts`, `package.json`, `e2e/thisMachine.ts` and `e2e/thisMachine.test.ts`. Changes count in either.
+Which files count as the app and which as tooling is `APP` and `TOOLING` in [`select.ts`](select.ts). A file in both counts in either.
 
 ### When a session starts
 
-- **Records the working copy for the session,** as a git tree, and prints nothing, even when it can't read its input or fails: its output would go into Claude's context. It says why on standard error.
+- **Records the working copy for the session,** as a git tree, with git alone, so it records even before `npm ci`. It prints nothing, even when it can't read its input or fails: its output would go into Claude's context. It says why on standard error.
 - **Keeps the record a session already has.** Claude Code also starts a session on a resume, a compaction and a `/clear`.
 - **Records only the checkout the session starts in.** A session that starts in the main checkout and works in a worktree has no record there, so its first stop in the worktree compares with the merge base with `main`, and later ones with that stop.
 
@@ -88,25 +88,25 @@ It prints the JSON it would send Claude, or nothing.
 
 ## Changing it
 
-[`stop-hook.ts`](stop-hook.ts) only reads its input, runs [`run.ts`](run.ts) with the real git, Vitest, oxCrap and file system that [`tools.ts`](tools.ts) gathers, and prints. The modules beside it do the work, each with its own tests:
+[`stop-hook.ts`](stop-hook.ts) only reads its input, records a session's start with [`changes.ts`](changes.ts), runs [`run.ts`](run.ts) at a stop with the real git, Vitest, oxCrap and file system that [`tools.ts`](tools.ts) gathers, and prints. The modules beside it do the work, each with its own tests:
 
 | Module                     | Holds                                                                                                           | Tested by                                                                     |
 | :------------------------- | :-------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
-| [`run.ts`](run.ts)         | A stop's steps put together, and a start's; git, Vitest, oxCrap and the file system are passed in               | [`run.test.ts`](run.test.ts), with fakes                                      |
+| [`run.ts`](run.ts)         | A stop's steps put together; git, Vitest, oxCrap and the file system are passed in                              | [`run.test.ts`](run.test.ts), with fakes                                      |
 | [`input.ts`](input.ts)     | The hook's JSON input                                                                                           | [`input.test.ts`](input.test.ts)                                              |
 | [`changes.ts`](changes.ts) | The working copy's tree, the baseline, the records and their pruning, the changed files, and a file's importers | [`changes.real.test.ts`](changes.real.test.ts), on throwaway git repositories |
 | [`select.ts`](select.ts)   | Which paths count as changes (`APP` and `TOOLING`), and the plan of what runs for them; it runs nothing         | [`select.test.ts`](select.test.ts)                                            |
 | [`vitest.ts`](vitest.ts)   | Each Vitest run's arguments, with coverage or without, and reading its JSON report                              | [`vitest.test.ts`](vitest.test.ts)                                            |
 | [`crap.ts`](crap.ts)       | Which changed files each `.oxcraprc.json` scores, which a test loaded, and oxCrap's run                         | [`crap.test.ts`](crap.test.ts)                                                |
 | [`advice.ts`](advice.ts)   | The text of each section of the advice, and their order                                                         | [`advice.test.ts`](advice.test.ts)                                            |
-| [`command.ts`](command.ts) | Starting a program, quoting an argument, and the hook's own temporary folder                                    | The real tests                                                                |
+| [`command.ts`](command.ts) | Starting a program, quoting an argument, and the hook's own temporary folders, and pruning a killed hook's      | [`command.real.test.ts`](command.real.test.ts), and the real tests            |
 | [`tools.ts`](tools.ts)     | The real tools `run.ts` is given                                                                                | The real tests                                                                |
 
 - **Which paths count as changes, and what runs for each:** [`select.ts`](select.ts). Keep a stop to what the changed files need: the definition of done runs the rest.
 - **Which files oxCrap scores:** the two `.oxcraprc.json` files themselves. The hook reads them; don't copy their rules into it.
 - **Its end-to-end tests:** [`stop-hook.real.test.ts`](stop-hook.real.test.ts) runs the hook on throwaway git repositories, with fake npm scripts, a fake Vitest and a fake oxCrap, and the real rev-dep. Add a case to a module's own tests for a change to its rules, and one here only for a change to how they're put together.
 - **Turning it off:** remove its entries from `.claude/settings.json`.
-- **Making a session's next stop compare with the merge base:** delete its file from the `claude-stop-hook` folder that `git rev-parse --git-path claude-stop-hook` names. Records older than 7 days are deleted on their own. The hook keeps nothing else there: its temporary index and coverage reports go in folders of its own in the system's temporary folder, deleted when it's done.
+- **Making a session's next stop compare with the merge base:** delete its file from the `claude-stop-hook` folder that `git rev-parse --git-path claude-stop-hook` names. Records older than 7 days are deleted on their own. The hook keeps nothing else there: its temporary index and coverage reports go in folders of its own in the system's temporary folder, deleted when it's done. Those a killed hook left are deleted after a day, at a later start or stop: only folders named `splitsmart-stop-hook-*`.
 
 ## Changing this document
 

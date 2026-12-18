@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Stop } from './changes.ts';
 import type { Result } from './command.ts';
+import type { HookInput } from './input.ts';
 import { run, type Tools } from './run.ts';
 import { repository } from './select.testing.ts';
 
@@ -20,7 +21,6 @@ type Options = {
   readonly oxcrap?: Result;
   /** The JSON in each file the hook reads: coverage and JSON reports. */
   readonly reports?: Readonly<Record<string, unknown>>;
-  readonly recordFails?: boolean;
 };
 
 /** Fake tools for a stop whose changes are `changes`, and the calls made to them, in order. */
@@ -29,10 +29,6 @@ function fakes(changes: Stop | undefined, options: Options = {}) {
   const files = options.files ?? (changes?.since === undefined ? [] : changes.files);
   const tools: Tools = {
     changes: {
-      recordStart: (cwd, session) => {
-        calls.push(`record ${cwd} ${String(session)}`);
-        if (options.recordFails === true) throw new Error('EEXIST');
-      },
       atStop: (cwd, session) => {
         calls.push(`changes ${cwd} ${String(session)}`);
         return changes;
@@ -76,7 +72,7 @@ function coverageOf(...files: readonly string[]) {
   return Object.fromEntries(files.map((file) => [`/repo/${file}`, { s: { 0: 1 } }]));
 }
 
-const stop = { hook_event_name: 'Stop', stop_hook_active: false, session_id: 'session-1' };
+const stop: HookInput = { event: 'Stop', stop_hook_active: false, session_id: 'session-1' };
 const UNIT =
   'vitest related --run --project unit --passWithNoTests --coverage.reportsDirectory=/work/unit --reporter=default --reporter=json --outputFile.json=/work/unit.json';
 const REAL = 'vitest related --run --project real --coverage.enabled=false --passWithNoTests';
@@ -85,31 +81,11 @@ const BESIDE =
 const ENDING =
   "The hook checked only what changed since this session's last stop, or its start; the definition of done runs every check.\nThis is advice; the definition of done fails on each of these.";
 
-describe('run, as a session starts', () => {
-  it('records the working copy in the input’s folder, or the hook’s, and says nothing', () => {
-    const { tools, calls } = fakes(undefined);
-
-    expect(
-      run({ hook_event_name: 'SessionStart', session_id: 's', cwd: '/there' }, '/here', tools),
-    ).toStrictEqual({});
-    expect(run({ hook_event_name: 'SessionStart' }, '/here', tools)).toStrictEqual({});
-    expect(calls).toStrictEqual(['record /there s', 'record /here undefined']);
-  });
-
-  it('says why it couldn’t record on standard error, not to Claude', () => {
-    const { tools } = fakes(undefined, { recordFails: true });
-
-    expect(run({ hook_event_name: 'SessionStart' }, '/here', tools)).toStrictEqual({
-      error: "The Stop hook couldn't run: EEXIST",
-    });
-  });
-});
-
 describe('run, as a session stops', () => {
   it('says nothing, and runs nothing, when Claude is already continuing because of a stop hook', () => {
     const { tools, calls } = fakes(changed('src/grade.ts'));
 
-    expect(run({ stop_hook_active: true }, '/repo', tools)).toStrictEqual({});
+    expect(run({ event: 'Stop', stop_hook_active: true }, '/repo', tools)).toStrictEqual({});
     expect(calls).toStrictEqual([]);
   });
 
@@ -120,6 +96,15 @@ describe('run, as a session stops', () => {
     expect(run(stop, '/repo', outside.tools)).toStrictEqual({});
     expect(run(stop, '/repo', docs.tools)).toStrictEqual({});
     expect(docs.calls).toStrictEqual(['changes /repo session-1']);
+  });
+
+  it('looks for changes in the input’s folder, or without one in the hook’s', () => {
+    const { tools, calls } = fakes(undefined);
+
+    run({ ...stop, cwd: '/there' }, '/here', tools);
+    run({ event: 'Stop' }, '/here', tools);
+
+    expect(calls).toStrictEqual(['changes /there session-1', 'changes /here undefined']);
   });
 
   it('says it has nothing to compare with, and runs nothing', () => {
