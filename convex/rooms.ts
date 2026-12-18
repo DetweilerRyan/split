@@ -180,7 +180,7 @@ export const take = mutation({
       ),
     );
     if (row === null) await ctx.db.insert('rooms', stored);
-    else await ctx.db.replace(row._id, stored);
+    else await ctx.db.replace('rooms', row._id, stored);
     return null;
   },
 });

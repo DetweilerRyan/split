@@ -77,14 +77,14 @@ async function takeOff(
     readonly phone: string;
   },
 ): Promise<void> {
-  await db.delete(heard._id);
+  await db.delete('heard', heard._id);
   const row = await db
     .query('here')
     .withIndex('by_phone', (q) =>
       q.eq('roomId', heard.roomId).eq('owner', heard.owner).eq('phone', heard.phone),
     )
     .unique();
-  if (row !== null) await db.delete(row._id);
+  if (row !== null) await db.delete('here', row._id);
 }
 
 /**
@@ -167,7 +167,7 @@ export const say = mutation({
       }
       await ctx.db.insert('here', { roomId, phone, person, owner, away: false });
     } else if (here.person !== person || here.away === true) {
-      await ctx.db.patch(here._id, { person, away: false });
+      await ctx.db.patch('here', here._id, { person, away: false });
     }
 
     const heard = await ctx.db
@@ -175,7 +175,7 @@ export const say = mutation({
       .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner).eq('phone', phone))
       .unique();
     if (heard === null) await ctx.db.insert('heard', { roomId, owner, phone, at: now() });
-    else await ctx.db.patch(heard._id, { at: now() });
+    else await ctx.db.patch('heard', heard._id, { at: now() });
     return null;
   },
 });
@@ -201,9 +201,9 @@ export const away = mutation({
         .unique(),
     ]);
     if (here === null || heard === null) return null;
-    if (here.away !== true) await ctx.db.patch(here._id, { away: true });
+    if (here.away !== true) await ctx.db.patch('here', here._id, { away: true });
     // A phone counts as gone `GONE_AFTER_MS` past this time, so this one goes when its 2 minutes end.
-    await ctx.db.patch(heard._id, { at: now() + AWAY_FOR_MS - GONE_AFTER_MS });
+    await ctx.db.patch('heard', heard._id, { at: now() + AWAY_FOR_MS - GONE_AFTER_MS });
     return null;
   },
 });
@@ -246,7 +246,7 @@ export const leave = mutation({
         .query(table)
         .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner).eq('phone', phone))
         .unique();
-      if (row !== null) await ctx.db.delete(row._id);
+      if (row !== null) await ctx.db.delete(table, row._id);
     }
     return null;
   },
