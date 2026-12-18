@@ -3,6 +3,7 @@ import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 
 import { atScrollWhere, CallerOfSheet } from '@/components/ui/Sheet.testing';
+import { createScheduler } from '@/utils/scheduler';
 
 import { Toast, ToastContext } from './Toast';
 import { topmostAt } from './Toast.testing';
@@ -35,7 +36,7 @@ describe('Toast over a sheet as it moves', () => {
     const seen = atScrollWhere(
       () => closeElement.getBoundingClientRect().top > openTop,
       () => ({ topmost: topmostAt(message, dialog), goneThen: onGone.mock.calls.length > 0 }),
-      { waitingFor: 'a scroll that carries the sheet down' },
+      { waitingFor: 'a scroll that carries the sheet down', scheduler: createScheduler(window) },
     );
     await userEvent.click(close);
     const { topmost, goneThen } = await seen;

@@ -58,6 +58,8 @@ const ruled: Readonly<Record<string, string>> = {
   'app/keep.setup.ts': keep,
   'app/keep.global-setup.ts': keep,
   'src/keep.testing.ts': keep,
+  'src/keep.motion.testing.ts': keep,
+  'src/keep.motion.browser.test.ts': keep,
   'src/keep.test.ts': keep,
   'app/keep.stories.tsx': keep,
   'e2e/keep.ts': keep,
@@ -222,10 +224,20 @@ describe('.rev-dep.config.jsonc', () => {
     expect(status).toBe(0);
   });
 
+  /**
+   * The other ruled files a ruled file's rule also matches: a motion helper is a test helper, and a
+   * motion test a test. Each goes with it, so its rule has no file left to match.
+   */
+  const alsoMatched: Readonly<Record<string, readonly string[]>> = {
+    'src/keep.testing.ts': ['src/keep.motion.testing.ts'],
+    'src/keep.test.ts': ['src/keep.motion.browser.test.ts'],
+  };
+
   it.each(Object.keys(ruled))(
     'fails when no file matches %s’s rule, so it can’t quietly stop applying',
     (path) => {
-      const rest = Object.fromEntries(Object.entries(layout).filter(([key]) => key !== path));
+      const gone = new Set([path, ...(alsoMatched[path] ?? [])]);
+      const rest = Object.fromEntries(Object.entries(layout).filter(([key]) => !gone.has(key)));
       const { status, output } = check({ 'scripts/other.ts': keep }, rest);
 
       expect(status).toBe(1);
@@ -915,6 +927,50 @@ describe('.rev-dep.config.jsonc', () => {
         'src/hooks/render.testing.tsx': via('h'),
         'src/hooks/render.test.ts':
           "import { h } from './render.testing.tsx';\nexport const t = h;\n",
+      });
+
+      expect(output).toContain('All checks passed!');
+      expect(status).toBe(0);
+    });
+  });
+
+  // A motion helper, from the owner's decision on #467, carried out on #472: it waits on real motion
+  // or real time, so only a motion test or another motion helper may import it. A browser test,
+  // which runs on simulated time, is refused, as are every other test, a story and a helper that
+  // works on both kinds of time.
+  describe('*.motion.testing.ts', () => {
+    const helper = 'src/components/ui/Drawer.motion.testing';
+
+    it('fails a browser test, or anything else that isn’t a motion test or a motion helper, importing it', () => {
+      const importers = {
+        'src/components/ui/Drawer.browser.test.tsx': `import { o } from './Drawer.motion.testing.ts';\nexport const b = o;\n`,
+        'src/components/ui/Drawer.escape.browser.test.ts': `import type { O } from './Drawer.motion.testing.ts';\nexport type B = O;\n`,
+        'src/components/ui/Drawer.test.ts': `import { o } from './Drawer.motion.testing.ts';\nexport const u = o;\n`,
+        'src/components/ui/Drawer.motion.test.ts': `import { o } from './Drawer.motion.testing.ts';\nexport const m = o;\n`,
+        'src/components/ui/Drawer.stories.tsx': `import { o } from './Drawer.motion.testing.ts';\nexport const s = o;\n`,
+        'src/components/ui/Drawer.testing.tsx': `export { o } from './Drawer.motion.testing.ts';\n`,
+        'app/r/View.browser.test.tsx': `import { o } from '@/components/ui/Drawer.motion.testing';\nexport const v = o;\n`,
+      };
+      const { status, output } = check({ ...target(helper), ...importers });
+
+      expect(output).toContain('Config lint: no issues');
+      for (const importer of Object.keys(importers)) {
+        expect(output).toContain(`    ${importer}\n     ➞ ${helper}.ts`);
+      }
+      expect(output).toContain(
+        `Restricted Direct Importers Issues (${Object.keys(importers).length})`,
+      );
+      expect(status).toBe(1);
+    });
+
+    it('lets motion tests of either extension, a helper’s motion test and other motion helpers import it', () => {
+      const { status, output } = check({
+        ...target(helper),
+        'src/components/ui/Drawer.motion.browser.test.tsx': `import { o } from './Drawer.motion.testing.ts';\nexport const t = o;\n`,
+        'src/components/ui/Drawer.testing.motion.browser.test.tsx': `import { o } from './Drawer.motion.testing.ts';\nexport const h = o;\n`,
+        'app/r/View.motion.browser.test.ts': `import type { O } from '../../${helper}.ts';\nexport type V = O;\n`,
+        'app/r/View.motion.testing.tsx': `import { o } from '@/components/ui/Drawer.motion.testing';\nexport const w = o;\n`,
+        'app/r/View.motion.browser.test.tsx': `import { w } from './View.motion.testing.tsx';\nexport const x = w;\n`,
       });
 
       expect(output).toContain('All checks passed!');

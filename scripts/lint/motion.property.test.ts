@@ -119,7 +119,6 @@ type RealTimeVerdict = readonly (
   | 'timer'
   | 'frames'
   | 'helper'
-  | 'module'
   | 'event'
   | 'motion'
   | 'animation'
@@ -150,18 +149,15 @@ const simulated = fc.constantFrom(
   realTimeLine('const answer$i = Promise.withResolvers<number>();'),
   realTimeLine("dialog.addEventListener('close', done);"),
   realTimeLine("import { CallerOfSheet as Caller$i } from './Sheet.testing';"),
+  realTimeLine("import { sheetRises as rises$i } from './Sheet.testing';"),
+  realTimeLine("import { settled as s$i } from '../usePeopleInPlace.testing';"),
 );
 
 /** Waits on real time or real motion. */
 const real = fc.oneof(
   clockTimer.map((name) => realTimeLine(`${name}(look, 16);`, ['timer'])),
   clockTimer.map((name) => realTimeLine(`window.${name}(look, 16);`, ['timer'])),
-  fc
-    .constantFrom('sheetRises', 'atScrollWhere', 'animationsWithin', 'createScheduler')
-    .map((name) => realTimeLine(`import { ${name} as wait$i } from './helpers';`, ['helper'])),
-  fc
-    .constantFrom('../usePeopleInPlace.testing', './animations.testing')
-    .map((name) => realTimeLine(`import { settled as s$i } from '${name}';`, ['module'])),
+  fc.constant(realTimeLine("import { createScheduler as real$i } from './scheduler';", ['helper'])),
   fc
     .constantFrom('animationend', 'transitionend', 'animationstart', 'transitionrun')
     .map((name) => realTimeLine(`row.addEventListener('${name}', done);`, ['event'])),
@@ -194,6 +190,7 @@ const realLookalike = fc.oneof(
   fc.constant(realTimeLine('for (const row$i of rows) draw(row$i);')),
   fc.constant(realTimeLine('const every$i = { interval: 200 };')),
   fc.constant(realTimeLine("import { framesOf as f$i } from './animationFrames.testing';")),
+  fc.constant(realTimeLine("import { fakeScheduler as fake$i } from './scheduler.testing';")),
 );
 
 /** A browser test file, and the problems the rule must report in it, in source order. */

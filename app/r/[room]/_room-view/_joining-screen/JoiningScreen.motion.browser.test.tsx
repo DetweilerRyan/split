@@ -7,17 +7,15 @@ import { type Participant } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeOver } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
-import { animationsWithin } from '../animations.testing';
+import { animationsWithin } from '../animations.motion.testing';
+import { SETTLES_MS, scrollDown, scrollEnds } from '../usePeopleInPlace.motion.testing';
 import {
-  SETTLES_MS,
   fades,
   millisecondsOf,
   moves,
-  scrollEnds,
   scrollStarts,
   settled,
   stopsOf,
-  scrollDown,
   tokenOf,
 } from '../usePeopleInPlace.testing';
 import { useReceiptStore } from '../useReceiptStore';
@@ -150,7 +148,7 @@ describe('someone another phone adds', () => {
   });
 
   it("fades in the first name on the receipt, in place of saying no one's on it", async () => {
-    const { screen, show } = await renderScreen(onlineWith([]));
+    const { screen, show } = await renderScreen(onlineWith([]), { scheduler: fakeScheduler() });
 
     const played = animationsWithin(SETTLES_MS);
     await show(onlineWith([alice]));
@@ -160,7 +158,9 @@ describe('someone another phone adds', () => {
   });
 
   it('fades in a name that lands above another, and slides the rows below it down', async () => {
-    const { screen, show } = await renderScreen(onlineWith([alice, bob, dana]));
+    const { screen, show } = await renderScreen(onlineWith([alice, bob, dana]), {
+      scheduler: fakeScheduler(),
+    });
 
     const played = animationsWithin(SETTLES_MS);
     await show(onlineWith([alice, bob, carol, dana]));
@@ -179,7 +179,7 @@ describe('someone another phone adds', () => {
 
   it('shows the names at once when they first show, playing nothing', async () => {
     const played = animationsWithin(SETTLES_MS);
-    const { screen } = await renderScreen(onlineWith([alice, bob]));
+    const { screen } = await renderScreen(onlineWith([alice, bob]), { scheduler: fakeScheduler() });
 
     await expect.element(row(screen, 'Bob')).toBeVisible();
     expect(fades(await played)).toStrictEqual([]);
@@ -188,8 +188,9 @@ describe('someone another phone adds', () => {
 
   it("shows a name that arrives before the room's first answer at once, as part of loading", async () => {
     const connecting: JoiningRoom = { status: 'connecting', receipt, people: [alice] };
-    const { screen, show, wait } = await renderScreen(connecting, false);
-    wait(5000);
+    const clock = fakeScheduler();
+    const { screen, show } = await renderScreen(connecting, { scheduler: clock, answered: false });
+    clock.advance(5000);
     await expect.element(row(screen, 'Alice')).toBeVisible();
 
     const played = animationsWithin(SETTLES_MS);
@@ -203,8 +204,9 @@ describe('someone another phone adds', () => {
 
   it("shows a name that arrives with the room's first answer at once, as part of loading", async () => {
     const connecting: JoiningRoom = { status: 'connecting', receipt, people: [bob] };
-    const { screen, show, wait } = await renderScreen(connecting, false);
-    wait(5000);
+    const clock = fakeScheduler();
+    const { screen, show } = await renderScreen(connecting, { scheduler: clock, answered: false });
+    clock.advance(5000);
     await expect.element(row(screen, 'Bob')).toBeVisible();
 
     const played = animationsWithin(SETTLES_MS);
@@ -216,7 +218,10 @@ describe('someone another phone adds', () => {
   });
 
   it("fades in a name that arrives after the room's first answer", async () => {
-    const { screen, show } = await renderScreen(onlineWith([alice]), false);
+    const { screen, show } = await renderScreen(onlineWith([alice]), {
+      scheduler: fakeScheduler(),
+      answered: false,
+    });
     await show(onlineWith([alice]));
 
     const played = animationsWithin(SETTLES_MS);
@@ -229,7 +234,9 @@ describe('someone another phone adds', () => {
 
 describe('someone another phone removes', () => {
   it('fades the name out and leaves its room, so nothing below moves', async () => {
-    const { screen, show } = await renderScreen(onlineWith([alice, bob, carol]));
+    const { screen, show } = await renderScreen(onlineWith([alice, bob, carol]), {
+      scheduler: fakeScheduler(),
+    });
     const carolsTop = topOf(row(screen, 'Carol'));
 
     const played = animationsWithin(SETTLES_MS);
@@ -242,7 +249,9 @@ describe('someone another phone removes', () => {
   });
 
   it('closes the room it left, sliding the names below up, at a tap outside the names', async () => {
-    const { screen, show } = await renderScreen(onlineWith([alice, bob, carol]));
+    const { screen, show } = await renderScreen(onlineWith([alice, bob, carol]), {
+      scheduler: fakeScheduler(),
+    });
     const bobsTop = topOf(row(screen, 'Bob'));
     await show(onlineWith([alice, carol]));
     await expect.element(row(screen, 'Bob')).not.toBeInTheDocument();
@@ -257,7 +266,7 @@ describe('someone another phone removes', () => {
 
   it('closes the room it left only once a scroll ends, so nothing slides as the page moves', async () => {
     await onAPhone();
-    const { screen, show } = await renderScreen(onlineWith(guests));
+    const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: fakeScheduler() });
     await show(onlineWith(guestsBut('Guest number 2')));
     await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
     await settled();
@@ -275,7 +284,7 @@ describe('someone another phone removes', () => {
 
   it('closes the room it left at once, sliding nothing, as a scroll takes it off the screen', async () => {
     await onAPhone();
-    const { screen, show } = await renderScreen(onlineWith(guests));
+    const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: fakeScheduler() });
     const first = row(screen, 'Guest number 1');
     const third = row(screen, 'Guest number 3');
     const firstToThird = topOf(third) - topOf(first);
@@ -299,7 +308,9 @@ describe('someone another phone removes', () => {
     'keeps the room it left while a finger is down on a name, and closes it once it lifts',
     async () => {
       await onAPhone();
-      const { screen, show } = await renderScreen(onlineWith(guests));
+      const { screen, show } = await renderScreen(onlineWith(guests), {
+        scheduler: fakeScheduler(),
+      });
       const leaving = row(screen, 'Guest number 2');
       const leavingTop = topOf(leaving);
       await show(onlineWith(guests.filter((guest) => guest.name !== 'Guest number 2')));
@@ -323,7 +334,7 @@ describe('someone another phone removes', () => {
 describe('a scroll the page makes itself', () => {
   it('keeps the room it left after a space typed in the name field', async () => {
     await onAPhone();
-    const { screen, show } = await renderScreen(onlineWith(guests));
+    const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: fakeScheduler() });
     await userEvent.click(screen.getByRole('textbox', { name: 'Your name' }));
     await show(onlineWith(guestsBut('Guest number 2')));
     await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
@@ -341,7 +352,8 @@ describe('a scroll the page makes itself', () => {
 
   it('keeps the room it left after the wheel turned without scrolling anything', async () => {
     await onAPhone();
-    const { screen, show, wait } = await renderScreen(onlineWith(guests));
+    const clock = fakeScheduler();
+    const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: clock });
     await show(onlineWith(guestsBut('Guest number 2')));
     await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
     await settled();
@@ -349,7 +361,7 @@ describe('a scroll the page makes itself', () => {
 
     // A wheel event the page doesn't scroll for, as at the end of the page.
     document.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true }));
-    wait(1000);
+    clock.advance(1000);
     await pageScrolls(1);
     await ended;
 
@@ -362,7 +374,8 @@ describe("on a browser that doesn't say when a scroll ends", () => {
   it('closes the room it left 150 ms after the scroll last moves', async () => {
     onABrowserWithoutScrollEnd();
     await onAPhone();
-    const { screen, show, wait } = await renderScreen(onlineWith(guests));
+    const clock = fakeScheduler();
+    const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: clock });
     const leavingTop = topOf(row(screen, 'Guest number 2'));
     await show(onlineWith(guestsBut('Guest number 2')));
     await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
@@ -374,10 +387,10 @@ describe("on a browser that doesn't say when a scroll ends", () => {
     const nextTop = topOf(next);
 
     const played = animationsWithin(SETTLES_MS);
-    wait(149);
+    clock.advance(149);
     expect(moves(await played)).toStrictEqual([]);
     expect(topOf(next)).toBe(nextTop);
-    wait(1);
+    clock.advance(1);
 
     await expect.poll(() => topOf(next) + window.scrollY).toBe(leavingTop);
   });
@@ -389,7 +402,8 @@ describe("on a browser that doesn't say when a scroll ends", () => {
     async () => {
       onABrowserWithoutScrollEnd();
       await onAPhone();
-      const { screen, show, wait } = await renderScreen(onlineWith(guests));
+      const clock = fakeScheduler();
+      const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: clock });
       await show(onlineWith(guestsBut('Guest number 1', 'Guest number 3')));
       await expect.element(row(screen, 'Guest number 3')).not.toBeInTheDocument();
       await settled();
@@ -407,12 +421,12 @@ describe("on a browser that doesn't say when a scroll ends", () => {
       await wiggleTheFinger(finger);
       await pageScrolls(1);
       const played = animationsWithin(SETTLES_MS);
-      wait(1000);
+      clock.advance(1000);
 
       expect(moves(await played)).toStrictEqual([]);
       expect(gapsLeft()).toBe(1);
       await liftTheFinger();
-      wait(150);
+      clock.advance(150);
       await expect.poll(gapsLeft).toBe(0);
     },
   );
@@ -426,22 +440,23 @@ describe("on a browser that doesn't say when a scroll ends", () => {
       await onAPhone();
       const [first, ...rest] = guests;
       assert(first !== undefined);
-      const { screen, show, wait } = await renderScreen(onlineWith(guests));
+      const clock = fakeScheduler();
+      const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: clock });
       const reading = row(screen, 'Guest number 3');
       await touch('touchStart', reading);
       window.scrollBy(0, 1);
       await scrollStarts();
-      wait(1000);
+      clock.advance(1000);
 
       await show(onlineWith([first, alice, ...rest]));
       await settled();
       expect(row(screen, 'Alice').query()).toBeNull();
       await touch('touchEnd', reading);
       const played = animationsWithin(SETTLES_MS);
-      wait(149);
+      clock.advance(149);
       expect(fades(await played)).toStrictEqual([]);
       expect(row(screen, 'Alice').query()).toBeNull();
-      wait(1);
+      clock.advance(1);
 
       await expect.element(row(screen, 'Alice')).toBeInTheDocument();
     },
@@ -456,7 +471,8 @@ describe("on a browser that doesn't say when a scroll ends", () => {
       await onAPhone();
       const [first, ...rest] = guests;
       assert(first !== undefined);
-      const { screen, show, wait } = await renderScreen(onlineWith(guests));
+      const clock = fakeScheduler();
+      const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: clock });
       await touch('touchStart', row(screen, 'Guest number 3'));
       await show(onlineWith(guestsBut('Guest number 3')));
       await expect.element(row(screen, 'Guest number 3')).not.toBeInTheDocument();
@@ -471,7 +487,7 @@ describe("on a browser that doesn't say when a scroll ends", () => {
       expect(row(screen, 'Alice').query()).toBeNull();
 
       await liftTheFinger();
-      wait(150);
+      clock.advance(150);
 
       await expect.element(row(screen, 'Alice')).toBeInTheDocument();
     },
@@ -483,7 +499,7 @@ describe('a change while the person scrolls', () => {
     await onAPhone();
     const [first, ...rest] = guests;
     assert(first !== undefined);
-    const { screen, show } = await renderScreen(onlineWith(guests));
+    const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: fakeScheduler() });
     const ended = scrollEnds();
     const played = animationsWithin(2000);
     const started = scrollStarts();
@@ -509,7 +525,9 @@ describe('what stays over the names', () => {
     'draws the pinned note over the names as they slide under it',
     async () => {
       await onAPhone();
-      const { screen, show } = await renderScreen(offlineWith(guests));
+      const { screen, show } = await renderScreen(offlineWith(guests), {
+        scheduler: fakeScheduler(),
+      });
       const note = screen.getByTestId('connection-note');
       await expect.poll(() => getComputedStyle(note.element()).opacity).toBe('1');
       const box = note.element().querySelector('p')?.getBoundingClientRect();
@@ -539,7 +557,9 @@ describe('with reduced motion', () => {
   it('fades a name that lands above in at once, at the fast effects spring, and moves the rows below at once', async () => {
     await commands.emulateReducedMotion(true);
     onTestFinished(() => commands.emulateReducedMotion(false));
-    const { show } = await renderScreen(onlineWith([alice, bob, dana]));
+    const { show } = await renderScreen(onlineWith([alice, bob, dana]), {
+      scheduler: fakeScheduler(),
+    });
 
     const played = animationsWithin(SETTLES_MS);
     await show(onlineWith([alice, bob, carol, dana]));

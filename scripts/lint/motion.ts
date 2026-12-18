@@ -2,7 +2,8 @@
 // a motion test, `<module>.motion.browser.test.ts(x)`, builds for itself, out of a timer, a frame,
 // a promise or `vi.waitUntil`, where the testing documents allow only the waits they list.
 // `motion/no-real-time` reports each wait on real time or real motion in any other browser test,
-// `<module>.browser.test.ts(x)`, which runs under reduced motion on simulated time (#438).
+// `<module>.browser.test.ts(x)`, which runs under reduced motion on simulated time (#438), and in a
+// test helper, `<module>.testing.ts(x)`, which works on simulated time and real time (#472).
 // `.oxlintrc.json` turns each on for its files. motion.readme.md beside this file says what each
 // reports and allows.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
@@ -32,21 +33,11 @@ const CLOCK_TIMERS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The repository's test helpers that wait on real motion or a real clock: a sheet's rise, a point
- * in a slide, a recording window, and the real scheduler.
+ * What the repository gives that runs on a real clock: the real scheduler. The helpers that wait on
+ * real motion or a real clock are in `<module>.motion.testing.ts(x)` files, which rev-dep keeps to
+ * motion tests.
  */
-const REAL_TIME_HELPERS: ReadonlySet<string> = new Set([
-  'sheetRises',
-  'atScrollWhere',
-  'animationsWithin',
-  'createScheduler',
-]);
-
-/**
- * The modules of motion tests' own helpers, which record what the page plays and wait for it, or
- * for a scroll, to end: `animations.testing.ts` and `usePeopleInPlace.testing.ts`.
- */
-const MOTION_HELPER_MODULE = /(?:^|\/)(?:animations|usePeopleInPlace)\.testing(?:\.tsx?)?$/u;
+const REAL_TIME_HELPERS: ReadonlySet<string> = new Set(['createScheduler']);
 
 /** The events that start or end an animation or a transition, which a wait for one listens for. */
 const ANIMATION_EVENTS: ReadonlySet<string> = new Set([
@@ -286,7 +277,7 @@ function assigned(node: Walked): boolean {
 }
 
 const REAL_TIME_WHY =
-  'a browser test runs under reduced motion on simulated time, and only a motion test on real ones (docs/engineering/testing/testing-conventions.md#which-project-a-test-belongs-in)';
+  'a browser test runs under reduced motion on simulated time, a test helper works on simulated and real time, and only a motion test and its motion helpers wait on real ones (docs/engineering/testing/testing-conventions.md#which-project-a-test-belongs-in)';
 
 /**
  * Whether `node` is `expect.poll(…)`, `expect.element(…)`, `vi.waitFor(…)` or `vi.waitUntil(…)`:
@@ -310,8 +301,7 @@ export const noRealTime: Rule = {
     messages: {
       timer: `Move a fake scheduler on by hand, not with \`{{name}}\`: ${REAL_TIME_WHY}.`,
       frames: `Don't wait frame after frame with \`requestAnimationFrame\` in a loop, which waits for time to pass: ${REAL_TIME_WHY}.`,
-      helper: `\`{{name}}\` waits on real motion or a real clock, so the test belongs in its module's motion file: ${REAL_TIME_WHY}.`,
-      module: `\`{{name}}\` holds motion tests' helpers, which wait on real motion, so the test belongs in its module's motion file: ${REAL_TIME_WHY}.`,
+      helper: `\`{{name}}\` runs on a real clock, so the test belongs in its module's motion file, and a helper takes its scheduler from the test: ${REAL_TIME_WHY}.`,
       event: `Don't wait for \`{{name}}\`: ${REAL_TIME_WHY}.`,
       motion: `\`{{name}}\` turns motion back on, which a motion test does: ${REAL_TIME_WHY}.`,
       animation: `Don't wait for \`{{name}}\`'s animations to finish, which is a motion test's wait: ${REAL_TIME_WHY}.`,
@@ -344,14 +334,7 @@ export const noRealTime: Rule = {
           context.report({ node, messageId: 'event', data: { name: name.slice(2) } });
         }
       },
-      // A module of motion tests' helpers.
-      ImportDeclaration(node) {
-        const name = node.source.value;
-        if (MOTION_HELPER_MODULE.test(name)) {
-          context.report({ node: node.source, messageId: 'module', data: { name } });
-        }
-      },
-      // A helper that waits on real motion or a real clock, however the file imports it.
+      // The real scheduler, however the file imports it.
       ImportSpecifier(node) {
         const { imported } = node;
         const name = imported.type === 'Identifier' ? imported.name : String(imported.value);

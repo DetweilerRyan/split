@@ -18,7 +18,7 @@ async function renderPage() {
       participants={fivePeople}
       scheduler={scheduler}
       refusalGapMs={REFUSAL_GAP_MS}
-      connection={connectionFor()}
+      connection={connectionFor(fakeScheduler())}
       {...handlers}
     />,
   );

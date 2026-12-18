@@ -746,16 +746,23 @@ describe('.oxlintrc.json’s composition-root checks', () => {
       'app/r/[room]/layout.tsx',
       'app/r/[room]/_room-view/RoomView.root.tsx',
     ]);
-    // A browser test runs on simulated time (#438), so its three timers that wait for time to
-    // pass, `setTimeout`, `setInterval` and `requestIdleCallback`, are reported there too.
-    const browserTest = 'app/r/[room]/_room-view/Field.browser.test.tsx';
+    // A browser test runs on simulated time (#438), and a test helper works on it too (#472), so
+    // their three timers that wait for time to pass, `setTimeout`, `setInterval` and
+    // `requestIdleCallback`, are reported there too.
+    const onSimulatedTime = [
+      'app/r/[room]/_room-view/Field.browser.test.tsx',
+      'src/sync/store.testing.ts',
+      'app/r/[room]/_room-view/fakes.testing.tsx',
+    ];
     expect(lint(Object.fromEntries(exempt.map((path) => [path, everyGlobal])))).toEqual({
       status: 1,
       problems: [
         ...exempt
           .filter((path) => !roots.has(path))
           .map((path) => `${path}:1 [intl(no-default-locale)]`),
-        ...Array.from({ length: 3 }, () => `${browserTest}:1 [motion(no-real-time)]`),
+        ...onSimulatedTime.flatMap((path) =>
+          Array.from({ length: 3 }, () => `${path}:1 [motion(no-real-time)]`),
+        ),
       ].toSorted(),
     });
   });
@@ -1419,6 +1426,8 @@ describe('motion/no-wait, from scripts/lint/motion.ts', () => {
         'app/Card.browser.test.tsx': sleeps,
         'app/Card.reduced-motion.browser.test.tsx': sleeps,
         'app/Card.testing.ts': sleeps,
+        'app/Card.motion.testing.ts': sleeps,
+        'app/r/[room]/Card.motion.testing.tsx': sleeps,
         'app/Card.test.ts': sleeps,
       }),
     ).toEqual([]);
@@ -1449,12 +1458,30 @@ describe('motion/no-real-time, from scripts/lint/motion.ts', () => {
     ]);
   });
 
-  it('leaves motion tests, which play on real time, and the helpers and other tests alone', () => {
+  it('reports a wait on real time in a test helper, of either extension, at any depth', () => {
+    expect(
+      realTimeProblems({
+        'app/Card.testing.ts': sleeps,
+        'app/r/[room]/Card.testing.tsx': sleeps,
+        'src/components/ui/Card.page.testing.tsx': sleeps,
+        'src/components/ui/Card.testing.browser.test.tsx': sleeps,
+      }),
+    ).toEqual([
+      'app/Card.testing.ts:2 [motion(no-real-time)]',
+      'app/r/[room]/Card.testing.tsx:2 [motion(no-real-time)]',
+      'src/components/ui/Card.page.testing.tsx:2 [motion(no-real-time)]',
+      'src/components/ui/Card.testing.browser.test.tsx:2 [motion(no-real-time)]',
+    ]);
+  });
+
+  it('leaves motion tests and motion helpers, which play on real time, and other tests alone', () => {
     expect(
       realTimeProblems({
         'app/Card.motion.browser.test.ts': sleeps,
         'app/r/[room]/Card.motion.browser.test.tsx': sleeps,
-        'app/Card.testing.ts': sleeps,
+        'src/components/ui/Card.testing.motion.browser.test.tsx': sleeps,
+        'app/Card.motion.testing.ts': sleeps,
+        'app/r/[room]/Card.motion.testing.tsx': sleeps,
         'app/Card.test.ts': sleeps,
       }),
     ).toEqual([]);

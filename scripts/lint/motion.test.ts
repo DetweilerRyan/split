@@ -134,8 +134,13 @@ tester.run('no-real-time', noRealTime, {
     'clock.setTimeout(f, 100);\nconst timers = { setInterval: 1 };',
     'function setTimeout(f: () => void) { f(); }\nsetTimeout(() => {});',
     "import { CallerOfSheet, useSheetCaller } from './Sheet.testing';",
-    // A module named like a motion helpers' one, which isn't.
-    "import { framesOf } from './animationFrames.testing';\nimport { inPlace } from './usePeopleInPlace';",
+    // The sheet's helpers on the test's fake clock, and the list's that work on either kind of
+    // time: helpers that wait on real time only are in `.motion.testing` files, which rev-dep keeps
+    // to motion tests.
+    "import { atScrollWhere, sheetRises } from './Sheet.testing';\nconst risen = sheetRises({ scheduler: clock });",
+    "import { fades, settled } from '../usePeopleInPlace.testing';\nimport type { Played } from './animations.testing';",
+    // A name like the real scheduler's, which isn't.
+    "import { fakeScheduler } from '@/utils/scheduler.testing';\nimport { framesOf } from './animationFrames.testing';",
     // Another option of a retry, and an interval elsewhere.
     'const every = { interval: 200 };\nawait expect.poll(() => top(), { timeout: 5000 }).toBe(0);',
   ],
@@ -168,25 +173,12 @@ tester.run('no-real-time', noRealTime, {
       code: 'const sleep = setTimeout;\nsleep(f, 100);',
       errors: [{ messageId: 'timer', line: 1 }],
     },
-    // A helper that waits on real motion or a real clock.
+    // The real scheduler, however it's imported.
     {
-      code: "import { sheetRises } from '@/components/ui/Sheet.testing';\nimport { atScrollWhere as at, CallerOfSheet } from './Sheet.testing';\nimport { animationsWithin } from '../animations.testing';\nimport { createScheduler } from '@/utils/scheduler';",
+      code: "import { createScheduler } from '@/utils/scheduler';\nimport { createScheduler as real, timerDelay } from './scheduler';",
       errors: [
         { messageId: 'helper', line: 1 },
         { messageId: 'helper', line: 2 },
-        { messageId: 'helper', line: 3 },
-        { messageId: 'module', line: 3 },
-        { messageId: 'helper', line: 4 },
-      ],
-    },
-    // A module of motion tests' helpers.
-    {
-      code: "import { settled, scrollEnds } from '../usePeopleInPlace.testing';\nimport { fades } from './usePeopleInPlace.testing.ts';\nimport { animationsWithin as played } from '@/app/animations.testing';",
-      errors: [
-        { messageId: 'module', line: 1 },
-        { messageId: 'module', line: 2 },
-        { messageId: 'helper', line: 3 },
-        { messageId: 'module', line: 3 },
       ],
     },
     // A wait for an animation or a transition.

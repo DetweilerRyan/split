@@ -3,6 +3,7 @@ import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 
 import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { RoomLinkContext } from '../RoomLink';
 import {
@@ -33,7 +34,7 @@ async function renderPage(
         personHref={personHref}
         addHref={ADD_HREF}
         returnedFrom={returnedFrom}
-        connection={connectionFor()}
+        connection={connectionFor(fakeScheduler())}
       />
     </RoomLinkContext>,
   );

@@ -55,6 +55,14 @@
           "files": ["**/*.testing.*"],
           "allowImporters": ["**/*.test.{ts,tsx}", "**/*.stories.tsx", "**/*.testing.*"],
         },
+        // A motion helper, `<module>.motion.testing.ts(x)`, waits on real motion or real time, so
+        // only a motion test or another motion helper may import it: a browser test runs on
+        // simulated time, and every other helper works on both. The owner's decision on #467,
+        // carried out on #472 (docs/engineering/testing/testing-conventions.md).
+        {
+          "files": ["**/*.motion.testing.*"],
+          "allowImporters": ["**/*.motion.browser.test.{ts,tsx}", "**/*.motion.testing.*"],
+        },
         // Our own layers: src/sync/, src/services/, and every module under app/api/_<name>/, each a
         // service module. Code below a composition root imports nothing from them, types
         // included: the root passes in what it needs. The rule covers all of app/ and src/, so no

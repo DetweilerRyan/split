@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 
+import { createScheduler } from '@/utils/scheduler';
+
 import { atScrollWhere } from './Sheet.testing';
 
 /** A list that scrolls, and a way to scroll it to `top` at once. */
@@ -21,7 +23,7 @@ function nextScroll() {
   return atScrollWhere(
     () => true,
     () => undefined,
-    { waitingFor: 'the scroll the test made' },
+    { waitingFor: 'the scroll the test made', scheduler: createScheduler(window) },
   );
 }
 
@@ -32,6 +34,7 @@ describe('atScrollWhere', () => {
     const act = vi.fn();
     const waited = atScrollWhere(ready, act, {
       waitingFor: 'the list scrolled past its end',
+      scheduler: createScheduler(window),
       withinMs: 100,
     });
     await expect(waited).rejects.toThrow(
@@ -52,7 +55,7 @@ describe('atScrollWhere', () => {
       () => {
         throw new Error('The action broke.');
       },
-      { waitingFor: 'any scroll' },
+      { waitingFor: 'any scroll', scheduler: createScheduler(window) },
     );
     list.scrollTo(200);
     await expect(waited).rejects.toThrow('The action broke.');
