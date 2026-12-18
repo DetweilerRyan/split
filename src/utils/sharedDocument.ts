@@ -12,9 +12,9 @@ import {
   linkKey,
   mergeStates,
   rowId,
+  receivedStateSchema,
   rowKey,
   sawBy,
-  stateSchema,
 } from './_shared-document/state';
 import {
   type Version,
@@ -39,7 +39,7 @@ export { type RowRef, type Version, type Write, missing, readVersion };
 
 const copySchema = z
   .strictObject({
-    state: stateSchema,
+    state: receivedStateSchema,
     /** The changes this copy can still send one by one, each phone's in order. */
     log: z.array(changeSchema).readonly(),
     /** For each phone, how many of its changes are no longer in `log`. */
@@ -207,7 +207,9 @@ export function record(
   const change = changeSchema.safeParse(
     asStored({ at, saw: sawBy(state, phone, writes), writes: placed(state, writes) }),
   ).data;
-  return change === undefined ? null : receiveChanges(copy, [change]);
+  // A copy takes nothing from a change it can't read. The edit then wasn't made, and mustn't look so.
+  const made = receiveChanges(copy, [change]);
+  return made === copy ? null : made;
 }
 
 // Syncing
@@ -222,7 +224,7 @@ const messageSchema = z.discriminatedUnion('kind', [
   z
     .strictObject({ kind: z.literal('changes'), changes: z.array(z.unknown()).readonly() })
     .readonly(),
-  z.strictObject({ kind: z.literal('whole'), state: stateSchema }).readonly(),
+  z.strictObject({ kind: z.literal('whole'), state: receivedStateSchema }).readonly(),
 ]);
 
 /**
@@ -256,32 +258,65 @@ export function isReadable(message: unknown): boolean {
   );
 }
 
+/** What a change waits for is named by the phone and number of the change that ends the wait. */
+function waitKey(phone: string, seq: number): string {
+  return `${phone} ${String(seq)}`;
+}
+
+/** The changes a copy is taking: what it has heard so far, those taken, and those that wait. */
+type Taking = {
+  // oxlint-disable-next-line readonly/types -- filled in place, as the two below are: thousands of changes then cost thousands of steps, not millions.
+  readonly held: Map<string, number>;
+  // oxlint-disable-next-line readonly/types -- as above.
+  readonly taken: Change[];
+  // oxlint-disable-next-line readonly/types -- as above.
+  readonly parked: Map<string, Change[]>;
+};
+
+/** The change that `change` must wait for, as `waitKey` names it, if any. */
+function waitsFor(held: ReadonlyMap<string, number>, { at, saw }: Change): string | undefined {
+  const count = held.get(at.phone) ?? 0;
+  if (at.seq > count + 1) return waitKey(at.phone, at.seq - 1);
+  const lacked = Object.entries(saw).find(([other, upTo]) => (held.get(other) ?? 0) < upTo);
+  return lacked === undefined ? undefined : waitKey(...lacked);
+}
+
+/** Takes `first` if it can, then each change that only waited for one taken here. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- `taking` is what this fills.
+function offer({ held, taken, parked }: Taking, first: Change): void {
+  const offered = [first];
+  // The loop reaches what's added to the list as it goes.
+  for (const next of offered) {
+    if (next.at.seq <= (held.get(next.at.phone) ?? 0)) continue;
+    const wait = waitsFor(held, next);
+    if (wait === undefined) {
+      held.set(next.at.phone, next.at.seq);
+      taken.push(next);
+      offered.push(...(parked.get(waitKey(next.at.phone, next.at.seq)) ?? []));
+    } else {
+      const waiting = parked.get(wait) ?? [];
+      waiting.push(next);
+      parked.set(wait, waiting);
+    }
+  }
+}
+
 /**
- * Those of `changes` a copy at `version` takes, in an order it can take them. Each is the next of
- * its phone's, and the copy has heard all it says it saw. It leaves out one it holds, one whose
- * earlier changes haven't arrived, and anything it can't read.
+ * Those of `changes` a copy at `version` takes, in an order it can take them: the order they came
+ * in, but for those that had to wait. Each is the next of its phone's, and the copy has heard all
+ * it says it saw. It leaves out one it holds, one whose earlier changes haven't arrived, and
+ * anything it can't read.
+ *
+ * A change that waits for another is looked at again only once that one is taken, so the work grows
+ * with the number of changes, not its square, whatever order a hostile phone sends them in.
  */
 function nextChanges(version: Version, changes: readonly unknown[]): readonly Change[] {
-  const held = new Map(Object.entries(version));
-  function isNext({ at: { phone, seq }, saw }: Change): boolean {
-    const isItsTurn = seq === (held.get(phone) ?? 0) + 1;
-    return (
-      isItsTurn && Object.entries(saw).every(([other, upTo]) => (held.get(other) ?? 0) >= upTo)
-    );
+  const taking: Taking = { held: new Map(Object.entries(version)), taken: [], parked: new Map() };
+  for (const value of changes) {
+    const { data: change } = changeSchema.safeParse(value);
+    if (change !== undefined) offer(taking, change);
   }
-  const taken: Change[] = [];
-  let waiting = changes.flatMap((value) => changeSchema.safeParse(value).data ?? []);
-  let before = -1;
-  while (before < taken.length) {
-    before = taken.length;
-    waiting = waiting.filter((change) => {
-      if (!isNext(change)) return true;
-      held.set(change.at.phone, change.at.seq);
-      taken.push(change);
-      return false;
-    });
-  }
-  return taken;
+  return taking.taken;
 }
 
 function receiveChanges(copy: SharedCopy, changes: readonly unknown[]): SharedCopy {

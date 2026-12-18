@@ -2,11 +2,14 @@ import { z } from 'zod';
 
 import {
   type ChangeStamp,
+  type Stamp,
   type Stamped,
   changeOf,
+  compareOwn,
   compareStamps,
   later,
   stampSchema,
+  writeKey,
 } from './stamp';
 import { type Version, heldFrom } from './version';
 import { MOST_SEEN, valueSchema } from './write';
@@ -35,26 +38,24 @@ export function hasHeard(version: Version, { at }: Stamped): boolean {
   return heldFrom(version, phone) >= seq;
 }
 
-function isSame(a: Stamped, b: Stamped): boolean {
-  return compareStamps(a.at, b.at) === 0;
-}
-
 /** Those of `cell`'s writes that `keeps` keeps; `cell` itself when that's all of them. */
-export function filterCell(cell: Cell, keeps: (written: Written) => boolean): Cell {
+function filterCell(cell: Cell, keeps: (written: Written) => boolean): Cell {
   return cell.every(keeps) ? cell : cell.filter(keeps);
 }
 
 /**
- * Every write in either cell. Two different writes share a stamp only when a phone's id was reused:
- * `later` then picks one, the same on every copy.
+ * Every write in any of `cells`, the earliest first. Copies hold one write under two forms only
+ * when a phone's id was reused, or a phone is broken: `later` then picks one, the same on every
+ * copy. It reads each write once, so a thousand cells cost no more than their writes.
  */
-export function joinCells(a: Cell, b: Cell): Cell {
-  const joined = a.map((mine) => {
-    const twin = b.find((theirs) => isSame(mine, theirs));
-    return twin === undefined ? mine : later(mine, twin);
-  });
-  const added = b.filter((theirs) => !a.some((mine) => isSame(mine, theirs)));
-  return [...joined, ...added].toSorted((x, y) => compareStamps(x.at, y.at));
+export function joinCells(cells: readonly Cell[]): Cell {
+  const joined = new Map<string, Written>();
+  for (const written of cells.flat()) {
+    const key = writeKey(written.at);
+    const known = joined.get(key);
+    joined.set(key, known === undefined ? written : later(known, written));
+  }
+  return [...joined.values()].toSorted((x, y) => compareStamps(x.at, y.at));
 }
 
 /**
@@ -62,31 +63,67 @@ export function joinCells(a: Cell, b: Cell): Cell {
  * copy that has heard a write and no longer holds it has replaced it.
  */
 export function notReplacedBy(mine: Cell, theirs: Version, other: Cell): Cell {
+  const held = new Set(other.map(({ at }) => writeKey(at)));
   return filterCell(
     mine,
-    (written) => !hasHeard(theirs, written) || other.some((each) => isSame(each, written)),
+    (written) => !hasHeard(theirs, written) || held.has(writeKey(written.at)),
   );
 }
 
 /** A change's stamp, and what it says it replaces, as `write.ts` describes. */
 export type Replacing = { readonly at: ChangeStamp; readonly saw: Version };
 
+/** For each phone with a write in `cell`, its latest there, by the phone's own count. */
+function latestByPhone(cell: Cell): ReadonlyMap<string, Stamp> {
+  const latest = new Map<string, Stamp>();
+  for (const { at } of cell) {
+    const { phone } = changeOf(at);
+    const known = latest.get(phone);
+    if (known === undefined || compareOwn(at, known) > 0) latest.set(phone, at);
+  }
+  return latest;
+}
+
+/** For each phone, how many of its changes some change of `changes` that wrote `cell` had seen. */
+function seenBy(cell: Cell, changes: ReadonlyMap<string, Replacing>): Version {
+  const seen = new Map<string, number>();
+  for (const { at } of cell) {
+    // What a change saw of its own phone is all earlier than the change, or it wasn't taken.
+    const saw = Object.entries(changes.get(changeKey(changeOf(at)))?.saw ?? {});
+    for (const [phone, upTo] of saw) seen.set(phone, Math.max(upTo, seen.get(phone) ?? 0));
+  }
+  return Object.fromEntries(seen);
+}
+
 /**
  * `cell` once each change in `changes` has replaced what it saw. `cell` holds what they wrote here
- * too. A phone has always seen its own earlier writes.
+ * too. A phone's write also replaces every earlier one of its own, so a cell keeps one for each
+ * phone. It reads each write once, however many there are.
  */
 export function replacedIn(cell: Cell, changes: ReadonlyMap<string, Replacing>): Cell {
+  const latest = latestByPhone(cell);
+  const seen = seenBy(cell, changes);
   return filterCell(
     cell,
-    (written) =>
-      !cell.some((other) => {
-        const made = changeOf(other.at);
-        if (made.phone === changeOf(written.at).phone) {
-          return compareStamps(other.at, written.at) > 0;
-        }
-        const change = changes.get(changeKey(made));
-        return change !== undefined && hasHeard(change.saw, written);
-      }),
+    (written) => latest.get(changeOf(written.at).phone) === written.at && !hasHeard(seen, written),
+  );
+}
+
+/**
+ * Whether `writes` are ones a copy at `version` and `tick` could hold together, as a cell: one for
+ * each phone, the earliest first, each from a change the copy has heard, none stamped past its
+ * tick. Merging gives one answer in any order only over such cells, so a state with any other is
+ * refused.
+ */
+export function isCoherent(writes: readonly Stamped[], version: Version, tick: number): boolean {
+  const phones = new Set(writes.map(({ at }) => changeOf(at).phone));
+  return (
+    phones.size === writes.length &&
+    writes.every((written, index) => {
+      const before = writes[index - 1];
+      const inOrder = before === undefined || compareStamps(before.at, written.at) < 0;
+      return inOrder && hasHeard(version, written) && written.at[0] <= tick;
+    })
   );
 }
 

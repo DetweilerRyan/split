@@ -45,6 +45,7 @@ describeMerging<ShelfEdit, Shelf>('a bookshelf', {
 ### When to write one
 
 - **Write one for each module that calls `record`.** `npm run lint` fails without it ([`check-merge-tests.ts`](../../../scripts/check-merge-tests.ts)).
+- **It plays honest phones only.** What a broken or hostile phone can send is tested in [`sharedDocument.hostile.property.test.ts`](../../../src/utils/sharedDocument.hostile.property.test.ts), for the shared document itself.
 - **Put other checks in `<module>.test.ts`:** which edits are refused, and a stored copy that must still load.
 
 ### Writing one

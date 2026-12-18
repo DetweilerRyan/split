@@ -35,11 +35,28 @@ Added on 2026-12-17, as the first step of letting a part choose how it resolves.
 - **Why keep them:** a rule that picks what to show then can't affect what copies store, so a wrong one can't leave them different.
 - **A whole state needs no record of what was replaced.** A copy that has heard a write and doesn't hold it has replaced it. This is how [delta-state CRDTs](https://arxiv.org/abs/1603.01529) keep such sets.
 - **A change names what it replaces as a version,** one count for each other phone with a write there. Its phone had heard that many of their changes, so it never claims too much.
-- **At most 64 phones in one change.** A hostile phone could leave thousands of writes of one value, each under a new id. Without the cap, the next write would be too large to record, and nobody could change that value again. With it, each write clears up to 64.
+- **At most 64 phones in one change.** A hostile phone could leave thousands of writes of one value, each under a new id. Without the cap, the next write would be too large to record. With it, each write clears up to 64.
 - **No cap on how many writes a cell keeps.** Say it's two, and one copy holds writes 5, 6 and 7, so it drops 5. Then write 8 replaces 6 and 7, and that copy holds only 8. A copy that heard 8 before 5 holds both.
 - **A hostile phone can still grow a document without end,** as it already could by adding rows.
-- **Two changes under one phone id and number now lose both writes,** where each copy used to keep them. Phone ids are random and never reused, so this needs a bug or a hostile phone. Copies still end the same.
+- **Two changes under one phone id and number leave copies different for good,** as before: each copy takes the one it hears first, and their versions then match, so neither asks again. [Kleppmann](https://martin.kleppmann.com/papers/bft-crdt-papoc22.pdf) describes it in section 2.3.1. A whole-state merge makes them agree, by dropping both writes. Phone ids are random and never reused, so this needs a bug or a hostile phone.
 - **Older apps can't read format 2, nor newer ones format 1.** Only test deployments ever stored format 1.
+
+## What a hostile phone can't do
+
+Added on 2026-12-18, after an independent review of [#461](https://github.com/DetweilerRyan/split/pull/461) reproduced three failures that honest phones can't cause. The owner asked for the review to stress "researching best practices for the technologies being used", then said "fix the review findings".
+
+- **A write is named by its phone, its change's number and its place in the change, never its tick.** A phone may stamp any tick. With ticks deciding which of one phone's writes was later, the same changes left two copies different, with nothing more to sync. This is how [delta-state CRDTs](https://arxiv.org/abs/1603.01529) name writes. The tick now only picks which write shows.
+- **A whole state is refused unless a copy could hold it:** in each cell one write for each phone, earliest first, each from a change its version counts, none stamped past its tick. The same paper's merge gives one answer in any order only when what a copy has heard covers what it holds.
+  - **Without the check,** one state with a write from a change it didn't count left a value nobody could change: every later write said it had seen that change, and waited for it for good.
+- **Merging reads each write once.** It compared each with every other, so 4,000 writes of one value took 5.5 s to receive, and every merge after took seconds. [Riak](https://docs.riak.com/riak/kv/latest/learn/concepts/causal-context/index.html) warns of the same cost. 6,000 now take about 0.2 s, on the sandbox.
+- **A value nests at most 32 deep.** One 4,900 deep fitted the size limit, and merging it ran out of stack.
+- **`record` gives null if the copy didn't take its own change.** With the check above that can't happen. It guards against an edit that looks made and isn't.
+
+### What one still can
+
+- **Erase what a copy holds.** A whole state that counts a change and holds nothing from it says the change was replaced. Version vectors can't tell that from a lie.
+- **Write as any phone,** since nothing proves who sends a change. A room's link is the only key.
+- **Grow a document to Convex's limit,** with rows or with writes of one value.
 
 ## Short ids and stamps
 
@@ -64,6 +81,7 @@ Added on 2026-12-17. The owner said: "i feel like our ids are too long. the urn 
 
 Taken on [#448](https://github.com/DetweilerRyan/split/pull/448) on 2026-12-17.
 
+- **The first tests couldn't see any of it.** They played honest phones only, and caught 96.9% of planted bugs. [`sharedDocument.hostile.property.test.ts`](sharedDocument.hostile.property.test.ts) now sends several copies changes and whole states that no honest phone makes, in different orders. Each of its checks was seen to fail with its fix taken out.
 - **`npm run test:mutation:merge`:** 598 of 617 planted bugs caught, 96.9%, in about 7 minutes, once the document kept writes made at once. Read one by one, the 19 left don't change what the module does. It fails under 95%.
   - **It found gaps its author had missed.** No test made several writes in one change, no two phones added one id, and every run started from a full document.
 - **Room sizes,** as Convex stores them, with ids of 12 characters and stamps as lists:

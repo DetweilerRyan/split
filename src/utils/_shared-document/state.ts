@@ -6,6 +6,7 @@ import {
   type Cell,
   cellSchema,
   changeKey,
+  isCoherent,
   joinCells,
   notReplacedBy,
   replacedIn,
@@ -80,6 +81,29 @@ export const stateSchema = z
   .readonly();
 export type State = z.infer<typeof stateSchema>;
 
+/** Every cell of `state`, wherever it is. */
+function cellsIn({ values, tables, links }: State): readonly Cell[] {
+  return [
+    ...Object.values(values),
+    ...Object.values(tables).flatMap((rows) =>
+      Object.values(rows).flatMap((row) => Object.values(row.values)),
+    ),
+    ...Object.values(links).flatMap((named) => Object.values(named)),
+  ];
+}
+
+/**
+ * A state as another copy sent or stored it. It refuses one no copy could hold, such as a write
+ * from a change its version doesn't count. Merged in, that would leave copies different for good,
+ * or a value nobody could change again.
+ */
+export const receivedStateSchema = stateSchema.refine((state) => {
+  const added: readonly (readonly Stamped[])[] = Object.values(state.tables).flatMap((rows) =>
+    Object.values(rows).flatMap((row) => (row.added === null ? [] : [[row.added]])),
+  );
+  return [...cellsIn(state), ...added].every((cell) => isCoherent(cell, state.version, state.tick));
+});
+
 type Table<T> = Readonly<Record<string, T>>;
 
 export const EMPTY_STATE: State = {
@@ -108,20 +132,35 @@ export function entryAt<T>(table: Table<T> | undefined, key: string): T | undefi
   return table !== undefined && Object.hasOwn(table, key) ? table[key] : undefined;
 }
 
-/** Every table's entries in one, with those that share a key merged by `merge`. */
-function mergeTables<T>(tables: readonly Table<T>[], merge: (a: T, b: T) => T): Table<T> {
+/**
+ * Every table's entries in one, with those that share a key merged, all at once, by `merge`. An
+ * entry only one table holds stays the same object, so a screen can tell it didn't change, and
+ * costs one step: most of a large document is in one table of the two an edit merges.
+ */
+function mergeTables<T>(
+  tables: readonly Table<T>[],
+  merge: (entries: readonly T[]) => T,
+): Table<T> {
   const merged = new Map<string, T>();
-  for (const [key, entry] of tables.flatMap((table) => Object.entries(table))) {
-    const mine = merged.get(key);
-    merged.set(key, mine === undefined ? entry : merge(mine, entry));
+  // oxlint-disable-next-line readonly/types -- each list is added to in place, so thousands of tables that share a key cost thousands of steps.
+  const shared = new Map<string, T[]>();
+  for (const table of tables) {
+    for (const [key, entry] of Object.entries(table)) {
+      const first = merged.get(key);
+      const more = shared.get(key);
+      if (first === undefined) merged.set(key, entry);
+      else if (more === undefined) shared.set(key, [first, entry]);
+      else more.push(entry);
+    }
   }
+  for (const [key, entries] of shared) merged.set(key, merge(entries));
   return Object.fromEntries(merged);
 }
 
 /** Groups of tables, such as every copy's tables by name, with each name's merged by `merge`. */
 function mergeGroups<T>(
   groups: readonly Table<Table<T>>[],
-  merge: (a: T, b: T) => T,
+  merge: (entries: readonly T[]) => T,
 ): Table<Table<T>> {
   const named = Map.groupBy(
     groups.flatMap((group) => Object.entries(group)),
@@ -143,11 +182,14 @@ function either<T extends Stamped>(a: T | null, b: T | null, pick: (a: T, b: T) 
   return b === null ? a : pick(a, b);
 }
 
-function mergeRows(a: Row, b: Row): Row {
+function mergeRows(rows: readonly Row[]): Row {
   return {
-    added: either(a.added, b.added, earlier),
-    values: mergeTables([a.values, b.values], joinCells),
-    removed: a.removed || b.removed,
+    added: rows.reduce<Row['added']>((first, { added }) => either(first, added, earlier), null),
+    values: mergeTables(
+      rows.map(({ values }) => values),
+      joinCells,
+    ),
+    removed: rows.some(({ removed }) => removed),
   };
 }
 

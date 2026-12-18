@@ -11,6 +11,12 @@ describe('createShortId', () => {
     );
   });
 
+  it('refuses fewer random bytes than it needs, which would make a weak id', () => {
+    expect(() => createShortId(() => new Uint8Array(23))).toThrow(
+      'A short id needs 24 random bytes, not 23.',
+    );
+  });
+
   it('makes ids that differ, and use every letter and digit', () => {
     const ids = Array.from({ length: 2_000 }, () =>
       createShortId((count) => crypto.getRandomValues(new Uint8Array(count))),

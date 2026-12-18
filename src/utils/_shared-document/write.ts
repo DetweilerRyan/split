@@ -10,6 +10,8 @@ import { versionSchema } from './version';
 const LONGEST_VALUE = 10_000;
 const LONGEST_ID = 200;
 const MOST_WRITES = 5_000;
+/** How deep a value's lists and objects may nest. Deeper, and merging could run out of stack. */
+const DEEPEST_VALUE = 32;
 /** The most other phones whose writes one change says it replaces. */
 export const MOST_SEEN = 64;
 
@@ -18,9 +20,25 @@ export const nameSchema = z.string().regex(/^[a-z][A-Za-z0-9]{0,39}$/);
 /** A row's id, made once, where the row is added. Any text, so `constructor` is one. */
 export const idSchema = z.string().min(1).max(LONGEST_ID);
 
-export const valueSchema = z
-  .unknown()
-  .refine((value) => value !== undefined && JSON.stringify(value).length <= LONGEST_VALUE);
+/** How deep the lists and objects of `json` nest: 0 for text or a number. */
+function depthOf(json: string): number {
+  let [depth, deepest, inText, escaped] = [0, 0, false, false];
+  for (const char of json) {
+    if (inText) {
+      inText = escaped || char !== '"';
+      escaped = !escaped && char === '\\';
+    } else if (char === '"') inText = true;
+    else if (char === '[' || char === '{') deepest = Math.max(deepest, (depth += 1));
+    else if (char === ']' || char === '}') depth -= 1;
+  }
+  return deepest;
+}
+
+export const valueSchema = z.unknown().refine((value) => {
+  if (value === undefined) return false;
+  const json = JSON.stringify(value);
+  return json.length <= LONGEST_VALUE && depthOf(json) <= DEEPEST_VALUE;
+});
 export const valuesSchema = z.record(nameSchema, valueSchema).readonly();
 
 const rowRefSchema = z.strictObject({ table: nameSchema, id: idSchema }).readonly();

@@ -50,7 +50,7 @@ if (phone !== null) {
 
 - **Keep a rule about the whole document,** such as a cap on a total. Phones that can't hear each other can't keep it. Show the problem instead.
 - **Merge text two people type together.** It keeps one of the two texts.
-- **Say who made a change.** Any phone can write under any id.
+- **Say who made a change.** Any phone can write under any id, and one that lies can erase values. [The sidecar](sharedDocument.meta.md#what-one-still-can) lists what a hostile phone can still do.
 - **Say which write was last by the clock.** The latest write is the one whose phone had heard the most.
 
 ## Changing this module
@@ -71,6 +71,10 @@ Most needs don't change it. A new value, table, field or link is only a new name
 
 Every rule in `cell.ts` must give the same cells on every copy, whatever order changes arrive in.
 
+- **Never tell which of one phone's writes is later by its tick.** Use the change's number, then the write's place in it. A phone may stamp any tick.
+- **Never take a whole state whose cells a copy couldn't hold.** `receivedStateSchema` in `state.ts` says which those are.
+- **Read each write once.** A hostile phone can send thousands of one value.
+- **Run [`sharedDocument.hostile.property.test.ts`](sharedDocument.hostile.property.test.ts) after any change here,** and add to it what a broken phone could send of anything new.
 - **Never cap how many writes a cell keeps.** Two copies that cut theirs at different moments would end different, as [the sidecar](sharedDocument.meta.md#keeping-writes-made-at-once) shows.
 - **Never let a change claim to replace a write its phone hadn't heard.** Claiming too little is safe.
 - **Keep `plainCompeting` in `plainDocument.testing.ts` separate from the code it checks.**

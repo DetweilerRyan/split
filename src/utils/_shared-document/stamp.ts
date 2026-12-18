@@ -35,6 +35,19 @@ export function changeOf([, phone, seq]: Stamp): Pick<ChangeStamp, 'phone' | 'se
 
 export type Stamped = { readonly at: Stamp };
 
+/**
+ * Which write a stamp is of: its phone, which of the phone's changes, and its place in that. Never
+ * the tick, which a broken phone may set to anything. The tick only says which write shows.
+ */
+export function writeKey([, phone, seq, write]: Stamp): string {
+  return `${phone} ${String(seq)} ${String(write)}`;
+}
+
+/** Above 0 when `a` is the later of two writes by one phone, below 0 when the earlier. */
+export function compareOwn([, , seqA, writeA]: Stamp, [, , seqB, writeB]: Stamp): number {
+  return seqA === seqB ? writeA - writeB : seqA - seqB;
+}
+
 /** Above 0 when `a` was made after `b`, below 0 when before, and 0 for one write. */
 export function compareStamps(a: Stamp, b: Stamp): number {
   const [tickA, phoneA, seqA, writeA] = a;
