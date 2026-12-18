@@ -47,7 +47,8 @@ function now() {
 }
 
 const hereFields = v.object({
-  phone: v.string(),
+  /** The phone's id, or null for a phone of another holder's. */
+  phone: v.union(v.string(), v.null()),
   person: v.union(v.string(), v.null()),
   /** Whether this is the asking phone's own row. Another holder may list the same phone id. */
   mine: v.boolean(),
@@ -59,10 +60,15 @@ type HereRow = {
   readonly phone: string;
   readonly person: string | null;
   readonly away?: boolean;
+  readonly owner: string;
 };
 
-function listed(row: HereRow, mine: boolean) {
-  return { phone: row.phone, person: row.person, mine, away: row.away === true };
+/**
+ * A row as the list gives it to a holder. It gives a phone's id only to the holder whose phone it
+ * is: someone who learned another's could try to write as it.
+ */
+function listed(row: HereRow, mine: boolean, isOwn: boolean) {
+  return { phone: isOwn ? row.phone : null, person: row.person, mine, away: row.away === true };
 }
 
 /** Takes off the phone that `heard` is of. */
@@ -108,8 +114,8 @@ export const list = query({
       .take(MOST_PHONES);
     const others = all.filter((each) => each._id !== mine?._id);
     return [
-      ...(mine === null ? [] : [listed(mine, true)]),
-      ...others.map((each) => listed(each, false)),
+      ...(mine === null ? [] : [listed(mine, true, true)]),
+      ...others.map((each) => listed(each, false, each.owner === owner)),
     ];
   },
 });
