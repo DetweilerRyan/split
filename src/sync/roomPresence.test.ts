@@ -13,7 +13,7 @@ function present() {
   const scheduler = fakeScheduler();
   const onError = vi.fn<(error: unknown) => void>();
   const did: string[] = [];
-  const link = { connected: true };
+  const link = { connected: true, connecting: false };
   const server = {
     sayHere: (phone: string, person: string | null) => {
       did.push(`say ${phone} ${person === ana ? 'Ana' : String(person)}`);
@@ -24,6 +24,7 @@ function present() {
       return Promise.resolve();
     }),
     isConnected: () => link.connected,
+    isConnecting: () => link.connecting,
     hurry: () => void did.push('hurry'),
     drop: () => void did.push('drop'),
   };
@@ -68,6 +69,11 @@ describe('joinRoomPresence', () => {
     send('visibilitychange');
     expect(await done()).toEqual(['hurry', 'say p null']);
     link.connected = false;
+    link.connecting = true;
+    send('visibilitychange');
+    // One that's still opening is left to.
+    expect(await done()).toEqual(['hurry', 'say p null']);
+    link.connecting = false;
     send('visibilitychange');
     expect(await done()).toEqual(['hurry', 'drop', 'say p null']);
   });
@@ -102,6 +108,21 @@ describe('joinRoomPresence', () => {
     scheduler.advance(60_000);
     expect(await done()).toEqual(['leave p']);
     expect(listening()).toBe(0);
+  });
+
+  it('leaves only once the server has answered what it last said, which would put it back', async () => {
+    const { presence, server, done } = present();
+    await done();
+    const { promise: answered, resolve: answer } = Promise.withResolvers<undefined>();
+    server.sayHere = async (phone: string) => {
+      await answered;
+      await server.leave.getMockImplementation()?.(`after-say-${phone}`);
+    };
+    presence.as(ana);
+    presence.stop();
+    expect(await done()).toEqual([]);
+    answer(undefined);
+    expect(await done()).toEqual(['leave after-say-p', 'leave p']);
   });
 
   it('reports leaving that fails', async () => {

@@ -50,7 +50,8 @@ export function roomPassKeeper({ askForPass, scheduler, clock, onError }: RoomPa
   let stopped = false;
   let waitMs = FIRST_WAIT_MS;
   let endWait: (() => void) | null = null;
-  let expiresAt = Infinity;
+  // Before the first pass there's none to connect with, as after one has run out.
+  let expiresAt = -Infinity;
   let latest: string | null = null;
 
   function wait(ms: number) {
@@ -95,8 +96,10 @@ export function roomPassKeeper({ askForPass, scheduler, clock, onError }: RoomPa
     },
     /** The last pass it got, or null before the first. */
     latest: () => latest,
-    /** Whether the last pass has run out, such as while the phone slept. */
+    /** Whether there's no pass to connect with: none yet, or one that ran out as the phone slept. */
     hasExpired: () => clock() >= expiresAt,
+    /** Whether it's asking for a pass now. */
+    isAsking: () => asking !== null,
     /** Asks again now if it's waiting to, and soon after if that fails, such as once back online. */
     hurry() {
       waitMs = FIRST_WAIT_MS;
@@ -104,6 +107,7 @@ export function roomPassKeeper({ askForPass, scheduler, clock, onError }: RoomPa
     },
     stop() {
       stopped = true;
+      endWait?.();
     },
   };
 }
