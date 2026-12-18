@@ -3,12 +3,12 @@
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { command } from './command.ts';
+import { chunks, command } from './command.ts';
 
 /** What formatting the changed files did: those it changed, and the output of each run that failed. */
 export type Formatted = {
@@ -25,19 +25,22 @@ function isFeature(file: string) {
 }
 
 /**
- * The arguments of each Node run that formats `files`, in place: oxfmt once on every file but the
- * `.feature` files, skipping those it doesn't format, then format-features.ts on each `.feature`
- * file, so a syntax error in one leaves the others formatted. Given no file, oxfmt formats the whole
- * repository, so it runs only when it has one.
+ * The arguments of each Node run that formats `files`, in place: oxfmt on every file but the
+ * `.feature` files, skipping those it doesn't format, in batches a command line holds, then
+ * format-features.ts on each `.feature` file, so a syntax error in one leaves the others
+ * formatted. Each path starts `./`, since oxfmt reads one starting `!` as a pattern to leave out,
+ * and one starting `-` as an option. Given no file, oxfmt formats the whole repository, so it runs
+ * only on a batch that has one.
  */
 export function formatRuns(
   files: readonly string[],
   formatters: Formatters,
 ): readonly (readonly string[])[] {
-  const features = files.filter(isFeature);
-  const rest = files.filter((file) => !isFeature(file));
+  const paths = files.map((file) => `./${file}`);
+  const features = paths.filter(isFeature);
+  const rest = paths.filter((file) => !isFeature(file));
   return [
-    ...(rest.length > 0 ? [[formatters.oxfmt, '--no-error-on-unmatched-pattern', ...rest]] : []),
+    ...chunks(rest).map((batch) => [formatters.oxfmt, '--no-error-on-unmatched-pattern', ...batch]),
     ...features.map((file) => [formatters.features, file]),
   ];
 }
@@ -54,13 +57,23 @@ function formatters(): Formatters {
   };
 }
 
-/** A file's text, or nothing when there's no such file. */
-function textOf(path: string) {
-  return existsSync(path) ? readFileSync(path, 'utf8') : undefined;
+/** Whether `path` is a file, not a symlink, which oxfmt would follow, nor a folder. */
+function isFile(path: string) {
+  return lstatSync(path, { throwIfNoEntry: false })?.isFile() === true;
 }
 
-/** Formats `files`, from `root`, in place, on the Node running the hook. */
-export function format(root: string, files: readonly string[]): Formatted {
+/** A file's text, or nothing when it's no longer a file. */
+function textOf(path: string) {
+  return isFile(path) ? readFileSync(path, 'utf8') : undefined;
+}
+
+/**
+ * Formats `files`, from `root`, in place, on the Node running the hook: those that are files, not
+ * symlinks or deleted.
+ */
+export function format(root: string, changed: readonly string[]): Formatted {
+  const files = changed.filter((file) => isFile(join(root, file)));
+  if (files.length === 0) return { reformatted: [], failures: [] };
   const before = files.map((file) => textOf(join(root, file)));
   const failures = formatRuns(files, formatters())
     .map((args) => command(process.execPath, args, root))

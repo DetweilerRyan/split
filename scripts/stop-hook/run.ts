@@ -12,10 +12,12 @@ import {
   failure,
   formatFails,
   GATED,
+  GATED_AGAIN,
   lintFails,
   NO_BASELINE,
   NONE,
   reformatted,
+  type Sections,
   testsFail,
   typecheckFails,
 } from './advice.ts';
@@ -38,8 +40,12 @@ export type Tools = {
       session: string | undefined,
       files: readonly string[],
     ) => void;
-    /** Records that the stop's checks all ran and passed. */
+    /** Records that lint, the type check and every test passed. */
     readonly passed: (root: string, session: string | undefined) => void;
+    /** Records that the stop ended at the lint and type check gate. */
+    readonly gated: (root: string, session: string | undefined) => void;
+    /** Whether the session's last stop ended at the gate. */
+    readonly wasGated: (cwd: string, session: string | undefined) => boolean;
   };
   /** Formats the files in `root` in place, with `npm run format`'s tools: format.ts. */
   readonly format: (root: string, files: readonly string[]) => Formatted;
@@ -166,43 +172,77 @@ function inFolder(root: string, planned: Plan, tools: Tools): Checked {
   }
 }
 
+/** A stop that found changes, and what the advice says of it so far. */
+type Found = {
+  readonly root: string;
+  readonly session: string | undefined;
+  readonly since: string;
+  readonly files: readonly string[];
+  /** Whether it follows a stop that ended at the gate, in the same turn. */
+  readonly followUp: boolean;
+};
+
+/**
+ * Lint and the type check, then only if both pass the tests and oxCrap, on `found.files`, after
+ * the formatting that gave `sections`. Records whether the stop ended at the gate, or passed.
+ */
+function checks(found: Found, sections: Sections, tools: Tools): string | undefined {
+  const { root, session, since } = found;
+  const changed = watched(found.files);
+  if (changed.length === 0) {
+    tools.changes.passed(root, session);
+    return advice(sections, since);
+  }
+  // 2. Lint and the type check, both, so the advice lists every error at once. 3. If either fails,
+  // the stop ends there, as the owner decided on #471. A follow-up stop runs no further round.
+  const lint = failed(tools.npm(root, 'lint'), lintFails);
+  const typecheck = failed(tools.npm(root, 'typecheck'), typecheckFails);
+  if (lint.length > 0 || typecheck.length > 0) {
+    if (!found.followUp) tools.changes.gated(root, session);
+    const gate = found.followUp ? GATED_AGAIN : GATED;
+    return advice({ ...sections, lint, typecheck, gated: [gate] }, since);
+  }
+  // 4. The tests, and 5. oxCrap, only if they all passed. No entry imports check: the owner left
+  // it to the definition of done, on #464.
+  const checked = inFolder(root, plan(changed, tools.lookup(root)), tools);
+  if (checked.passed) tools.changes.passed(root, session);
+  return advice({ ...sections, ...checked }, since);
+}
+
 /** The advice for Claude at a stop, or nothing when there's nothing to say. */
-function stop(cwd: string, session: string | undefined, tools: Tools): string | undefined {
+function stop(
+  cwd: string,
+  session: string | undefined,
+  followUp: boolean,
+  tools: Tools,
+): string | undefined {
   const changes = tools.changes.atStop(cwd, session);
   if (changes === undefined) return undefined;
   if (changes.since === undefined) return NO_BASELINE;
   // Nothing changed since the last stop: what it found stands, and what it left to check waits.
   if (changes.files.length === 0) return undefined;
   const { root, since } = changes;
-  const lookup = tools.lookup(root);
-  // 1. Formatting, in place, of only the files the session changed, first, so every later check
-  // sees formatted code. The record takes in what it changed, so the next stop doesn't count it.
-  const existing = changes.files.filter((file) => lookup.exists(file));
-  const { reformatted: formatted, failures } =
-    existing.length > 0 ? tools.format(root, existing) : { reformatted: [], failures: [] };
-  tools.changes.formatted(root, session, formatted);
-  const sections = {
-    ...NONE,
-    reformatted: formatted.length > 0 ? [reformatted(formatted)] : [],
-    format: failures.map(formatFails),
-  };
-  const changed = watched(changes.files);
-  if (changed.length === 0) {
+  try {
+    // 1. Formatting, in place, of the files changed since the session's last stop, first, so every
+    // later check sees formatted code, as the owner decided on #471 and again on #473. The record
+    // takes in what it changed, so the next stop doesn't count it.
+    const { reformatted: reformattedFiles, failures } =
+      changes.recent.length > 0
+        ? tools.format(root, changes.recent)
+        : { reformatted: [], failures: [] };
+    tools.changes.formatted(root, session, reformattedFiles);
+    const sections = {
+      ...NONE,
+      reformatted: reformattedFiles.length > 0 ? [reformatted(reformattedFiles)] : [],
+      format: failures.map(formatFails),
+    };
+    const files = [...new Set([...changes.files, ...reformattedFiles])].toSorted();
+    return checks({ root, session, since, files, followUp }, sections, tools);
+  } catch (error) {
+    // A crash on what changed would otherwise repeat at every stop after.
     tools.changes.passed(root, session);
-    return advice(sections, since);
+    throw error;
   }
-  // 2. Lint and the type check, both, so the advice lists every error at once. 3. If either fails,
-  // the stop ends there, as the owner decided on #471.
-  const lint = failed(tools.npm(root, 'lint'), lintFails);
-  const typecheck = failed(tools.npm(root, 'typecheck'), typecheckFails);
-  if (lint.length > 0 || typecheck.length > 0) {
-    return advice({ ...sections, lint, typecheck, gated: [GATED] }, since);
-  }
-  // 4. The tests, and 5. oxCrap, only if they all passed. No entry imports check: the owner left
-  // it to the definition of done, on #464.
-  const checked = inFolder(root, plan(changed, lookup), tools);
-  if (checked.passed) tools.changes.passed(root, session);
-  return advice({ ...sections, ...checked }, since);
 }
 
 /**
@@ -212,10 +252,13 @@ function stop(cwd: string, session: string | undefined, tools: Tools): string | 
  */
 export function run(input: HookInput, cwd: string, tools: Tools): Outcome {
   const where = input.cwd ?? cwd;
-  // Advise once: when Claude is already continuing because of a stop hook, let it stop.
-  if (input.stop_hook_active === true) return {};
   try {
-    const text = stop(where, input.session_id, tools);
+    // Advise once: when Claude is already continuing because of a stop hook, let it stop, unless
+    // the stop before ended at the gate: then this one runs once more, as the owner decided on
+    // #473, and its own gate doesn't count, so a turn gets at most one more round.
+    const followUp = input.stop_hook_active === true;
+    if (followUp && !tools.changes.wasGated(where, input.session_id)) return {};
+    const text = stop(where, input.session_id, followUp, tools);
     return text === undefined ? {} : { advice: text };
   } catch (error) {
     return { advice: failure(error) };

@@ -16,7 +16,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/stop-hook/stop-hook.ts\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/stop-hook/stop-hook.ts\"",
+            "timeout": 180
           }
         ]
       }

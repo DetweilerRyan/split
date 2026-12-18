@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -489,7 +490,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     );
   });
 
-  it('formats only the files the session changed, in place, before lint and the type check, and counts its own formatting as no change at the next stop', () => {
+  it('formats only the files changed since the last stop, in place, before lint and the type check, `.feature` files too, and counts its own formatting as no change at the next stop', () => {
     const cwd = repository();
     write(cwd, {
       'src/messy.ts': 'export const messy=1\n',
@@ -528,14 +529,47 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     expect(runs(cwd, 'npm-runs')).toStrictEqual([]);
   });
 
+  it('formats nothing at a first stop with no record, and never again a file an earlier stop saw', () => {
+    const cwd = repository();
+    write(cwd, { 'src/early.ts': 'export const early=1\n' });
+
+    hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+    write(cwd, { 'src/grade.ts': 'export const grade=1\n' });
+    hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+
+    expect(readFileSync(join(cwd, 'src/early.ts'), 'utf8')).toBe('export const early=1\n');
+    expect(readFileSync(join(cwd, 'src/grade.ts'), 'utf8')).toBe('export const grade = 1;\n');
+  });
+
+  it('formats files named with a leading `!` or `-` as files, and leaves symlinks and what they point to', () => {
+    const cwd = repository();
+    write(cwd, { 'src/messy.ts': 'export const messy=1\n', 'src/folder/inner.ts': 'export {};\n' });
+    commit(cwd, 'a file formatted badly, which the session won’t change');
+    hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+    write(cwd, {
+      'src/!bang.ts': 'export const bang=1\n',
+      'src/-dash.ts': 'export const dash=1\n',
+    });
+    symlinkSync('messy.ts', join(cwd, 'src/link.ts'));
+    symlinkSync('folder', join(cwd, 'src/linked-folder'));
+
+    const result = hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+
+    expect(result.context ?? '').not.toContain("couldn't run");
+    expect(readFileSync(join(cwd, 'src/!bang.ts'), 'utf8')).toBe('export const bang = 1;\n');
+    expect(readFileSync(join(cwd, 'src/-dash.ts'), 'utf8')).toBe('export const dash = 1;\n');
+    expect(readFileSync(join(cwd, 'src/messy.ts'), 'utf8')).toBe('export const messy=1\n');
+  });
+
   it('says formatting fails on a file it can’t parse, and runs lint and the type check still', () => {
     const cwd = repository();
+    hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
     write(cwd, {
       'src/grade.ts': 'export const grade = (\n',
       'src/rate.ts': 'export const rate=1\n',
     });
 
-    const { context } = hook(cwd, { stop_hook_active: false });
+    const { context } = hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
 
     expect(readFileSync(join(cwd, 'src/grade.ts'), 'utf8')).toBe('export const grade = (\n');
     expect(readFileSync(join(cwd, 'src/rate.ts'), 'utf8')).toBe('export const rate = 1;\n');
@@ -556,7 +590,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
       '`npm run typecheck` fails. Fix it first:\nsrc/grade.ts(1,14): error TS2322',
     ],
   ])(
-    'runs neither the tests nor oxCrap while %s, and runs them for the same change at the next stop',
+    'runs neither the tests nor oxCrap while %s, then all of them once more, for the first change too, at the follow-up stop, and no further round',
     (variable, failure) => {
       const cwd = repository();
       hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
@@ -572,24 +606,57 @@ describe('stop-hook', { timeout: 60_000 }, () => {
 
       expect(gated.context).toBe(
         `${failure}\n\n` +
-          "The tests and oxCrap didn't run, since lint or the type check fails. They run at the next stop.\n\n" +
+          "The tests and oxCrap didn't run, since lint or the type check fails. Once you've fixed it, the hook runs them all when you stop.\n\n" +
           "The hook checked only what changed since this session's last stop, or its start; the definition of done runs every check.\n" +
           'This is advice; the definition of done fails on each of these.',
       );
       expect(runs(cwd, 'vitest-runs')).toStrictEqual([]);
       expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
 
-      // Nothing changed: quiet. Then the fix, elsewhere: the first change's tests run too.
-      expect(hook(cwd, { stop_hook_active: false, session_id: 'session-1' }).stdout).toBe('');
+      // Claude continues: its tool calls fix the error elsewhere, and commit, then Claude Code stops
+      // again with `stop_hook_active`, as it does whatever tools Claude called in between.
       write(cwd, { 'src/fix.ts': 'export const fix = 1;\n' });
-      hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+      commit(cwd, 'the fix');
+      const followUp = hook(cwd, { stop_hook_active: true, session_id: 'session-1' });
+      expect(followUp).toMatchObject({ status: 0, stdout: '' });
       expect(runs(cwd, 'vitest-runs')).toStrictEqual([
         `${UNIT} src/fix.ts src/grade.ts`,
         `${REAL} src/fix.ts src/grade.ts`,
       ]);
       expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} src/fix.ts src/grade.ts from unit`]);
+
+      // A second follow-up in the same turn is quiet, whatever changed.
+      write(cwd, { 'src/more.ts': 'export const more = 1;\n' });
+      expect(hook(cwd, { stop_hook_active: true, session_id: 'session-1' }).stdout).toBe('');
+      expect(runs(cwd, 'npm-runs')).toStrictEqual([
+        'lint',
+        'lint saw export const grade = 1;',
+        'typecheck',
+        'lint',
+        'lint saw export const grade = 1;',
+        'typecheck',
+      ]);
     },
   );
+
+  it('gives a follow-up stop that fails the gate again no further round, and says they run at the next stop', () => {
+    const cwd = repository();
+    hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    const failing = { TYPECHECK_FAILS: '1' };
+    hook(cwd, { stop_hook_active: false, session_id: 'session-1' }, failing);
+
+    write(cwd, { 'src/grade.ts': 'export const grade = 2;\n' });
+    const again = hook(cwd, { stop_hook_active: true, session_id: 'session-1' }, failing);
+    write(cwd, { 'src/grade.ts': 'export const grade = 3;\n' });
+    const quiet = hook(cwd, { stop_hook_active: true, session_id: 'session-1' }, failing);
+
+    expect(again.context).toContain(
+      "The tests and oxCrap didn't run, since lint or the type check still fails. They run at the next stop.",
+    );
+    expect(quiet.stdout).toBe('');
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([]);
+  });
 
   it('scores with oxCrap only once every test the stop ran passed, a real test and a story too, and last', () => {
     const cwd = repository();
@@ -625,9 +692,13 @@ describe('stop-hook', { timeout: 60_000 }, () => {
 
   it('formats a changed file outside the app and tooling, and runs nothing else for it', () => {
     const cwd = repository();
+    hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
     write(cwd, { 'docs/guide.md': '#  Guide\n' });
 
-    expect(hook(cwd, { stop_hook_active: false })).toMatchObject({ status: 0, stdout: '' });
+    expect(hook(cwd, { stop_hook_active: false, session_id: 'session-1' })).toMatchObject({
+      status: 0,
+      stdout: '',
+    });
     expect(readFileSync(join(cwd, 'docs/guide.md'), 'utf8')).toBe('# Guide\n');
     expect(runs(cwd, 'npm-runs')).toStrictEqual([]);
     expect(runs(cwd, 'vitest-runs')).toStrictEqual([]);

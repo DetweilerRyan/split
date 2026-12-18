@@ -1,7 +1,8 @@
 // Which files changed since a session's last stop: the git tree of the working copy, built in a
 // temporary index, compared with the trees recorded for the session at its last stop or its start,
 // or without them with the merge base with main. The record also takes in the hook's own
-// formatting, and keeps what changed until a stop's checks all pass. Also which files import a
+// formatting, keeps what changed until lint, the type check and the tests pass, and says when a
+// stop ended at the gate. Also which files import a
 // given one, through rev-dep. Its tests run git and rev-dep on throwaway repositories.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
@@ -18,7 +19,7 @@ import {
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 
-import { command, ownFolder, pruneOwnFolders } from './command.ts';
+import { chunks, command, ownFolder, pruneOwnFolders } from './command.ts';
 
 /** How long a session's record is kept after its last stop. */
 export const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
@@ -93,28 +94,34 @@ export function workingTree(root: string): string {
 
 /**
  * What a session's record holds: `seen`, the tree of the working copy at its last stop, with the
- * hook's own formatting, or at its start; and `checked`, the tree at its last stop whose checks all
- * ran and passed, or at its start. The two differ while lint, the type check or a test fails.
+ * hook's own formatting, or at its start; `checked`, the tree at its last stop at which lint, the
+ * type check and every test passed, or at its start. The two differ while one of those fails.
+ * `main` says `checked` is the merge base with main, from a first stop with no record. `gated` says
+ * the last stop ended at the lint and type check gate, so a follow-up stop runs once more.
  */
-type Recorded = { readonly seen: string; readonly checked: string };
+type Recorded = {
+  readonly seen: string;
+  readonly checked: string;
+  readonly main: boolean;
+  readonly gated: boolean;
+};
+
+const TREE = /^[0-9a-f]+$/;
 
 /** Whether git has `tree`, a tree id. */
 function known(root: string, tree: string) {
-  return (
-    /^[0-9a-f]+$/.test(tree) &&
-    command('git', ['cat-file', '-e', `${tree}^{tree}`], root).status === 0
-  );
+  return TREE.test(tree) && command('git', ['cat-file', '-e', `${tree}^{tree}`], root).status === 0;
 }
 
 /**
- * The trees `record` holds, when git still has them: one line when they're the same tree, as a
- * session's start and an older hook write it, or `seen`, then `checked`.
+ * What `record` holds, when git still has its trees: `seen`, then `checked` unless it's the same,
+ * then a line for each flag. A session's start and an older hook write one tree alone.
  */
 function recordedTrees(root: string, record: string | undefined): Recorded | undefined {
-  const lines = linesOf(record);
-  if (lines === undefined || !lines.every((tree) => known(root, tree))) return undefined;
-  const [seen = '', checked = seen] = lines;
-  return { seen, checked };
+  const lines = linesOf(record) ?? [];
+  const [seen = '', checked = seen] = lines.filter((line) => TREE.test(line));
+  if (!known(root, seen) || !known(root, checked)) return undefined;
+  return { seen, checked, main: lines.includes('main'), gated: lines.includes('gated') };
 }
 
 /** The lines `record` holds, or nothing when there's no record. */
@@ -123,17 +130,37 @@ function linesOf(record: string | undefined) {
   return readFileSync(record, 'utf8').trim().split('\n');
 }
 
+/** The flags of `trees`, each a line of the record. */
+function flagsOf(trees: Recorded) {
+  return [...(trees.main ? ['main'] : []), ...(trees.gated ? ['gated'] : [])];
+}
+
 /** Writes `trees` to `record`, or nothing without one. */
 function writeRecord(record: string | undefined, trees: Recorded) {
   if (record === undefined) return;
-  writeFileSync(
-    record,
-    trees.seen === trees.checked ? trees.seen : `${trees.seen}\n${trees.checked}`,
-  );
+  const flags = flagsOf(trees);
+  const both = trees.seen !== trees.checked || flags.length > 0;
+  writeFileSync(record, [trees.seen, ...(both ? [trees.checked] : []), ...flags].join('\n'));
 }
 
-/** What a stop compares the working copy with, and how the advice names it. */
-export type Baseline = Recorded & { readonly since: string };
+/** A record of `tree` alone, as a passing stop leaves it. */
+function only(tree: string): Recorded {
+  return { seen: tree, checked: tree, main: false, gated: false };
+}
+
+/**
+ * What a stop compares the working copy with, how the advice names it, and whether it's the
+ * session's record, not the merge base a stop without one falls back to.
+ */
+export type Baseline = Recorded & { readonly since: string; readonly recorded: boolean };
+
+/** How the advice names what `recorded` compares with. */
+function sinceOf(recorded: Recorded) {
+  if (recorded.main) return 'the branch left main';
+  return recorded.seen === recorded.checked
+    ? "this session's last stop, or its start"
+    : "this session's last stop at which lint, the type check and the tests passed, or its start";
+}
 
 /**
  * The session's recorded trees, or without them the merge base with `origin/main`, or `main`, as
@@ -141,20 +168,15 @@ export type Baseline = Recorded & { readonly since: string };
  */
 export function baseline(root: string, record: string | undefined): Baseline | undefined {
   const recorded = recordedTrees(root, record);
-  if (recorded !== undefined) {
-    const since =
-      recorded.seen === recorded.checked
-        ? "this session's last stop, or its start"
-        : "this session's last stop whose checks all ran and passed, or its start";
-    return { ...recorded, since };
-  }
+  if (recorded !== undefined) return { ...recorded, since: sinceOf(recorded), recorded: true };
   const main = ['origin/main', 'main'].find(
     (ref) =>
       command('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], root).status === 0,
   );
   if (main === undefined) return undefined;
   const base = command('git', ['merge-base', main, 'HEAD'], root).stdout.trim();
-  return { seen: base, checked: base, since: 'the branch left main' };
+  const tree = command('git', ['rev-parse', `${base}^{tree}`], root).stdout.trim();
+  return { ...only(tree), main: true, since: 'the branch left main', recorded: false };
 }
 
 /** The files that differ between two trees, from the root, deleted ones included. */
@@ -176,17 +198,27 @@ export function recordStart(cwd: string, session: string | undefined): void {
   if (record !== undefined && !existsSync(record)) writeFileSync(record, workingTree(root));
 }
 
-/** What changed at a stop: the repository, and the files changed since `since`, or no baseline. */
+/**
+ * What changed at a stop: the repository; `files`, changed since `since`, which the checks check;
+ * and `recent`, changed since the session's last stop, which the hook formats. Or no baseline.
+ */
 export type Stop =
-  | { readonly root: string; readonly since: string; readonly files: readonly string[] }
+  | {
+      readonly root: string;
+      readonly since: string;
+      readonly files: readonly string[];
+      readonly recent: readonly string[];
+    }
   | { readonly root: string; readonly since: undefined };
 
 /**
- * The files changed since the session's last stop whose checks all ran and passed, or nothing
- * outside a repository. When nothing changed since its last stop, there are none, so a stop after
- * a failing one stays quiet until something changes. It records the working copy as `seen` before
- * returning, so whatever the checks report is reported once, not on every stop after. It's written
- * at every stop, so a session still stopping keeps its record.
+ * The files changed since the session's last stop at which lint, the type check and the tests
+ * passed, and those changed since its last stop, or nothing outside a repository. When nothing
+ * changed since its last stop, there are none, so a stop after a failing one stays quiet until
+ * something changes. Without a record, nothing is recent, so a first stop formats nothing. It
+ * records the working copy as `seen` before returning, so whatever the checks report is reported
+ * once, not on every stop after, and clears `gated`. It's written at every stop, so a session
+ * still stopping keeps its record.
  */
 export function atStop(cwd: string, session: string | undefined): Stop | undefined {
   const root = repositoryOf(cwd);
@@ -194,25 +226,38 @@ export function atStop(cwd: string, session: string | undefined): Stop | undefin
   const record = recordIn(root, session);
   const before = baseline(root, record);
   const tree = workingTree(root);
-  writeRecord(record, { seen: tree, checked: before?.checked ?? tree });
+  writeRecord(record, before === undefined ? only(tree) : { ...before, seen: tree, gated: false });
   if (before === undefined) return { root, since: undefined };
-  return { root, since: before.since, files: changedSince(root, before, tree) };
+  return { root, since: before.since, ...changedSince(root, before, tree) };
 }
 
 /**
- * The files changed in `tree` since `before.checked`, or none when nothing changed since
- * `before.seen`.
+ * The files changed in `tree` since `before.checked`, none when nothing changed since
+ * `before.seen`, and those changed since `before.seen` when the record holds it.
  */
-function changedSince(root: string, before: Baseline, tree: string): readonly string[] {
+function changedSince(root: string, before: Baseline, tree: string) {
   const sinceSeen = changedFiles(root, before.seen, tree);
-  if (sinceSeen.length === 0 || before.checked === before.seen) return sinceSeen;
-  return changedFiles(root, before.checked, tree);
+  const recent = before.recorded ? sinceSeen : [];
+  if (sinceSeen.length === 0 || before.checked === before.seen) return { files: sinceSeen, recent };
+  return { files: changedFiles(root, before.checked, tree), recent };
+}
+
+/** Runs `change` on the session's record in the repository at `root`, when it has one. */
+function update(
+  root: string,
+  session: string | undefined,
+  change: (recorded: Recorded) => Recorded,
+): void {
+  const record = recordIn(root, session);
+  const recorded = recordedTrees(root, record);
+  if (recorded !== undefined) writeRecord(record, change(recorded));
 }
 
 /**
  * Adds the hook's own formatting of `files`, from `root`, to the tree the session's record has
- * seen, so its next stop doesn't count it as a change. Only those files: an edit made elsewhere
- * while the hook ran still counts.
+ * seen, so its next stop doesn't count it as a change. Only those files: an edit made to another
+ * file while the hook ran still counts. One made to such a file while the hook formatted it is
+ * taken in with the formatting.
  */
 export function formatted(
   root: string,
@@ -220,31 +265,49 @@ export function formatted(
   files: readonly string[],
 ): void {
   if (files.length === 0) return;
-  const record = recordIn(root, session);
-  const recorded = recordedTrees(root, record);
-  if (recorded === undefined) return;
+  update(root, session, (recorded) => ({
+    ...recorded,
+    seen: treeWith(root, recorded.seen, files),
+  }));
+}
+
+/** The tree `base` with `files` added from the working copy in `root`, `git add` in batches. */
+function treeWith(root: string, base: string, files: readonly string[]) {
   const folder = ownFolder();
   const env = { GIT_INDEX_FILE: join(folder, 'index') };
   try {
-    command('git', ['read-tree', recorded.seen], root, env);
-    const added = command('git', ['add', '--all', '--', ...files], root, env);
-    if (added.status !== 0) throw new Error(`git add failed: ${added.output}`);
+    command('git', ['read-tree', base], root, env);
+    for (const batch of chunks(files)) {
+      const added = command('git', ['add', '--all', '--', ...batch], root, env);
+      if (added.status !== 0) throw new Error(`git add failed: ${added.output}`);
+    }
     const tree = command('git', ['write-tree'], root, env);
     if (tree.status !== 0) throw new Error(`git write-tree failed: ${tree.output}`);
-    writeRecord(record, { ...recorded, seen: tree.stdout.trim() });
+    return tree.stdout.trim();
   } finally {
     rmSync(folder, { force: true, recursive: true });
   }
 }
 
 /**
- * Records that the session's checks all ran and passed on the tree its record has seen, so its next
- * stop checks only what changes after it.
+ * Records that lint, the type check and every test passed on the tree the session's record has
+ * seen, so its next stop checks only what changes after it. The hook also records it when it
+ * crashes, so a crash on what changed can't repeat at every stop.
  */
 export function passed(root: string, session: string | undefined): void {
-  const record = recordIn(root, session);
-  const recorded = recordedTrees(root, record);
-  if (recorded !== undefined) writeRecord(record, { seen: recorded.seen, checked: recorded.seen });
+  update(root, session, (recorded) => only(recorded.seen));
+}
+
+/** Records that the stop ended at the lint and type check gate, for one follow-up stop. */
+export function gated(root: string, session: string | undefined): void {
+  update(root, session, (recorded) => ({ ...recorded, gated: true }));
+}
+
+/** Whether the session's last stop, in the repository `cwd` is in, ended at the gate. */
+export function wasGated(cwd: string, session: string | undefined): boolean {
+  const root = repositoryOf(cwd);
+  if (root === undefined) return false;
+  return recordedTrees(root, recordIn(root, session))?.gated === true;
 }
 
 /**

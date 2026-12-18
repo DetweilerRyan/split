@@ -48,9 +48,13 @@ export function typecheckFails(output: string): string {
   return `\`npm run typecheck\` fails. Fix it first:\n${tail(output, 40)}`;
 }
 
-/** Why the tests and oxCrap didn't run: lint or the type check fails. */
+/** Why the tests and oxCrap didn't run: lint or the type check fails. A follow-up stop runs them. */
 export const GATED =
-  "The tests and oxCrap didn't run, since lint or the type check fails. They run at the next stop.";
+  "The tests and oxCrap didn't run, since lint or the type check fails. Once you've fixed it, the hook runs them all when you stop.";
+
+/** Why they didn't run at a follow-up stop, which gets no further round. */
+export const GATED_AGAIN =
+  "The tests and oxCrap didn't run, since lint or the type check still fails. They run at the next stop.";
 
 /** That `tests` fail, how to run them again with `again`, Vitest's arguments, and its `output`. */
 export function testsFail(tests: string, again: readonly string[], output: string): string {

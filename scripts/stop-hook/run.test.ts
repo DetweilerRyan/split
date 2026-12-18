@@ -19,6 +19,8 @@ type Options = {
   readonly npmFails?: readonly string[];
   /** The files formatting changes, and the output of each formatter run that fails. */
   readonly formats?: Formatted;
+  /** Whether the session's last stop ended at the gate. */
+  readonly gated?: boolean;
   /** Fails a Vitest run whose arguments include this. */
   readonly vitestFails?: string;
   readonly oxcrap?: Result;
@@ -38,6 +40,11 @@ function fakes(changes: Stop | undefined, options: Options = {}) {
       },
       formatted: (_, session, formatted) => calls.push(`formatted ${formatted.join(' ')}`.trim()),
       passed: (_, session) => calls.push(`passed ${String(session)}`),
+      gated: (_, session) => calls.push(`gated ${String(session)}`),
+      wasGated: (cwd, session) => {
+        calls.push(`wasGated ${cwd} ${String(session)}`);
+        return options.gated === true;
+      },
     },
     format: (_, formatting) => {
       calls.push(`format ${formatting.join(' ')}`);
@@ -72,8 +79,8 @@ function fakes(changes: Stop | undefined, options: Options = {}) {
 }
 
 /** A stop at which `files` changed since the session's last one, in /repo. */
-function changed(...files: readonly string[]): Stop {
-  return { root: '/repo', since: "this session's last stop, or its start", files };
+function changed(...files: readonly string[]): Extract<Stop, { readonly since: string }> {
+  return { root: '/repo', since: "this session's last stop, or its start", files, recent: files };
 }
 
 /** A coverage report in which each of `files`, in /repo, ran a line. */
@@ -91,11 +98,27 @@ const ENDING =
   "The hook checked only what changed since this session's last stop, or its start; the definition of done runs every check.\nThis is advice; the definition of done fails on each of these.";
 
 describe('run, as a session stops', () => {
-  it('says nothing, and runs nothing, when Claude is already continuing because of a stop hook', () => {
+  it('says nothing, and runs nothing, when Claude is already continuing because of a stop hook, unless the stop before ended at the gate', () => {
     const { tools, calls } = fakes(changed('src/grade.ts'));
 
-    expect(run({ event: 'Stop', stop_hook_active: true }, '/repo', tools)).toStrictEqual({});
-    expect(calls).toStrictEqual([]);
+    expect(run({ ...stop, stop_hook_active: true }, '/repo', tools)).toStrictEqual({});
+    expect(calls).toStrictEqual(['wasGated /repo session-1']);
+  });
+
+  it('runs every check once more at a follow-up stop after the gate, but records no gate then, so the turn gets no further round', () => {
+    const gatedAgain = fakes(changed('src/grade.ts'), { gated: true, npmFails: ['typecheck'] });
+    const passing = fakes(changed('src/grade.ts'), {
+      gated: true,
+      reports: { '/work/unit/coverage-final.json': coverageOf('src/grade.ts') },
+    });
+
+    expect(run({ ...stop, stop_hook_active: true }, '/repo', gatedAgain.tools)).toStrictEqual({
+      advice: `\`npm run typecheck\` fails. Fix it first:\ntypecheck fails\n\nThe tests and oxCrap didn't run, since lint or the type check still fails. They run at the next stop.\n\n${ENDING}`,
+    });
+    expect(gatedAgain.calls.filter((call) => call.startsWith('gated'))).toStrictEqual([]);
+    expect(run({ ...stop, stop_hook_active: true }, '/repo', passing.tools)).toStrictEqual({});
+    expect(passing.calls).toContain(`${UNIT} src/grade.ts`);
+    expect(passing.calls.slice(-2)).toStrictEqual(['remove /work', 'passed session-1']);
   });
 
   it('says nothing outside a repository, and when nothing in the app or tooling changed', () => {
@@ -158,22 +181,28 @@ describe('run, as a session stops', () => {
     ]);
   });
 
-  it('formats only the changed files that still exist, and records what it reformatted', () => {
-    const { tools, calls } = fakes(changed('src/grade.ts', 'src/gone.ts', 'README.md'), {
-      files: ['src/grade.ts', 'README.md'],
-      formats: { reformatted: ['src/grade.ts'], failures: [] },
-    });
+  it('formats only the files changed since the last stop, and records what it reformatted, though it checks everything since the last stop that passed', () => {
+    const { tools, calls } = fakes(
+      { ...changed('src/grade.ts', 'src/rate.ts'), recent: ['src/rate.ts'] },
+      { formats: { reformatted: ['src/rate.ts'], failures: [] } },
+    );
 
     run(stop, '/repo', tools);
 
-    expect(calls.slice(1, 3)).toStrictEqual([
-      'format src/grade.ts README.md',
-      'formatted src/grade.ts',
-    ]);
+    expect(calls.slice(1, 3)).toStrictEqual(['format src/rate.ts', 'formatted src/rate.ts']);
+    expect(calls).toContain(`${UNIT} src/grade.ts src/rate.ts`);
+  });
+
+  it('formats nothing when nothing is recent, as at a first stop with no record', () => {
+    const { tools, calls } = fakes({ ...changed('src/grade.ts'), recent: [] });
+
+    run(stop, '/repo', tools);
+
+    expect(calls.slice(1, 3)).toStrictEqual(['formatted', 'npm lint']);
   });
 
   it('names the files it reformatted only beside another section, since they’re no failure', () => {
-    const formats = { reformatted: ['src/grade.ts', 'README.md'], failures: [] };
+    const formats = { reformatted: ['README.md', 'src/grade.ts'], failures: [] };
     const reports = { '/work/unit/coverage-final.json': coverageOf('src/grade.ts') };
     const quiet = fakes(changed('src/grade.ts', 'README.md'), { formats, reports });
     const failing = fakes(changed('src/grade.ts', 'README.md'), {
@@ -183,7 +212,7 @@ describe('run, as a session stops', () => {
 
     expect(run(stop, '/repo', quiet.tools)).toStrictEqual({});
     expect(run(stop, '/repo', failing.tools).advice).toMatch(
-      /^The hook formatted src\/grade\.ts, README\.md in place, as `npm run format` would\.\n\n`npm run lint` fails\./,
+      /^The hook formatted README\.md, src\/grade\.ts in place, as `npm run format` would\.\n\n`npm run lint` fails\./,
     );
   });
 
@@ -209,12 +238,12 @@ describe('run, as a session stops', () => {
       '`npm run lint` fails. Fix it first:\nlint fails\n\n`npm run typecheck` fails. Fix it first:\ntypecheck fails\n\n',
     ],
   ])(
-    'stops when %j fails: runs both, but neither the tests nor oxCrap, and doesn’t record the stop as passed',
+    'stops when %j fails: runs both, but neither the tests nor oxCrap, and records the gate, not a pass',
     (failing, failures) => {
       const { tools, calls } = fakes(changed('src/grade.ts'), { npmFails: failing });
 
       expect(run(stop, '/repo', tools)).toStrictEqual({
-        advice: `${failures}The tests and oxCrap didn't run, since lint or the type check fails. They run at the next stop.\n\n${ENDING}`,
+        advice: `${failures}The tests and oxCrap didn't run, since lint or the type check fails. Once you've fixed it, the hook runs them all when you stop.\n\n${ENDING}`,
       });
       expect(calls).toStrictEqual([
         'changes /repo session-1',
@@ -222,6 +251,7 @@ describe('run, as a session stops', () => {
         'formatted',
         'npm lint',
         'npm typecheck',
+        'gated session-1',
       ]);
     },
   );
@@ -371,7 +401,7 @@ describe('run, as a session stops', () => {
     ]);
   });
 
-  it('deletes its folder, and says why it couldn’t run, when a step throws', () => {
+  it('deletes its folder, says why it couldn’t run, and records the stop as passed, so the crash can’t repeat at every stop, when a step throws', () => {
     const { tools, calls } = fakes(changed('src/grade.ts'));
     const throwing: Tools = {
       ...tools,
@@ -383,6 +413,6 @@ describe('run, as a session stops', () => {
     expect(run(stop, '/repo', throwing)).toStrictEqual({
       advice: "The Stop hook couldn't run: Couldn't run npm: ENOENT",
     });
-    expect(calls.slice(-1)).toStrictEqual(['remove /work']);
+    expect(calls.slice(-2)).toStrictEqual(['remove /work', 'passed session-1']);
   });
 });
