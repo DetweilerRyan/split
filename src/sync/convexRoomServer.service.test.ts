@@ -310,6 +310,24 @@ describe('connectToConvex', () => {
     expect(await sent(theirs, { a: 1, z: 1 })).toEqual({ kind: 'changes', changes: [next.log[1]] });
   });
 
+  it('takes nothing from a message that names over 100 phones, and doesn’t fail', async () => {
+    const server = connect(newRoomId());
+    function changesBy(phones: number) {
+      const changes = Array.from({ length: phones }, (_, n) => ({
+        at: { phone: `p${String(n)}`, seq: 1 },
+        saw: {},
+        writes: [{ kind: 'setValues', values: { title: n } }],
+      }));
+      return JSON.stringify({ kind: 'changes', changes });
+    }
+    // Each phone named costs a read, and 5,000 would pass Convex's limit for one function.
+    await server.take(changesBy(5_000));
+    expect(await sent(server)).toEqual({ kind: 'changes', changes: [] });
+
+    await server.take(changesBy(100));
+    expect(await sent(server)).toMatchObject({ kind: 'changes', changes: { length: 100 } });
+  }, 30_000);
+
   it('sends a copy more than 500 changes behind the whole room', async () => {
     const server = connect(newRoomId());
     const person = ids.person();
@@ -752,13 +770,46 @@ describe("who's in a room", () => {
     await vi.waitFor(() =>
       expect(lists.at(-1)).toEqual([
         { phone: 'a', person: null, mine: true },
-        { phone: 'a', person: ana },
+        // Another holder's phone, whose id the list keeps to itself.
+        { phone: null, person: ana },
       ]),
     );
     await theirs.leave('a');
 
     await vi.waitFor(() =>
       expect(lists.at(-1)).toEqual([{ phone: 'a', person: null, mine: true }]),
+    );
+  });
+
+  it('gives a phone’s id only to the holder whose phone it is', async () => {
+    const roomId = newRoomId();
+    const theirId = createSessionUserId(() => crypto.randomUUID());
+    const theirs = connect(roomId, async () => ({
+      status: 'issued',
+      token: await passFor(roomId, { sub: theirId }),
+    }));
+    const [mine, seenByThem] = [connect(roomId), watch(roomId, 'watching', theirId)];
+    const seenByMe = watch(roomId);
+    await mine.sayHere('my phone', ana);
+    await mine.sayHere('my other tab', ana);
+    await theirs.sayHere('their phone', null);
+
+    // Someone who learned another's id could try to write as it.
+    await vi.waitFor(() =>
+      expect(
+        seenByThem
+          .at(-1)
+          ?.map(({ phone }) => phone)
+          .toSorted(),
+      ).toEqual([null, null, 'their phone']),
+    );
+    await vi.waitFor(() =>
+      expect(
+        seenByMe
+          .at(-1)
+          ?.map(({ phone }) => phone)
+          .toSorted(),
+      ).toEqual(['my other tab', 'my phone', null]),
     );
   });
 
@@ -774,7 +825,8 @@ describe("who's in a room", () => {
     await vi.waitFor(() =>
       expect(lists.at(-1)).toEqual([
         { phone: 'a', person: null, mine: true },
-        { phone: 'a', person: ana },
+        // Another holder's phone, whose id the list keeps to itself.
+        { phone: null, person: ana },
       ]),
     );
   });

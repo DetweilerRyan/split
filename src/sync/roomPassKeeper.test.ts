@@ -153,6 +153,7 @@ describe('roomPassKeeper', () => {
     expect(signals[0]?.aborted).toBe(true);
 
     // The wait before it asks again never ends here, so ask afresh.
+    const stoppedErrors = vi.fn<(error: unknown) => void>();
     const other = roomPassKeeper({
       askForPass: async ({ signal }) => {
         signals.push(signal);
@@ -162,13 +163,15 @@ describe('roomPassKeeper', () => {
       scheduler,
       clock: () => 0,
       random,
-      onError: () => undefined,
+      onError: stoppedErrors,
     });
     const asked = other.next();
     await vi.waitFor(() => expect(signals).toHaveLength(2));
     other.stop();
     expect(signals[1]?.aborted).toBe(true);
     expect(await asked).toBeNull();
+    // Closing a room is no failure.
+    expect(stoppedErrors).not.toHaveBeenCalled();
   });
 
   it('gives up on a request unanswered for 10 s, says so, and asks again', async () => {

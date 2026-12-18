@@ -82,6 +82,24 @@ Added on 2026-12-18. A third review found the hidden-page rule didn't hold: any 
   - a `__Host-` cookie, which must be sent to every path;
   - checking any of this on real phones, or the cookie on a deployed preview.
 
+## After the fourth review
+
+Added on 2026-12-18. The owner asked to "run the simulated phones and an independent review", then said "go ahead with the fixes on both". The review found three things in the way of a screen, two of them from the round before.
+
+- **The list gives a phone's id only to its own browser.** It gave every id to everyone in the room, and the readme had a screen use one id for the list and for the room's changes. Someone with the link could read an id and send the first change under it. The server then took the id as theirs, and dropped everything the real phone sent.
+  - **The list's id is now one of its own,** as the readme says. Either change alone closes this; both are made, since one is only a rule for callers.
+- **A phone's last pass counts only for its own room, and for a day after it ends.** It counted for any room, for good, so one leaked pass was a browser's id for ever. A script can read a pass, where it can't read the cookie. A phone that slept past its pass still sends it, so an ended one must count for a while.
+- **Waking reads whether the page shows.** `resume`, and `pageshow` from the back-forward cache, were taken as the page showing. A page woken while hidden then said it was here, for good.
+- **Over HTTPS only the `__Secure-` cookie is read.** The plain one can be set by anyone on the network, or by a page of a sibling site.
+- **A request from another site is refused before it's counted,** so such a page can't use up a visitor's passes.
+- **`rooms:take` takes nothing from a message naming over 100 phones.** One naming 5,000 passed Convex's limit on reads, and failed.
+- **Closing a room while it asks for a pass is no error.**
+- **Not done:**
+  - **telling a phone which of its changes the server dropped,** so it could send them under a new id. With ids kept from others, a forger must guess one;
+  - **a phone listed again for 25 s** when a "here" in flight lands after it leaves;
+  - **a connection dead only towards the server,** which the watch never drops once its wait reaches 15 s, as the server's pings keep arriving;
+  - **a test that the hourly job is scheduled,** or that an away phone goes after 2 minutes. The simulated phones saw the second, at 125 s.
+
 ## Measurements
 
 Simulated in Chromium and WebKit against a local backend.
@@ -95,4 +113,4 @@ Simulated in Chromium and WebKit against a local backend.
 | A closed page leaving the list                |         20 s |  under 0.1 s |
 
 - **A link whose answers take 3.6 s** is dropped once, then left alone, in a service test. On a real weak signal it's not measured.
-- **Calls to Convex:** 8 phones say they're here about 5,800 times an hour. Convex's free plan [includes a million calls a month](https://docs.convex.dev/production/state/limits).
+- **Calls to Convex:** 8 phones say they're here about 2,900 times an hour, at one call every 10 s. Convex's free plan [includes a million calls a month](https://docs.convex.dev/production/state/limits).

@@ -34,6 +34,9 @@ type DataModel = DataModelFromSchemaDefinition<typeof schema>;
 const query: QueryBuilder<DataModel, 'public'> = queryGeneric;
 const mutation: MutationBuilder<DataModel, 'public'> = mutationGeneric;
 
+/** The most phones whose changes one message may hold. */
+const MOST_PHONES_SENT = 100;
+
 /** The most changes to send one by one. A phone further behind gets the whole room instead. */
 const MOST_CHANGES = 500;
 
@@ -125,6 +128,9 @@ async function ownChangesIn(
   const sent = sentSchema.safeParse(message).data;
   if (sent === undefined) return message;
   const phones = [...new Set(sent.changes.flatMap((change) => phoneOf(change) ?? []))];
+  // A browser sends its own tabs' changes, so a message names few phones. One that names more
+  // would read past Convex's limit for one function, so none of it is taken.
+  if (phones.length > MOST_PHONES_SENT) return null;
   const first = await Promise.all(
     phones.map((phone) =>
       db
