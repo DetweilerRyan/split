@@ -9,11 +9,11 @@ The hook gives an agent early, incremental, deterministic feedback while it work
 Hold any change to the hook to each of these:
 
 - **Early:** fast enough to run at every stop.
-- **Incremental:** it checks only what changed since the last stop.
+- **Incremental:** a stop runs only when something changed, and what changed decides which checks run and on which files. A check may cover the whole repository when it's fast and its rules need it, such as lint's cross-file rules and type checking ([#471](https://github.com/DetweilerRyan/split/issues/471)). A stop never repeats work that grows with the repository, such as the full test suite or every browser test.
 - **Deterministic:** the same change gives the same advice. Nothing flaky, and nothing that depends on the time, the machine's load or the order things run in.
 - **Not a gate:** it never blocks a session, always exits 0, and leaves completeness to the definition of done.
 
-**A check belongs in a stop if it's fast and deterministic, and can narrow to what changed.** Otherwise it stays in the definition of done.
+**A check belongs in a stop if it's fast and deterministic, either narrows to what changed or is cheap enough to cover the whole repository, and guards something likely to change in day-to-day work.** Otherwise it stays in the definition of done, as a check of something rarely touched does.
 
 ## What it does
 
