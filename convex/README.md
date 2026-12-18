@@ -8,29 +8,15 @@ The [service tests](../docs/engineering/testing/service-testing.md) deploy it to
 
 A phone calls these through [`connectToConvex`](../src/sync/convexRoomServer.ts). Versions and sync messages cross as JSON text.
 
-<<<<<<< HEAD
-
-| Function        | What it does                                                                                                                                                       |
-| :-------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rooms:version` | Says which changes the server holds. A phone subscribes to it, and syncs when it changes                                                                           |
-| `rooms:message` | Gives a phone what it lacks: single changes, or the whole state when it's over 500 changes behind                                                                  |
-| `rooms:take`    | Merges the changes a phone sends, in one transaction. It skips what it already has or can't read, and any whole state; only a room id that isn't one makes it fail |
-
-| `here:list` | Gives the phones in the room now, and the id of the person on each. A phone subscribes to it |
-| `here:say` | Puts a phone on that list, or keeps it there. It also takes off each phone quiet for 18 seconds |
-| `here:leave` | Takes a phone off at once, as its page closes |
-=======
-
-| Function        | What it does                                                                                                                           |
-| :-------------- | :------------------------------------------------------------------------------------------------------------------------------------- |
-| `rooms:version` | Says which changes the server holds. A phone subscribes to it, and syncs when it changes                                               |
-| `rooms:message` | Gives a phone what it lacks: single changes, or the whole state when it's over 500 changes behind or the server lacks them one by one  |
-| `rooms:take`    | Merges what a phone sends, in one transaction. It skips what it already has or can't read; only a room id that isn't one makes it fail |
-| `here:list`     | Gives the asking phone's own row, then up to 100 others in the room now, with the id of the person on each. A phone subscribes to it   |
-| `here:say`      | Puts a phone on that list, or keeps it there. It also takes off each phone quiet for 18 seconds                                        |
-| `here:leave`    | Takes the asking holder's phone off at once, as its page closes                                                                        |
-
-> > > > > > > 890f20ff (Hold a slow or waiting connection, and guard each phone's place on the list)
+| Function        | What it does                                                                                                                                                                                                                      |
+| :-------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rooms:version` | Says which changes the server holds. A phone subscribes to it, and syncs when it changes                                                                                                                                          |
+| `rooms:message` | Gives a phone what it lacks: single changes, or the whole state when it's over 500 changes behind                                                                                                                                 |
+| `rooms:take`    | Merges the changes a phone sends, in one transaction. It skips what it already has or can't read, any whole state, and any change under a phone id another browser's pass first used; only a room id that isn't one makes it fail |
+| `here:list`     | Gives the asking phone's own row, then up to 100 others in the room now, with the id of the person on each and whether it's away. A phone subscribes to it                                                                        |
+| `here:say`      | Puts a phone on that list, or keeps it there. It also takes off each phone quiet for 25 seconds, or away for 2 minutes                                                                                                            |
+| `here:away`     | Marks the asking holder's phone as away, as its page is hidden, and keeps it listed for 2 minutes more                                                                                                                            |
+| `here:leave`    | Takes the asking holder's phone off at once, as its page closes                                                                                                                                                                   |
 
 Each fails for a phone without a pass that opens the room. [Room presence](../src/sync/roomPresence.readme.md) says how a phone uses the `here` ones.
 
@@ -45,7 +31,9 @@ Anyone with a room's link, as before. A phone asks our own server, at `/api/room
 
 ## Rules
 
-- **Find a row on the list by its holder and phone together,** never by phone alone. `checkPass` gives the holder, from the pass. One holder lists at most 8.
+- **Find a row on the list by its holder and phone together,** never by phone alone. `checkPass` gives the holder, from the pass. One holder lists at most 8, and a room 200.
+- **Store each change as the phone sent it, with its holder.** `rooms:take` skips a change under a phone id another holder first used. A later check of who wrote what, such as a signature, needs the changes unaltered.
+- **Put a function Convex runs by the clock in [`crons.ts`](crons.ts),** and make it internal, so no phone can call it.
 - **Call `checkPass` first in every function a phone can call,** with the room's id it gave. Convex runs a function without a pass too. Then add the function to the service tests' `queries` or `mutations`, which call each with bad passes.
 - **Deploy the functions before the app,** so the server can read what new phones send. An older server ignores what it can't read, and phones send it again once it's updated. That happens only with a new kind of write or a new stored format.
 - **Store states and changes as JSON text.** Convex refuses some field names, and an item's id may be any text.
@@ -55,7 +43,7 @@ Anyone with a room's link, as before. A phone asks our own server, at `/api/room
 
 ## What it can't do yet
 
-- **Tell who sends a change.** A pass shows that a phone has the room's link, not who holds the phone. So anyone with the link can read the room, and write under any phone's id.
+- **Tell who sends a change.** A pass shows that a phone has the room's link, not who holds the phone. So anyone with the link can read the room, and write under any phone id no other browser has used. They can't write under one that has sent a change.
 - **Hold a room over 1 MiB.** Convex refuses a larger document, so `take` fails, and phones keep the change unsent. Forty people who each claim all of 200 items come close.
 - **Delete old rooms.** Every room stays until deleted by hand.
 
