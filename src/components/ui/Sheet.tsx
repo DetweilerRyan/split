@@ -128,14 +128,7 @@ export function Sheet({
       onClick={(event) => {
         if (event.target === event.currentTarget) closing.leave(event.currentTarget);
       }}
-      // React's development-mode double effect closes the dialog and opens it again, and the
-      // browser still fires that `close` afterwards. It's stale once the dialog is open again. A
-      // sheet sliding away sent focus on as it closed the dialog.
-      onClose={(event) => {
-        if (event.currentTarget.open || leaving(event.currentTarget)) return;
-        focusOnClose?.current?.focus();
-        closing.closed();
-      }}
+      onClose={(event) => closing.closed(event.currentTarget)}
     >
       {/* The space above the sheet, part of the scrim; hidden from a screen reader, as above. */}
       <div aria-hidden="true" className="h-full snap-start" onClick={close} />
@@ -285,7 +278,12 @@ function useClosing(
       }
     },
     // The browser closed the dialog itself, such as for a close request the page can't cancel.
-    closed() {
+    // React's development-mode double effect closes the dialog and opens it again, and the browser
+    // still fires that `close` afterwards: it's stale once the dialog is open again. A sheet sliding
+    // away sent focus on as it closed the dialog.
+    closed(dialog: SheetScroller) {
+      if (dialog.open || leaving(dialog)) return;
+      focusOnClose?.current?.focus();
       closed.current = true;
       onClose();
       gone.call();
@@ -448,6 +446,7 @@ function scrollsDialog(target: EventTarget) {
 
 /** What the sheet uses of its dialog to move it. */
 type SheetScroller = {
+  readonly open: boolean;
   readonly scrollTop: number;
   readonly scrollHeight: number;
   readonly clientHeight: number;

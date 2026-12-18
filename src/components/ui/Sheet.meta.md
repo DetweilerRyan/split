@@ -63,7 +63,11 @@ The sheet was built on [#361](https://github.com/DetweilerRyan/split/issues/361)
   - **Not taken:** focusing the first control by hand after `showModal`, which would repeat the browser's own choice.
   - **Unchecked on an iPhone:** Playwright's Linux WebKit isn't iOS Safari (#394).
 - **`focusOnClose` takes a ref, not a callback,** so it works whether the sheet closes itself or its caller unmounts it.
-- **Focus returns as the sheet starts leaving,** not once it's gone, since the dialog closes then. Browser tests check, while it's still on screen, that focus is on the opener, that no dialog is in the accessibility tree, and that Tab reaches the page.
+- **Focus returns as the sheet starts leaving,** not once it's gone, since the dialog closes then. Motion tests check, while it's still on screen, that focus is on the opener, that no dialog is in the accessibility tree, and that Tab reaches the page.
+- **Focus goes on to `focusOnClose` as the sheet closes the dialog,** since [#438](https://github.com/DetweilerRyan/split/issues/438) on 2026-12-18.
+  - **Found:** with the browser tests under reduced motion, a sheet closed from its ✕ left focus on its opener, not on `focusOnClose`, in Chromium and WebKit. The joining screen's ✕ left it off the name field.
+  - **Why:** the sheet sent focus on from the dialog's `close` event, which comes a task after `close()`. Under reduced motion, or after a swipe, the sheet is already out of sight, so it's gone at once, and its caller takes it off the page first. React then hears no `close`.
+  - **Not taken:** waiting for the `close` event before calling `onGone`. It would hold a sheet that's out of sight on the page for no reason the person can see.
 - **Arrow Up, Page Up and Home do nothing when they'd scroll the dialog itself.** One press scrolled the sheet away and closed it, which #367's review found.
 
 ## Taps as it rises and leaves
