@@ -43,8 +43,6 @@ const ignored = [
   'vitest.config.real.test.ts',
   'e2e/thisMachine.test.ts',
 ];
-// Set by the Stop hook for its first run, which leaves out the motion tests and WebKit (#409).
-const quick = process.env.SPLITSMART_QUICK_TESTS === '1';
 // Where each run of the browser projects keeps its own dependency cache, so a second run in this
 // checkout can't delete the one a first run is serving from (#227).
 const runs = fileURLToPath(new URL('./node_modules/.vite/runs', import.meta.url));
@@ -103,12 +101,7 @@ function inBrowsers(test: {
         provider: playwright({ contextOptions: { locale: 'en-US', timezoneId: 'UTC' } }),
         // WebKit is Playwright's Linux build, not Safari: it catches the engine's own bugs, not an
         // iPhone's (docs/engineering/testing/testing-conventions.md#which-browsers-the-tests-run-in).
-        // The Stop hook (scripts/stop-hook.ts) sets SPLITSMART_QUICK_TESTS=1, which leaves WebKit
-        // out, as it does the motion tests, so a stop stays quick (#409). Its runs count for no
-        // coverage, so oxCrap reads the same report without them.
-        instances: quick
-          ? [{ browser: 'chromium' }]
-          : [{ browser: 'chromium' }, { browser: 'webkit' }],
+        instances: [{ browser: 'chromium' }, { browser: 'webkit' }],
         // Lets a test turn the browser's reduced-motion setting on and off, to check what
         // changes instantly under it. app/browser-commands.d.ts declares it for the tests.
         commands: {
@@ -217,9 +210,7 @@ export default defineConfig({
       inBrowsers({
         name: 'motion',
         include: [...motionTests],
-        // The Stop hook (scripts/stop-hook.ts) sets SPLITSMART_QUICK_TESTS=1, as the owner asked
-        // on #409, so a stop doesn't wait for the motion tests. `npm test` runs them otherwise.
-        exclude: quick ? ['**'] : ignored,
+        exclude: ignored,
         // A motion test times what the page plays over windows of real time, so a busy machine can
         // make it miss a frame. Its files run one at a time, after the unit and browser projects
         // have finished, so no other test file shares the machine with it
