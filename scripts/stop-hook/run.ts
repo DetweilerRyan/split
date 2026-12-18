@@ -13,6 +13,7 @@ import {
   formatFails,
   GATED,
   GATED_AGAIN,
+  INTERRUPTED,
   lintFails,
   NO_BASELINE,
   NONE,
@@ -44,6 +45,8 @@ export type Tools = {
     readonly passed: (root: string, session: string | undefined) => void;
     /** Records that the stop ended at the lint and type check gate. */
     readonly gated: (root: string, session: string | undefined) => void;
+    /** Records that the stop finished its checks, however they ended. */
+    readonly finished: (root: string, session: string | undefined) => void;
     /** Whether the session's last stop ended at the gate. */
     readonly wasGated: (cwd: string, session: string | undefined) => boolean;
   };
@@ -219,9 +222,10 @@ function stop(
   const changes = tools.changes.atStop(cwd, session);
   if (changes === undefined) return undefined;
   if (changes.since === undefined) return NO_BASELINE;
-  // Nothing changed since the last stop: what it found stands, and what it left to check waits.
-  if (changes.files.length === 0) return undefined;
   const { root, since } = changes;
+  const interrupted = changes.interrupted ? [INTERRUPTED] : [];
+  // Nothing changed since the last stop: what it found stands, and what it left to check waits.
+  if (changes.files.length === 0) return advice({ ...NONE, interrupted }, since);
   try {
     // 1. Formatting, in place, of the files changed since the session's last stop, first, so every
     // later check sees formatted code, as the owner decided on #471 and again on #473. The record
@@ -233,15 +237,20 @@ function stop(
     tools.changes.formatted(root, session, reformattedFiles);
     const sections = {
       ...NONE,
+      interrupted,
       reformatted: reformattedFiles.length > 0 ? [reformatted(reformattedFiles)] : [],
       format: failures.map(formatFails),
     };
     const files = [...new Set([...changes.files, ...reformattedFiles])].toSorted();
     return checks({ root, session, since, files, followUp }, sections, tools);
   } catch (error) {
-    // A crash on what changed would otherwise repeat at every stop after.
+    // A crash on what changed would otherwise repeat at every stop after, whatever its cause, the
+    // environment's included.
     tools.changes.passed(root, session);
     throw error;
+  } finally {
+    // A stop that never gets here was killed: the next stop treats it as a crash.
+    tools.changes.finished(root, session);
   }
 }
 

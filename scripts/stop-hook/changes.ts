@@ -98,13 +98,19 @@ export function workingTree(root: string): string {
  * type check and every test passed, or at its start. The two differ while one of those fails.
  * `main` says `checked` is the merge base with main, from a first stop with no record. `gated` says
  * the last stop ended at the lint and type check gate, so a follow-up stop runs once more.
+ * `started` says the last stop began its checks and hasn't finished them: if the next stop still
+ * finds it, that stop was killed, as at the hook's time limit.
  */
 type Recorded = {
   readonly seen: string;
   readonly checked: string;
   readonly main: boolean;
   readonly gated: boolean;
+  readonly started: boolean;
 };
+
+/** The flags a record can hold, each a line of its own. */
+const FLAGS = ['main', 'gated', 'started'] as const;
 
 const TREE = /^[0-9a-f]+$/;
 
@@ -121,7 +127,14 @@ function recordedTrees(root: string, record: string | undefined): Recorded | und
   const lines = linesOf(record);
   const [seen = '', checked = seen] = lines.filter((line) => TREE.test(line));
   if (![seen, checked].every((tree) => known(root, tree))) return undefined;
-  return { seen, checked, main: lines.includes('main'), gated: lines.includes('gated') };
+  const flags = new Set(lines);
+  return {
+    seen,
+    checked,
+    main: flags.has('main'),
+    gated: flags.has('gated'),
+    started: flags.has('started'),
+  };
 }
 
 /** The lines `record` holds, or none when there's no record. */
@@ -132,7 +145,7 @@ function linesOf(record: string | undefined): readonly string[] {
 
 /** The flags of `trees`, each a line of the record. */
 function flagsOf(trees: Recorded) {
-  return [...(trees.main ? ['main'] : []), ...(trees.gated ? ['gated'] : [])];
+  return FLAGS.filter((flag) => trees[flag]);
 }
 
 /** Writes `trees` to `record`, or nothing without one. */
@@ -145,7 +158,7 @@ function writeRecord(record: string | undefined, trees: Recorded) {
 
 /** A record of `tree` alone, as a passing stop leaves it. */
 function only(tree: string): Recorded {
-  return { seen: tree, checked: tree, main: false, gated: false };
+  return { seen: tree, checked: tree, main: false, gated: false, started: false };
 }
 
 /**
@@ -208,6 +221,7 @@ export type Stop =
       readonly since: string;
       readonly files: readonly string[];
       readonly recent: readonly string[];
+      readonly interrupted: boolean;
     }
   | { readonly root: string; readonly since: undefined };
 
@@ -218,17 +232,30 @@ export type Stop =
  * something changes. Without a record, nothing is recent, so a first stop formats nothing. It
  * records the working copy as `seen` before returning, so whatever the checks report is reported
  * once, not on every stop after, and clears `gated`. It's written at every stop, so a session
- * still stopping keeps its record.
+ * still stopping keeps its record. When there's something to check, it marks the record `started`
+ * until `finished`. A mark the last stop left means it was killed: like a crash, it moves `checked`
+ * to what that stop saw, so a stop too slow to finish can't repeat at every stop after.
  */
 export function atStop(cwd: string, session: string | undefined): Stop | undefined {
   const root = repositoryOf(cwd);
   if (root === undefined) return undefined;
   const record = recordIn(root, session);
-  const before = baseline(root, record);
+  const recorded = baseline(root, record);
   const tree = workingTree(root);
-  writeRecord(record, before === undefined ? only(tree) : { ...before, seen: tree, gated: false });
-  if (before === undefined) return { root, since: undefined };
-  return { root, since: before.since, ...changedSince(root, before, tree) };
+  if (recorded === undefined) {
+    writeRecord(record, only(tree));
+    return { root, since: undefined };
+  }
+  const before = recorded.started ? afterKill(recorded) : recorded;
+  const found = changedSince(root, before, tree);
+  writeRecord(record, { ...before, seen: tree, gated: false, started: found.files.length > 0 });
+  return { root, since: before.since, ...found, interrupted: recorded.started };
+}
+
+/** `recorded` with `checked` moved to what its killed stop saw, as after a crash. */
+function afterKill(recorded: Baseline): Baseline {
+  const moved = { ...only(recorded.seen), started: true };
+  return { ...moved, since: sinceOf(moved), recorded: recorded.recorded };
 }
 
 /**
@@ -277,8 +304,10 @@ function treeWith(root: string, base: string, files: readonly string[]) {
   const env = { GIT_INDEX_FILE: join(folder, 'index') };
   try {
     command('git', ['read-tree', base], root, env);
+    // A path is a path, not a pathspec: one starting `:` would otherwise be magic.
+    const literal = { ...env, GIT_LITERAL_PATHSPECS: '1' };
     for (const batch of chunks(files)) {
-      const added = command('git', ['add', '--all', '--', ...batch], root, env);
+      const added = command('git', ['add', '--all', '--', ...batch], root, literal);
       if (added.status !== 0) throw new Error(`git add failed: ${added.output}`);
     }
     const tree = command('git', ['write-tree'], root, env);
@@ -296,6 +325,11 @@ function treeWith(root: string, base: string, files: readonly string[]) {
  */
 export function passed(root: string, session: string | undefined): void {
   update(root, session, (recorded) => only(recorded.seen));
+}
+
+/** Records that the session's stop finished its checks, however they ended. */
+export function finished(root: string, session: string | undefined): void {
+  update(root, session, (recorded) => ({ ...recorded, started: false }));
 }
 
 /** Records that the stop ended at the lint and type check gate, for one follow-up stop. */

@@ -17,6 +17,7 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 
 import {
   atStop,
+  finished,
   formatted,
   gated,
   importersOf,
@@ -69,10 +70,18 @@ const SINCE_MAIN = 'the branch left main';
 
 /** What changed at a stop, leaving out the files changed since the last stop, which it formats. */
 function stopAt(cwd: string, session: string | undefined) {
-  const stop = atStop(cwd, session);
+  const stop = finishedStop(cwd, session);
   if (stop?.since === undefined) return stop;
-  const { recent: _recent, ...rest } = stop;
+  const { recent: _recent, interrupted, ...rest } = stop;
+  expect(interrupted).toBe(false);
   return rest;
+}
+
+/** A stop that finished its checks, however they ended: what changed at it. */
+function finishedStop(cwd: string, session: string | undefined) {
+  const stop = atStop(cwd, session);
+  if (stop !== undefined) finished(stop.root, session);
+  return stop;
 }
 
 /** A stop at which lint, the type check and the tests passed: what changed at it. */
@@ -181,10 +190,10 @@ describe('changes', { timeout: 60_000 }, () => {
   it('gives the files changed since the last stop to format, though it checks those since the last that passed, and none at a first stop with no record', () => {
     const cwd = repository();
     write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
-    expect(atStop(cwd, 'session-1')).toMatchObject({ files: ['src/grade.ts'], recent: [] });
+    expect(finishedStop(cwd, 'session-1')).toMatchObject({ files: ['src/grade.ts'], recent: [] });
 
     write(cwd, { 'src/rate.ts': 'export const rate = 1;\n' });
-    expect(atStop(cwd, 'session-1')).toMatchObject({
+    expect(finishedStop(cwd, 'session-1')).toMatchObject({
       files: ['src/grade.ts', 'src/rate.ts'],
       recent: ['src/rate.ts'],
     });
@@ -203,6 +212,7 @@ describe('changes', { timeout: 60_000 }, () => {
     });
     formatted(cwd, 'session-1', ['src/grade.ts']);
     passed(cwd, 'session-1');
+    finished(cwd, 'session-1');
 
     expect(stopAt(cwd, 'session-1')).toMatchObject({ files: ['src/rate.ts'] });
   });
@@ -229,6 +239,7 @@ describe('changes', { timeout: 60_000 }, () => {
     atStop(cwd, 'session-1');
 
     gated(cwd, 'session-1');
+    finished(cwd, 'session-1');
     gated(cwd, 'session-2');
 
     expect(wasGated(cwd, 'session-1')).toBe(true);
@@ -236,6 +247,51 @@ describe('changes', { timeout: 60_000 }, () => {
     expect(stopAt(cwd, 'session-1')).toMatchObject({ files: [] });
     expect(wasGated(cwd, 'session-1')).toBe(false);
     expect(wasGated(folder(), 'session-1')).toBe(false);
+  });
+
+  it('takes a path starting `:` as a path when it records the hook’s formatting', () => {
+    const cwd = repository();
+    recordStart(cwd, 'session-1');
+    write(cwd, { ':grade.ts': 'export const grade=1\n', 'src/rate.ts': 'export const rate=1\n' });
+    finishedStop(cwd, 'session-1');
+
+    write(cwd, {
+      ':grade.ts': 'export const grade = 1;\n',
+      'src/rate.ts': 'export const rate = 1;\n',
+    });
+    formatted(cwd, 'session-1', [':grade.ts']);
+    passed(cwd, 'session-1');
+
+    expect(stopAt(cwd, 'session-1')).toMatchObject({ files: ['src/rate.ts'] });
+  });
+
+  it('treats a stop that started its checks and never finished as killed: the next stop says so once, and checks only what changed since it', () => {
+    const cwd = repository();
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    expect(atStop(cwd, 'session-1')).toMatchObject({ files: ['src/grade.ts'], interrupted: false });
+
+    // Killed here, before `finished`. Something changes, and the session stops again.
+    write(cwd, { 'src/rate.ts': 'export const rate = 1;\n' });
+    expect(finishedStop(cwd, 'session-1')).toMatchObject({
+      since: "this session's last stop, or its start",
+      files: ['src/rate.ts'],
+      interrupted: true,
+    });
+
+    write(cwd, { 'src/total.ts': 'export const total = 1;\n' });
+    expect(stopAt(cwd, 'session-1')).toMatchObject({ files: ['src/rate.ts', 'src/total.ts'] });
+  });
+
+  it('marks no stop as started when nothing changed, so a quiet stop is never taken for a killed one', () => {
+    const cwd = repository();
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    finishedStop(cwd, 'session-1');
+
+    atStop(cwd, 'session-1');
+
+    expect(stopAt(cwd, 'session-1')).toMatchObject({ files: [] });
   });
 
   it('keeps comparing with main until a first stop with no record passes', () => {

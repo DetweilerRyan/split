@@ -52,9 +52,16 @@ export function typecheckFails(output: string): string {
 export const GATED =
   "The tests and oxCrap didn't run, since lint or the type check fails. Once you've fixed it, the hook runs them all when you stop.";
 
-/** Why they didn't run at a follow-up stop, which gets no further round. */
+/** Why they didn't run at a follow-up stop, which gets no further round in this turn. */
 export const GATED_AGAIN =
-  "The tests and oxCrap didn't run, since lint or the type check still fails. They run at the next stop.";
+  "The tests and oxCrap didn't run, since lint or the type check still fails. They run at your next stop after this turn that changes a file.";
+
+/**
+ * That the session's last stop didn't finish, killed at its time limit or otherwise, so the hook
+ * treats it as a crash: it no longer checks what changed before it.
+ */
+export const INTERRUPTED =
+  "The hook's last stop didn't finish, so it may have reached its 180 s time limit. This stop checks only what changed since then; the definition of done checks the rest.";
 
 /** That `tests` fail, how to run them again with `again`, Vitest's arguments, and its `output`. */
 export function testsFail(tests: string, again: readonly string[], output: string): string {
@@ -83,6 +90,7 @@ export function notLoaded(files: readonly string[], full: string): string {
  * a stop runs its checks in. `reformatted` is no failure: it's given only with another section.
  */
 export type Sections = {
+  readonly interrupted: readonly string[];
   readonly reformatted: readonly string[];
   readonly format: readonly string[];
   readonly lint: readonly string[];
@@ -95,6 +103,7 @@ export type Sections = {
 
 /** No sections, for a stop to add its own to. */
 export const NONE: Sections = {
+  interrupted: [],
   reformatted: [],
   format: [],
   lint: [],
@@ -119,6 +128,6 @@ export function advice(sections: Sections, since: string): string | undefined {
     ...sections.unscored,
     ...sections.crap,
   ];
-  if (failures.length === 0) return undefined;
-  return `${[...sections.reformatted, ...failures].join('\n\n')}\n\nThe hook checked only what changed since ${since}; the definition of done runs every check.\nThis is advice; the definition of done fails on each of these.`;
+  if (sections.interrupted.length + failures.length === 0) return undefined;
+  return `${[...sections.interrupted, ...sections.reformatted, ...failures].join('\n\n')}\n\nThe hook checked only what changed since ${since}; the definition of done runs every check.\nThis is advice; the definition of done fails on each of these.`;
 }
