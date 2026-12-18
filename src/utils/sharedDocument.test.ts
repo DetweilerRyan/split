@@ -530,6 +530,66 @@ describe('what a broken or hostile phone sends', () => {
     expect(copy.log).toStrictEqual([b1, a1, c1, a2]);
   });
 
+  it('takes a hundred thousand changes that all wait for one, without running out of stack', () => {
+    const waiting = Array.from({ length: 130_000 }, (_, n) =>
+      change(1, `p${String(n)}`, 1, { a: 1 }, 0),
+    );
+    const copy = receive(emptyCopy(), {
+      kind: 'changes',
+      changes: [...waiting, change(1, 'a', 1, {}, 0)],
+    });
+
+    expect(Object.keys(versionOf(copy))).toHaveLength(130_001);
+  }, 120_000);
+
+  it('gives null, and doesn’t throw, for a value JSON can’t hold, written or loaded', () => {
+    expect(record(shelf, 'a', [setRoom(undefined)])).toBeNull();
+    expect(
+      record(shelf, 'a', [{ kind: 'setRow', table: 'books', id: 'emma', values: {} }]),
+    ).toBeNull();
+    for (const value of [BigInt(10), () => 1, Symbol('s')]) {
+      expect(record(shelf, 'a', [setRoom(value)])).toBeNull();
+      const stored = { ...wholeState, values: { room: [{ value, at: [1, 'a', 1, 0] }] } };
+      expect(loadCopy({ state: stored, log: [], compacted: {} })).toBeNull();
+    }
+  });
+
+  it('stops a phone editing under an id whose numbers a whole state has used up, and no other', () => {
+    const used = { ...wholeState, version: { a: Number.MAX_SAFE_INTEGER }, values: {} };
+    const copy = receive(shelf, { kind: 'whole', state: used });
+
+    // The phone must take a new id, as it does when its page reloads.
+    expect(record(copy, 'a', [setRoom('Hall')])).toBeNull();
+    expect(readCopy(written(copy, 'b', [setRoom('Hall')])).values.room).toBe('Hall');
+  });
+
+  it('ends different on two copies that take a whole state and a change which disagree', () => {
+    // Known and accepted while the server sends every whole state: sharedDocument.meta.md says why.
+    const lying = {
+      ...wholeState,
+      version: { b: 1 },
+      values: { t: [{ value: 'x', at: [1, 'b', 1, 0] }] },
+    };
+    const told = {
+      kind: 'changes',
+      changes: [
+        {
+          at: { tick: 1, phone: 'b', seq: 1 },
+          saw: {},
+          writes: [{ kind: 'setValues', values: { u: 'y' } }],
+        },
+      ],
+    };
+    const whole = { kind: 'whole', state: lying };
+    const [one, two] = [
+      receive(receive(emptyCopy(), told), whole),
+      receive(receive(emptyCopy(), whole), told),
+    ];
+
+    expect(versionOf(one)).toStrictEqual(versionOf(two));
+    expect([readCopy(one).values, readCopy(two).values]).toStrictEqual([{}, { t: 'x' }]);
+  });
+
   it('takes one of two changes a phone numbered alike, and a change that waits for itself never', () => {
     const copy = taking(
       change(1, 'a', 1, {}, 'one'),
