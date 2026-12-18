@@ -388,7 +388,12 @@ describe('the tap guard during a view transition', () => {
     const screen = await render(<Rows onTap={onTap} />);
     guarded();
     await userEvent.click(screen.getByRole('button', { name: 'Put Cy first' }));
-    await expect.poll(transitionEnds).toBeDefined();
+    await expect
+      .poll(transitionEnds, {
+        message:
+          'The view transition had ended before the test could read it: the machine was too slow.',
+      })
+      .toBeDefined();
     const ended = transitionEnds() ?? Number.NaN;
     await document.activeViewTransition?.finished;
     // The guard holds what moved until its last read while the transition plays, at its last frame.
