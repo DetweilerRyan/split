@@ -30,9 +30,27 @@ export function failure(error: unknown): string {
   return missingModule(error) ? `${why}\nRun \`npm ci\` to install the packages it needs.` : why;
 }
 
+/** That the hook formatted `files` in place. Not a failure: they need only reading again. */
+export function reformatted(files: readonly string[]): string {
+  return `The hook formatted ${listed(files)} in place, as \`npm run format\` would.`;
+}
+
+/** That formatting failed, as `output` says, on files it then leaves as they are. */
+export function formatFails(output: string): string {
+  return `Formatting fails, so the files it names stay as they are:\n${tail(output, 40)}`;
+}
+
 export function lintFails(output: string): string {
   return `\`npm run lint\` fails. Fix it first:\n${tail(output, 40)}`;
 }
+
+export function typecheckFails(output: string): string {
+  return `\`npm run typecheck\` fails. Fix it first:\n${tail(output, 40)}`;
+}
+
+/** Why the tests and oxCrap didn't run: lint or the type check fails. */
+export const GATED =
+  "The tests and oxCrap didn't run, since lint or the type check fails. They run at the next stop.";
 
 /** That `tests` fail, how to run them again with `again`, Vitest's arguments, and its `output`. */
 export function testsFail(tests: string, again: readonly string[], output: string): string {
@@ -41,9 +59,9 @@ export function testsFail(tests: string, again: readonly string[], output: strin
   return `${tests} fail. Run them again with \`${shown}\`:\n${tail(printed, 60)}`;
 }
 
-/** Why oxCrap didn't score `files`, which have changed. */
+/** Why oxCrap didn't score `files`, which have changed: a test failed. */
 export function unscored(files: readonly string[]): string {
-  return `oxCrap didn't score ${listed(files)}, since a test run that fails writes no coverage report.`;
+  return `oxCrap didn't score ${listed(files)}, since a test this stop ran fails. It scores ${files.length > 1 ? 'them' : 'it'} at the next stop whose tests all pass.`;
 }
 
 /** oxCrap's `output` on the changed files, and `full`, the command that scores them in full. */
@@ -56,20 +74,47 @@ export function notLoaded(files: readonly string[], full: string): string {
   return `No test this stop ran loads ${listed(files)}; \`${full}\` scores ${files.length > 1 ? 'them' : 'it'}.`;
 }
 
-/** The sections of the advice, each a list, in the order the advice gives them. */
+/**
+ * The sections of the advice, each a list, in the order the advice gives them, which is the order
+ * a stop runs its checks in. `reformatted` is no failure: it's given only with another section.
+ */
 export type Sections = {
+  readonly reformatted: readonly string[];
+  readonly format: readonly string[];
   readonly lint: readonly string[];
+  readonly typecheck: readonly string[];
+  readonly gated: readonly string[];
   readonly tests: readonly string[];
   readonly unscored: readonly string[];
   readonly crap: readonly string[];
 };
 
+/** No sections, for a stop to add its own to. */
+export const NONE: Sections = {
+  reformatted: [],
+  format: [],
+  lint: [],
+  typecheck: [],
+  gated: [],
+  tests: [],
+  unscored: [],
+  crap: [],
+};
+
 /**
  * The advice for Claude: each section in order, then what the hook compared with, `since`, and
- * the last line. Nothing when there's no section.
+ * the last line. Nothing when no section but `reformatted` has anything.
  */
 export function advice(sections: Sections, since: string): string | undefined {
-  const all = [...sections.lint, ...sections.tests, ...sections.unscored, ...sections.crap];
-  if (all.length === 0) return undefined;
-  return `${all.join('\n\n')}\n\nThe hook checked only what changed since ${since}; the definition of done runs every check.\nThis is advice; the definition of done fails on each of these.`;
+  const failures = [
+    ...sections.format,
+    ...sections.lint,
+    ...sections.typecheck,
+    ...sections.gated,
+    ...sections.tests,
+    ...sections.unscored,
+    ...sections.crap,
+  ];
+  if (failures.length === 0) return undefined;
+  return `${[...sections.reformatted, ...failures].join('\n\n')}\n\nThe hook checked only what changed since ${since}; the definition of done runs every check.\nThis is advice; the definition of done fails on each of these.`;
 }

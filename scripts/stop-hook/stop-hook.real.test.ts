@@ -26,18 +26,25 @@ const hookOutput = z.object({
   hookSpecificOutput: z.object({ hookEventName: z.string(), additionalContext: z.string() }),
 });
 
-// Fakes of the npm scripts. `lint`, which the hook runs, fails when LINT_FAILS is set. Each adds
-// its name to npm-runs, and so do `check:entry-imports`, `test`, `test:tooling`, `oxcrap:app` and
-// `oxcrap:tooling`, which the hook must not run: it runs Vitest and oxCrap on the changed files
-// itself, and leaves the entry imports check to the definition of done.
+// Fakes of the npm scripts. `lint` and `typecheck`, which the hook runs, fail when LINT_FAILS and
+// TYPECHECK_FAILS are set. Lint adds what src/grade.ts holds then to npm-runs, if it exists, so a
+// test sees whether formatting came first. Each adds its name to npm-runs, and so do `format`,
+// `check:entry-imports`, `test`, `test:tooling`, `oxcrap:app` and `oxcrap:tooling`, which the hook
+// must not run: it formats, and runs Vitest and oxCrap, on the changed files itself, and leaves the
+// entry imports check to the definition of done.
 function named(name: string, then = '') {
   return `node -e "require('fs').appendFileSync('npm-runs', '${name}\\n'); ${then}"`;
 }
 const scripts = {
   lint: named(
     'lint',
-    "if (process.env.LINT_FAILS) { console.log('lint: 1 problem'); process.exit(1) }",
+    "const fs = require('fs'); if (fs.existsSync('src/grade.ts')) fs.appendFileSync('npm-runs', 'lint saw ' + fs.readFileSync('src/grade.ts', 'utf8')); if (process.env.LINT_FAILS) { console.log('lint: 1 problem'); process.exit(1) }",
   ),
+  typecheck: named(
+    'typecheck',
+    "if (process.env.TYPECHECK_FAILS) { console.log('src/grade.ts(1,14): error TS2322'); process.exit(1) }",
+  ),
+  format: named('format'),
   'check:entry-imports': named('check:entry-imports'),
   test: named('test'),
   'test:tooling': named('test:tooling'),
@@ -155,6 +162,8 @@ function repository() {
       'utf8',
     ),
     'tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '@/*': ['./src/*'] } } }),
+    // Single quotes, as the repository's own config has them, so oxfmt leaves the fixtures' imports.
+    '.oxfmtrc.json': '{ "singleQuote": true }\n',
   });
   chmodSync(join(cwd, 'node_modules/.bin/vitest'), 0o755);
   git(cwd, 'init', '--quiet', '--initial-branch=main');
@@ -206,7 +215,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     expect(result.output?.hookEventName).toBe('Stop');
     expect(result.context).toBe(
       `The unit tests the changes affect fail. Run them again with \`npx vitest ${UNIT_SHOWN} src/grade.ts\`:\nFAIL adds up\n\n` +
-        "oxCrap didn't score src/grade.ts, since a test run that fails writes no coverage report.\n\n" +
+        "oxCrap didn't score src/grade.ts, since a test this stop ran fails. It scores it at the next stop whose tests all pass.\n\n" +
         'The hook checked only what changed since the branch left main; the definition of done runs every check.\n' +
         'This is advice; the definition of done fails on each of these.',
     );
@@ -217,7 +226,11 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
 
     expect(hook(cwd, { stop_hook_active: false })).toMatchObject({ status: 0, stdout: '' });
-    expect(runs(cwd, 'npm-runs')).toStrictEqual(['lint']);
+    expect(runs(cwd, 'npm-runs')).toStrictEqual([
+      'lint',
+      'lint saw export const grade = 1;',
+      'typecheck',
+    ]);
     expect(runs(cwd, 'vitest-runs')).toStrictEqual([
       `${UNIT} src/grade.ts`,
       `${REAL} src/grade.ts`,
@@ -407,7 +420,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     // Its own changed code, but not its tests, its features or another script: as its config says.
     const files =
       'scripts/oxcrap/check.test.ts scripts/oxcrap/check.ts scripts/oxcrap/features/steps.ts scripts/tool.ts';
-    expect(runs(cwd, 'npm-runs')).toStrictEqual(['lint']);
+    expect(runs(cwd, 'npm-runs')).toStrictEqual(['lint', 'typecheck']);
     expect(runs(cwd, 'vitest-runs')).toStrictEqual([
       `${TOOLING_UNIT} ${files}`,
       `${TOOLING_REAL} ${files}`,
@@ -424,7 +437,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
       'vitest-fails': '-c vitest.tooling.config.ts',
     });
     expect(hook(cwd, { stop_hook_active: false }).context).toContain(
-      "oxCrap didn't score scripts/oxcrap/check.ts, since a test run that fails writes no coverage report.",
+      "oxCrap didn't score scripts/oxcrap/check.ts, since a test this stop ran fails. It scores it at the next stop whose tests all pass.",
     );
     expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
   });
@@ -474,5 +487,149 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     expect(hookOutput.parse(JSON.parse(stop.stdout)).hookSpecificOutput.additionalContext).toMatch(
       /^The Stop hook couldn't run: Cannot find package '[^']+' imported from [^\n]+\nRun `npm ci` to install the packages it needs\.$/,
     );
+  });
+
+  it('formats only the files the session changed, in place, before lint and the type check, and counts its own formatting as no change at the next stop', () => {
+    const cwd = repository();
+    write(cwd, {
+      'src/messy.ts': 'export const messy=1\n',
+      'e2e/features/messy.feature': 'Feature:   Messy\n',
+    });
+    commit(cwd, 'files formatted badly, which the session won’t change');
+    hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+    write(cwd, {
+      'src/grade.ts': 'export const grade=1\n',
+      'e2e/features/grade.feature': 'Feature:   Grade\n',
+      'vitest-fails': '--project unit',
+    });
+
+    const { context } = hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+
+    expect(readFileSync(join(cwd, 'src/grade.ts'), 'utf8')).toBe('export const grade = 1;\n');
+    expect(readFileSync(join(cwd, 'e2e/features/grade.feature'), 'utf8')).toBe('Feature: Grade\n');
+    expect(readFileSync(join(cwd, 'src/messy.ts'), 'utf8')).toBe('export const messy=1\n');
+    expect(readFileSync(join(cwd, 'e2e/features/messy.feature'), 'utf8')).toBe(
+      'Feature:   Messy\n',
+    );
+    expect(runs(cwd, 'npm-runs')).toStrictEqual([
+      'lint',
+      'lint saw export const grade = 1;',
+      'typecheck',
+    ]);
+    expect(context).toMatch(
+      /^The hook formatted e2e\/features\/grade\.feature, src\/grade\.ts in place, as `npm run format` would\.\n\nThe unit tests the changes affect fail\./,
+    );
+
+    rmSync(join(cwd, 'vitest-fails'));
+    expect(hook(cwd, { stop_hook_active: false, session_id: 'session-1' })).toMatchObject({
+      status: 0,
+      stdout: '',
+    });
+    expect(runs(cwd, 'npm-runs')).toStrictEqual([]);
+  });
+
+  it('says formatting fails on a file it can’t parse, and runs lint and the type check still', () => {
+    const cwd = repository();
+    write(cwd, {
+      'src/grade.ts': 'export const grade = (\n',
+      'src/rate.ts': 'export const rate=1\n',
+    });
+
+    const { context } = hook(cwd, { stop_hook_active: false });
+
+    expect(readFileSync(join(cwd, 'src/grade.ts'), 'utf8')).toBe('export const grade = (\n');
+    expect(readFileSync(join(cwd, 'src/rate.ts'), 'utf8')).toBe('export const rate = 1;\n');
+    expect(context).toMatch(
+      /^The hook formatted src\/rate\.ts in place, as `npm run format` would\.\n\nFormatting fails, so the files it names stay as they are:\n[^]*src\/grade\.ts/,
+    );
+    expect(runs(cwd, 'npm-runs')).toStrictEqual([
+      'lint',
+      'lint saw export const grade = (',
+      'typecheck',
+    ]);
+  });
+
+  it.each([
+    ['LINT_FAILS', '`npm run lint` fails. Fix it first:\nlint: 1 problem'],
+    [
+      'TYPECHECK_FAILS',
+      '`npm run typecheck` fails. Fix it first:\nsrc/grade.ts(1,14): error TS2322',
+    ],
+  ])(
+    'runs neither the tests nor oxCrap while %s, and runs them for the same change at the next stop',
+    (variable, failure) => {
+      const cwd = repository();
+      hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+      write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+
+      const gated = hook(
+        cwd,
+        { stop_hook_active: false, session_id: 'session-1' },
+        {
+          [variable]: '1',
+        },
+      );
+
+      expect(gated.context).toBe(
+        `${failure}\n\n` +
+          "The tests and oxCrap didn't run, since lint or the type check fails. They run at the next stop.\n\n" +
+          "The hook checked only what changed since this session's last stop, or its start; the definition of done runs every check.\n" +
+          'This is advice; the definition of done fails on each of these.',
+      );
+      expect(runs(cwd, 'vitest-runs')).toStrictEqual([]);
+      expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
+
+      // Nothing changed: quiet. Then the fix, elsewhere: the first change's tests run too.
+      expect(hook(cwd, { stop_hook_active: false, session_id: 'session-1' }).stdout).toBe('');
+      write(cwd, { 'src/fix.ts': 'export const fix = 1;\n' });
+      hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+      expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+        `${UNIT} src/fix.ts src/grade.ts`,
+        `${REAL} src/fix.ts src/grade.ts`,
+      ]);
+      expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} src/fix.ts src/grade.ts from unit`]);
+    },
+  );
+
+  it('scores with oxCrap only once every test the stop ran passed, a real test and a story too, and last', () => {
+    const cwd = repository();
+    write(cwd, {
+      'app/card/Card.tsx': 'export {};\n',
+      'app/card/Card.stories.tsx': 'export {};\n',
+    });
+    commit(cwd, 'a card');
+    hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+
+    for (const failing of ['--project real', '--project storybook']) {
+      write(cwd, {
+        'app/card/Card.tsx': `export const failing = '${failing}';\n`,
+        'vitest-fails': failing,
+      });
+      expect(hook(cwd, { stop_hook_active: false, session_id: 'session-1' }).context).toContain(
+        "oxCrap didn't score app/card/Card.tsx, since a test this stop ran fails. It scores it at the next stop whose tests all pass.",
+      );
+      expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
+    }
+
+    rmSync(join(cwd, 'vitest-fails'));
+    runs(cwd, 'vitest-runs');
+    write(cwd, { 'app/card/Card.tsx': 'export const passing = 1;\n' });
+    hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+      `${UNIT} app/card/Card.tsx`,
+      `${REAL} app/card/Card.tsx`,
+      `${STORIES} app/card/Card.stories.tsx`,
+    ]);
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} app/card/Card.tsx from unit`]);
+  });
+
+  it('formats a changed file outside the app and tooling, and runs nothing else for it', () => {
+    const cwd = repository();
+    write(cwd, { 'docs/guide.md': '#  Guide\n' });
+
+    expect(hook(cwd, { stop_hook_active: false })).toMatchObject({ status: 0, stdout: '' });
+    expect(readFileSync(join(cwd, 'docs/guide.md'), 'utf8')).toBe('# Guide\n');
+    expect(runs(cwd, 'npm-runs')).toStrictEqual([]);
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([]);
   });
 });

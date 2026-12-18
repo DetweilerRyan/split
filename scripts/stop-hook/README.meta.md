@@ -23,7 +23,7 @@ How the decisions below follow from it, written after them:
 - **Early:** `npm test` and `npm run test:tooling` left the stop, and only the browser and motion tests beside a change run.
 - **Removed, the owner's call:** what the entry imports check guards is very unlikely to change in day-to-day work, so it runs only before pushing, [below](#decisions).
 - **Not deterministic, so never run:** WebKit, whose failures came under load. Motion tests run only beside a change, one file at a time.
-- **Kept, since each is fast and deterministic:** lint, and the formatting and type checks that [#471](https://github.com/DetweilerRyan/split/issues/471) proposes.
+- **Kept, since each is fast and deterministic:** lint, and from [#471](https://github.com/DetweilerRyan/split/issues/471) formatting and the type check, [below](#it-formats-then-lints-and-type-checks-before-the-tests). Formatting changes files, so it touches only the files the session changed; lint and the type check cover the whole project, since they're fast and their rules cross files.
 - **Not a gate:** the hook has always given advice, never blocked.
 
 ## Decisions
@@ -111,7 +111,7 @@ Later the same day the owner added, on #464: "make sure that scoping oxcrap to c
   - **Not taken: merging two runs' reports.** Vitest's `--merge-reports` merged them, but each run's report holds every file in `coverage.include`, and one no test loaded is mapped coarsely: merging it with a run that loaded the file lowered `InviteCard`'s coverage from 94% to 85%, measured on 2026-12-18. Merging by hand would need the hook to read istanbul's format.
   - **Not taken: one oxCrap run per report,** which would score a file both kinds of test cover as if half of them ran.
 - **Each run writes its report in a folder of the hook's own,** made with `mkdtempSync` in the system's temporary folder, never in `coverage/` or `coverage-tooling/`, which `npm run oxcrap` reads: a partial report there would give the definition of done false findings. The hook deletes the reports after oxCrap has read them, and the advice shows each Vitest run with coverage off, so Claude running one again doesn't replace `coverage/` either.
-- **oxCrap runs after every test run, and only when the runs with coverage passed.** oxCrap refuses a report older than a file it scores, and a run that fails writes no report. The advice then says oxCrap didn't score the files, and why.
+- **oxCrap runs after every test run, and from #471 only when every test the stop ran passed,** [below](#it-formats-then-lints-and-type-checks-before-the-tests). Until then it ran when the runs with coverage passed. oxCrap refuses a report older than a file it scores, and a run that fails writes no report. The advice then says oxCrap didn't score the files, and why.
 - **The advice says oxCrap's coverage is partial, and names the full check.** A function covered only by a test that neither imports the changed file nor sits beside it scores higher at a stop than in the definition of done.
 - **A browser test of a changed file that sits elsewhere doesn't run,** since `vitest related` doesn't narrow a browser project.
 - **oxCrap scores only the changed files a test the hook ran loaded,** any line of which the report shows run. The independent review on 2026-12-18 appended `// probe` to `app/r/[room]/_room-view/usePeopleInPlace.ts`: with no test beside it, and the browser and motion tests that cover it importing it from elsewhere, the report was unit-only and oxCrap gave 7 findings at 0% coverage, CRAP 56 to 72. That's the false finding the owner rejected. The advice names such files and the full check instead. A file nothing imports yet is named the same way, so a new untested module still shows in the advice.
@@ -122,6 +122,37 @@ Later the same day the owner added, on #464: "make sure that scoping oxcrap to c
 - **A killed hook's temporary folders are deleted after a day,** at any later start or stop, since a hook deletes its own only when it finishes. The review of the split found them left behind. Only names starting `splitsmart-stop-hook-` are touched; the system's temporary folder holds other programs' folders. A day is far longer than any stop takes, so a running hook's folder is never deleted.
 - **Input it can't read goes to standard error only,** as a SessionStart failure does: it may be a SessionStart's, whose output goes into Claude's context.
 - **A session that starts in the main checkout and works in a worktree has no record in the worktree,** so its first stop there compares with the merge base. Not taken: falling back to the main checkout's record for the same `session_id`, which is a tree of another working copy, often another branch, so comparing with it would name every file the branches differ in.
+
+## It formats, then lints and type checks, before the tests
+
+The owner decided the order on [#471](https://github.com/DetweilerRyan/split/issues/471), in a Claude Code session on 2026-12-18 ([comment](https://github.com/DetweilerRyan/split/issues/471#issuecomment-7846809709)): "fix them in place, only changed files. then run lint and typecheck. if there are lint errors or typecheck failures then the hook should stop and report to the agent to fix the errors and failures. only run the tests if lint and typecheck passes."
+
+And, the same day ([comment](https://github.com/DetweilerRyan/split/issues/471#issuecomment-7846866987)): "so, oxcrap runs last after the tests all pass and only if they pass".
+
+So a stop runs, in order: formatting, in place, of the files the session changed; `npm run lint` and `npm run typecheck`; the tests, only if both pass; oxCrap, only if every test passed. Until then a lint failure came first in the advice, but the tests still ran, and oxCrap was skipped only when a run with coverage failed.
+
+- **Wrong: formatting after the other checks.** Lint and the type check would then report what formatting fixes, and the tests would run code that's about to change.
+- **Wrong: reformatting files the session didn't change.** The hook would then change files the session never touched, and its diff would grow with the repository's formatting debt.
+- **Wrong: running the tests while lint or the type check fails.** The owner's words: "only run the tests if lint and typecheck passes."
+- **Wrong: scoring with oxCrap while a test fails,** a `real` test or a story included, though they write no coverage. The owner's words: "only if they pass".
+
+### Decisions
+
+- **The record keeps two trees from #471: what the last stop saw, and what the last stop whose checks all ran and passed saw.** The session's call. The advice says the tests "run at the next stop", as the issue asks. With one tree, a stop after the gate would check only what changed since it: a session that fixes a type error in another file would never run the tests of the file it first changed, and the record would have lost that edit. So `checked` stays where it was while lint, the type check or a test fails, and a stop checks what changed since it. `seen` still moves at every stop, so a stop at which nothing changed stays quiet, and a failure is reported once until the next change.
+  - **A stop with no change does nothing,** not even mark its checks as passed: otherwise a quiet stop would drop what's still to check.
+  - **The record is one line when the trees are the same,** as a start and an older hook write it, so an older record still reads.
+  - **Not taken: not advancing the record at all while the gate fails.** Every stop would then lint and type check again, and repeat the same advice, while nothing changed, such as on a question-and-answer turn.
+- **The hook's own formatting goes into `seen`, for the files it reformatted only.** It's recorded as the tree `seen` had, with those files added from the working copy, in an index of its own. So the next stop doesn't count the hook's formatting as the session's change, and an edit made elsewhere while the hook ran, such as by a background command, still counts. Not taken: recording the whole working copy again after formatting, which would take in such an edit unchecked.
+  - **Formatting runs after the record of `seen`,** so a hook killed while formatting leaves a record of the session's own working copy; its next stop sees the formatting as a change, and checks those files again.
+- **It formats every changed file oxfmt formats, docs included,** not only the app and tooling, as `npm run format` would. A stop that changes only docs formats them and runs nothing else.
+- **oxfmt runs from its own `bin/oxfmt` on the Node running the hook,** found beside the hook as rev-dep is, in 0.1 s, not through `npm exec`, which took 0.5 s on 2026-12-18. It's given `--no-error-on-unmatched-pattern`, so a file it doesn't format, such as a shell script, or one its config ignores, such as `package-lock.json`, is skipped. It's never run with no file: given none, it formats the whole repository.
+- **`format-features.ts` runs once for each changed `.feature` file,** since it stops at the first file it can't parse.
+- **A file the formatter can't parse is reported, and the stop carries on.** oxfmt formats the other files it's given and exits 2, measured on 2026-12-18. Lint and the type check then report the syntax error too.
+- **The files it reformatted are named only beside other advice.** They're no failure, and advice makes Claude continue its turn; Claude Code already tells Claude when a file it read changes.
+- **It finds the files it reformatted by comparing their text before and after,** which covers both formatters. Not taken: oxfmt's `--list-different` first, a second run.
+- **Lint and the type check both run before the gate,** so the advice lists every error at once, as the issue asks.
+- **The gate's line comes last before the advice's usual two lines,** not after them: the advice's last line stays "This is advice; the definition of done fails on each of these."
+- **The type check is the whole project's `tsc --noEmit`,** 1.3 s on 2026-12-18.
 
 ## It's split into modules
 

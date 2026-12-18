@@ -15,7 +15,15 @@ import { dirname, join } from 'node:path';
 
 import { describe, expect, it, onTestFinished } from 'vitest';
 
-import { atStop, importersOf, recordStart, recordsFolder, repositoryOf } from './changes.ts';
+import {
+  atStop,
+  formatted,
+  importersOf,
+  passed,
+  recordStart,
+  recordsFolder,
+  repositoryOf,
+} from './changes.ts';
 
 function write(cwd: string, files: Readonly<Record<string, string>>) {
   for (const [path, content] of Object.entries(files)) {
@@ -53,7 +61,15 @@ function repository() {
 }
 
 const SINCE_LAST_STOP = "this session's last stop, or its start";
+const SINCE_PASSED = "this session's last stop whose checks all ran and passed, or its start";
 const SINCE_MAIN = 'the branch left main';
+
+/** A stop whose checks all ran and passed: what changed at it. */
+function passingStop(cwd: string, session: string | undefined) {
+  const stop = atStop(cwd, session);
+  passed(cwd, session);
+  return stop;
+}
 
 // Each test runs git several times: under load, a test of the hook took 6.6 s.
 describe('changes', { timeout: 60_000 }, () => {
@@ -63,19 +79,19 @@ describe('changes', { timeout: 60_000 }, () => {
     commit(cwd, 'earlier work on the branch');
     write(cwd, { 'src/rate.ts': 'export const rate = 1;\n' });
 
-    expect(atStop(cwd, 'session-1')).toStrictEqual({
+    expect(passingStop(cwd, 'session-1')).toStrictEqual({
       root: cwd,
       since: SINCE_MAIN,
       files: ['src/grade.ts', 'src/rate.ts'],
     });
-    expect(atStop(cwd, 'session-1')).toStrictEqual({
+    expect(passingStop(cwd, 'session-1')).toStrictEqual({
       root: cwd,
       since: SINCE_LAST_STOP,
       files: [],
     });
 
     write(cwd, { 'src/rate.ts': 'export const rate = 2;\n' });
-    expect(atStop(cwd, 'session-1')).toStrictEqual({
+    expect(passingStop(cwd, 'session-1')).toStrictEqual({
       root: cwd,
       since: SINCE_LAST_STOP,
       files: ['src/rate.ts'],
@@ -100,27 +116,91 @@ describe('changes', { timeout: 60_000 }, () => {
   it('notices a new file’s contents changing, a commit that changes files, and a deleted file, but not a commit of what it saw', () => {
     const cwd = repository();
     write(cwd, { 'src/new.ts': 'export const a = 1;\n' });
-    atStop(cwd, 'session-1');
+    passingStop(cwd, 'session-1');
 
     write(cwd, { 'src/new.ts': 'export const a = 2;\n' });
-    expect(atStop(cwd, 'session-1')).toMatchObject({ files: ['src/new.ts'] });
+    expect(passingStop(cwd, 'session-1')).toMatchObject({ files: ['src/new.ts'] });
 
     commit(cwd, 'add');
-    expect(atStop(cwd, 'session-1')).toMatchObject({ files: [] });
+    expect(passingStop(cwd, 'session-1')).toMatchObject({ files: [] });
 
     git(cwd, 'rm', '--quiet', 'src/keep.ts');
     write(cwd, { 'src/rate.ts': 'export const rate = 1;\n' });
     commit(cwd, 'replace');
-    expect(atStop(cwd, 'session-1')).toMatchObject({ files: ['src/keep.ts', 'src/rate.ts'] });
+    expect(passingStop(cwd, 'session-1')).toMatchObject({
+      files: ['src/keep.ts', 'src/rate.ts'],
+    });
 
     rmSync(join(cwd, 'src/rate.ts'));
+    expect(passingStop(cwd, 'session-1')).toMatchObject({ files: ['src/rate.ts'] });
+  });
+
+  it('keeps what changed at a stop whose checks didn’t all pass until one does, but stays quiet until something changes', () => {
+    const cwd = repository();
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    const record = join(cwd, '.git/claude-stop-hook/session-1');
+    const start = readFileSync(record, 'utf8');
+
+    expect(atStop(cwd, 'session-1')).toMatchObject({ files: ['src/grade.ts'] });
+    // The working copy seen, then the start, whose checks are the last that all passed.
+    expect(readFileSync(record, 'utf8')).toMatch(new RegExp(`^[0-9a-f]{40}\n${start}$`));
+    expect(atStop(cwd, 'session-1')).toStrictEqual({
+      root: cwd,
+      since: SINCE_PASSED,
+      files: [],
+    });
+
+    write(cwd, { 'src/fix.ts': 'export const fix = 1;\n' });
+    expect(passingStop(cwd, 'session-1')).toStrictEqual({
+      root: cwd,
+      since: SINCE_PASSED,
+      files: ['src/fix.ts', 'src/grade.ts'],
+    });
+    expect(readFileSync(record, 'utf8')).toMatch(/^[0-9a-f]{40}$/);
+
+    write(cwd, { 'src/rate.ts': 'export const rate = 1;\n' });
+    expect(atStop(cwd, 'session-1')).toStrictEqual({
+      root: cwd,
+      since: SINCE_LAST_STOP,
+      files: ['src/rate.ts'],
+    });
+  });
+
+  it('counts the hook’s own formatting as no change at the next stop, but an edit elsewhere still as one', () => {
+    const cwd = repository();
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/grade.ts': 'export const grade=1\n' });
+    expect(atStop(cwd, 'session-1')).toMatchObject({ files: ['src/grade.ts'] });
+
+    // The hook formats src/grade.ts, while something else edits src/rate.ts.
+    write(cwd, {
+      'src/grade.ts': 'export const grade = 1;\n',
+      'src/rate.ts': 'export const rate = 1;\n',
+    });
+    formatted(cwd, 'session-1', ['src/grade.ts']);
+    passed(cwd, 'session-1');
+
     expect(atStop(cwd, 'session-1')).toMatchObject({ files: ['src/rate.ts'] });
+  });
+
+  it('records no formatting with nothing formatted, or without a record', () => {
+    const cwd = repository();
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+
+    formatted(cwd, 'session-1', []);
+    formatted(cwd, 'session-2', ['src/grade.ts']);
+    passed(cwd, 'session-2');
+
+    expect(atStop(cwd, 'session-1')).toMatchObject({ files: ['src/grade.ts'] });
+    expect(readdirSync(join(cwd, '.git/claude-stop-hook'))).toStrictEqual(['session-1']);
   });
 
   it('counts a record git doesn’t know, as an older hook’s fingerprint is, as no record', () => {
     const cwd = repository();
     write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
-    atStop(cwd, 'session-1');
+    passingStop(cwd, 'session-1');
     const record = join(cwd, '.git/claude-stop-hook/session-1');
     expect(readFileSync(record, 'utf8')).toMatch(/^[0-9a-f]{40}$/);
 
