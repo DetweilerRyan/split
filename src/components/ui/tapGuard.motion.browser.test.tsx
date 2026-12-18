@@ -113,13 +113,18 @@ function sheetStoppedScrolling() {
  * checks that the tap comes within the hold of `since`: a time, on the page's clock, before which
  * the guard can't have seen `element` still, given as what happened then. So a machine too slow to
  * tap in time fails here, naming why, rather than passing or failing by chance at the guard's
- * answer. `userEvent`'s round trip would land the tap later than the test says.
+ * answer. `userEvent`'s round trip would land the tap later than the test says. `orIf` names
+ * another cause of a late tap, when the test has one.
  */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
-function tapWithinTheHold(element: Element, since: { readonly at: number; readonly what: string }) {
+function tapWithinTheHold(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+  element: Element,
+  since: { readonly at: number; readonly what: string },
+  orIf?: string,
+) {
   expect(
     performance.now() - since.at,
-    `The tap came too long after ${since.what} for the guard's hold to cover it: the machine was too slow.`,
+    `The tap came too long after ${since.what} for the guard's hold to cover it: ${orIf === undefined ? '' : `${orIf}, or `}the machine was too slow.`,
   ).toBeLessThan(HOLD_MS);
   expect(tapAt(middleOf(element))).toBe(element);
 }
@@ -129,12 +134,14 @@ function tapWithinTheHold(element: Element, since: { readonly at: number; readon
  * and expects the tap to land on it. First checks the guard said so no sooner than the hold after
  * `since`, as `tapWithinTheHold` takes it, and not much later: the ceiling leaves room for a frame
  * or two, and a loaded machine's lag. A guard that took taps on it sooner, as if the move before
- * `since` were the person's own, fails the first check whatever the machine's speed.
+ * `since` were the person's own, fails the first check whatever the machine's speed. `orIf` names
+ * another way the guard could have held it too long, when the test has one.
  */
 async function tapOnceItTakesTaps(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
   element: Element,
   since: { readonly at: number; readonly what: string },
+  orIf?: string,
 ) {
   await whenTakesTaps(element);
   const held = performance.now() - since.at;
@@ -144,7 +151,7 @@ async function tapOnceItTakesTaps(
   ).toBeGreaterThanOrEqual(HOLD_MS);
   expect(
     held,
-    `The guard took taps far later than its hold after ${since.what}: it held too long, or the machine was too slow.`,
+    `The guard took taps far later than its hold after ${since.what}: it held too long, ${orIf === undefined ? '' : `or ${orIf}, `}or the machine was too slow.`,
   ).toBeLessThan(HOLD_MS + SLACK_MS);
   expect(tapAt(middleOf(element))).toBe(element);
 }
@@ -627,38 +634,28 @@ describe('the tap guard as a sheet slides away, control by control', () => {
     expect(covered.rename, slidPast('the receipt’s name')).not.toBeNaN();
     expect(covered.bread, slidPast('the bread')).not.toBeNaN();
 
-    // Once the guard says the receipt's name takes taps: 500 ms after it was uncovered, and not
-    // much later, as the closing-sheet test allows. At that moment the bread, uncovered later,
-    // doesn't take one yet. Both tapped at once, where each is, so the taps land when the test
-    // says; `userEvent`'s round trip would land them later.
-    await whenTakesTaps(rename);
-    const renameHeld = performance.now() - covered.rename;
-    expect(tapAt(middleOf(rename))).toBe(rename);
-    expect(tapAt(middleOf(bread))).toBe(bread);
-    const breadHeldAtTap = performance.now() - covered.bread;
-    expect(renameHeld).toBeGreaterThanOrEqual(HOLD_MS);
-    expect(
-      renameHeld,
-      'The guard took taps on the receipt’s name 800 ms or more after the last scroll that covered it: too late, or the machine was too slow',
-    ).toBeLessThan(HOLD_MS + SLACK_MS);
-    // The bread, uncovered later, was still within its 500 ms when tapped. A guard that holds both
-    // alike, or a machine too slow to tap in time, fails here, rather than at the tap.
-    expect(
-      breadHeldAtTap,
-      'The receipt’s name took taps only 500 ms or more after the last scroll that covered the bread: the guard held it as long as the bread, or the machine was too slow to tell them apart',
-    ).toBeLessThan(HOLD_MS);
+    // Once the guard says the receipt's name takes taps, 500 ms after the last scroll that covered
+    // it and not much later, it takes one. The bread, uncovered later, is tapped in the same moment,
+    // within its own 500 ms, and doesn't. A guard that held both alike fails here: no such moment
+    // is left.
+    await tapOnceItTakesTaps(
+      rename,
+      { at: covered.rename, what: 'the last scroll that covered the receipt’s name' },
+      'held it as long as a control uncovered later',
+    );
+    tapWithinTheHold(
+      bread,
+      { at: covered.bread, what: 'the last scroll that covered the bread' },
+      'the guard held the receipt’s name as long as the bread',
+    );
     expect(onRename).toHaveBeenCalledOnce();
     expect(onBread).not.toHaveBeenCalled();
 
-    // Once the guard says the bread takes taps: 500 ms after it was uncovered, and not much later.
-    await whenTakesTaps(bread);
-    const breadHeld = performance.now() - covered.bread;
-    expect(breadHeld).toBeGreaterThanOrEqual(HOLD_MS);
-    expect(
-      breadHeld,
-      'The guard took taps on the bread 800 ms or more after the last scroll that covered it: too late, or the machine was too slow',
-    ).toBeLessThan(HOLD_MS + SLACK_MS);
-    expect(tapAt(middleOf(bread))).toBe(bread);
+    // Then the bread takes one, 500 ms after the last scroll that covered it and not much later.
+    await tapOnceItTakesTaps(bread, {
+      at: covered.bread,
+      what: 'the last scroll that covered the bread',
+    });
     expect(onBread).toHaveBeenCalledOnce();
   });
 });
