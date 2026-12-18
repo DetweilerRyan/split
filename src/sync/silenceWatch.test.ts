@@ -5,14 +5,15 @@ import { fakeScheduler } from '@/utils/scheduler.testing';
 import { silenceWatch } from './silenceWatch';
 
 /** A watch whose waits are exactly what they're set to, unless `random` says otherwise. */
-function watching(random = 0.5) {
+function watching(random = 0) {
   const scheduler = fakeScheduler();
   const onSilence = vi.fn<() => void>();
-  const held = { now: false };
+  const held = { now: false, opening: false };
   const watch = silenceWatch({
     scheduler,
     random: () => random,
     isHeld: () => held.now,
+    isOpening: () => held.opening,
     onSilence,
   });
   /** A request, and how to answer it. */
@@ -196,10 +197,10 @@ describe('silenceWatch', () => {
   });
 
   it.each([
-    [0, 2_400],
+    [0, 3_000],
     [0.999, 3_599],
   ])(
-    'spreads each wait, so phones don’t all retry at once: drawing %d waits %d ms',
+    'spreads each wait, never short of it, so phones don’t all retry at once: drawing %d waits %d ms',
     (drawn, ms) => {
       const { scheduler, onSilence, request } = watching(drawn);
       void request();
@@ -209,6 +210,88 @@ describe('silenceWatch', () => {
       expect(onSilence).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('gives a connection that’s opening at least 10 s, since nothing arrives until it has', () => {
+    const { scheduler, onSilence, held, watch, request } = watching();
+    void request();
+    scheduler.advance(3_000);
+    expect(onSilence).toHaveBeenCalledTimes(1);
+    // The connection that replaces it is opening. The wait would be 6 s.
+    held.opening = true;
+    watch.startedOver();
+    scheduler.advance(9_999);
+    expect(onSilence).toHaveBeenCalledTimes(1);
+    scheduler.advance(1);
+    expect(onSilence).toHaveBeenCalledTimes(2);
+    // Twice 6 s is over 10 s.
+    scheduler.advance(11_999);
+    expect(onSilence).toHaveBeenCalledTimes(2);
+    scheduler.advance(1);
+    expect(onSilence).toHaveBeenCalledTimes(3);
+  });
+
+  it('waits only 3 s for one that’s opening once the phone says its network changed, until it hears', () => {
+    const { scheduler, onSilence, held, watch, request } = watching();
+    held.opening = true;
+    void request();
+    watch.hurry();
+    scheduler.advance(3_000);
+    expect(onSilence).toHaveBeenCalledTimes(1);
+    // Something arrived, so the next one that opens gets its 10 s again.
+    watch.heard();
+    scheduler.advance(9_999);
+    expect(onSilence).toHaveBeenCalledTimes(1);
+    scheduler.advance(1);
+    expect(onSilence).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits afresh, and counts answers from then, when the connection starts over', async () => {
+    const { scheduler, onSilence, watch, request } = watching();
+    const first = request();
+    scheduler.advance(2_900);
+    // As when a pass it waited 2.9 s for has come: the request is only now sent.
+    watch.startedOver();
+    scheduler.advance(2_900);
+    expect(onSilence).not.toHaveBeenCalled();
+    first.answer('hello');
+    await first.watched;
+    // It took 2.9 s since then, not 5.8 s, so the wait is 5.8 s.
+    void request();
+    scheduler.advance(5_799);
+    expect(onSilence).not.toHaveBeenCalled();
+    scheduler.advance(1);
+    expect(onSilence).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits at least twice as long as the connection took to open', () => {
+    const { scheduler, onSilence, held, watch, request } = watching();
+    held.opening = true;
+    void request();
+    watch.startedOver();
+    scheduler.advance(3_400);
+    held.opening = false;
+    watch.opened();
+    // The first answer on this link takes as long again, which is over 3 s.
+    scheduler.advance(6_799);
+    expect(onSilence).not.toHaveBeenCalled();
+    scheduler.advance(1);
+    expect(onSilence).toHaveBeenCalledTimes(1);
+
+    // One that opened fast leaves a longer wait as it was.
+    watch.startedOver();
+    scheduler.advance(100);
+    watch.opened();
+    scheduler.advance(13_599);
+    expect(onSilence).toHaveBeenCalledTimes(1);
+    scheduler.advance(1);
+    expect(onSilence).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts no wait when the connection starts over with nothing asked', () => {
+    const { scheduler, watch } = watching();
+    watch.startedOver();
+    expect(scheduler.pending()).toBe(0);
+  });
 
   it('says nothing more once stopped, even for a request made after', () => {
     const { scheduler, onSilence, watch, request } = watching();

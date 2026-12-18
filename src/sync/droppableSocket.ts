@@ -8,7 +8,9 @@ export type DroppableSocket = {
   readonly SocketClass: SocketClass;
   /** Calls `listener` each time the client has begun to open a connection, before it's up. */
   readonly onDial: (listener: () => void) => void;
-  /** Calls `listener` each time a connection opens, or the server sends anything on one. */
+  /** Calls `listener` each time a connection has opened. */
+  readonly onOpen: (listener: () => void) => void;
+  /** Calls `listener` each time the server sends anything on a connection. */
   readonly onMessage: (listener: () => void) => void;
   /** Whether the last connection is still opening. */
   readonly isConnecting: () => boolean;
@@ -37,6 +39,7 @@ export function createDroppableSocket(platform: SocketPlatform): DroppableSocket
   const opened: { latest: WebSocket | null } = { latest: null };
   let dialled: (() => void) | null = null;
   let heard: (() => void) | null = null;
+  let open: (() => void) | null = null;
 
   return {
     // oxlint-disable-next-line functional/no-classes -- Convex's client takes a class to make its connections with, and nothing else.
@@ -45,8 +48,7 @@ export function createDroppableSocket(platform: SocketPlatform): DroppableSocket
       constructor(...args: Readonly<ConstructorParameters<SocketClass>>) {
         super(...args);
         opened.latest = this;
-        // Opening proves the link carries something, as a message does.
-        this.addEventListener('open', () => heard?.());
+        this.addEventListener('open', () => open?.());
         this.addEventListener('message', () => heard?.());
         // Once the client has the socket this is making, and before that can open.
         void Promise.resolve().then(() => dialled?.());
@@ -54,6 +56,9 @@ export function createDroppableSocket(platform: SocketPlatform): DroppableSocket
     },
     onDial(listener) {
       dialled = listener;
+    },
+    onOpen(listener) {
+      open = listener;
     },
     onMessage(listener) {
       heard = listener;

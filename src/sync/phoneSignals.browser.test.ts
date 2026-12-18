@@ -11,6 +11,7 @@ it('follows a real page until stopped', () => {
     onOnline: ignore,
     onNetworkChange: ignore,
     onWake,
+    onHide: ignore,
     onStir,
     onLeave: ignore,
   });
