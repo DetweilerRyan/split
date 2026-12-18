@@ -36,6 +36,7 @@ Anyone with a room's link, as before. A phone asks our own server, at `/api/room
 - **Put a function Convex runs by the clock in [`crons.ts`](crons.ts),** and make it internal, so no phone can call it.
 - **Call `checkPass` first in every function a phone can call,** with the room's id it gave. Convex runs a function without a pass too. Then add the function to the service tests' `queries` or `mutations`, which call each with bad passes.
 - **Deploy the functions before the app,** so the server can read what new phones send. An older server ignores what it can't read, and phones send it again once it's updated. That happens only with a new kind of write or a new stored format.
+- **Name the table in each `ctx.db.get`, `patch`, `replace` and `delete`,** as in `ctx.db.patch('here', id, …)`. Convex's best practices say it will be required.
 - **Store states and changes as JSON text.** Convex refuses some field names, and an item's id may be any text.
 - **Import nothing from Convex's generated code.** `convex/_generated/` isn't committed, so a fresh checkout must type-check without it.
 - **Rename a function only with its name in `convexRoomServer.ts`,** which names each by text.
