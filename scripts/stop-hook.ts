@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // The Claude Code Stop hook in .claude/settings.json, which also runs it when a session starts.
 // When a session stops, it works out which files changed since the session's last stop, and runs
-// only what they need: lint, the entry imports check, and the tests they affect or sit beside. It
-// gives Claude what fails as advice: `hookSpecificOutput.additionalContext`, which lets the session
+// only what they need: lint, the entry imports check, the tests they affect or sit beside, and
+// oxCrap on the changed files it scores, with those tests' coverage. It gives Claude what fails as
+// advice: `hookSpecificOutput.additionalContext`, which lets the session
 // carry on and act on it. When a session starts, it only records the working copy to compare the
 // first stop with. It never blocks, and always exits 0. The definition of done runs every check in
 // full and fails on them. Its README is stop-hook.readme.md beside it.
@@ -21,14 +22,15 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { join, posix, resolve } from 'node:path';
+import { join, posix, relative, resolve } from 'node:path';
 
 import { requireStarted } from './spawned.ts';
 
 // What counts as a change, and what each kind runs. A path in both runs both.
 /**
  * The app's code, its test setup, and the files the entry imports check reads: lint, the app's
- * tests that the change affects or that sit beside it, and `npm run check:entry-imports`.
+ * tests that the change affects or that sit beside it, oxCrap on the changed files it scores, and
+ * `npm run check:entry-imports`.
  */
 const APP = [
   'src',
@@ -41,7 +43,10 @@ const APP = [
   '.storybook',
   'package.json',
 ] as const;
-/** Tooling and its tests: lint, and the tooling tests that the change affects or that sit beside it. */
+/**
+ * Tooling and its tests: lint, the tooling tests that the change affects or that sit beside it, and
+ * oxCrap on its own changed files.
+ */
 const TOOLING = [
   'scripts',
   'vitest.tooling.config.ts',
@@ -65,7 +70,6 @@ const TOOLING_SOURCE = ['scripts', 'e2e'] as const;
 const SOURCE = [...APP_SOURCE, ...TOOLING_SOURCE] as const;
 const TEST = /\.test\.tsx?$/;
 const BROWSER_TEST = /\.browser\.test\.tsx?$/;
-const MOTION_TEST = /\.motion\.browser\.test\.tsx?$/;
 /** Whether a file runs in a browser, named to Vitest: a browser test or a story. */
 function inBrowser(file: string) {
   return BROWSER_TEST.test(file) || file.endsWith('.stories.tsx');
@@ -129,7 +133,7 @@ function recordsFolder(root: string) {
     // The time now, in milliseconds since 1970 as `mtimeMs` is. Not `Temporal.Now`: the hook runs
     // on whatever `node` the host has, which may be older than the Node 26 that has `Temporal`.
     const now = performance.timeOrigin + performance.now();
-    if (now - statSync(path).mtimeMs > KEEP_MS) rmSync(path, { force: true });
+    if (now - statSync(path).mtimeMs > KEEP_MS) rmSync(path, { force: true, recursive: true });
   }
   return folder;
 }
@@ -207,27 +211,143 @@ function beside(root: string, file: string): readonly string[] {
     .map((name) => posix.join(folder, name));
 }
 
-/** What Vitest says of the tests `args` runs, or nothing when they pass. */
-function vitest(root: string, tests: string, args: readonly string[]): readonly string[] {
+/** Turns a Vitest run's coverage off. The advice shows it in every app run, so a run Claude starts again never replaces `coverage/`, the report `npm run oxcrap` reads. */
+const OFF = '--coverage.enabled=false';
+
+/**
+ * A Vitest run: what the advice calls its tests, its arguments as the advice shows them, and the
+ * files it's given. One given no files isn't run.
+ */
+type VitestRun = {
+  readonly tests: string;
+  readonly args: readonly string[];
+  readonly files: readonly string[];
+};
+
+/**
+ * Runs `test`, and says what fails of it, or nothing when it passes or has no files. Given a
+ * `report` folder, it turns coverage on and writes the coverage report there, as `extra` arguments
+ * the advice doesn't show.
+ */
+function vitest(
+  root: string,
+  test: VitestRun,
+  report?: string,
+  extra: readonly string[] = [],
+): string | undefined {
+  if (test.files.length === 0) return undefined;
+  const shown = [...test.args, ...test.files];
+  const args =
+    report === undefined
+      ? shown
+      : [
+          ...test.args.filter((arg) => arg !== OFF),
+          `--coverage.reportsDirectory=${report}`,
+          ...extra,
+          ...test.files,
+        ];
   // Through npm, as `npm test` runs it, so the tests find the programs in node_modules/.bin.
   const result = run('npm', ['exec', '--no', '--', 'vitest', ...args], root);
-  if (result.status === 0) return [];
-  const again = `npx vitest ${args.map(quoted).join(' ')}`;
-  return [`${tests} fail. Run them again with \`${again}\`:\n${tail(result.output, 60)}`];
+  if (result.status === 0) return undefined;
+  const again = `npx vitest ${shown.map(quoted).join(' ')}`;
+  const output = result.output.replace(/^JSON report written to .*$/m, '').trim();
+  return `${test.tests} fail. Run them again with \`${again}\`:\n${tail(output, 60)}`;
 }
 
-/** What fails of the tests the changed files in `watched` need, each failing run as a section. */
-function failingTests(root: string, watched: readonly string[]): readonly string[] {
+/** The test files a Vitest JSON report says it ran, from `root`, or none without a report. */
+function testsIn(root: string, path: string): readonly string[] {
+  if (!existsSync(path)) return [];
+  const report: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (typeof report !== 'object' || report === null || !('testResults' in report)) return [];
+  const results: unknown = report.testResults;
+  if (!Array.isArray(results)) return [];
+  return results.flatMap((result: unknown) =>
+    typeof result === 'object' &&
+    result !== null &&
+    'name' in result &&
+    typeof result.name === 'string'
+      ? [relative(root, result.name).replaceAll('\\', '/')]
+      : [],
+  );
+}
+
+/** Whether a file is in a folder whose name starts with a dot, which oxCrap never searches. */
+function inDotFolder(file: string) {
+  return file
+    .split('/')
+    .slice(0, -1)
+    .some((folder) => folder.startsWith('.'));
+}
+
+/**
+ * Whether oxCrap scores `file` in the app: .oxcraprc.json's `files` and `ignorePatterns` say the
+ * same. oxCrap scores every file it's named, so the hook names only these.
+ */
+function scoredInApp(file: string) {
+  return (
+    within(APP_SOURCE)(file) &&
+    /\.tsx?$/.test(file) &&
+    !/\.(test|spec|stories|testing)\./.test(posix.basename(file)) &&
+    !inDotFolder(file)
+  );
+}
+
+/** Whether oxCrap scores `file` in itself: scripts/oxcrap/.oxcraprc.json's `files` and `ignorePatterns` say the same. */
+function scoredInOxCrap(file: string) {
+  return (
+    within(['scripts/oxcrap'])(file) &&
+    !within(['scripts/oxcrap/features'])(file) &&
+    file.endsWith('.ts') &&
+    !/\.(test|spec)\./.test(posix.basename(file)) &&
+    !inDotFolder(file)
+  );
+}
+
+/**
+ * What oxCrap says of `files`, the changed files it scores, with the coverage report in `report`
+ * and the config `config` names, or nothing when it finds nothing. `full` is the command that
+ * scores them with every test's coverage.
+ */
+function crap(
+  root: string,
+  config: readonly string[],
+  report: string,
+  files: readonly string[],
+  full: string,
+): readonly string[] {
+  const args = [
+    'scripts/oxcrap/oxcrap.ts',
+    ...config,
+    '--coverage',
+    join(report, 'coverage-final.json'),
+  ];
+  const result = run(process.execPath, [...args, ...files], root);
+  if (result.status === 0) return [];
+  return [
+    `oxCrap reports on the changed files, with the coverage of only the tests the hook ran; \`${full}\` scores them with every test's:\n${tail(result.output, 80)}`,
+  ];
+}
+
+/** Why oxCrap didn't score the changed files in `files`, or nothing when it did or had none. */
+function unscored(files: readonly string[], passed: boolean): readonly string[] {
+  if (files.length === 0 || passed) return [];
+  return [
+    `oxCrap didn't score ${files.map(quoted).join(', ')}, since a test run that fails writes no coverage report.`,
+  ];
+}
+
+/**
+ * What fails of the tests the changed files in `watched` need, each failing run as a section, then
+ * what oxCrap says of the changed files it scores, with the coverage of those tests. Coverage
+ * reports go in `work`.
+ */
+function testsAndCrap(root: string, watched: readonly string[], work: string): readonly string[] {
+  const existing = watched.filter((file) => existsSync(join(root, file)));
   // The files to check: each changed file that still exists, and the tests and stories beside
-  // every changed one. Never a motion test, as the owner decided on #409.
+  // every changed one, motion tests included, as the owner decided on #464.
   const files = [
-    ...new Set([
-      ...watched.filter((file) => existsSync(join(root, file))),
-      ...watched.flatMap((file) => beside(root, file)),
-    ]),
-  ]
-    .filter((file) => !MOTION_TEST.test(file))
-    .toSorted();
+    ...new Set([...existing, ...watched.flatMap((file) => beside(root, file))]),
+  ].toSorted();
   // Run by name: `vitest related` doesn't narrow a browser project, so a browser test or a story
   // is named to `vitest run`. So is a test outside the source folders, since `vitest related` runs
   // every test when given a file named like a Vitest config, as vitest.config.real.test.ts is.
@@ -237,50 +357,109 @@ function failingTests(root: string, watched: readonly string[]): readonly string
   // The rest of the source folders' files go to `vitest related`, which runs each test named, and
   // each test that imports a module named.
   const followed = files.filter((file) => within(SOURCE)(file) && !inBrowser(file));
-  const off = '--coverage.enabled=false';
-  const nodeProjects = ['--project', 'unit', '--project', 'real'];
+  const appFollowed = followed.filter(within(APP_SOURCE));
+  const toolingFollowed = followed.filter(within(TOOLING_SOURCE));
+  // vitest.config.ts leaves scripts/ out, so nothing there runs in its projects.
+  const appNamed = named.filter((file) => !within(TOOLING_SOURCE)(file));
+  const stories = appNamed.filter((file) => file.endsWith('.stories.tsx'));
+  const besideApp = appNamed.filter((file) => !file.endsWith('.stories.tsx'));
+  const appScored = existing.filter(scoredInApp);
+  const toolingScored = existing.filter(scoredInOxCrap);
   const quiet = '--passWithNoTests';
-  // Each run and the files it's given; one given no files isn't run.
-  const tests: readonly (readonly [string, readonly string[], readonly string[]])[] = [
-    [
-      'The unit tests the changes affect',
-      ['related', '--run', ...nodeProjects, off, quiet],
-      followed.filter(within(APP_SOURCE)),
-    ],
-    [
-      'The tests and stories beside the changes',
-      [
+  const sections: string[] = [];
+  /** Runs `test`, keeping what fails of it, and says whether it passed. */
+  function passes(test: VitestRun, report?: string, extra: readonly string[] = []) {
+    const failed = vitest(root, test, report, extra);
+    if (failed !== undefined) sections.push(failed);
+    return failed === undefined;
+  }
+
+  // The app. Coverage comes from the unit, browser and motion projects in Chromium, as `npm test`
+  // writes it, never from `real` tests or stories.
+  const unitReport = join(work, 'unit');
+  const unitList = join(work, 'unit.json');
+  const unitPassed = passes(
+    {
+      tests: 'The unit tests the changes affect',
+      args: ['related', '--run', '--project', 'unit', OFF, quiet],
+      files: appFollowed,
+    },
+    unitReport,
+    ['--reporter=default', '--reporter=json', `--outputFile.json=${unitList}`],
+  );
+  passes({
+    tests: 'The real tests the changes affect',
+    args: ['related', '--run', '--project', 'real', OFF, quiet],
+    files: appFollowed,
+  });
+  // One report holds the unit tests' coverage and the browser tests', so when both ran, this run
+  // runs the unit tests again: two reports don't merge into what one run writes.
+  const again = unitPassed && appScored.length > 0 && besideApp.length > 0;
+  const browserReport = join(work, 'browser');
+  const browserPassed = passes(
+    {
+      tests: 'The tests beside the changes',
+      args: [
         'run',
-        ...nodeProjects,
+        '--project',
+        'unit',
         '--project',
         'browser (chromium)',
         '--project',
-        'storybook',
-        off,
+        'motion (chromium)',
+        OFF,
         quiet,
       ],
-      // vitest.config.ts leaves scripts/ out, so nothing there runs in its projects.
-      named.filter((file) => !within(TOOLING_SOURCE)(file)),
-    ],
-    [
-      'The tooling unit tests the changes affect',
-      ['related', '--run', '-c', 'vitest.tooling.config.ts', off, quiet],
-      followed.filter(within(TOOLING_SOURCE)),
-    ],
-    [
-      'The tooling real tests the changes affect',
-      ['related', '--run', '-c', 'vitest.tooling-real.config.ts', quiet],
-      followed.filter(within(TOOLING_SOURCE)),
-    ],
-    [
-      'The tooling real tests beside the changes',
-      ['run', '-c', 'vitest.tooling-real.config.ts', quiet],
-      named.filter((file) => !within(SOURCE)(file) && !inBrowser(file)),
-    ],
-  ];
-  return tests.flatMap(([name, args, given]) =>
-    given.length > 0 ? vitest(root, name, [...args, ...given]) : [],
+      files: besideApp.length > 0 ? [...besideApp, ...(again ? testsIn(root, unitList) : [])] : [],
+    },
+    browserReport,
   );
+  passes({
+    tests: 'The stories beside the changes',
+    args: ['run', '--project', 'storybook', OFF, quiet],
+    files: stories,
+  });
+
+  // Tooling. oxCrap's own coverage comes from the tooling unit tests only.
+  const toolingReport = join(work, 'tooling');
+  const toolingPassed = passes(
+    {
+      tests: 'The tooling unit tests the changes affect',
+      args: ['related', '--run', '-c', 'vitest.tooling.config.ts', OFF, quiet],
+      files: toolingFollowed,
+    },
+    toolingReport,
+  );
+  passes({
+    tests: 'The tooling real tests the changes affect',
+    args: ['related', '--run', '-c', 'vitest.tooling-real.config.ts', quiet],
+    files: toolingFollowed,
+  });
+  passes({
+    tests: 'The tooling real tests beside the changes',
+    args: ['run', '-c', 'vitest.tooling-real.config.ts', quiet],
+    files: named.filter((file) => !within(SOURCE)(file) && !inBrowser(file)),
+  });
+
+  const appPassed = unitPassed && browserPassed;
+  sections.push(...unscored(appScored, appPassed), ...unscored(toolingScored, toolingPassed));
+  if (appPassed && appScored.length > 0) {
+    const report = besideApp.length > 0 ? browserReport : unitReport;
+    sections.push(...crap(root, [], report, appScored, 'npm test && npm run oxcrap:app'));
+  }
+  if (toolingPassed && toolingScored.length > 0) {
+    const config = ['-c', 'scripts/oxcrap/.oxcraprc.json'];
+    sections.push(
+      ...crap(
+        root,
+        config,
+        toolingReport,
+        toolingScored,
+        'npm run test:tooling && npm run oxcrap:tooling',
+      ),
+    );
+  }
+  return sections;
 }
 
 /** The fields of the hook's JSON input that the hook reads. */
@@ -353,7 +532,13 @@ function advice(input: HookInput) {
   const lint = run('npm', ['run', 'lint', '--silent'], root);
   if (lint.status !== 0)
     sections.push(`\`npm run lint\` fails. Fix it first:\n${tail(lint.output, 40)}`);
-  sections.push(...failingTests(root, watched));
+  // The coverage reports of this stop's tests, deleted once oxCrap has read them.
+  const work = join(folder, `run.${String(process.pid)}`);
+  try {
+    sections.push(...testsAndCrap(root, watched, work));
+  } finally {
+    rmSync(work, { force: true, recursive: true });
+  }
   if (watched.some(within(APP))) {
     const entryImports = run('npm', ['run', 'check:entry-imports', '--silent'], root);
     if (entryImports.status !== 0) {

@@ -191,7 +191,7 @@ oxCrap imports nothing from outside this folder, so it can be lifted out into a 
 
 ## In this repository
 
-- **`npm test` writes the app's coverage report,** and **`npm run oxcrap`** runs oxCrap first with the repository's [`.oxcraprc.json`](../../.oxcraprc.json), as a [definition-of-done check](../../AGENTS.md#definition-of-done). CI runs both.
+- **`npm test` writes the app's coverage report,** and **`npm run oxcrap`** runs oxCrap first with the repository's [`.oxcraprc.json`](../../.oxcraprc.json), which leaves out tests, stories and test helpers (`*.testing.*`), as a [definition-of-done check](../../AGENTS.md#definition-of-done). CI runs both. The Claude Code [Stop hook](../stop-hook.readme.md) runs oxCrap on the files a session changed, with the coverage of the tests it ran for them.
 - **oxCrap scores itself too:** `npm run test:tooling` writes `coverage-tooling/`, and `npm run oxcrap` then runs [`.oxcraprc.json`](.oxcraprc.json) in this folder, which scores this folder's code but not its tests or `features/`.
 - **[CRAP testing practices](../../docs/engineering/testing/crap-testing-practices.md)** says how to respond to a finding here.
 - **[`oxcrap.meta.md`](oxcrap.meta.md)** holds the reasons behind oxCrap's design and the options not taken.

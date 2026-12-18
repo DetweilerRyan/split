@@ -144,8 +144,10 @@ export default defineConfig({
       // an error for each file (#423). These are the globs of .oxcraprc.json's `files`, so the
       // report holds what oxCrap scores.
       include: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
-      // Stories aren't tests of themselves, and their project runs with coverage off.
-      exclude: ['**/*.test.ts', '**/*.test.tsx', '**/*.stories.tsx'],
+      // Stories aren't tests of themselves, and their project runs with coverage off. Test helpers
+      // (`<module>.testing.ts(x)`) are test support code, as tests are, so .oxcraprc.json doesn't
+      // score them either.
+      exclude: ['**/*.test.ts', '**/*.test.tsx', '**/*.stories.tsx', '**/*.testing.*'],
     },
     projects: [
       {

@@ -16,12 +16,12 @@ Each description of the hook below was checked against `stop-hook.ts` on 2026-12
 - **It runs nothing when neither the app nor tooling has changed,** so a session that only touches docs isn't slowed by a test run.
 - **It watches tooling too.** When the tooling tests left `npm test` ([#65](https://github.com/DetweilerRyan/split/issues/65)), a session editing `scripts/` would otherwise have had no advice. The owner said "Yes, watch scripts/ too" ([decisions](https://github.com/DetweilerRyan/split/issues/65#issuecomment-7091028227)).
   - **Lint runs once** for either.
-  - **Beyond `src/`, `app/` and `scripts/`,** the session on #65 added, with [#66](https://github.com/DetweilerRyan/split/pull/66) on 2026-11-23, the root files each suite depended on: `vitest.config.ts`, `vitest.config.browser.test.ts` and `.oxcraprc.json` for the app; `vitest.tooling.config.ts`, `.oxlintrc.json`, and `.rev-dep.config.jsonc` with its test, for tooling; and `package.json` for both, since scripts and dependencies live there. Later changes added more. The owner had said an app change is `src/` or `app/`, "as now", so the pull request lists these under "Decisions made". `.oxcraprc.json` left the list on 2026-12-18, when the hook stopped running oxCrap.
+  - **Beyond `src/`, `app/` and `scripts/`,** the session on #65 added, with [#66](https://github.com/DetweilerRyan/split/pull/66) on 2026-11-23, the root files each suite depended on: `vitest.config.ts`, `vitest.config.browser.test.ts` and `.oxcraprc.json` for the app; `vitest.tooling.config.ts`, `.oxlintrc.json`, and `.rev-dep.config.jsonc` with its test, for tooling; and `package.json` for both, since scripts and dependencies live there. Later changes added more. The owner had said an app change is `src/` or `app/`, "as now", so the pull request lists these under "Decisions made". `.oxcraprc.json` left the list on 2026-12-18: the hook scores only changed files, so a change to the config alone gives it nothing to score.
 - **On Windows, npm runs through a shell,** because it's `npm.cmd` there, which Node won't start without one. From 2026-12-18 the hook passes arguments with spaces and brackets, such as `browser (chromium)` and `app/r/[room]/`, so it wraps each such argument in double quotes for that shell. No test covers this: the tests run on Linux.
 - **It runs the entry imports check on app changes,** as the owner decided on #297 ([decisions](https://github.com/DetweilerRyan/split/pull/297#issuecomment-7558854857)). The check ran inside `npm run lint` until #297 moved it to a script of its own on 2026-12-09, since it needs a Turbopack compile.
   - **`instrumentation-client.ts`, `next.config.ts` and `tsconfig.json` count as app changes,** since the check reads Next's graph, which they shape: `tsconfig.json`'s `paths` alias decides how imports resolve.
   - **It runs whether the tests pass or not.** It took 4 to 5 s on 2026-12-18.
-- **It never runs the motion tests,** as the owner decided on [#409](https://github.com/DetweilerRyan/split/pull/409#issuecomment-7723672703), on 2026-12-15: "run them alone but let's not run them everytime we stop". The definition of done still runs them. WebKit is left out too, as the session's call on #405, on 2026-12-15, following that decision.
+- **It runs only the motion tests beside a change,** never all of them. The owner decided on [#409](https://github.com/DetweilerRyan/split/pull/409#issuecomment-7723672703), on 2026-12-15: "run them alone but let's not run them everytime we stop". On 2026-12-18, on #464, the owner decided a stop runs a changed file's "own browser and motion tests", for oxCrap's coverage, [below](#it-scores-the-changed-files-with-oxcrap). They still run one file at a time, after the others, in the `motion` project's own order. The definition of done runs them all. WebKit is left out, as the session's call on #405, on 2026-12-15, following the first decision.
 - **No skill.** A hook defined in a skill runs only after the skill is invoked, a hook can't invoke a skill, and [`AGENTS.md`](../AGENTS.md) sends every agent to `docs/engineering/` for procedures.
 
 ## It checks only what changed since the session's last stop
@@ -62,35 +62,66 @@ Measured on 2026-12-17 in the sandbox (16 cores), on a branch with app and tooli
 - **A file that can affect every test runs only the tests beside it,** such as `package.json`, a Vitest config, `tsconfig.json` or a file in `.storybook/`. All it could rightly run is everything, which is what the owner asked the hook to stop doing. The definition of done runs everything before a pull request is done.
   - **Such a file is never given to `vitest related`.** Vitest's `forceRerunTriggers` default, `**/package.json` and `**/{vitest,vite}.config.*`, makes `related` run every test when given a matching file. `vitest.config.real.test.ts` matches it too: given that one test, `related` ran all 27 tooling real test files. So a test outside the source folders is named to `vitest run`.
 - **It runs Vitest through `npm exec`,** not `node node_modules/vitest/vitest.mjs`. Run without npm on 2026-12-18, 68 of the tooling real tests failed: each starts oxlint, which said "Failed to find type-aware linter executable".
-- **It doesn't run oxCrap, `npm test` or `npm run test:tooling`.** A partial run's coverage report gives findings the full run doesn't, which is what doubled every stop. The definition of done runs all three.
+- **It doesn't run `npm test` or `npm run test:tooling`.** The definition of done runs both.
   - **`SPLITSMART_QUICK_TESTS` went with them.** It existed so the hook's `npm test` could leave out the motion tests and WebKit, and `vitest.config.ts` read it. Nothing else set it.
   - **oxCrap's features don't run either:** they're `test:tooling`'s Playwright run, not Vitest's, and nothing ties a changed file to a scenario.
 - **The advice says what the hook compared with,** so Claude doesn't read a quiet stop as the whole definition of done passing.
 
-### Measurements
+## It scores the changed files with oxCrap
 
-Measured on 2026-12-18 in the sandbox (16 cores), one stop each, with one line added to the file named. "Before" is the hook on `main`, comparing with the merge base. "After" is a stop following a recorded start, and a range is two or three runs of it. Other agents share the machine, so the times vary.
+The session first took oxCrap out of the stop, since a partial run's coverage had given a false finding. The owner answered, on #464 on 2026-12-18: "i don't like taking oxcrap out of the stop hook". Asked what made the false finding, the session found two things:
 
-| Changed file                                                  | Before | After      |
-| :------------------------------------------------------------ | :----- | :--------- |
-| `src/sync/rememberedName.ts`, a small sync module             | 265 s  | 8 to 13 s  |
-| `RoomLink.tsx`, a component with a browser test               | 272 s  | 11 to 16 s |
-| `InviteCard.tsx`, a component with a browser test and a story |        | 14 to 20 s |
-| `scripts/check-shared-folders.ts`, a tooling script           | 42 s   | 4 to 7 s   |
-| `src/domain/money/amount.ts`, which 35 unit test files import |        | 11 to 16 s |
-| `.oxlintrc.json`, with its 63 real tests beside it            |        | 18 to 25 s |
-| `package.json`, which runs lint and the entry imports check   |        | 7 s        |
-| `src/components/ui/Sheet.tsx`                                 | 283 s  | 72 to 77 s |
-| `src/utils/sharedDocument.ts`, on `spike/convex-trial`        |        | 50 s       |
+- **The hook's first run on `main` left out the motion tests** (`*.motion.browser.test.tsx`).
+- **The finding was in a test helper only those tests use:** `animationsWithin`, in `app/r/[room]/_room-view/animations.testing.ts`, CRAP 56. oxCrap and coverage left out `*.test.*` and `*.stories.*`, but not the nine `*.testing.ts(x)` helpers.
 
-- **A change to `Sheet.tsx` doesn't get under a minute.** Its browser test takes 60 s alone, and it's the one test the change most needs.
-- **`sharedDocument.ts` took 50 s,** under a minute but not well under: its 7 related test files took 35 s, most of it property tests. That branch's own hook stopped at 134 s, since a unit test failed in its first run.
+The owner decided ([comment](https://github.com/DetweilerRyan/split/pull/464)):
+
+1. **"Yes, changed files only".** The Stop hook keeps oxCrap. At each stop it scores only the app or tooling files changed since the last stop, using coverage from the tests the hook ran for them: the ones that import the change, plus its own browser and motion tests. So the hook's Vitest runs write coverage. The twelve checks still score everything. Wrong: dropping oxCrap from the stop because a partial run's coverage can make a function look less covered than it is.
+2. **"Leave them out".** `*.testing.*` joined `.oxcraprc.json`'s `ignorePatterns` and `vitest.config.ts`'s `coverage.exclude`, like `*.test.*` and stories, since they're test support code. That removed the false finding at its root. `scripts/oxcrap/.oxcraprc.json` was left as it was: oxCrap has no test helper.
+
+Later the same day the owner added, on #464: "make sure that scoping oxcrap to changed files is a commandline arg and not it's default behavior". So oxCrap's defaults don't change: `npm run oxcrap`, `oxcrap:app` and `oxcrap:tooling` score everything their config's `files` match. The hook works out what changed, and names those files as oxCrap's existing `<path>...` arguments. Wrong: a changed-files mode, a git lookup or an environment variable inside oxCrap, or a `files` in `.oxcraprc.json` or an npm script narrowed to changed files.
+
+### Decisions
+
+- **The hook names oxCrap only the changed files its config scores.** oxCrap scores every file named on its command line, whatever `ignorePatterns` says, so `scoredInApp` and `scoredInOxCrap` repeat the two configs' rules. oxCrap can't be imported from outside `scripts/oxcrap/` ([dependency direction](../docs/engineering/dependency-direction.md)), so the hook can't ask it.
+- **Coverage comes from the projects `npm test` takes it from:** `unit`, `browser (chromium)` and `motion (chromium)`, and for oxCrap itself the tooling unit tests. So the `real` project runs in a `vitest related` of its own with coverage off, which took 1.3 s on 2026-12-18 with no test to run, and stories run apart with coverage off, as [stories](../docs/engineering/stories.meta.md) decided. [CRAP testing practices](../docs/engineering/testing/crap-testing-practices.md#where-findings-come-from) forbids adding their coverage.
+- **One report for oxCrap, from one Vitest run.** When a changed file has both unit tests that import it and browser or motion tests beside it, the browser run runs those unit tests again, named from the first run's JSON report. A unit test file took 0.5 to 1 s on 2026-12-18.
+  - **Not taken: merging two runs' reports.** Vitest's `--merge-reports` merged them, but each run's report holds every file in `coverage.include`, and one no test loaded is mapped coarsely: merging it with a run that loaded the file lowered `InviteCard`'s coverage from 94% to 85%, measured on 2026-12-18. Merging by hand would need the hook to read istanbul's format.
+  - **Not taken: one oxCrap run per report,** which would score a file both kinds of test cover as if half of them ran.
+- **Each run writes its report in the hook's records folder,** never in `coverage/` or `coverage-tooling/`, which `npm run oxcrap` reads: a partial report there would give the definition of done false findings. The hook deletes the reports after oxCrap has read them, and the advice shows each Vitest run with coverage off, so Claude running one again doesn't replace `coverage/` either.
+- **oxCrap runs after every test run, and only when the runs with coverage passed.** oxCrap refuses a report older than a file it scores, and a run that fails writes no report. The advice then says oxCrap didn't score the files, and why.
+- **The advice says oxCrap's coverage is partial, and names the full check.** A function covered only by a test that neither imports the changed file nor sits beside it scores higher at a stop than in the definition of done.
+- **A browser test of a changed file that sits elsewhere doesn't run,** since `vitest related` doesn't narrow a browser project. Such a file's functions can score high at a stop.
+
+## Measurements
+
+Measured on 2026-12-18 in the sandbox (16 cores), one stop each, with one line added to the file named. "Before" is the hook on `main`, comparing with the merge base. "Without oxCrap" is this hook before the owner kept oxCrap at a stop. "With oxCrap" is the hook as it is, a stop following a recorded start, with coverage, the motion tests beside the change and oxCrap; a range is two or three runs. Other agents share the machine, so the times vary: the load average was 4 to 13.
+
+| Changed file                                                     | Before | Without oxCrap | With oxCrap |
+| :--------------------------------------------------------------- | :----- | :------------- | :---------- |
+| `src/sync/rememberedName.ts`, a small sync module                | 265 s  | 8 to 13 s      | 12 to 18 s  |
+| `RoomLink.tsx`, a component with a browser test                  | 272 s  | 11 to 16 s     | 16 to 23 s  |
+| `InviteCard.tsx`, with a browser test, a motion test and a story |        | 14 to 20 s     | 22 to 23 s  |
+| `scripts/check-shared-folders.ts`, a tooling script              | 42 s   | 4 to 7 s       | 6 s         |
+| `scripts/oxcrap/check.ts`, oxCrap's own code                     |        |                | 5 to 9 s    |
+| `src/domain/money/amount.ts`, which 35 unit test files import    |        | 11 to 16 s     | 14 to 17 s  |
+| `.oxlintrc.json`, with its 63 real tests beside it               |        | 18 to 25 s     | 19 to 25 s  |
+| `package.json`, which runs lint and the entry imports check      |        | 7 s            | 8 s         |
+| `src/components/ui/Sheet.tsx`                                    | 283 s  | 72 to 77 s     | 79 to 85 s  |
+| `src/utils/sharedDocument.ts`, on `spike/convex-trial`           |        | 50 s           |             |
+
+- **oxCrap and coverage add 1 to 8 s to an app stop.** The `real` project's own `vitest related` is about 1.3 s of it, and a motion test beside the change the rest for `InviteCard.tsx`.
+- **A change to `Sheet.tsx` doesn't get under a minute.** Its browser test takes 60 s alone, and it's the one test the change most needs; its motion test now runs too. [#465](https://github.com/DetweilerRyan/split/issues/465) is about the browser test.
+- **`sharedDocument.ts` took 50 s without oxCrap,** under a minute but not well under: its 7 related test files took 35 s, most of it property tests. It isn't on `main`, so it wasn't measured again. That branch's own hook stopped at 134 s, since a unit test failed in its first run.
 - **Recording a session's start took 0.15 s.**
+- **The real hook found a real finding:** a function of complexity 6 that no test runs, added to `amount.ts` and to oxCrap's `check.ts`, gave CRAP 42 at the stop, with the full check named. Without it, neither file gave a finding.
 
 ## What would reopen this
 
 - **A stop takes more than a minute for an ordinary change:** find the slow test first. A browser test file that takes a minute alone, or property tests that take half a minute, slows the definition of done too.
-- **Sessions finish with failures the hook didn't report,** such as a CRAP finding or a test that imports nothing the session changed: weigh running more at a stop against the wait. Running oxCrap at a stop needs it to know which functions a partial report covers.
+- **Sessions finish with failures the hook didn't report,** such as a test that imports nothing the session changed: weigh running more at a stop against the wait.
+- **oxCrap at a stop gives a finding the definition of done doesn't,** because a test the hook didn't run covers the function: find what ties that test to the file, such as a browser test elsewhere that renders it, before running more.
+- **A third `.oxcraprc.json` rule, or a change to either config's `files` or `ignorePatterns`:** change `scoredInApp` or `scoredInOxCrap` to match.
 - **The first stop on a long branch names more files than Windows' command line holds,** about 8,000 characters: on 2026-12-18 the hook passed every file in one command. Only a stop with no record compares with the whole branch.
 - **Vitest learns to narrow a browser project by imports:** drop the tests named by file name for it.
 
@@ -100,10 +131,11 @@ Measured on 2026-12-18 in the sandbox (16 cores), one stop each, with one line a
 - **A `PostToolUse` hook marking edits as dirty:** it misses edits made through Bash, and it adds a second hook ([one test](https://pub.towardsai.net/does-your-claude-code-hook-see-every-edit-an-edit-write-matcher-saw-3-of-7-5ca1defab37e) saw 3 of 7 edits).
 - **`FileChanged`:** it can't watch a folder, since its matcher takes literal file names.
 - **Reading the turn's tool calls from the transcript:** it depends on the transcript's format, and misses Bash edits too.
+- **Dropping oxCrap from the stop,** as this pull request first did: the owner refused it, [above](#it-scores-the-changed-files-with-oxcrap).
 - **Keeping the partial `npm test` and fixing the one false finding,** by covering `animationsWithin` outside the motion tests: the next function only they cover would double every stop again, and each stop would still take 100 s.
 - **Scoring only the functions a partial run covers:** oxCrap would need to know which those are.
 - **`git stash create` for the tree:** it leaves out untracked files, and it reads the repository's index.
-- **Running the checks at once, not one after another:** an ordinary stop is already 4 to 16 s, so it would save a few seconds for more code.
+- **Running the checks at once, not one after another:** an ordinary stop is already 6 to 25 s, so it would save a few seconds for more code.
 - **Running every browser test when a module without one beside it changes:** 60 s a stop.
 
 ## Until 2026-12-18
