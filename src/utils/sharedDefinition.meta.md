@@ -27,10 +27,25 @@ The owner, in a Claude Code session on 2026-12-17: "SharedView does not accept d
 - **It rests on the shared document keeping stored objects.** `record` and `receive` keep a row or a value's writes as the same object until one changes. Tests in `sharedDocument.test.ts` pin that for rows. If it stopped holding, reads would still be right, only slower.
 - **Links aren't kept between copies.** A link is looked up when asked for, so `links` closes over its copy. Keeping it would need the document to say which links changed.
 
+## Decided since, and not built
+
+The owner, in the same session on 2026-12-18, each answering a question the session put with its precedent:
+
+- **Values worked out from others:** "go with C". One with one right way to be seen, such as "Bob 2" or an amount in the room's currency, goes inside a description. One screen's question, such as what Ana owes, stays outside.
+- **Actions:** "A". Each part of a description defines the actions that reach it, as plain functions that give typed writes. Nothing else writes, and copies send the writes.
+- **The ready-made resolver stays `either`,** and ticks must stay possible: "go with A now. in the future there may be a user inspired usecase where a last write wins resolution is needed and we'll therfore want to have ticks. although it doesn't need to now, this shared document module should support both apporaches."
+
+### Keeping ticks possible
+
+Nothing is built for this. Two things in this version leave room for it, and a change should keep both:
+
+- **A resolver is given its writes in an order, and takes no stamp.** A value that asked for ticks would get its writes ordered by tick, then phone. "Latest" is then the last one, with no change to what a resolver is.
+- **The choice is each value's.** A description names how a value resolves, so one value can use ticks while the rest don't.
+
+What ticks would need, when a use asks for them: a counter stored with each write, so a new stored format, and an answer to a phone that claims a huge one, which wins every conflict after. [#461](https://github.com/DetweilerRyan/split/pull/461)'s sidecar says why the tick was dropped.
+
 ## Not decided
 
-Each needs the owner, and is listed on #470:
+This needs the owner, and is listed on #470:
 
-- **Where values worked out from others live:** inside a description or beside it. The receipt room needs them before it can move: an amount's limits depend on the room's currency, and "Bob 2" on the people before Bob.
-- **Actions,** rules 9 and 10, which are proposed and unanswered.
 - **Whether to allow a custom resolver at all,** or only ready-made ones, for less capable models.
