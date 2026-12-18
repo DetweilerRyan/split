@@ -60,7 +60,7 @@ const meta = {
     peopleHref: PEOPLE_HREF,
     scheduler,
     refusalGapMs: 100,
-    connection: connectionFor(),
+    connection: connectionFor(fakeScheduler()),
   },
   globals: smallPhone,
   parameters: { layout: 'fullscreen' },
@@ -288,7 +288,7 @@ export const NamesNobody: Story = {
  * phone reconnects, and a screen reader hears the room's status.
  */
 export const Offline: Story = {
-  args: { connection: offline },
+  args: { connection: connectionFor(fakeScheduler(), offline) },
   play: async ({ canvas }) => {
     await expect(
       canvas.getByText('Offline. Your changes will sync when you reconnect.'),
@@ -304,7 +304,7 @@ export const Offline: Story = {
  * show it as the room does, and a screen reader hears it too.
  */
 export const Reconnecting: Story = {
-  args: { connection: reconnecting },
+  args: { connection: connectionFor(fakeScheduler(), reconnecting) },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('Reconnecting.')).toBeVisible();
     await expect(canvas.getByRole('status')).toHaveTextContent('Reconnecting. 2 people were here.');

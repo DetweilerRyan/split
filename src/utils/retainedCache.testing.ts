@@ -98,9 +98,18 @@ export function controlledLoads<Key extends string>(): {
   return { load, calls };
 }
 
-/** Lets every promise callback already queued run, such as a settled load's. */
+/**
+ * Lets every promise callback already queued run, such as a settled load's. It resolves in a task
+ * of its own, a message to itself, which runs once the queued callbacks have, as Node and the
+ * browser both order them. It waits for no clock, so it's the same on simulated time and real time.
+ */
 export function settled() {
   return new Promise<void>((resolve) => {
-    setTimeout(resolve, 0);
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(undefined);
   });
 }

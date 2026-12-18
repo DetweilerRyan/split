@@ -1,7 +1,10 @@
 import { assert, describe, expect, it } from 'vitest';
 import { cdp, server, userEvent } from 'vitest/browser';
 
-import { scrollDown, scrollEnds, settled } from '../usePeopleInPlace.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
+
+import { scrollDown, scrollEnds } from '../usePeopleInPlace.motion.testing';
+import { settled } from '../usePeopleInPlace.testing';
 import {
   alice,
   bob,
@@ -25,7 +28,7 @@ import {
 describe('someone another phone adds', () => {
   it('keeps the name at the top of the screen where it is when a name lands above it, off the screen', async () => {
     await onAPhone();
-    const { screen, show } = await renderScreen(onlineWith(guests));
+    const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: fakeScheduler() });
     const reading = row(screen, 'Guest number 9');
     reading.element().scrollIntoView({ block: 'start', behavior: 'instant' });
     const readingTop = topOf(reading);
@@ -41,7 +44,7 @@ describe('someone another phone adds', () => {
   // page's scroll anchoring off for good (#416), so a name landing above moved the one being read.
   it('keeps the name at the top of the screen where it is when a name lands above it, after the page scrolled smoothly past the room someone left', async () => {
     await onAPhone();
-    const { screen, show } = await renderScreen(onlineWith(guests));
+    const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: fakeScheduler() });
     const reading = row(screen, 'Guest number 9');
     reading.element().scrollIntoView({ block: 'start', behavior: 'instant' });
     await show(onlineWith(guestsBut('Guest number 10')));
@@ -64,7 +67,7 @@ describe('someone another phone adds', () => {
 describe('someone another phone removes', () => {
   it('closes the room it left at a scroll', async () => {
     await onAPhone();
-    const { screen, show } = await renderScreen(onlineWith(guests));
+    const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: fakeScheduler() });
     const leaving = row(screen, 'Guest number 2');
     const leavingTop = topOf(leaving);
     await show(onlineWith(guests.filter((guest) => guest.name !== 'Guest number 2')));
@@ -81,7 +84,7 @@ describe('someone another phone removes', () => {
     await onAPhone();
     const [first, ...rest] = guests;
     assert(first !== undefined);
-    const { screen, show } = await renderScreen(onlineWith(guests));
+    const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: fakeScheduler() });
     const reading = row(screen, 'Guest number 9');
     reading.element().scrollIntoView({ block: 'start', behavior: 'instant' });
     await show(onlineWith(guests.filter((guest) => guest.name !== 'Guest number 10')));
@@ -101,7 +104,7 @@ describe('someone another phone removes', () => {
 
   it('closes the room it left at once while it is off the screen', async () => {
     await onAPhone();
-    const { screen, show } = await renderScreen(onlineWith(guests));
+    const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: fakeScheduler() });
     const last = row(screen, 'Guest number 14');
     last.element().scrollIntoView({ block: 'end', behavior: 'instant' });
     const first = row(screen, 'Guest number 1');
@@ -116,7 +119,7 @@ describe('someone another phone removes', () => {
 
   it('closes a second room that opens off the screen at once, keeping the one on it', async () => {
     await onAPhone();
-    const { screen, show } = await renderScreen(onlineWith(guests));
+    const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: fakeScheduler() });
     const third = row(screen, 'Guest number 3');
     await show(onlineWith(guestsBut('Guest number 2')));
     await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
@@ -138,7 +141,9 @@ describe('someone another phone removes', () => {
   it.skipIf(server.browser === 'webkit')(
     'closes the room it left at a press on that room, which holds no name',
     async () => {
-      const { screen, show } = await renderScreen(onlineWith([alice, bob, carol]));
+      const { screen, show } = await renderScreen(onlineWith([alice, bob, carol]), {
+        scheduler: fakeScheduler(),
+      });
       const bobsTop = topOf(row(screen, 'Bob'));
       const room = row(screen, 'Bob').element().closest('li');
       assert(room !== null);
@@ -156,7 +161,9 @@ describe('someone another phone removes', () => {
   );
 
   it('closes the room it left at a mouse press on that room, which holds no name', async () => {
-    const { screen, show } = await renderScreen(onlineWith([alice, bob, carol]));
+    const { screen, show } = await renderScreen(onlineWith([alice, bob, carol]), {
+      scheduler: fakeScheduler(),
+    });
     const bobsTop = topOf(row(screen, 'Bob'));
     const room = row(screen, 'Bob').element().closest('li');
     assert(room !== null);
@@ -174,7 +181,9 @@ describe('someone another phone removes', () => {
   });
 
   it("says no one's on the receipt once everyone is removed, with no room left under the heading", async () => {
-    const { screen, show } = await renderScreen(onlineWith([alice, bob]));
+    const { screen, show } = await renderScreen(onlineWith([alice, bob]), {
+      scheduler: fakeScheduler(),
+    });
 
     await show(onlineWith([]));
 

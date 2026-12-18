@@ -1,13 +1,11 @@
 // What a test of a list `usePeopleInPlace` lays out reads of how it animates, beyond the animations
-// the page plays, which animations.testing.ts records.
+// the page plays, which animations.motion.testing.ts records. What waits on the browser's own
+// animated scrolling, or for a window of real time, is a motion test's alone, in
+// usePeopleInPlace.motion.testing.ts.
 
 import { expect } from 'vitest';
-import { userEvent } from 'vitest/browser';
 
 import type { Played } from './animations.testing';
-
-/** Long enough for any of the list's animations to start and finish. */
-export const SETTLES_MS = 600;
 
 /** The names of the animations `played` that faded a person in or out. */
 export function fades(played: readonly Played[]) {
@@ -71,25 +69,6 @@ export function scrollStarts(): Promise<number> {
       { once: true },
     );
   });
-}
-
-/** When the page's next scroll ends, on `performance.now()`'s clock. */
-export function scrollEnds(): Promise<number> {
-  return new Promise((resolve) => {
-    document.addEventListener('scrollend', () => resolve(performance.now()), { once: true });
-  });
-}
-
-/**
- * Scrolls the page down by `by` pixels with the mouse wheel, through the browser's own input, and
- * resolves once the scroll ends. The wheel stands in for a finger, which only Chromium can send,
- * so the tests that use it run in WebKit too. It isn't a finger's scroll: in Chromium the page
- * moves the whole way in one `scroll` event, and `scrollend` follows about 106 ms later.
- */
-export async function scrollDown(by: number) {
-  const ended = scrollEnds();
-  await userEvent.wheel(document.body, { delta: { y: by } });
-  await ended;
 }
 
 /**

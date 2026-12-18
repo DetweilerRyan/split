@@ -5,7 +5,6 @@ import { vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
-import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { RoomBar } from './RoomBar';
 
@@ -39,19 +38,17 @@ export function handlers() {
 }
 
 /**
- * The bar, given `props` over ones a test can read back: you as Alexandria, two of the table here,
- * and a scheduler that stands still.
+ * The bar, given `props` over ones a test can read back: you as Alexandria and two of the table
+ * here. Its `scheduler` is the test's own, which times the status: a fake the test moves on, or the
+ * page's.
  */
-export async function renderBar(props: Partial<Props> = {}) {
+export async function renderBar(props: Partial<Props> & Pick<Props, 'scheduler'>) {
   const actions = handlers();
-  // It stands still until a test advances it, so a status is announced only when a test says.
-  const scheduler = fakeScheduler();
   const all: Props = {
     you: alexandria,
     whoIsHere: online(2),
     editing: false,
     ...actions,
-    scheduler,
     statusSettlesMs: STATUS_SETTLES_MS,
     ...props,
   };
@@ -69,9 +66,5 @@ export async function renderBar(props: Partial<Props> = {}) {
     /** The status a screen reader hears. */
     status: screen.getByRole('banner').getByRole('status'),
     rerender: (next: Partial<Props>) => screen.rerender(<RoomBar {...all} {...next} />),
-    /** Lets `ms` pass on the scheduler that times the status. */
-    wait: (ms: number) => {
-      scheduler.advance(ms);
-    },
   };
 }

@@ -126,7 +126,10 @@ describe('the tap guard as a sheet slides away', () => {
     const midSlide = atScrollWhere(
       () => sheetCovers(point.x, point.y),
       () => tapAt(point) === bread,
-      { waitingFor: 'a scroll of the leaving sheet that still covers the bread' },
+      {
+        waitingFor: 'a scroll of the leaving sheet that still covers the bread',
+        scheduler: createScheduler(window),
+      },
     );
     // Escape closes it at once, though its close button is still too new to take a tap.
     await userEvent.keyboard('{Escape}');
@@ -142,7 +145,7 @@ describe('the tap guard as a sheet rises', () => {
     const onYes = vi.fn();
     const screen = await render(<Opener onYes={onYes} />);
     guarded();
-    const risen = sheetRises();
+    const risen = sheetRises({ scheduler: createScheduler(window) });
     function yes() {
       return [...document.querySelectorAll('button')].find(
         (button) => button.textContent === 'Yes, I’m Bob',
@@ -158,7 +161,10 @@ describe('the tap guard as a sheet rises', () => {
         const answer = yes();
         return answer !== undefined && tapAt(middleOf(answer)) === answer;
       },
-      { waitingFor: 'a scroll of the rising sheet with its answer on screen' },
+      {
+        waitingFor: 'a scroll of the rising sheet with its answer on screen',
+        scheduler: createScheduler(window),
+      },
     );
     await userEvent.click(screen.getByRole('button', { name: 'Change who you are' }));
     expect(await midRise).toBe(true);
@@ -175,7 +181,7 @@ describe('the tap guard as a sheet rises', () => {
     const onYes = vi.fn();
     const screen = await render(<Opener onYes={onYes} />);
     guarded();
-    const risen = sheetRises();
+    const risen = sheetRises({ scheduler: createScheduler(window) });
     document.body.dispatchEvent(new Event('touchmove', { bubbles: true }));
     await userEvent.click(screen.getByRole('button', { name: 'Change who you are' }));
     await risen;
@@ -199,14 +205,14 @@ describe('the tap guard as a sheet rises', () => {
     );
     guarded();
     const opener = screen.getByRole('button', { name: 'Change who you are' }).element();
-    const risen = sheetRises();
+    const risen = sheetRises({ scheduler: createScheduler(window) });
     // Opened from a script, or the keyboard, as the page scrolls: a click with no tap.
     const opened = atScrollWhere(
       () => true,
       () => {
         if (opener instanceof HTMLElement) opener.click();
       },
-      { waitingFor: 'a scroll of the page' },
+      { waitingFor: 'a scroll of the page', scheduler: createScheduler(window) },
     );
     await userEvent.wheel(document.body, { delta: { y: 200 } });
     await opened;
@@ -344,7 +350,10 @@ describe('the tap guard as a sheet slides away, on its clock', () => {
         return false;
       },
       () => performance.now(),
-      { waitingFor: 'a scroll of the leaving sheet that uncovers the bread' },
+      {
+        waitingFor: 'a scroll of the leaving sheet that uncovers the bread',
+        scheduler: createScheduler(window),
+      },
     );
     await userEvent.keyboard('{Escape}');
     const at = await uncovered;

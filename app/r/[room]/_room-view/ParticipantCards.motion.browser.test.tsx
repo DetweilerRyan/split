@@ -7,9 +7,10 @@ import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
-import { animationsWithin } from './animations.testing';
+import { animationsWithin } from './animations.motion.testing';
 import { ParticipantCards } from './ParticipantCards';
-import { SETTLES_MS, fades, moves, openASheet, settled } from './usePeopleInPlace.testing';
+import { SETTLES_MS } from './usePeopleInPlace.motion.testing';
+import { fades, moves, openASheet, settled } from './usePeopleInPlace.testing';
 import { useReceiptStore } from './useReceiptStore';
 import { fakeViewerLocale } from './viewerLocale.testing';
 

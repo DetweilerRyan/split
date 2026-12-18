@@ -1,7 +1,9 @@
 import { assert, describe, expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
 
-import { animationsWithin } from '../animations.testing';
+import { fakeScheduler } from '@/utils/scheduler.testing';
+
+import { animationsWithin } from '../animations.motion.testing';
 import { online, renderBar, table } from './RoomBar.testing';
 
 /** Long enough for any of the bar's animations to start and finish: its longest lasts 450 ms. */
@@ -17,7 +19,10 @@ describe('RoomBar', () => {
   describe('Share', () => {
     it('with reduced motion, takes a face away at once and shows a new one without animating', async () => {
       await reduceMotion();
-      const { screen, circles, rerender } = await renderBar({ whoIsHere: online(2) });
+      const { screen, circles, rerender } = await renderBar({
+        scheduler: fakeScheduler(),
+        whoIsHere: online(2),
+      });
       // The stack of faces, without Share's own hover, which the pointer may be over.
       const stack = screen.getByTestId('share-circle').first().element().closest('[aria-hidden]');
       assert(stack !== null);
@@ -34,7 +39,10 @@ describe('RoomBar', () => {
 
   it('shows the offline message at once with reduced motion', async () => {
     await reduceMotion();
-    const { bar } = await renderBar({ whoIsHere: { status: 'offline', wereHere: [] } });
+    const { bar } = await renderBar({
+      scheduler: fakeScheduler(),
+      whoIsHere: { status: 'offline', wereHere: [] },
+    });
     expect(getComputedStyle(bar.getByTestId('offline-strip').element()).transitionProperty).toBe(
       'none',
     );

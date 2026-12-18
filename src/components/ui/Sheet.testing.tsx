@@ -1,5 +1,7 @@
 import { useState, type ComponentProps } from 'react';
 
+import type { Scheduler } from '@/utils/scheduler';
+
 import { Sheet } from './Sheet';
 
 type SheetProps = ComponentProps<typeof Sheet>;
@@ -38,20 +40,28 @@ export function CallerOfSheet(props: Omit<SheetProps, 'open'>) {
 
 /**
  * Resolves once a sheet has risen into view, at the end of the scroll that brings it up, or rejects
- * when it hasn't within `withinMs`. Call it before rendering the sheet, so the end can't come first.
- * A tap during the rise can land on what has moved under the finger by the time it lifts, as it did
- * in WebKit under load. `scrollend` doesn't bubble, so it's heard on its way down to the sheet.
+ * when it hasn't within `withinMs` on `scheduler`, the clock the test passes: a real one in a motion
+ * test, or a fake the test moves on. Call it before rendering the sheet, so the end can't come
+ * first. A tap during the rise can land on what has moved under the finger by the time it lifts, as
+ * it did in WebKit under load. `scrollend` doesn't bubble, so it's heard on its way down to the
+ * sheet.
  */
-export function sheetRises(withinMs = 3000): Promise<void> {
+export function sheetRises({
+  scheduler,
+  withinMs = 3000,
+}: {
+  readonly scheduler: Scheduler;
+  readonly withinMs?: number;
+}): Promise<void> {
   return new Promise((resolve, reject) => {
     function risen() {
-      clearTimeout(timer);
+      cancel();
       resolve();
     }
-    const timer = setTimeout(() => {
+    const cancel = scheduler.after(withinMs, () => {
       document.removeEventListener('scrollend', risen, { capture: true });
       reject(new Error(`The sheet didn't finish rising within ${withinMs} ms.`));
-    }, withinMs);
+    });
     document.addEventListener('scrollend', risen, { capture: true, once: true });
   });
 }
@@ -59,8 +69,8 @@ export function sheetRises(withinMs = 3000): Promise<void> {
 /**
  * Runs `act` at the first scroll, from now, after which `ready` holds, such as a sheet's heading
  * having slid past a point on its way out, and resolves with what `act` gives. Rejects, naming
- * `waitingFor`, when no such scroll comes within `withinMs`, and with what `act` throws if it
- * throws. It stops listening either way.
+ * `waitingFor`, when no such scroll comes within `withinMs` on `scheduler`, the clock the test
+ * passes, and with what `act` throws if it throws. It stops listening either way.
  *
  * Use it to act at a point in a sheet's slide, not to wait for one: a `userEvent` action after a
  * wait is a round trip to Playwright, which the slide, about 250 ms in WebKit, can outlast under
@@ -73,11 +83,15 @@ export function sheetRises(withinMs = 3000): Promise<void> {
 export function atScrollWhere<Result>(
   ready: () => boolean,
   act: () => Result,
-  { waitingFor, withinMs = 3000 }: { readonly waitingFor: string; readonly withinMs?: number },
+  {
+    waitingFor,
+    scheduler,
+    withinMs = 3000,
+  }: { readonly waitingFor: string; readonly scheduler: Scheduler; readonly withinMs?: number },
 ): Promise<Result> {
   return new Promise((resolve, reject) => {
     function stop() {
-      clearTimeout(timer);
+      cancel();
       window.removeEventListener('scroll', scrolled, true);
     }
     function scrolled() {
@@ -89,21 +103,10 @@ export function atScrollWhere<Result>(
         reject(error instanceof Error ? error : new Error(String(error)));
       }
     }
-    const timer = setTimeout(() => {
+    const cancel = scheduler.after(withinMs, () => {
       stop();
       reject(new Error(`No scroll came within ${withinMs} ms: ${waitingFor}.`));
-    }, withinMs);
+    });
     window.addEventListener('scroll', scrolled, true);
-  });
-}
-
-/**
- * Resolves at the next `scrollend` of `scroller`, such as the sheet's content once a key has
- * scrolled it. Call it before the action that scrolls, so the end can't come first.
- */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- elements are DOM nodes, which a readonly type can't describe.
-export function scrollEndsOf(scroller: Element): Promise<void> {
-  return new Promise((resolve) => {
-    scroller.addEventListener('scrollend', () => resolve(), { once: true });
   });
 }

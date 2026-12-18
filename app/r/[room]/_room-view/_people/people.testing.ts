@@ -1,6 +1,6 @@
 import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
-import { fakeScheduler } from '@/utils/scheduler.testing';
+import type { Scheduler } from '@/utils/scheduler';
 
 import type { PageConnection } from './PageBar';
 
@@ -34,27 +34,32 @@ export function personHref(id: string) {
   return `${PEOPLE_HREF}/${encodeURIComponent(id)}`;
 }
 
-/**
- * The room's connection as a page's bar shows it, `whoIsHere`, by default online with Bob here
- * too, with a scheduler that stands still, so no status change is announced.
- */
-export function connectionFor(
-  whoIsHere: WhoIsHereLetIn = {
-    status: 'online',
-    here: [{ id: 'peer-1', name: bob.name, participantId: bob.id }],
-  },
-): PageConnection {
-  return { whoIsHere, scheduler: fakeScheduler(), statusSettlesMs: 2000 };
-}
+/** Online, with Bob here too. */
+export const onlineWithBob: WhoIsHereLetIn = {
+  status: 'online',
+  here: [{ id: 'peer-1', name: bob.name, participantId: bob.id }],
+};
 
 /** Offline, having had Bob here. */
-export const offline = connectionFor({
+export const offline: WhoIsHereLetIn = {
   status: 'offline',
   wereHere: [{ id: 'peer-1', name: bob.name, participantId: bob.id }],
-});
+};
 
 /** Reconnecting, after the connection dropped with Bob here. */
-export const reconnecting = connectionFor({
+export const reconnecting: WhoIsHereLetIn = {
   status: 'reconnecting',
   here: [{ id: 'peer-1', name: bob.name, participantId: bob.id }],
-});
+};
+
+/**
+ * The room's connection as a page's bar shows it, `whoIsHere`, by default online with Bob here
+ * too. Its status changes are timed on `scheduler`, the caller's own: a fake that stands still
+ * announces none until the caller moves it on.
+ */
+export function connectionFor(
+  scheduler: Scheduler,
+  whoIsHere: WhoIsHereLetIn = onlineWithBob,
+): PageConnection {
+  return { whoIsHere, scheduler, statusSettlesMs: 2000 };
+}

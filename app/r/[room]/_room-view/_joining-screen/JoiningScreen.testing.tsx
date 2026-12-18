@@ -9,7 +9,7 @@ import { type Locator, cdp, page } from 'vitest/browser';
 
 import { type Participant, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
-import { fakeScheduler } from '@/utils/scheduler.testing';
+import type { Scheduler } from '@/utils/scheduler';
 
 import { scrollStarts } from '../usePeopleInPlace.testing';
 import { fakeViewerLocale } from '../viewerLocale.testing';
@@ -41,10 +41,13 @@ export function guestsBut(...names: readonly string[]) {
 
 /**
  * The joining screen showing `room`, once the room has answered unless `answered` says it hasn't,
- * and what shows it changed, as the room's store does.
+ * and what shows it changed, as the room's store does. Its timers run on `scheduler`, the test's
+ * own: a fake the test moves on, or the page's.
  */
-export async function renderScreen(room: JoiningRoom, answered = true) {
-  const scheduler = fakeScheduler();
+export async function renderScreen(
+  room: JoiningRoom,
+  { scheduler, answered = true }: { readonly scheduler: Scheduler; readonly answered?: boolean },
+) {
   const { wrapper } = fakeViewerLocale();
   function screenOf(shown: JoiningRoom, answeredNow: boolean) {
     return (
@@ -69,7 +72,6 @@ export async function renderScreen(room: JoiningRoom, answered = true) {
   return {
     screen,
     show: (shown: JoiningRoom, answeredNow = true) => screen.rerender(screenOf(shown, answeredNow)),
-    wait: (ms: number) => scheduler.advance(ms),
   };
 }
 

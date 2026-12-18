@@ -42,7 +42,7 @@ async function renderPage({ participants, id = bob.id, roomAnswered = true, youI
           peopleHref={PEOPLE_HREF}
           scheduler={scheduler}
           refusalGapMs={REFUSAL_GAP_MS}
-          connection={connectionFor()}
+          connection={connectionFor(fakeScheduler())}
           {...handlers}
         />
       </RoomLinkContext>

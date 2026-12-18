@@ -2,8 +2,11 @@ import { assert, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { cdp, commands, page, server, userEvent, type Locator } from 'vitest/browser';
 
+import { createScheduler } from '@/utils/scheduler';
+
+import { scrollEndsOf } from './Sheet.motion.testing';
 import { discardWarning, openSheetPage, rows, sheetTitle as title } from './Sheet.page.testing';
-import { atScrollWhere, CallerOfSheet, scrollEndsOf } from './Sheet.testing';
+import { atScrollWhere, CallerOfSheet } from './Sheet.testing';
 
 // Each test that turns reduced motion on turns it off again as it finishes, so it can't reach
 // another test.
@@ -159,7 +162,10 @@ async function riseBackMidSlide(
         close: parts.close.getBoundingClientRect().top,
       }));
     },
-    { waitingFor: 'a scroll of the sheet sliding away to the point the test taps at' },
+    {
+      waitingFor: 'a scroll of the sheet sliding away to the point the test taps at',
+      scheduler: createScheduler(window),
+    },
   );
   await userEvent.click(close);
   return tapped;
@@ -355,7 +361,10 @@ describe('Sheet as it moves', () => {
         // its round trip lets the slide end first under load (#428).
         drop.click();
       },
-      { waitingFor: 'a scroll past 20 px down, with focus on the field' },
+      {
+        waitingFor: 'a scroll past 20 px down, with focus on the field',
+        scheduler: createScheduler(window),
+      },
     );
     await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
     await dropped;
