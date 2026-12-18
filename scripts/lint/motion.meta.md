@@ -1,6 +1,6 @@
 # `motion/no-wait`: reasons
 
-The reasons for [`motion/no-wait`](motion.readme.md). Read this only when changing or questioning the rule.
+The reasons for [`motion/no-wait` and `motion/no-real-time`](motion.readme.md). Read this only when changing or questioning them. [`motion/no-real-time`'s](#motionno-real-time) are last.
 
 Each description of the rule and the repository's tests below is as [#406](https://github.com/DetweilerRyan/split/issues/406) left them on 2026-12-15.
 
@@ -25,3 +25,24 @@ Each description of the rule and the repository's tests below is as [#406](https
   - syntax can't tell a duration from another number;
   - three motion tests compared a duration with a literal on purpose: the joining screen's `toBeLessThanOrEqual(150)`, the ceiling [Layout and motion](../../docs/user-experience/layout-and-motion.md#animation) gives an effect under reduced motion; its `toStrictEqual([0])` for a slide reduced motion zeroes; and the invite card's `'0.3s'`, from the component's Tailwind class, not a token;
   - #406 moved the invite card's test without changing its body, so a disable comment there wasn't an option.
+
+## `motion/no-real-time`
+
+Each description of the rule and the repository's tests below is as [#438](https://github.com/DetweilerRyan/split/issues/438) left them on 2026-12-18.
+
+- **Asked for on #438,** from the owner's direction of 2026-12-18, given in a Claude Code session and recorded on the issue: "only the motion tests should have real animations and use real time". The issue asked for lint to "refuse real-time waits (`setTimeout`, `sheetRises()` on a real clock, `waitFor` on animation end) outside motion files", if it can.
+- **A rule beside `motion/no-wait`, in the same plugin.** Both are about what a browser test waits for, and share its scope analysis for timers. It's on for every browser test, and the motion files' override turns it off, since oxlint's overrides apply in order.
+- **It refuses what waits, not how a wait is built.** Unlike in a motion test, a browser test builds promises for good reasons, such as a fake fetch's answer the test settles by hand (`Promise.withResolvers` in `useExchangeRate.browser.test.ts`, on 2026-12-18). So it refuses the timers, the helpers and the events that wait on real time or motion, by name.
+- **`requestAnimationFrame` isn't refused,** unlike in `motion/no-wait`. On a fake clock, a frame is the page rendering, not time passing in the app. On 2026-12-18, `RoomView.browser.test.tsx` waited one frame after moving the toast's fake scheduler on, so React had rendered the clear before the test checked the message was still shown.
+- **Helpers by name and by module.** `sheetRises`, `atScrollWhere`, `animationsWithin` and `createScheduler` are each refused by name. `usePeopleInPlace.testing.ts` names its waits `settled`, `scrollEnds` and `scrollStarts`, and `settled` is also the tap guard's, which a test reads from `guardTaps`, not imports. So its module is refused, with `animations.testing.ts`'s; on 2026-12-18 only motion tests and `JoiningScreen.testing.tsx` imported either.
+- **An `interval` on a retry is refused.** `Sheet.browser.test.tsx`'s `untilStill` polled every 200 ms until three reads matched, at least 400 ms a call, twice in most of its tests: most of that file's 60 s on 2026-12-18 ([#465](https://github.com/DetweilerRyan/split/issues/465)).
+- **Two disable comments, each with its reason,** on 2026-12-18:
+  - `scheduler.browser.test.ts` tests the real scheduler over the real window's timers, a few milliseconds of them. No fake can stand in for what it tests, and a motion file's `motion/no-wait` would refuse its promises.
+  - `tapGuard.browser.test.tsx` holds one test that times the guard on a fake clock while a sheet slides away for real. A motion test runs the guard on real time, as the owner directed on [#441](https://github.com/DetweilerRyan/split/issues/441), and under reduced motion the sheet uncovers everything at once. #438 asks the owner where it belongs.
+- **Its tests:** `motion.test.ts` runs its cases through `RuleTester`, and `oxlintrc.real.test.ts` checks which files it's on for.
+
+### Options not taken
+
+- **Refusing `new Promise` in browser tests too,** as `motion/no-wait` does. It would refuse a fake's answer settled by hand, which waits on nothing real.
+- **Refusing `requestAnimationFrame`,** for the reason above.
+- **Following a helper into the module that defines it.** The rule sees one file, as `motion/no-wait` does, so a wait inside a helper is the documents' to forbid.

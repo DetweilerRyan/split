@@ -1,7 +1,7 @@
 import { RuleTester } from 'oxlint/plugins-dev';
 import { describe, expect, it } from 'vitest';
 
-import plugin, { noWait } from './motion.ts';
+import plugin, { noRealTime, noWait } from './motion.ts';
 
 // oxlint's RuleTester parses each case with oxlint's own parser, in this process, and runs the
 // rule's visitors on it. It reports through the test runner it's given.
@@ -10,9 +10,9 @@ RuleTester.it = it;
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: 'tsx' } } });
 
 describe('the motion plugin', () => {
-  it('is named motion, so its rule is motion/no-wait', () => {
+  it('is named motion, so its rules are motion/no-wait and motion/no-real-time', () => {
     expect(plugin.meta.name).toBe('motion');
-    expect(plugin.rules).toEqual({ 'no-wait': noWait });
+    expect(plugin.rules).toEqual({ 'no-wait': noWait, 'no-real-time': noRealTime });
   });
 });
 
@@ -102,6 +102,95 @@ tester.run('no-wait', noWait, {
     {
       code: "const { promise, resolve } = Promise.withResolvers();\ndocument.addEventListener('scrollend', resolve);\nawait promise;",
       errors: [{ messageId: 'promise', line: 1 }],
+    },
+  ],
+});
+
+tester.run('no-real-time', noRealTime, {
+  valid: [
+    // Vitest's retrying assertions, at their own pace, with a timeout or not.
+    'await expect.element(row).toBeVisible();',
+    'await expect.poll(() => onGone.mock.calls.length, { timeout: 2000 }).toBe(1);',
+    'await vi.waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 100 });',
+    // A fake scheduler's time, and the tap guard on it.
+    'const clock = fakeScheduler();\nconst { settled } = guardTaps(clock);\nawait settled();\nclock.advance(HOLD_MS);',
+    // A frame, which on a fake clock is the page rendering, not time passing.
+    'scheduler.advance(ms);\nawait new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()); });',
+    // A promise the test settles by hand, for a fake's answer.
+    'const answer = Promise.withResolvers<number>();\nanswer.resolve(1);',
+    // A scroll's own events, and a listener for an event that isn't an animation's.
+    "scroller.addEventListener('scrollend', done, { once: true });\ndialog.addEventListener('close', done);",
+    // Another object's method of a timer's name, a key, a local, and a helper of the sheet's.
+    'clock.setTimeout(f, 100);\nconst timers = { setInterval: 1 };',
+    'function setTimeout(f: () => void) { f(); }\nsetTimeout(() => {});',
+    "import { CallerOfSheet, useSheetCaller } from './Sheet.testing';",
+    // A module named like a motion helpers' one, which isn't.
+    "import { framesOf } from './animationFrames.testing';\nimport { inPlace } from './usePeopleInPlace';",
+    // Another option of a retry, and an interval elsewhere.
+    'const every = { interval: 200 };\nawait expect.poll(() => top(), { timeout: 5000 }).toBe(0);',
+  ],
+  invalid: [
+    // A sleep, however the timer is reached.
+    {
+      code: "await new Promise((resolve) => setTimeout(resolve, 600));\nwindow.setInterval(look, 16);\nself['requestIdleCallback'](look);",
+      errors: [
+        { messageId: 'timer', line: 1 },
+        { messageId: 'timer', line: 2 },
+        { messageId: 'timer', line: 3 },
+      ],
+    },
+    {
+      code: 'const sleep = setTimeout;\nsleep(f, 100);',
+      errors: [{ messageId: 'timer', line: 1 }],
+    },
+    // A helper that waits on real motion or a real clock.
+    {
+      code: "import { sheetRises } from '@/components/ui/Sheet.testing';\nimport { atScrollWhere as at, CallerOfSheet } from './Sheet.testing';\nimport { animationsWithin } from '../animations.testing';\nimport { createScheduler } from '@/utils/scheduler';",
+      errors: [
+        { messageId: 'helper', line: 1 },
+        { messageId: 'helper', line: 2 },
+        { messageId: 'helper', line: 3 },
+        { messageId: 'module', line: 3 },
+        { messageId: 'helper', line: 4 },
+      ],
+    },
+    // A module of motion tests' helpers.
+    {
+      code: "import { settled, scrollEnds } from '../usePeopleInPlace.testing';\nimport { fades } from './usePeopleInPlace.testing.ts';\nimport { animationsWithin as played } from '@/app/animations.testing';",
+      errors: [
+        { messageId: 'module', line: 1 },
+        { messageId: 'module', line: 2 },
+        { messageId: 'helper', line: 3 },
+        { messageId: 'module', line: 3 },
+      ],
+    },
+    // A wait for an animation or a transition.
+    {
+      code: "row.addEventListener('animationend', done, { once: true });\ndocument.addEventListener('transitionend', done);",
+      errors: [
+        { messageId: 'event', line: 1 },
+        { messageId: 'event', line: 2 },
+      ],
+    },
+    {
+      code: 'await expect.poll(() => document.activeViewTransition).toBeNull();\nawait Promise.all(document.getAnimations().map(({ finished }) => finished));',
+      errors: [
+        { messageId: 'motion', line: 1 },
+        { messageId: 'motion', line: 2 },
+      ],
+    },
+    // Motion turned back on, which a motion test does.
+    {
+      code: 'await commands.emulateReducedMotion(false);',
+      errors: [{ messageId: 'motion', line: 1 }],
+    },
+    // A retry at a pace of its own, as a wait for something to stay still.
+    {
+      code: 'await expect.poll(() => still(), { interval: 200, timeout: 5000 }).toBe(true);\nawait vi.waitFor(() => expect(still()).toBe(true), { interval: 100 });',
+      errors: [
+        { messageId: 'interval', line: 1 },
+        { messageId: 'interval', line: 2 },
+      ],
     },
   ],
 });

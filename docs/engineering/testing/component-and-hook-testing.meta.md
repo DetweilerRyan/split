@@ -99,6 +99,10 @@ These rules come from Kent's [Common mistakes with React Testing Library](testin
 
 - **Moved to [motion testing's sidecar](motion-testing.meta.md)** with its rules, on 2026-12-14, as the owner asked on [#402](https://github.com/DetweilerRyan/split/pull/402#issuecomment-7716174944). The rule for waiting for animations stayed here, with its reasons above.
 
+## Reduced motion and simulated time
+
+- **A browser test runs under reduced motion, on simulated time,** from [#438](https://github.com/DetweilerRyan/split/issues/438) on 2026-12-18. The owner's words are in [testing conventions' sidecar](testing-conventions.meta.md), and what moved to the motion files in [motion testing's sidecar](motion-testing.meta.md#tests-that-need-real-motion-or-time). The waits for animations stay a motion test's.
+
 ## The tap guard on a fake clock
 
 - **An ordinary browser test drives the tap guard with a fake scheduler,** from the owner's direction on [#441](https://github.com/DetweilerRyan/split/issues/441) on 2026-12-16 ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781358327)). "Ignored" and "taken 500 ms later" are then `advance(499)` and `advance(1)`, whatever the machine's speed. **(house choice)**

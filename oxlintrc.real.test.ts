@@ -746,12 +746,17 @@ describe('.oxlintrc.json’s composition-root checks', () => {
       'app/r/[room]/layout.tsx',
       'app/r/[room]/_room-view/RoomView.root.tsx',
     ]);
+    // A browser test runs on simulated time (#438), so its three timers that wait for time to
+    // pass, `setTimeout`, `setInterval` and `requestIdleCallback`, are reported there too.
+    const browserTest = 'app/r/[room]/_room-view/Field.browser.test.tsx';
     expect(lint(Object.fromEntries(exempt.map((path) => [path, everyGlobal])))).toEqual({
       status: 1,
-      problems: exempt
-        .filter((path) => !roots.has(path))
-        .map((path) => `${path}:1 [intl(no-default-locale)]`)
-        .toSorted(),
+      problems: [
+        ...exempt
+          .filter((path) => !roots.has(path))
+          .map((path) => `${path}:1 [intl(no-default-locale)]`),
+        ...Array.from({ length: 3 }, () => `${browserTest}:1 [motion(no-real-time)]`),
+      ].toSorted(),
     });
   });
 
@@ -1389,9 +1394,9 @@ describe('motion/no-wait, from scripts/lint/motion.ts', () => {
   const sleeps =
     'export async function slept() {\n  await new Promise((resolve) => setTimeout(resolve, 600));\n}\n';
 
-  /** The motion plugin's problems among `files`' problems. */
+  /** `motion/no-wait`'s problems among `files`' problems. */
   function motionProblems(files: Readonly<Record<string, string>>) {
-    return lint(files).problems.filter((problem) => problem.includes('[motion('));
+    return lint(files).problems.filter((problem) => problem.includes('[motion(no-wait)]'));
   }
 
   it('reports a wait of its own in a motion test, of either extension, at any depth', () => {
@@ -1413,6 +1418,42 @@ describe('motion/no-wait, from scripts/lint/motion.ts', () => {
       motionProblems({
         'app/Card.browser.test.tsx': sleeps,
         'app/Card.reduced-motion.browser.test.tsx': sleeps,
+        'app/Card.testing.ts': sleeps,
+        'app/Card.test.ts': sleeps,
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('motion/no-real-time, from scripts/lint/motion.ts', () => {
+  /** A test that sleeps, on its second line. */
+  const sleeps =
+    'export async function slept() {\n  await new Promise((resolve) => setTimeout(resolve, 600));\n}\n';
+
+  /** `motion/no-real-time`'s problems among `files`' problems. */
+  function realTimeProblems(files: Readonly<Record<string, string>>) {
+    return lint(files).problems.filter((problem) => problem.includes('[motion(no-real-time)]'));
+  }
+
+  it('reports a wait on real time in a browser test, of either extension, at any depth', () => {
+    expect(
+      realTimeProblems({
+        'app/Card.browser.test.ts': sleeps,
+        'app/r/[room]/Card.browser.test.tsx': sleeps,
+        'app/Card.reduced-motion.browser.test.tsx': sleeps,
+      }),
+    ).toEqual([
+      'app/Card.browser.test.ts:2 [motion(no-real-time)]',
+      'app/Card.reduced-motion.browser.test.tsx:2 [motion(no-real-time)]',
+      'app/r/[room]/Card.browser.test.tsx:2 [motion(no-real-time)]',
+    ]);
+  });
+
+  it('leaves motion tests, which play on real time, and the helpers and other tests alone', () => {
+    expect(
+      realTimeProblems({
+        'app/Card.motion.browser.test.ts': sleeps,
+        'app/r/[room]/Card.motion.browser.test.tsx': sleeps,
         'app/Card.testing.ts': sleeps,
         'app/Card.test.ts': sleeps,
       }),

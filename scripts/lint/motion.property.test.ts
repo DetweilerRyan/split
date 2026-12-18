@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { RuleTester } from 'oxlint/plugins-dev';
 import { describe, it } from 'vitest';
 
-import { noWait } from './motion.ts';
+import { noRealTime, noWait } from './motion.ts';
 
 // Random motion test files from a small grammar that knows what it writes: which lines the rule
 // must report, and why. A line waits in a way the testing documents allow, builds a wait from a
@@ -105,6 +105,100 @@ describe('motion/no-wait', () => {
         tester.run(
           'no-wait',
           noWait,
+          errors.length === 0
+            ? { valid: [code], invalid: [] }
+            : { valid: [], invalid: [{ code, errors }] },
+        );
+      }),
+    );
+  });
+});
+
+/** What `motion/no-real-time` must report on a line, in the order it stands there. */
+type RealTimeVerdict = readonly ('timer' | 'helper' | 'module' | 'event' | 'motion' | 'interval')[];
+
+/** A line of a browser test, written for its place in the file, and its verdict. */
+type RealTimeLine = {
+  readonly code: (index: number) => string;
+  readonly verdict: RealTimeVerdict;
+};
+
+/** A line of `code`, with each `$i` in it replaced by its index, so its names are its own. */
+function realTimeLine(code: string, verdict: RealTimeVerdict = []): RealTimeLine {
+  return { code: (index) => code.replaceAll('$i', String(index)), verdict };
+}
+
+/** The globals `motion/no-real-time` counts as timers. */
+const clockTimer = fc.constantFrom('setTimeout', 'setInterval', 'requestIdleCallback');
+
+/** Waits a browser test may make: a retry at its own pace, a fake clock, a frame, a fake's answer. */
+const simulated = fc.constantFrom(
+  realTimeLine('await expect.element(row).toBeVisible();'),
+  realTimeLine('await expect.poll(() => calls(), { timeout: 2000 }).toBe(1);'),
+  realTimeLine('clock.advance(500);'),
+  realTimeLine('await settled();'),
+  realTimeLine('await new Promise(requestAnimationFrame);'),
+  realTimeLine('const answer$i = Promise.withResolvers<number>();'),
+  realTimeLine("dialog.addEventListener('close', done);"),
+  realTimeLine("import { CallerOfSheet as Caller$i } from './Sheet.testing';"),
+);
+
+/** Waits on real time or real motion. */
+const real = fc.oneof(
+  clockTimer.map((name) => realTimeLine(`${name}(look, 16);`, ['timer'])),
+  clockTimer.map((name) => realTimeLine(`window.${name}(look, 16);`, ['timer'])),
+  fc
+    .constantFrom('sheetRises', 'atScrollWhere', 'animationsWithin', 'createScheduler')
+    .map((name) => realTimeLine(`import { ${name} as wait$i } from './helpers';`, ['helper'])),
+  fc
+    .constantFrom('../usePeopleInPlace.testing', './animations.testing')
+    .map((name) => realTimeLine(`import { settled as s$i } from '${name}';`, ['module'])),
+  fc
+    .constantFrom('animationend', 'transitionend', 'animationstart', 'transitionrun')
+    .map((name) => realTimeLine(`row.addEventListener('${name}', done);`, ['event'])),
+  fc
+    .constantFrom(
+      'document.getAnimations()',
+      'document.activeViewTransition',
+      'commands.emulateReducedMotion(false)',
+    )
+    .map((name) => realTimeLine(`await ${name};`, ['motion'])),
+  fc.constant(
+    realTimeLine('await expect.poll(() => still(), { interval: 200 }).toBe(true);', ['interval']),
+  ),
+);
+
+/** Lines that only look like a wait on real time. */
+const realLookalike = fc.oneof(
+  clockTimer.map((name) => realTimeLine(`clock.${name}(look, 16);`)),
+  clockTimer.map((name) => realTimeLine(`const keys$i = { ${name}: 1 };`)),
+  clockTimer.map((name) =>
+    realTimeLine(
+      `function local$i() { const ${name} = (f: () => void) => f(); ${name}(() => {}); }`,
+    ),
+  ),
+  fc.constant(realTimeLine("const text$i = 'animationend';")),
+  fc.constant(realTimeLine('const every$i = { interval: 200 };')),
+  fc.constant(realTimeLine("import { framesOf as f$i } from './animationFrames.testing';")),
+);
+
+/** A browser test file, and the problems the rule must report in it, in source order. */
+const browserTestFile = fc
+  .array(fc.oneof(simulated, real, realLookalike), { minLength: 1, maxLength: 8 })
+  .map((lines) => ({
+    code: lines.map((each, index) => each.code(index)).join('\n'),
+    errors: lines.flatMap((each, index) =>
+      each.verdict.map((messageId) => ({ messageId, line: index + 1 })),
+    ),
+  }));
+
+describe('motion/no-real-time', () => {
+  it('reports exactly the waits on real time or real motion, wherever they stand', () => {
+    fc.assert(
+      fc.property(browserTestFile, ({ code, errors }) => {
+        tester.run(
+          'no-real-time',
+          noRealTime,
           errors.length === 0
             ? { valid: [code], invalid: [] }
             : { valid: [], invalid: [{ code, errors }] },

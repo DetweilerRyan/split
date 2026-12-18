@@ -149,15 +149,18 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
 
 ## How it's tested
 
-- **[`Sheet.browser.test.tsx`](Sheet.browser.test.tsx)** drives the sheet in Chromium and WebKit, with real touches sent through Chromium's input; WebKit skips the tests that touch, drag or read the accessibility tree. It covers:
-  - opening and rising, focus in and back, and the inert page;
+- **[`Sheet.browser.test.tsx`](Sheet.browser.test.tsx)** drives the sheet in Chromium and WebKit under reduced motion, where it rises and leaves at once; WebKit skips the tests that read the accessibility tree. It covers:
+  - opening, focus in and back, and the inert page;
   - the ✕, "Done", Escape, a tap on the scrim and a close request;
-  - the swipe, a slow drag that settles back, and content that scrolls;
-  - the discard question on each way out, the swipe included;
-  - the keyboard shortening the screen and a tap mid-rise;
-  - while it slides away: focus on the opener, the sheet out of the accessibility tree, Tab and a tap reaching the page, the page growing, and rising again when `open` returns to `true`, as its opener does, with no tap guard running.
+  - the discard question on each way out but the swipe;
+  - the keyboard shortening the screen, and the tap guard holding a tap after the rise, on a fake clock.
 - **[`Sheet.escape.browser.test.tsx`](Sheet.escape.browser.test.tsx)** checks Escape on a fresh page, pressed twice, with and without a question.
-- **[`Sheet.motion.browser.test.tsx`](Sheet.motion.browser.test.tsx)** checks it opens and closes at once under reduced motion.
+- **[`Sheet.motion.browser.test.tsx`](Sheet.motion.browser.test.tsx)** checks what needs real motion, with real touches sent through Chromium's input; WebKit skips the tests that touch, drag or read the accessibility tree. It covers:
+  - opening and closing at once under reduced motion;
+  - the keys and the wheel, which the browser scrolls smoothly even under reduced motion;
+  - the swipe, a slow drag that settles back, content that scrolls, and the discard question on a swipe;
+  - while it slides away: focus on the opener, the sheet out of the accessibility tree, Tab and a tap reaching the page, the page growing, and rising again when `open` returns to `true`, as its opener does, with no tap guard running; and a jump back out of sight mid-rise.
+- **[`Sheet.testing.motion.browser.test.tsx`](Sheet.testing.motion.browser.test.tsx)** checks `atScrollWhere`, the motion tests' helper for acting at a point in a slide.
 - **[`Sheet.stories.tsx`](Sheet.stories.tsx)** shows it open, with "Done", and with long content, at 390px and 320px, and axe checks each story.
 
 ## Changing this document

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+// oxlint-disable-next-line motion/no-real-time -- this tests the real clock itself, a few milliseconds of it, which no fake can stand in for.
 import { createScheduler } from './scheduler';
 
 // The root passes the real window, and a browser refuses a timer called as another object's

@@ -10,4 +10,10 @@ describe('vitest.config.ts', () => {
     // A compiled component starts by allocating its memo cache: `const $ = _c(<slots>)`.
     expect(String(PersonPage)).toMatch(/const \$ = _c\(\d+\)/);
   });
+
+  // Only the motion project plays motion (#438): a browser test checks what a person who asks for
+  // reduced motion gets, with nothing to wait for.
+  it('runs the browser project under reduced motion', () => {
+    expect(window.matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(true);
+  });
 });

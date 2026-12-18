@@ -58,7 +58,10 @@ function inBrowsers(test: {
   readonly exclude: readonly string[];
   readonly fileParallelism?: boolean;
   readonly sequence?: { readonly groupOrder: number };
+  /** The browser's reduced-motion setting each test file starts with. */
+  readonly reducedMotion: 'reduce' | 'no-preference';
 }): TestProjectInlineConfiguration {
+  const { reducedMotion, ...options } = test;
   return {
     extends: true,
     // There is no `process` in the browser. Next replaces each `process.env.NEXT_PUBLIC_*` the
@@ -88,7 +91,7 @@ function inBrowsers(test: {
       ],
     },
     test: {
-      ...test,
+      ...options,
       include: [...test.include],
       exclude: [...test.exclude],
       // Loads the app's stylesheet once, for every test, so visibility reflects the real styles.
@@ -97,8 +100,11 @@ function inBrowsers(test: {
         enabled: true,
         headless: true,
         // The same locale and time zone on every machine, so a test can expect a time written
-        // as the person reads it, such as "2:05 PM", from a fixed instant.
-        provider: playwright({ contextOptions: { locale: 'en-US', timezoneId: 'UTC' } }),
+        // as the person reads it, such as "2:05 PM", from a fixed instant. `reducedMotion` is the
+        // project's: `browser` runs under reduced motion and `motion` without it (#438).
+        provider: playwright({
+          contextOptions: { locale: 'en-US', timezoneId: 'UTC', reducedMotion },
+        }),
         // WebKit is Playwright's Linux build, not Safari: it catches the engine's own bugs, not an
         // iPhone's (docs/engineering/testing/testing-conventions.md#which-browsers-the-tests-run-in).
         instances: [{ browser: 'chromium' }, { browser: 'webkit' }],
@@ -208,6 +214,10 @@ export default defineConfig({
         name: 'browser',
         include: [...browserTests],
         exclude: [...ignored, ...motionTests],
+        // Under reduced motion, as a person can choose, so nothing a test checks waits for an
+        // animation, a sheet's rise or a smooth scroll. Only the motion project plays motion, on
+        // real time (#438, docs/engineering/testing/testing-conventions.md).
+        reducedMotion: 'reduce',
       }),
       inBrowsers({
         name: 'motion',
@@ -219,6 +229,7 @@ export default defineConfig({
         // (docs/engineering/testing/motion-testing.md).
         fileParallelism: false,
         sequence: { groupOrder: 1 },
+        reducedMotion: 'no-preference',
       }),
       {
         extends: true,

@@ -1196,10 +1196,18 @@
       }
     },
     {
-      // #406: a motion test makes only the waits the testing documents allow.
+      // #438: a browser test runs under reduced motion on simulated time, so it waits on no real
+      // time or motion. The motion files' override below turns this off for them.
       // scripts/lint/motion.readme.md says what the rule refuses and allows.
+      "files": ["**/*.browser.test.ts", "**/*.browser.test.tsx"],
+      "rules": { "motion/no-real-time": "error" }
+    },
+    {
+      // #406: a motion test makes only the waits the testing documents allow, and #438: it alone
+      // plays real motion on real time.
+      // scripts/lint/motion.readme.md says what each rule refuses and allows.
       "files": ["**/*.motion.browser.test.ts", "**/*.motion.browser.test.tsx"],
-      "rules": { "motion/no-wait": "error" }
+      "rules": { "motion/no-wait": "error", "motion/no-real-time": "off" }
     },
     {
       // A test nests describe, it, fc.property and the callbacks inside by design (#76), and may use
