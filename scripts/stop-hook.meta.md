@@ -72,7 +72,7 @@ Measured on 2026-12-17 in the sandbox (16 cores), on a branch with app and tooli
 The session first took oxCrap out of the stop, since a partial run's coverage had given a false finding. The owner answered, on #464 on 2026-12-18: "i don't like taking oxcrap out of the stop hook". Asked what made the false finding, the session found two things:
 
 - **The hook's first run on `main` left out the motion tests** (`*.motion.browser.test.tsx`).
-- **The finding was in a test helper only those tests use:** `animationsWithin`, in `app/r/[room]/_room-view/animations.testing.ts`, CRAP 56. oxCrap and coverage left out `*.test.*` and `*.stories.*`, but not the nine `*.testing.ts(x)` helpers.
+- **The finding was in a test helper only those tests use:** `animationsWithin`, in `app/r/[room]/_room-view/animations.testing.ts`, CRAP 56. oxCrap and coverage left out `*.test.*` and `*.stories.*`, but not the `*.testing.ts(x)` helpers.
 
 The owner decided ([comment](https://github.com/DetweilerRyan/split/pull/464)):
 
@@ -88,10 +88,16 @@ Later the same day the owner added, on #464: "make sure that scoping oxcrap to c
 - **One report for oxCrap, from one Vitest run.** When a changed file has both unit tests that import it and browser or motion tests beside it, the browser run runs those unit tests again, named from the first run's JSON report. A unit test file took 0.5 to 1 s on 2026-12-18.
   - **Not taken: merging two runs' reports.** Vitest's `--merge-reports` merged them, but each run's report holds every file in `coverage.include`, and one no test loaded is mapped coarsely: merging it with a run that loaded the file lowered `InviteCard`'s coverage from 94% to 85%, measured on 2026-12-18. Merging by hand would need the hook to read istanbul's format.
   - **Not taken: one oxCrap run per report,** which would score a file both kinds of test cover as if half of them ran.
-- **Each run writes its report in the hook's records folder,** never in `coverage/` or `coverage-tooling/`, which `npm run oxcrap` reads: a partial report there would give the definition of done false findings. The hook deletes the reports after oxCrap has read them, and the advice shows each Vitest run with coverage off, so Claude running one again doesn't replace `coverage/` either.
+- **Each run writes its report in a folder of the hook's own,** made with `mkdtempSync` in the system's temporary folder, never in `coverage/` or `coverage-tooling/`, which `npm run oxcrap` reads: a partial report there would give the definition of done false findings. The hook deletes the reports after oxCrap has read them, and the advice shows each Vitest run with coverage off, so Claude running one again doesn't replace `coverage/` either.
 - **oxCrap runs after every test run, and only when the runs with coverage passed.** oxCrap refuses a report older than a file it scores, and a run that fails writes no report. The advice then says oxCrap didn't score the files, and why.
 - **The advice says oxCrap's coverage is partial, and names the full check.** A function covered only by a test that neither imports the changed file nor sits beside it scores higher at a stop than in the definition of done.
-- **A browser test of a changed file that sits elsewhere doesn't run,** since `vitest related` doesn't narrow a browser project. Such a file's functions can score high at a stop.
+- **A browser test of a changed file that sits elsewhere doesn't run,** since `vitest related` doesn't narrow a browser project.
+- **oxCrap scores only the changed files a test the hook ran loaded,** any line of which the report shows run. The independent review on 2026-12-18 appended `// probe` to `app/r/[room]/_room-view/usePeopleInPlace.ts`: with no test beside it, and the browser and motion tests that cover it importing it from elsewhere, the report was unit-only and oxCrap gave 7 findings at 0% coverage, CRAP 56 to 72. That's the false finding the owner rejected. The advice names such files and the full check instead. A file nothing imports yet is named the same way, so a new untested module still shows in the advice.
+- **A changed test helper runs the tests, stories and helpers that import it,** found with `git grep --untracked` for its name and confirmed by reading their imports, relative or through `@/`, and on through helpers that import it. Lint lets only tests, stories and helpers import a helper. The review made `animationsWithin` wait 0 ms: `RoomBar.motion.browser.test.tsx` failed, and the stop said nothing, since `vitest related` follows imports only in the Node projects, and the record, written before the checks, keeps that stop from reporting it later.
+- **A deleted or renamed module's importers' tests don't run:** nothing is left to name to `vitest related`. Lint and the type check, in the definition of done, report what still imports it.
+- **Its temporary index and coverage reports go in folders `mkdtempSync` makes in the system's temporary folder,** not in the records folder under names built from the process id. The Windows host and the sandbox share the checkout, so two processes there can have the same id. The prune touches only records, named with no dot, and skips one another hook deleted first: the review saw `ENOENT` in 8 of 240 SessionStarts run at once before.
+- **Input it can't read goes to standard error only,** as a SessionStart failure does: it may be a SessionStart's, whose output goes into Claude's context.
+- **A session that starts in the main checkout and works in a worktree has no record in the worktree,** so its first stop there compares with the merge base. Not taken: falling back to the main checkout's record for the same `session_id`, which is a tree of another working copy, often another branch, so comparing with it would name every file the branches differ in.
 
 ## Measurements
 
@@ -122,7 +128,7 @@ Measured on 2026-12-18 in the sandbox (16 cores), one stop each, with one line a
 - **Sessions finish with failures the hook didn't report,** such as a test that imports nothing the session changed: weigh running more at a stop against the wait.
 - **oxCrap at a stop gives a finding the definition of done doesn't,** because a test the hook didn't run covers the function: find what ties that test to the file, such as a browser test elsewhere that renders it, before running more.
 - **A third `.oxcraprc.json` rule, or a change to either config's `files` or `ignorePatterns`:** change `scoredInApp` or `scoredInOxCrap` to match.
-- **The first stop on a long branch names more files than Windows' command line holds,** about 8,000 characters: on 2026-12-18 the hook passed every file in one command. Only a stop with no record compares with the whole branch.
+- **A stop names more files than Windows' command line holds,** 8,191 characters in `cmd`, which runs `npm` there. Each Vitest run passes all its files in one command. The first stop on a long branch can, and so can an ordinary stop whose browser run names every unit test the change affects again: `amount.ts`'s 35 unit test files are about 1,500 characters. Linux and macOS run npm without a shell, and hold far more. Not done: splitting a run, which would split its coverage report.
 - **Vitest learns to narrow a browser project by imports:** drop the tests named by file name for it.
 
 ## Options not taken

@@ -10,8 +10,9 @@ The app is `src/`, `app/`, `instrumentation-client.ts`, `next.config.ts`, `tscon
 
 ### When a session starts
 
-- **Records the working copy for the session,** as a git tree, and prints nothing.
+- **Records the working copy for the session,** as a git tree, and prints nothing, even when it can't read its input or fails: its output would go into Claude's context. It says why on standard error.
 - **Keeps the record a session already has.** Claude Code also starts a session on a resume, a compaction and a `/clear`.
+- **Records only the checkout the session starts in.** A session that starts in the main checkout and works in a worktree has no record there, so its first stop in the worktree compares with the merge base with `main`, and later ones with that stop.
 
 ### When a session stops
 
@@ -27,11 +28,14 @@ The app is `src/`, `app/`, `instrumentation-client.ts`, `next.config.ts`, `tscon
    | :---------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
    | In `src/` or `app/`                             | `vitest related` in the `unit` project, with coverage, then in the `real` project, on the file and the tests beside it                         |
    | In `scripts/`, or `e2e/thisMachine`'s two files | `vitest related` with `vitest.tooling.config.ts`, with coverage, then with `vitest.tooling-real.config.ts`, on the same                        |
-   | A browser or motion test, or a file beside one  | `vitest run` on that test by name, in `browser (chromium)` and `motion (chromium)`, with coverage                                              |
+   | A browser or motion test, or a file beside one  | `vitest run` on that test by name, in `unit`, `browser (chromium)` and `motion (chromium)`, with coverage                                      |
    | A story, or a file beside one                   | `vitest run` on that story by name, in `storybook`                                                                                             |
    | Anywhere else, such as `package.json`           | `vitest run` on the tests beside it by name, in `unit`, `browser (chromium)` and `motion (chromium)`, and with `vitest.tooling-real.config.ts` |
    - **A test or story is beside a file when it's in the same folder and named for the same module.** A module's name is the file's name up to its first dot. `Voucher.browser.test.tsx`, `Voucher.motion.browser.test.tsx` and `Voucher.stories.tsx` are beside `Voucher.tsx` and `Voucher.testing.ts`.
-   - **`vitest related` runs each test it's given, and each test that imports a module it's given.**
+   - **`vitest related` runs each test it's given, and each test that imports a module it's given,** in the Node projects only.
+   - **A browser, motion or story test that imports a changed module from another folder doesn't run,** nor one beside it under another name: only those beside it by name do. Wrong: running every browser test at every stop, 60 s.
+   - **A changed test helper (`*.testing.*`) runs the tests, stories and helpers that import it,** and those importing such a helper in turn, in whichever runs they belong to. It finds them with `git grep` and reads their imports.
+   - **A deleted or renamed module's importers' tests don't run:** nothing is left to name to `vitest related`. Lint and the type check, in the definition of done, find what still imports it.
    - **Coverage comes from the projects `npm test` takes it from:** `unit`, and `browser` and `motion` in Chromium, or the tooling unit tests. Never from `real` tests or stories. Each run with coverage writes its report in the hook's own folder, never in `coverage/`, and the hook deletes it after oxCrap has read it.
    - **When the unit tests and a browser or motion test both ran for a changed file that oxCrap scores, the browser run runs those unit tests again,** so one report holds both. Two reports don't merge into what one run writes.
    - **It never runs WebKit, oxCrap's features, `npm test` or `npm run test:tooling`.** Wrong: running `npm test` at a stop, to give CRAP findings their full coverage.
@@ -41,7 +45,8 @@ The app is `src/`, `app/`, `instrumentation-client.ts`, `next.config.ts`, `tscon
    - **It runs `node scripts/oxcrap/oxcrap.ts [-c scripts/oxcrap/.oxcraprc.json] --coverage <report> <changed files>`,** after every test run, so the report is newer than the files it scores, which oxCrap requires.
    - **Only the hook narrows oxCrap, by naming the changed files on its command line.** oxCrap knows nothing of what changed, and `npm run oxcrap` still scores everything. Wrong: making changed files oxCrap's default, through its config, its code or an npm script.
    - **It skips oxCrap when no file it scores changed,** and when a test run with coverage failed, since a failing run writes no report. It says so then.
-   - **A function covered only by tests the hook didn't run can score high.** The advice says so, and names the full check. Wrong: dropping oxCrap from the stop because of it.
+   - **It scores only the changed files a test it ran loaded,** any line of which the report shows run. A file no such test loads would score as if untested, while a browser test elsewhere may cover it. The advice names those files instead: "No test this stop ran loads `<file>`; `npm test && npm run oxcrap:app` scores it." Wrong: scoring them at 0% coverage, or dropping oxCrap from the stop because of them.
+   - **A function covered only by tests the hook didn't run can still score high,** in a file another test it ran loaded. The advice says its coverage is partial, and names the full check.
 
 9. **If the app changed, runs `npm run check:entry-imports`,** whether or not the tests passed.
 10. **Sends what failed to Claude** as `hookSpecificOutput.additionalContext`. It ends by saying what the hook compared with. Its last line is "This is advice; the definition of done fails on each of these." If everything passed, it sends nothing.
@@ -88,7 +93,7 @@ It prints the JSON it would send Claude, or nothing.
 - **Which files oxCrap scores:** `scoredInApp` and `scoredInOxCrap`. Keep them to what the two `.oxcraprc.json` files score: oxCrap scores every file it's named.
 - **Its tests:** [`stop-hook.real.test.ts`](stop-hook.real.test.ts) runs it on throwaway git repositories, with fake npm scripts, a fake Vitest and a fake oxCrap. Add a case there for any change.
 - **Turning it off:** remove its entries from `.claude/settings.json`.
-- **Making a session's next stop compare with the merge base:** delete its file from the `claude-stop-hook` folder that `git rev-parse --git-path claude-stop-hook` names. Records older than 7 days are deleted on their own.
+- **Making a session's next stop compare with the merge base:** delete its file from the `claude-stop-hook` folder that `git rev-parse --git-path claude-stop-hook` names. Records older than 7 days are deleted on their own. The hook keeps nothing else there: its temporary index and coverage reports go in folders of its own in the system's temporary folder, deleted when it's done.
 
 ## Changing this document
 
