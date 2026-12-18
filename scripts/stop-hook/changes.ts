@@ -122,6 +122,11 @@ const TREE = /^[0-9a-f]+$/;
 /** How a record's lines name the commits `HEAD` named when `seen` and `checked` were taken. */
 const HEAD = 'head ';
 const CHECKED_HEAD = 'checked-head ';
+/**
+ * What the `checked-head` line names when `checked` predates the hook's recording of commits: no
+ * commit, so the stop compares with `checked` alone.
+ */
+const UNKNOWN = 'none';
 
 /** Whether git has `tree`, a tree id. */
 function known(root: string, tree: string) {
@@ -176,12 +181,13 @@ function writeRecord(record: string | undefined, trees: Recorded) {
   );
 }
 
-/** The lines naming the commits of `trees`: `checked`'s only when it's not `seen`'s. */
+/**
+ * The lines naming the commits of `trees`: `checked`'s only when it's not `seen`'s, and as unknown
+ * when `checked` predates them, as an older hook's record does, so it's never taken for `seen`'s.
+ */
 function headLines({ head, checkedHead }: Recorded) {
   const lines = head === undefined ? [] : [`${HEAD}${head}`];
-  return checkedHead === undefined || checkedHead === head
-    ? lines
-    : [...lines, `${CHECKED_HEAD}${checkedHead}`];
+  return checkedHead === head ? lines : [...lines, `${CHECKED_HEAD}${checkedHead ?? UNKNOWN}`];
 }
 
 /** A record of `tree` alone, taken at the commit `head`, as a passing stop leaves it. */
@@ -234,7 +240,8 @@ export function upstreamOnly(
  * merge of it brings them, which the owner decided on #476 don't count as the session's change. With
  * B0, the merge base with `origin/main` of the commit `checked` was taken at, and B1, of `head`:
  * each file B0 and B1 differ in that `checked` had at B0's version and `tree` has at B1's. None
- * without `origin/main`, either commit, or a merge base, or when B1 doesn't descend from B0.
+ * without `origin/main`, either commit, or a merge base, or when B1 doesn't descend from B0. None,
+ * without asking git, when `HEAD` hasn't moved since `checked`, so B0 is B1.
  */
 function leftOut(
   root: string,
@@ -242,6 +249,7 @@ function leftOut(
   tree: string,
   head: string | undefined,
 ): ReadonlySet<string> {
+  if (before.checkedHead === head) return new Set();
   const bases = movedBases(root, before.checkedHead, head);
   if (bases === undefined) return new Set();
   const [from, to] = bases;

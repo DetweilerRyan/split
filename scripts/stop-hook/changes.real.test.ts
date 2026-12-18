@@ -491,6 +491,22 @@ function twoLines(a: number, b: number) {
   return `export const a = ${a};\n\nexport const b = ${b};\n`;
 }
 
+/** The git commands run while `run` runs, as `GIT_TRACE` names them. */
+function gitCommands(run: () => void) {
+  const trace = join(folder(), 'trace');
+  const before = process.env.GIT_TRACE;
+  process.env.GIT_TRACE = trace;
+  try {
+    run();
+  } finally {
+    if (before === undefined) delete process.env.GIT_TRACE;
+    else process.env.GIT_TRACE = before;
+  }
+  return readFileSync(trace, 'utf8')
+    .split('\n')
+    .flatMap((line) => /trace: built-in: git (\S+)/.exec(line)?.[1] ?? []);
+}
+
 // Each case moves the session's working copy onto a newer origin/main, which it didn't write. The
 // owner decided the rule on #476: a file only main changed doesn't count.
 describe('changes, when origin/main moves', { timeout: 60_000 }, () => {
@@ -529,6 +545,18 @@ describe('changes, when origin/main moves', { timeout: 60_000 }, () => {
     git(cwd, 'pull', '--quiet', '--ff-only');
 
     expect(finishedStop(cwd, 'session-1')).toMatchObject({ files: [], pulled: true });
+  });
+
+  it('asks git for no merge base at a stop at which HEAD hasn’t moved since the last that passed, but does once it has', () => {
+    const { upstream, cwd } = cloned();
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+
+    expect(gitCommands(() => passingStop(cwd, 'session-1'))).not.toContain('merge-base');
+
+    merge(upstream, MERGED);
+    git(cwd, 'pull', '--quiet', '--ff-only');
+    expect(gitCommands(() => stopAt(cwd, 'session-1'))).toContain('merge-base');
   });
 
   it('counts only the edits at a stop after a pull with uncommitted edits, not the pull, nor an edit an earlier stop saw', () => {
@@ -718,6 +746,27 @@ describe('changes, when origin/main moves', { timeout: 60_000 }, () => {
     for (const session of ['older', 'unknown']) {
       expect(stopAt(cwd, session)).toMatchObject({ files: ['src/merged.ts'] });
     }
+  });
+
+  it('counts what pulls brought at every stop after an older hook’s record until one passes, recording that `checked` has no known commit', () => {
+    const { upstream, cwd } = cloned();
+    recordStart(cwd, 'session-1');
+    const record = join(cwd, '.git/claude-stop-hook/session-1');
+    const [tree = ''] = readFileSync(record, 'utf8').split('\n');
+    writeFileSync(record, tree);
+    merge(upstream, MERGED);
+    git(cwd, 'pull', '--quiet', '--ff-only');
+    expect(stopAt(cwd, 'session-1')).toMatchObject({ files: ['src/merged.ts'] });
+    expect(readFileSync(record, 'utf8')).toMatch(
+      /^[0-9a-f]{40}\n[0-9a-f]{40}\nhead [0-9a-f]{40}\nchecked-head none$/,
+    );
+    merge(upstream, { 'src/later.ts': 'export const later = 1;\n' });
+
+    git(cwd, 'pull', '--quiet', '--ff-only');
+
+    expect(stopAt(cwd, 'session-1')).toMatchObject({
+      files: ['src/later.ts', 'src/merged.ts'],
+    });
   });
 
   it('uses origin/main only, never a local main, for what a pull brought', () => {
