@@ -4,8 +4,10 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,7 +27,7 @@ const hookOutput = z.object({
 // Fakes of the npm scripts the hook runs. `lint` fails when LINT_FAILS is set, and
 // `check:entry-imports` when a file named entry-imports-fails exists. Each adds its name to
 // npm-runs, and so do `test`, `test:tooling`, `oxcrap:app` and `oxcrap:tooling`, which the hook
-// must not run.
+// must not run: it runs Vitest and oxCrap on the changed files itself.
 function named(name: string, then = '') {
   return `node -e "require('fs').appendFileSync('npm-runs', '${name}\\n'); ${then}"`;
 }
@@ -43,26 +45,76 @@ const scripts = {
   'oxcrap:app': named('oxcrap:app'),
   'oxcrap:tooling': named('oxcrap:tooling'),
 } as const;
+// The folder of a stop's own files in the hook's records folder, as the fakes write it in
+// vitest-runs and oxcrap-runs: `<run>`.
+const ownFolder = String.raw`/^(.*=)?.*[\\/]run\.\d+[\\/]/`;
 // A fake of Vitest, as node_modules/.bin/vitest, where `npm exec` finds it. It adds its arguments
-// to vitest-runs, and fails when they contain the text of a file named vitest-fails.
+// to vitest-runs, and fails when they contain the text of a file named vitest-fails. Unless it
+// fails, it writes the coverage report it's asked for, `{"from":"<its folder's name>"}`, and the
+// JSON report it's asked for, of the tests a file named vitest-related lists.
 const fakeVitest = `#!/usr/bin/env node
-const { appendFileSync, existsSync, readFileSync } = require('node:fs');
-const run = process.argv.slice(2).join(' ');
-appendFileSync('vitest-runs', run + '\\n');
+const { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
+const { basename, join, resolve } = require('node:path');
+const args = process.argv.slice(2);
+appendFileSync('vitest-runs', args.map((arg) => arg.replace(${ownFolder}, '$1<run>/')).join(' ') + '\\n');
+const run = args.join(' ');
 if (existsSync('vitest-fails') && run.includes(readFileSync('vitest-fails', 'utf8'))) {
   console.log('FAIL adds up');
   process.exit(1);
 }
+function option(name) {
+  const arg = args.find((arg) => arg.startsWith(name + '='));
+  return arg === undefined ? undefined : arg.slice(name.length + 1);
+}
+const coverage = option('--coverage.reportsDirectory');
+if (coverage !== undefined) {
+  mkdirSync(coverage, { recursive: true });
+  writeFileSync(join(coverage, 'coverage-final.json'), JSON.stringify({ from: basename(coverage) }));
+}
+const json = option('--outputFile.json');
+if (json !== undefined) {
+  const tests = existsSync('vitest-related') ? readFileSync('vitest-related', 'utf8').trim().split('\\n') : [];
+  writeFileSync(json, JSON.stringify({ testResults: tests.map((test) => ({ name: resolve(test) })) }));
+}
+`;
+// A fake of oxCrap. It adds its arguments to oxcrap-runs, and the coverage report's `from`, or
+// "no report", and reports a finding when a file named oxcrap-fails exists. Without the report it
+// fails as oxCrap does.
+const fakeOxCrap = `const { appendFileSync, existsSync, readFileSync } = require('node:fs');
+// The script's own path first, as the hook gave it.
+const args = [require('node:path').relative(process.cwd(), process.argv[1]), ...process.argv.slice(2)];
+const report = args[args.indexOf('--coverage') + 1];
+const from = existsSync(report) ? JSON.parse(readFileSync(report, 'utf8')).from : 'no report';
+appendFileSync('oxcrap-runs', args.map((arg) => arg.replace(${ownFolder}, '$1<run>/')).join(' ') + ' from ' + from + '\\n');
+if (!existsSync(report)) {
+  console.error('No coverage report at ' + report);
+  process.exit(1);
+}
+if (existsSync('oxcrap-fails')) {
+  console.log('CRAP findings:\\nsrc/grade.ts:1:8: grade: CRAP 56, complexity 7, coverage 0%.');
+  process.exit(1);
+}
+console.log('No CRAP findings.');
 `;
 /** How the hook starts each Vitest run, before the files it names. */
 const UNIT =
-  'related --run --project unit --project real --coverage.enabled=false --passWithNoTests';
-const NAMED =
-  'run --project unit --project real --project browser (chromium) --project storybook --coverage.enabled=false --passWithNoTests';
+  'related --run --project unit --passWithNoTests --coverage.reportsDirectory=<run>/unit --reporter=default --reporter=json --outputFile.json=<run>/unit.json';
+/** How the advice shows the unit tests' run, with coverage off. */
+const UNIT_SHOWN = 'related --run --project unit --coverage.enabled=false --passWithNoTests';
+const REAL = 'related --run --project real --coverage.enabled=false --passWithNoTests';
+const BESIDE =
+  'run --project unit --project browser (chromium) --project motion (chromium) --passWithNoTests --coverage.reportsDirectory=<run>/browser';
+const STORIES = 'run --project storybook --coverage.enabled=false --passWithNoTests';
 const NAMED_TOOLING = 'run -c vitest.tooling-real.config.ts --passWithNoTests';
 const TOOLING_UNIT =
+  'related --run -c vitest.tooling.config.ts --passWithNoTests --coverage.reportsDirectory=<run>/tooling';
+const TOOLING_UNIT_SHOWN =
   'related --run -c vitest.tooling.config.ts --coverage.enabled=false --passWithNoTests';
 const TOOLING_REAL = 'related --run -c vitest.tooling-real.config.ts --passWithNoTests';
+/** How the hook starts oxCrap on the app's changed files, and on its own. */
+const CRAP = 'scripts/oxcrap/oxcrap.ts --coverage <run>/unit/coverage-final.json';
+const TOOLING_CRAP =
+  'scripts/oxcrap/oxcrap.ts -c scripts/oxcrap/.oxcraprc.json --coverage <run>/tooling/coverage-final.json';
 /** The advice's last two lines, after a session's first stop. */
 const SINCE_LAST_STOP =
   "The hook checked only what changed since this session's last stop, or its start; the definition of done runs every check.\nThis is advice; the definition of done fails on each of these.";
@@ -92,7 +144,9 @@ function repository() {
   write(cwd, {
     'package.json': JSON.stringify({ scripts }),
     'node_modules/.bin/vitest': fakeVitest,
-    '.gitignore': 'node_modules\nentry-imports-fails\nvitest-fails\nvitest-runs\nnpm-runs\n',
+    'scripts/oxcrap/oxcrap.ts': fakeOxCrap,
+    '.gitignore':
+      'node_modules\nentry-imports-fails\nvitest-fails\nvitest-related\nvitest-runs\nnpm-runs\noxcrap-fails\noxcrap-runs\n',
     'src/keep.ts': 'export const keep = 1;\n',
   });
   chmodSync(join(cwd, 'node_modules/.bin/vitest'), 0o755);
@@ -123,7 +177,7 @@ function hook(cwd: string, input: object, env: Readonly<Record<string, string>> 
 }
 
 /** Each line the fakes added to `file` since it was last read, which this empties. */
-function runs(cwd: string, file: 'vitest-runs' | 'npm-runs') {
+function runs(cwd: string, file: 'vitest-runs' | 'npm-runs' | 'oxcrap-runs') {
   const path = join(cwd, file);
   if (!existsSync(path)) return [];
   const lines = readFileSync(path, 'utf8').trimEnd().split('\n');
@@ -141,19 +195,24 @@ describe('stop-hook', () => {
     expect(result.status).toBe(0);
     expect(result.output?.hookEventName).toBe('Stop');
     expect(result.context).toBe(
-      `The unit tests the changes affect fail. Run them again with \`npx vitest ${UNIT} src/grade.ts\`:\nFAIL adds up\n\n` +
+      `The unit tests the changes affect fail. Run them again with \`npx vitest ${UNIT_SHOWN} src/grade.ts\`:\nFAIL adds up\n\n` +
+        "oxCrap didn't score src/grade.ts, since a test run that fails writes no coverage report.\n\n" +
         'The hook checked only what changed since the branch left main; the definition of done runs every check.\n' +
         'This is advice; the definition of done fails on each of these.',
     );
   });
 
-  it('runs lint, the unit tests a changed module affects, and the entry imports check, and never the full tests or oxCrap', () => {
+  it('runs lint, the tests a changed module affects, oxCrap on it, and the entry imports check, and never the full tests', () => {
     const cwd = repository();
     write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
 
     expect(hook(cwd, { stop_hook_active: false })).toMatchObject({ status: 0, stdout: '' });
     expect(runs(cwd, 'npm-runs')).toStrictEqual(['lint', 'check:entry-imports']);
-    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/grade.ts`]);
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+      `${UNIT} src/grade.ts`,
+      `${REAL} src/grade.ts`,
+    ]);
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} src/grade.ts from unit`]);
   });
 
   it('checks only the files changed since the session’s last stop', () => {
@@ -161,14 +220,19 @@ describe('stop-hook', () => {
     const stop = { stop_hook_active: false, session_id: 'session-1' };
     write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
     hook(cwd, stop);
-    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/grade.ts`]);
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+      `${UNIT} src/grade.ts`,
+      `${REAL} src/grade.ts`,
+    ]);
 
     write(cwd, { 'src/rate.ts': 'export const rate = 1;\n', 'vitest-fails': 'src/rate.ts' });
 
     expect(hook(cwd, stop).context).toBe(
-      `The unit tests the changes affect fail. Run them again with \`npx vitest ${UNIT} src/rate.ts\`:\nFAIL adds up\n\n${SINCE_LAST_STOP}`,
+      `The unit tests the changes affect fail. Run them again with \`npx vitest ${UNIT_SHOWN} src/rate.ts\`:\nFAIL adds up\n\n` +
+        `The real tests the changes affect fail. Run them again with \`npx vitest ${REAL} src/rate.ts\`:\nFAIL adds up\n\n` +
+        `oxCrap didn't score src/rate.ts, since a test run that fails writes no coverage report.\n\n${SINCE_LAST_STOP}`,
     );
-    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/rate.ts`]);
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/rate.ts`, `${REAL} src/rate.ts`]);
   });
 
   it('checks a session’s first stop against the working copy its start recorded, not against main', () => {
@@ -183,7 +247,7 @@ describe('stop-hook', () => {
 
     write(cwd, { 'src/rate.ts': 'export const rate = 1;\n' });
     hook(cwd, { hook_event_name: 'Stop', stop_hook_active: false, session_id: 'session-1' });
-    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/rate.ts`]);
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/rate.ts`, `${REAL} src/rate.ts`]);
   });
 
   it('keeps the record a session already has when it starts again, as on a resume', () => {
@@ -195,7 +259,10 @@ describe('stop-hook', () => {
     hook(cwd, start);
 
     hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
-    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/grade.ts`]);
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+      `${UNIT} src/grade.ts`,
+      `${REAL} src/grade.ts`,
+    ]);
   });
 
   it('checks everything changed since the merge base with main when the session has no record', () => {
@@ -206,7 +273,10 @@ describe('stop-hook', () => {
 
     hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
 
-    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/grade.ts src/rate.ts`]);
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+      `${UNIT} src/grade.ts src/rate.ts`,
+      `${REAL} src/grade.ts src/rate.ts`,
+    ]);
   });
 
   it('counts a record git doesn’t know, as an older hook’s fingerprint is, as no record', () => {
@@ -221,7 +291,10 @@ describe('stop-hook', () => {
     writeFileSync(record, 'a'.repeat(64));
 
     hook(cwd, stop);
-    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/grade.ts`]);
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+      `${UNIT} src/grade.ts`,
+      `${REAL} src/grade.ts`,
+    ]);
   });
 
   it('says it has neither a record nor main to compare with, once, and compares with that stop from then on', () => {
@@ -237,7 +310,7 @@ describe('stop-hook', () => {
 
     write(cwd, { 'src/rate.ts': 'export const rate = 1;\n' });
     expect(hook(cwd, stop)).toMatchObject({ status: 0, stdout: '' });
-    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/rate.ts`]);
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/rate.ts`, `${REAL} src/rate.ts`]);
   });
 
   it('says nothing, and runs nothing, at a session’s next stop if nothing has changed, and checks again after an edit', () => {
@@ -263,7 +336,7 @@ describe('stop-hook', () => {
 
     write(cwd, { 'src/new.ts': 'export const a = 2;\n' });
     hook(cwd, stop);
-    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/new.ts`]);
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/new.ts`, `${REAL} src/new.ts`]);
 
     // A commit of what the last stop saw changes no file.
     commit(cwd, 'add');
@@ -273,14 +346,18 @@ describe('stop-hook', () => {
     git(cwd, 'rm', '--quiet', 'src/keep.ts');
     write(cwd, { 'src/rate.ts': 'export const rate = 1;\n' });
     commit(cwd, 'replace');
+    runs(cwd, 'oxcrap-runs');
     hook(cwd, stop);
-    // The deleted file counts as a change, and isn't named to Vitest, which has nothing to find.
-    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/rate.ts`]);
+    // The deleted file counts as a change, and isn't named to Vitest or oxCrap, which have
+    // nothing to find.
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/rate.ts`, `${REAL} src/rate.ts`]);
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} src/rate.ts from unit`]);
 
     rmSync(join(cwd, 'src/rate.ts'));
     hook(cwd, stop);
     expect(runs(cwd, 'npm-runs').slice(-2)).toStrictEqual(['lint', 'check:entry-imports']);
     expect(runs(cwd, 'vitest-runs')).toStrictEqual([]);
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
   });
 
   it('leaves the repository’s index and stash as they were', () => {
@@ -299,7 +376,10 @@ describe('stop-hook', () => {
     expect(before).toBe('A  src/staged.ts\n?? src/unstaged.ts\n');
     expect(git(cwd, 'status', '--porcelain')).toBe(before);
     expect(git(cwd, 'stash', 'list')).toBe('');
-    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${UNIT} src/staged.ts src/unstaged.ts`]);
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+      `${UNIT} src/staged.ts src/unstaged.ts`,
+      `${REAL} src/staged.ts src/unstaged.ts`,
+    ]);
   });
 
   it('keeps each session’s record apart, and checks every stop without a session id', () => {
@@ -333,9 +413,10 @@ describe('stop-hook', () => {
     });
     expect(runs(cwd, 'npm-runs')).toStrictEqual([]);
     expect(runs(cwd, 'vitest-runs')).toStrictEqual([]);
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
   });
 
-  it('runs the tests and stories beside a changed module, naming each browser test and story to Vitest', () => {
+  it('runs the tests and stories beside a changed module, motion tests included, naming each browser test and story to Vitest', () => {
     const cwd = repository();
     write(cwd, {
       'app/card/Card.browser.test.tsx': 'export {};\n',
@@ -352,24 +433,78 @@ describe('stop-hook', () => {
     const stop = { stop_hook_active: false, session_id: 'session-1' };
     hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
 
-    write(cwd, { 'app/card/Card.tsx': 'export const changed = 1;\n' });
-    hook(cwd, stop);
-
-    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
-      `${UNIT} app/card/Card.property.test.ts app/card/Card.test.ts app/card/Card.tsx`,
-      `${NAMED} app/card/Card.browser.test.tsx app/card/Card.stories.tsx`,
-    ]);
-
-    // A module's test helper is beside the same tests, by its name up to the first dot.
     write(cwd, { 'app/card/Card.testing.ts': 'export const changed = 1;\n' });
     hook(cwd, stop);
+    // A module's test helper is beside the same tests, by its name up to the first dot, and
+    // oxCrap doesn't score it.
+    const unit = 'app/card/Card.property.test.ts app/card/Card.test.ts';
+    const browser = 'app/card/Card.browser.test.tsx app/card/Card.motion.browser.test.tsx';
     expect(runs(cwd, 'vitest-runs')).toStrictEqual([
-      `${UNIT} app/card/Card.property.test.ts app/card/Card.test.ts app/card/Card.testing.ts`,
-      `${NAMED} app/card/Card.browser.test.tsx app/card/Card.stories.tsx`,
+      `${UNIT} ${unit} app/card/Card.testing.ts`,
+      `${REAL} ${unit} app/card/Card.testing.ts`,
+      `${BESIDE} ${browser}`,
+      `${STORIES} app/card/Card.stories.tsx`,
+    ]);
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
+  });
+
+  it('narrows oxCrap only by naming the changed files on its command line', () => {
+    const cwd = repository();
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    commit(cwd, 'earlier work');
+    hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+    write(cwd, {
+      'src/rate.ts': 'export const rate = 1;\n',
+      'app/page.tsx': 'export default function Page() {}\n',
+    });
+
+    hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+
+    // The changed files, as `<path>...` arguments, and no option of the hook's own: oxCrap
+    // itself knows nothing of what changed.
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} app/page.tsx src/rate.ts from unit`]);
+  });
+
+  it('leaves the npm scripts running oxCrap on everything its configs name, with no paths', () => {
+    const repositoryRoot = dirname(dirname(script));
+    const packageJson = z
+      .object({ scripts: z.record(z.string(), z.string()) })
+      .parse(JSON.parse(readFileSync(join(repositoryRoot, 'package.json'), 'utf8')));
+
+    expect(packageJson.scripts['oxcrap:app']).toBe('node scripts/oxcrap/oxcrap.ts');
+    expect(packageJson.scripts['oxcrap:tooling']).toBe(
+      'node scripts/oxcrap/oxcrap.ts -c scripts/oxcrap/.oxcraprc.json',
+    );
+  });
+
+  it('runs the unit tests again with the browser tests, so oxCrap reads one report of both', () => {
+    const cwd = repository();
+    write(cwd, {
+      'app/card/Card.browser.test.tsx': 'export {};\n',
+      'app/card/Card.tsx': 'export {};\n',
+      'app/card/useCard.test.ts': 'export {};\n',
+    });
+    commit(cwd, 'a card');
+    hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+    // The unit tests `vitest related` ran, which its JSON report lists.
+    write(cwd, {
+      'app/card/Card.tsx': 'export const changed = 1;\n',
+      'vitest-related': 'app/card/useCard.test.ts\n',
+    });
+
+    hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+      `${UNIT} app/card/Card.tsx`,
+      `${REAL} app/card/Card.tsx`,
+      `${BESIDE} app/card/Card.browser.test.tsx app/card/useCard.test.ts`,
+    ]);
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([
+      'scripts/oxcrap/oxcrap.ts --coverage <run>/browser/coverage-final.json app/card/Card.tsx from browser',
     ]);
   });
 
-  it('runs a changed browser test or story itself, in Chromium, and never a motion test', () => {
+  it('runs a changed browser test, motion test or story itself, in Chromium, with no oxCrap', () => {
     const cwd = repository();
     write(cwd, {
       'app/card/Card.browser.test.tsx': 'export {};\n',
@@ -380,11 +515,73 @@ describe('stop-hook', () => {
 
     const { context } = hook(cwd, { stop_hook_active: false });
 
-    const files = 'app/card/Card.browser.test.tsx src/list/List.stories.tsx';
-    expect(runs(cwd, 'vitest-runs')).toStrictEqual([`${NAMED} ${files}`]);
-    expect(context).toContain(
-      `The tests and stories beside the changes fail. Run them again with \`npx vitest run --project unit --project real --project "browser (chromium)" --project storybook --coverage.enabled=false --passWithNoTests ${files}\`:\nFAIL adds up`,
+    const files = 'app/card/Card.browser.test.tsx app/card/Card.motion.browser.test.tsx';
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+      `${BESIDE} ${files}`,
+      `${STORIES} src/list/List.stories.tsx`,
+    ]);
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
+    expect(context).toBe(
+      `The tests beside the changes fail. Run them again with \`npx vitest run --project unit --project "browser (chromium)" --project "motion (chromium)" --coverage.enabled=false --passWithNoTests ${files}\`:\nFAIL adds up\n\n` +
+        `The stories beside the changes fail. Run them again with \`npx vitest ${STORIES} src/list/List.stories.tsx\`:\nFAIL adds up\n\n` +
+        'The hook checked only what changed since the branch left main; the definition of done runs every check.\n' +
+        'This is advice; the definition of done fails on each of these.',
     );
+  });
+
+  it('gives oxCrap’s findings on the changed files as advice, after the tests’ and before the entry imports check’s', () => {
+    const cwd = repository();
+    write(cwd, {
+      'src/grade.ts': 'export const grade = 1;\n',
+      'src/grade.test.ts': 'export {};\n',
+      'src/.hidden/rate.ts': 'export {};\n',
+      'oxcrap-fails': '',
+      'entry-imports-fails': '',
+    });
+
+    const { context } = hook(cwd, { stop_hook_active: false });
+
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} src/grade.ts from unit`]);
+    expect(context).toBe(
+      "oxCrap reports on the changed files, with the coverage of only the tests the hook ran; `npm test && npm run oxcrap:app` scores them with every test's:\n" +
+        'CRAP findings:\nsrc/grade.ts:1:8: grade: CRAP 56, complexity 7, coverage 0%.\n\n' +
+        '`npm run check:entry-imports` fails:\napp/page.tsx imports zod statically\n\n' +
+        'The hook checked only what changed since the branch left main; the definition of done runs every check.\n' +
+        'This is advice; the definition of done fails on each of these.',
+    );
+  });
+
+  it('runs no oxCrap when a browser test beside the change fails, and says why', () => {
+    const cwd = repository();
+    write(cwd, {
+      'app/card/Card.browser.test.tsx': 'export {};\n',
+      'app/card/Card.tsx': 'export {};\n',
+      'vitest-fails': 'browser (chromium)',
+    });
+
+    const { context } = hook(cwd, { stop_hook_active: false });
+
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
+    expect(context).toContain(
+      "oxCrap didn't score app/card/Card.tsx, since a test run that fails writes no coverage report.",
+    );
+  });
+
+  it('deletes the coverage reports after oxCrap has read them, and records older than a week', () => {
+    const cwd = repository();
+    const records = join(cwd, '.git/claude-stop-hook');
+    const old = join(records, 'run.1');
+    write(cwd, {
+      'src/grade.ts': 'export const grade = 1;\n',
+      '.git/claude-stop-hook/run.1/unit/x': '',
+    });
+    // Last changed in 1970.
+    utimesSync(old, 0, 0);
+
+    hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} src/grade.ts from unit`]);
+    expect(readdirSync(records)).toStrictEqual(['session-1']);
   });
 
   it('runs the tooling tests a changed script affects or sits beside, not the app’s, with no entry imports check', () => {
@@ -407,9 +604,38 @@ describe('stop-hook', () => {
       `${TOOLING_REAL} ${files}`,
     ]);
     expect(context).toBe(
-      `The tooling unit tests the changes affect fail. Run them again with \`npx vitest ${TOOLING_UNIT} ${files}\`:\nFAIL adds up\n\n` +
+      `The tooling unit tests the changes affect fail. Run them again with \`npx vitest ${TOOLING_UNIT_SHOWN} ${files}\`:\nFAIL adds up\n\n` +
         `The tooling real tests the changes affect fail. Run them again with \`npx vitest ${TOOLING_REAL} ${files}\`:\nFAIL adds up\n\n${SINCE_LAST_STOP}`,
     );
+  });
+
+  it('runs oxCrap with its own config on its own changed code, with the tooling unit tests’ coverage', () => {
+    const cwd = repository();
+    write(cwd, {
+      'scripts/oxcrap/check.ts': 'export {};\n',
+      'scripts/oxcrap/check.test.ts': 'export {};\n',
+      'scripts/oxcrap/features/steps.ts': 'export {};\n',
+      'scripts/tool.ts': 'export {};\n',
+      'oxcrap-fails': '',
+    });
+
+    const { context } = hook(cwd, { stop_hook_active: false });
+
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([
+      `${TOOLING_CRAP} scripts/oxcrap/check.ts from tooling`,
+    ]);
+    expect(context).toContain(
+      "oxCrap reports on the changed files, with the coverage of only the tests the hook ran; `npm run test:tooling && npm run oxcrap:tooling` scores them with every test's:\nCRAP findings:",
+    );
+
+    write(cwd, {
+      'scripts/oxcrap/check.ts': 'export const changed = 1;\n',
+      'vitest-fails': '-c vitest.tooling.config.ts',
+    });
+    expect(hook(cwd, { stop_hook_active: false }).context).toContain(
+      "oxCrap didn't score scripts/oxcrap/check.ts, since a test run that fails writes no coverage report.",
+    );
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
   });
 
   it('runs both sides’ tests when the app and tooling have changed', () => {
@@ -424,6 +650,7 @@ describe('stop-hook', () => {
     expect(runs(cwd, 'npm-runs')).toStrictEqual(['lint', 'check:entry-imports']);
     expect(runs(cwd, 'vitest-runs')).toStrictEqual([
       `${UNIT} src/grade.ts`,
+      `${REAL} src/grade.ts`,
       `${TOOLING_UNIT} scripts/tool.ts`,
       `${TOOLING_REAL} scripts/tool.ts`,
     ]);
@@ -456,9 +683,10 @@ describe('stop-hook', () => {
     write(cwd, { 'vitest.config.ts': 'export const changed = 1;\n', '.oxlintrc.json': '{ }\n' });
     hook(cwd, stop);
     expect(runs(cwd, 'vitest-runs')).toStrictEqual([
-      `${NAMED} oxlintrc.real.test.ts vitest.config.browser.test.ts vitest.config.real.test.ts`,
+      `${BESIDE} oxlintrc.real.test.ts vitest.config.browser.test.ts vitest.config.real.test.ts`,
       `${NAMED_TOOLING} oxlintrc.real.test.ts vitest.config.real.test.ts`,
     ]);
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
   });
 
   it('runs the entry imports check when the app has changed, even while the tests fail', () => {
@@ -484,6 +712,7 @@ describe('stop-hook', () => {
 
       expect(context).toContain('`npm run check:entry-imports` fails');
       expect(runs(cwd, 'vitest-runs')).toStrictEqual([]);
+      expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
     },
   );
 
@@ -499,7 +728,8 @@ describe('stop-hook', () => {
 
     expect(context).toBe(
       '`npm run lint` fails. Fix it first:\nlint: 1 problem\n\n' +
-        `The unit tests the changes affect fail. Run them again with \`npx vitest ${UNIT} src/grade.ts\`:\nFAIL adds up\n\n` +
+        `The unit tests the changes affect fail. Run them again with \`npx vitest ${UNIT_SHOWN} src/grade.ts\`:\nFAIL adds up\n\n` +
+        "oxCrap didn't score src/grade.ts, since a test run that fails writes no coverage report.\n\n" +
         '`npm run check:entry-imports` fails:\napp/page.tsx imports zod statically\n\n' +
         'The hook checked only what changed since the branch left main; the definition of done runs every check.\n' +
         'This is advice; the definition of done fails on each of these.',

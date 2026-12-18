@@ -65,7 +65,7 @@ Two kinds of test sit outside these projects:
 
   When tests for a second module creep into a file, move them to that module's sidecar.
 
-- **Put a helper that tests or stories of one module share in `<module>.testing.ts`,** or `<module>.testing.tsx` for JSX, beside that module. Only Vitest tests (`.test.` files), [stories](../stories.md) and other `.testing` files may import it; [lint](../dependency-direction.md) refuses any other importer. Keep a helper that one test file uses in that file.
+- **Put a helper that tests or stories of one module share in `<module>.testing.ts`,** or `<module>.testing.tsx` for JSX, beside that module. Only Vitest tests (`.test.` files), [stories](../stories.md) and other `.testing` files may import it; [lint](../dependency-direction.md) refuses any other importer. Coverage and oxCrap leave it out, as they do tests. Keep a helper that one test file uses in that file.
 
 - **Let setup install the browsers.** In a sandbox or the dev container, [`scripts/prepare-dependencies.sh`](../../../scripts/prepare-dependencies.sh) installs them. On another machine, run `npx playwright install --only-shell chromium webkit` and `sudo npx playwright install-deps chromium webkit` once before `npm test`.
 
