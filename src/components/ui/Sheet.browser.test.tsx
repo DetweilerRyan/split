@@ -103,7 +103,13 @@ describe('Sheet', () => {
   });
 
   it('stays open through React’s development-mode double effect', async () => {
+    // The first effect's cleanup closes the dialog, and the browser sends its `close` event a task
+    // later, once the second effect has opened it again. Wait for that stale event to land.
+    const staleClose = new Promise((resolve) => {
+      document.addEventListener('close', resolve, { capture: true, once: true });
+    });
     const { heading, openTop, onClose } = await openSheet({ mode: 'strict' });
+    await staleClose;
     expectStillOpen(heading, openTop);
     expect(onClose).not.toHaveBeenCalled();
   });

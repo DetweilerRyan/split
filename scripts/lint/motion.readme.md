@@ -74,12 +74,14 @@ A browser test, `<module>.browser.test.ts(x)` but not a motion test, runs under 
 
 ### What it reports
 
-- **A timer that waits for time to pass:** the globals `setTimeout`, `setInterval` and `requestIdleCallback`, wherever they're named, and the same names read from `window`, `globalThis` or `self`.
+- **A timer that waits for time to pass:** the globals `setTimeout`, `setInterval` and `requestIdleCallback`, wherever they're named, and the same names read from `window`, `globalThis` or `self`, cast or not, as `(window as Window).setTimeout`.
+- **A frame after a frame:** `requestAnimationFrame` in a loop's body, or in the function a `new` expression in one is given, as `while (moving()) await new Promise(requestAnimationFrame)`.
 - **A helper that waits on real motion or a real clock,** imported by name: `sheetRises`, `atScrollWhere`, `animationsWithin` and `createScheduler`.
 - **A module of motion tests' helpers:** `animations.testing` and `usePeopleInPlace.testing`, whose helpers record what the page plays or wait for it, or for a scroll, to end.
-- **A wait for an animation or a transition:** a listener added for `animationstart`, `animationend`, `animationcancel`, `animationiteration`, `transitionrun`, `transitionstart`, `transitionend` or `transitioncancel`.
-- **What reads or turns on motion:** `getAnimations`, `activeViewTransition` and `emulateReducedMotion`, as any object's member.
-- **A retry at a pace of its own:** an `interval` option given to `expect.poll` or `vi.waitFor`, as a wait for something to stay still for a while does.
+- **A wait for an animation or a transition:** a listener added for `animationstart`, `animationend`, `animationcancel`, `animationiteration`, `transitionrun`, `transitionstart`, `transitionend` or `transitioncancel`, and a handler set as the same name after `on`, as `row.onanimationend = done`.
+- **An animation waited on:** `getAnimations`, `activeViewTransition` or `animate`, as any object's member, when it's awaited in the same function or its `finished` is read, as `await Promise.all(document.getAnimations().map(…))` or `row.animate(keyframes, 300).finished`.
+- **Motion turned back on:** `emulateReducedMotion`, as any object's member.
+- **A retry at a pace of its own:** an `interval` option given to `expect.poll`, `expect.element`, `vi.waitFor` or `vi.waitUntil`, as a wait for something to stay still for a while does.
 
 ```ts
 // ❌ Waits for a sheet to rise, which it does at once under reduced motion
@@ -98,19 +100,24 @@ To fix one, check the outcome alone, which shows at once under reduced motion, o
 
 - **Vitest's retrying assertions,** at their own pace, with a `timeout` or not.
 - **A fake scheduler's time,** and the tap guard on it, as `guardTaps(clock)` and its `settled()`.
-- **A frame,** `requestAnimationFrame`. On a fake clock, a frame is the page rendering what the test's last step changed, not time passing.
-- **A promise,** such as a fake's answer the test settles by hand with `Promise.withResolvers`, and a listener for an event that isn't an animation's, such as `scrollend` or `close`.
+- **A frame,** `requestAnimationFrame`, outside a loop. On a fake clock, a frame is the page rendering what the test's last step changed, not time passing.
+- **Animations read and checked at once,** as `expect(document.getAnimations()).toStrictEqual([])`, or inside a retry's callback, as `expect.poll(() => document.activeViewTransition)`. Under reduced motion there are none to wait for.
+- **A promise,** such as a fake's answer the test settles by hand with `Promise.withResolvers`, and a listener for an event that isn't an animation's, such as a dialog's `close`.
 
 ### What it doesn't report
 
 - **A wait inside a helper,** such as `onAPhone` in `JoiningScreen.testing.tsx`, as for `motion/no-wait`.
-- **A timer or helper reached another way:** destructured from `window`, imported under a namespace, as `import * as sheet from './Sheet.testing'`, or through a module that re-exports it.
-- **The browser's own animated scrolling,** after a key, the wheel or a finger, which reduced motion doesn't stop and a test reaches through `userEvent` or `cdp()`. [Motion testing](../../docs/engineering/testing/motion-testing.md#when-to-write-one) says when a test needs it.
+- **A timer or helper reached another way:** destructured from `window`, read from an alias of it, as `const page = window; page.setTimeout(…)`, imported under a namespace, as `import * as sheet from './Sheet.testing'`, or through a module that re-exports it.
+- **A frame after a frame without a loop,** as a frame's callback that asks for the next one, or a loop around a helper that waits for a frame.
+- **An animation's end reached another way:** an `animate()` whose result is kept and its `finished` read later, a JSX handler such as `onAnimationEnd`, or a listener whose event name isn't written out, as `addEventListener(name, done)`.
+- **The browser's own animated scrolling,** after a key, the wheel or a finger, which reduced motion doesn't stop and a test reaches through `userEvent` or `cdp()`, and a wait for its `scrollend`, which the rule can't tell from an instant scroll's. [Motion testing](../../docs/engineering/testing/motion-testing.md#when-to-write-one) says when a test needs it.
 
 ## Tests
 
 - **[`motion.test.ts`](motion.test.ts)** runs each case of both rules through oxlint's `RuleTester`.
-- **[`motion.property.test.ts`](motion.property.test.ts)** writes random motion test files, for `motion/no-wait`, from a small grammar that knows which lines the rule must report: waits the documents allow, waits built from a timer, a frame or a promise, and look-alikes.
+- **[`motion.property.test.ts`](motion.property.test.ts)** writes random test files for each rule, from a small grammar that knows which lines the rule must report:
+  - for `motion/no-wait`, motion test files: waits the documents allow, waits built from a timer, a frame or a promise, and look-alikes;
+  - for `motion/no-real-time`, browser test files: simulated waits, waits on real time or real motion, and look-alikes.
 - **[`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts)** runs the real oxlint with the repository's config, to check the files each rule is on for.
 
 ## Changing this document

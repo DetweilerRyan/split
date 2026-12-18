@@ -114,12 +114,18 @@ tester.run('no-real-time', noRealTime, {
     'await vi.waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 100 });',
     // A fake scheduler's time, and the tap guard on it.
     'const clock = fakeScheduler();\nconst { settled } = guardTaps(clock);\nawait settled();\nclock.advance(HOLD_MS);',
-    // A frame, which on a fake clock is the page rendering, not time passing.
+    // A frame, which on a fake clock is the page rendering, not time passing, after a loop or in a
+    // test a loop declares.
     'scheduler.advance(ms);\nawait new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()); });',
+    'for (const row of rows) draw(row);\nawait new Promise(requestAnimationFrame);',
+    'for (const name of names) it(name, async () => { await new Promise(requestAnimationFrame); });',
+    // Animations read and checked at once, not waited on.
+    'expect(document.getAnimations()).toStrictEqual([]);\nexpect(document.activeViewTransition).toBeNull();',
+    'await expect.poll(() => document.activeViewTransition).toBeNull();',
     // A promise the test settles by hand, for a fake's answer.
     'const answer = Promise.withResolvers<number>();\nanswer.resolve(1);',
-    // A scroll's own events, and a listener for an event that isn't an animation's.
-    "scroller.addEventListener('scrollend', done, { once: true });\ndialog.addEventListener('close', done);",
+    // A listener for an event that isn't an animation's.
+    "dialog.addEventListener('close', done);",
     // Another object's method of a timer's name, a key, a local, and a helper of the sheet's.
     'clock.setTimeout(f, 100);\nconst timers = { setInterval: 1 };',
     'function setTimeout(f: () => void) { f(); }\nsetTimeout(() => {});',
@@ -137,6 +143,21 @@ tester.run('no-real-time', noRealTime, {
         { messageId: 'timer', line: 1 },
         { messageId: 'timer', line: 2 },
         { messageId: 'timer', line: 3 },
+      ],
+    },
+    {
+      code: '(window as Window).setTimeout(f, 10);\n(globalThis as typeof window).setInterval(f, 10);',
+      errors: [
+        { messageId: 'timer', line: 1 },
+        { messageId: 'timer', line: 2 },
+      ],
+    },
+    // A frame after a frame, in a loop, which waits for time to pass.
+    {
+      code: 'for (let i = 0; i < 10; i += 1) await new Promise(requestAnimationFrame);\nwhile (moving()) await new Promise((resolve) => window.requestAnimationFrame(resolve));',
+      errors: [
+        { messageId: 'frames', line: 1 },
+        { messageId: 'frames', line: 2 },
       ],
     },
     {
@@ -166,17 +187,20 @@ tester.run('no-real-time', noRealTime, {
     },
     // A wait for an animation or a transition.
     {
-      code: "row.addEventListener('animationend', done, { once: true });\ndocument.addEventListener('transitionend', done);",
+      code: "row.addEventListener('animationend', done, { once: true });\ndocument.addEventListener('transitionend', done);\nrow.onanimationend = done;",
       errors: [
         { messageId: 'event', line: 1 },
         { messageId: 'event', line: 2 },
+        { messageId: 'event', line: 3 },
       ],
     },
+    // An animation waited on: awaited, or its `finished` read.
     {
-      code: 'await expect.poll(() => document.activeViewTransition).toBeNull();\nawait Promise.all(document.getAnimations().map(({ finished }) => finished));',
+      code: 'await Promise.all(document.getAnimations().map(({ finished }) => finished));\nawait document.activeViewTransition?.finished;\nconst played = row.animate(keyframes, 300).finished;',
       errors: [
-        { messageId: 'motion', line: 1 },
-        { messageId: 'motion', line: 2 },
+        { messageId: 'animation', line: 1 },
+        { messageId: 'animation', line: 2 },
+        { messageId: 'animation', line: 3 },
       ],
     },
     // Motion turned back on, which a motion test does.
@@ -186,10 +210,12 @@ tester.run('no-real-time', noRealTime, {
     },
     // A retry at a pace of its own, as a wait for something to stay still.
     {
-      code: 'await expect.poll(() => still(), { interval: 200, timeout: 5000 }).toBe(true);\nawait vi.waitFor(() => expect(still()).toBe(true), { interval: 100 });',
+      code: 'await expect.poll(() => still(), { interval: 200, timeout: 5000 }).toBe(true);\nawait vi.waitFor(() => expect(still()).toBe(true), { interval: 100 });\nawait expect.element(row, { interval: 50 }).toBeVisible();\nawait vi.waitUntil(() => still(), { interval: 100 });',
       errors: [
         { messageId: 'interval', line: 1 },
         { messageId: 'interval', line: 2 },
+        { messageId: 'interval', line: 3 },
+        { messageId: 'interval', line: 4 },
       ],
     },
   ],
