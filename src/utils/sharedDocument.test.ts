@@ -15,7 +15,10 @@ import {
   readVersion,
   receive,
   record,
+  storedLink,
+  storedRows,
   versionOf,
+  writtenIn,
 } from './sharedDocument';
 
 // What sharedDocument.merge.property.test.ts doesn't reach: what `record` refuses, messages no
@@ -819,6 +822,77 @@ describe('writes of one value made at once', () => {
 
     expect(versionOf(copy)).toStrictEqual({ a: 2, b: 1, z: 1 });
     expect(competing(copy)).toBe(1);
+  });
+});
+
+describe('what a description reads', () => {
+  function row(id: string): Write {
+    return {
+      kind: 'addRow',
+      table: 't',
+      id,
+      given: {},
+      values: { n: id },
+    };
+  }
+  function link(value: unknown): Write {
+    return {
+      kind: 'setLink',
+      link: 'l',
+      from: { table: 't', id: 'a' },
+      to: { table: 't', id: 'b' },
+      value,
+    };
+  }
+
+  it('lists a table’s stored rows in list order, less those removed, and none for no table', () => {
+    const copy = written(emptyCopy(), 'p', [
+      row('a'),
+      row('b'),
+      row('c'),
+      { kind: 'removeRow', table: 't', id: 'b' },
+    ]);
+
+    expect(storedRows(copy, 't').map(({ id }) => id)).toStrictEqual(['a', 'c']);
+    expect(storedRows(copy, 't')[0]?.row.values.n?.map(({ value }) => value)).toStrictEqual(['a']);
+    expect(storedRows(copy, 'other')).toStrictEqual([]);
+  });
+
+  it('keeps a stored row the same object until it changes', () => {
+    const before = written(emptyCopy(), 'p', [row('a'), row('b')]);
+    const after = written(before, 'p', [
+      { kind: 'setRow', table: 't', id: 'b', values: { n: 'x' } },
+    ]);
+
+    expect(storedRows(after, 't')[0]?.row).toBe(storedRows(before, 't')[0]?.row);
+    expect(storedRows(after, 't')[1]?.row).not.toBe(storedRows(before, 't')[1]?.row);
+  });
+
+  it('gives a link’s writes, and nothing for one never set', () => {
+    const copy = written(emptyCopy(), 'p', [row('a'), row('b'), link(true)]);
+    const [from, to] = [
+      { table: 't', id: 'a' },
+      { table: 't', id: 'b' },
+    ];
+
+    expect(storedLink(copy, 'l', from, to)?.map(({ value }) => value)).toStrictEqual([true]);
+    expect(storedLink(copy, 'l', to, from)).toBeUndefined();
+    expect(storedLink(copy, 'none', from, to)).toBeUndefined();
+  });
+
+  it('puts writes made at once in every copy’s order, so the last is the one shown', () => {
+    const base = written(emptyCopy(), 'p', [row('a'), row('b')]);
+    const [z, b] = [written(base, 'z', [link('from z')]), written(base, 'b', [link('from b')])];
+    const [from, to] = [
+      { table: 't', id: 'a' },
+      { table: 't', id: 'b' },
+    ];
+
+    for (const copy of [receive(z, messageFor(b, {})), receive(b, messageFor(z, {}))]) {
+      const cell = storedLink(copy, 'l', from, to);
+      expect(cell === undefined ? [] : writtenIn(cell)).toStrictEqual(['from b', 'from z']);
+      expect(readCopy(copy).link('l', from, to)).toBe('from z');
+    }
   });
 });
 

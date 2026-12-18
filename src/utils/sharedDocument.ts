@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-import { shownIn } from './_shared-document/cell';
+import { type Cell, shownIn } from './_shared-document/cell';
 import { inListOrder } from './_shared-document/listOrder';
-import { type ChangeStamp, changeStampSchema } from './_shared-document/stamp';
+import { type ChangeStamp, changeStampSchema, later } from './_shared-document/stamp';
 import {
   type Row,
   type State,
@@ -120,6 +120,40 @@ export function readCopy({ state }: SharedCopy): SharedView {
       return cell === undefined ? undefined : shownIn(cell);
     },
   };
+}
+
+/**
+ * The values of `cell`'s writes, in the order every copy puts them in, so the last is the one
+ * `readCopy` shows. A cell is a value's writes that none has replaced.
+ */
+export function writtenIn(cell: Cell): readonly unknown[] {
+  return cell.toSorted((a, b) => (later(a, b) === a ? 1 : -1)).map(({ value }) => value);
+}
+
+/**
+ * A table's rows as `copy` stores them, in list order, less those removed. For
+ * sharedDefinition.ts, which reads each value's writes that none has replaced. A row that didn't
+ * change is the same object as before, whatever else did.
+ */
+export function storedRows(
+  { state }: SharedCopy,
+  table: string,
+): readonly { readonly id: string; readonly row: Row }[] {
+  const rows = entryAt(state.tables, table) ?? {};
+  return listed(state, table).flatMap(({ id, removed }) => {
+    const row = entryAt(rows, rowKey(id));
+    return removed || row === undefined ? [] : [{ id, row }];
+  });
+}
+
+/** The writes of the link from one row to another that none has replaced, if it was ever set. */
+export function storedLink(
+  { state }: SharedCopy,
+  link: string,
+  from: RowRef,
+  to: RowRef,
+): Cell | undefined {
+  return entryAt(entryAt(state.links, link), linkKey(from, to));
 }
 
 // Writing
