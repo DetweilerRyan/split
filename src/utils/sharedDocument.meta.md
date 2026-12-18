@@ -1,6 +1,6 @@
 # Shared document: reasons
 
-The reasons for [the shared document](sharedDocument.readme.md), as [#448](https://github.com/DetweilerRyan/split/pull/448) left it on 2026-12-17. The sources behind its rules are in [merge design's sidecar](../../docs/engineering/merge-design.meta.md).
+The reasons for [the shared document](sharedDocument.readme.md), as [#461](https://github.com/DetweilerRyan/split/pull/461) left it on 2026-12-18. The sources behind its rules are in [merge design's sidecar](../../docs/engineering/merge-design.meta.md).
 
 ## Asked for
 
@@ -50,13 +50,29 @@ Added on 2026-12-18, after an independent review of [#461](https://github.com/De
   - **Without the check,** one state with a write from a change it didn't count left a value nobody could change: every later write said it had seen that change, and waited for it for good.
 - **Merging reads each write once.** It compared each with every other, so 4,000 writes of one value took 5.5 s to receive, and every merge after took seconds. [Riak](https://docs.riak.com/riak/kv/latest/learn/concepts/causal-context/index.html) warns of the same cost. 6,000 now take about 0.2 s, on the sandbox.
 - **A value nests at most 32 deep.** One 4,900 deep fitted the size limit, and merging it ran out of stack.
-- **`record` gives null if the copy didn't take its own change.** With the check above that can't happen. It guards against an edit that looks made and isn't.
+- **`record` gives null if the copy didn't take its own change.** It guards against an edit that looks made and isn't.
+- **[`sharedDocument.hostile.property.test.ts`](sharedDocument.hostile.property.test.ts) plays what honest phones never send,** to several copies in different orders. Each check was seen to fail with its fix taken out.
+- **A second review, on 2026-12-18,** found a message of 130,000 changes ran `receive` out of stack, and a value JSON can't hold made `loadCopy` throw. Both are fixed and tested. What it found that stays is under "What one still can".
 
 ### What one still can
 
 - **Erase what a copy holds.** A whole state that counts a change and holds nothing from it says the change was replaced. Version vectors can't tell that from a lie.
+- **Leave copies different, with nothing to sync.** A whole state that counts a change, and says it wrote something else, does it: a copy that took the change first ends unlike one that took the state first. [Whole states are trusted](#whole-states-are-trusted) says why that's accepted for now.
 - **Write as any phone,** since nothing proves who sends a change. A room's link is the only key.
-- **Grow a document to Convex's limit,** with rows or with writes of one value.
+- **Use up a phone's numbers.** A whole state that counts the highest number for a phone leaves it no next one, so it can't edit until its page reloads under a new id. Other phones can.
+- **Set the tick to its highest.** Every later stamp then ties on it. Rows that different phones add after may list out of order, and of writes made at once the larger phone id shows.
+- **Grow a document to Convex's limit,** with rows or with writes of one value. A flood of one value clears 64 writes at a time.
+
+### Whole states are trusted
+
+The owner decided on 2026-12-18, of a whole state and a change that disagree: "accept and document that whole states are trusted. be sure to record that we'll need a real solution when we introduce peer to peer".
+
+- **A whole state is taken as a full account of the changes it counts.** Nothing checks it against the changes themselves.
+- **That's safe enough while the server sends every whole state.** A phone sends the server changes, or its own whole state, and the server merges with this same code. Someone with the room's link can still send the server a false one.
+- **Peer to peer needs a real remedy first.** With no server, any phone's whole state reaches every other. [Kleppmann](https://martin.kleppmann.com/papers/bft-crdt-papoc22.pdf) shows version counts can't tell a false account from a true one, in section 2.3.1. The two remedies known:
+  - **only a party every phone trusts sends whole states,** which peer to peer rules out;
+  - **changes named by a hash of what they say and what they follow,** as that paper sets out, so no two changes share a name.
+- **[#466](https://github.com/DetweilerRyan/split/issues/466) tracks it.**
 
 ## Short ids and stamps
 
@@ -81,8 +97,8 @@ Added on 2026-12-17. The owner said: "i feel like our ids are too long. the urn 
 
 Taken on [#448](https://github.com/DetweilerRyan/split/pull/448) on 2026-12-17.
 
-- **The first tests couldn't see any of it.** They played honest phones only, and caught 96.9% of planted bugs. [`sharedDocument.hostile.property.test.ts`](sharedDocument.hostile.property.test.ts) now sends several copies changes and whole states that no honest phone makes, in different orders. Each of its checks was seen to fail with its fix taken out.
-- **`npm run test:mutation:merge`:** 598 of 617 planted bugs caught, 96.9%, in about 7 minutes, once the document kept writes made at once. Read one by one, the 19 left don't change what the module does. It fails under 95%.
+- **`npm run test:mutation:merge`:** 742 of 765 planted bugs caught, 97.0%, in about 15 minutes. Read one by one, those left don't change what the module does, or were there before. It fails under 95%.
+  - **Honest tests alone weren't enough.** Before the hostile tests, 96.9% of planted bugs were caught, and none of the three failures a review found.
   - **It found gaps its author had missed.** No test made several writes in one change, no two phones added one id, and every run started from a full document.
 - **Room sizes,** as Convex stores them, with ids of 12 characters and stamps as lists:
 

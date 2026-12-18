@@ -34,10 +34,20 @@ function depthOf(json: string): number {
   return deepest;
 }
 
+/** `value` as JSON text, or null when JSON can't hold it, as with `undefined` or a `bigint`. */
+function jsonOf(value: unknown): string | null {
+  try {
+    // `stringify` gives undefined for a value it leaves out, whatever its type says.
+    const json: unknown = JSON.stringify(value);
+    return typeof json === 'string' ? json : null;
+  } catch {
+    return null;
+  }
+}
+
 export const valueSchema = z.unknown().refine((value) => {
-  if (value === undefined) return false;
-  const json = JSON.stringify(value);
-  return json.length <= LONGEST_VALUE && depthOf(json) <= DEEPEST_VALUE;
+  const json = jsonOf(value);
+  return json !== null && json.length <= LONGEST_VALUE && depthOf(json) <= DEEPEST_VALUE;
 });
 export const valuesSchema = z.record(nameSchema, valueSchema).readonly();
 
