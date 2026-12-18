@@ -41,11 +41,13 @@ function Opener({ onYes }: { readonly onYes: () => void }) {
   );
 }
 
-/** The middle of `element` on screen. */
+/** The middle of the part of `element` on the screen. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
 function middleOf(element: Element) {
   const box = element.getBoundingClientRect();
-  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  const top = Math.max(box.top, 0);
+  const bottom = Math.min(box.bottom, window.innerHeight);
+  return { x: box.left + box.width / 2, y: (top + bottom) / 2 };
 }
 
 /**
@@ -84,6 +86,65 @@ function sheetCoversAnyOf(element: Element) {
   return cover.top < box.bottom && cover.bottom > box.top;
 }
 
+/**
+ * Follows a sheet's scrolls from now, as it rises or leaves, until the test ends. Returns what
+ * says when the last one so far came, on the page's clock: `-Infinity` before any. The guard reads
+ * where a control in the sheet is at that scroll's frame, after its event, so it can't have seen
+ * the control still any sooner.
+ */
+function lastSheetScroll() {
+  let at = -Infinity;
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
+  function scrolled({ target }: Event) {
+    if (target instanceof HTMLDialogElement) at = performance.now();
+  }
+  const listening = { capture: true, passive: true } as const;
+  window.addEventListener('scroll', scrolled, listening);
+  onTestFinished(() => window.removeEventListener('scroll', scrolled, listening));
+  return () => at;
+}
+
+/**
+ * Taps the middle of `element` at once, as `tapAt` does, and expects the tap to land on it. First
+ * checks that the tap comes within the hold of `since`: a time, on the page's clock, before which
+ * the guard can't have seen `element` still, given as what happened then. So a machine too slow to
+ * tap in time fails here, naming why, rather than passing or failing by chance at the guard's
+ * answer. `userEvent`'s round trip would land the tap later than the test says.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+function tapWithinTheHold(element: Element, since: { readonly at: number; readonly what: string }) {
+  expect(
+    performance.now() - since.at,
+    `The tap came too long after ${since.what} for the guard's hold to cover it: the machine was too slow.`,
+  ).toBeLessThan(HOLD_MS);
+  expect(tapAt(middleOf(element))).toBe(element);
+}
+
+/**
+ * Waits until the guard says `element` takes taps, then taps its middle at once, as `tapAt` does,
+ * and expects the tap to land on it. First checks the guard said so no sooner than the hold after
+ * `since`, as `tapWithinTheHold` takes it, and not much later: the ceiling leaves room for a frame
+ * or two, and a loaded machine's lag. A guard that took taps on it sooner, as if the move before
+ * `since` were the person's own, fails the first check whatever the machine's speed.
+ */
+async function tapOnceItTakesTaps(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+  element: Element,
+  since: { readonly at: number; readonly what: string },
+) {
+  await whenTakesTaps(element);
+  const held = performance.now() - since.at;
+  expect(
+    held,
+    `The guard took taps sooner than its hold after ${since.what}.`,
+  ).toBeGreaterThanOrEqual(HOLD_MS);
+  expect(
+    held,
+    `The guard took taps far later than its hold after ${since.what}: it held too long, or the machine was too slow.`,
+  ).toBeLessThan(HOLD_MS + SLACK_MS);
+  expect(tapAt(middleOf(element))).toBe(element);
+}
+
 /** A pointer event's place on screen, at `point`. */
 function pointAt(point: { readonly x: number; readonly y: number }) {
   return { clientX: point.x, clientY: point.y };
@@ -120,21 +181,24 @@ describe('the tap guard as a sheet slides away', () => {
     await expect.element(close).toBeInViewport({ ratio: 1 });
     const bread = screen.getByRole('button', { name: 'Claim the bread' }).element();
     const point = middleOf(bread);
-    // At the first scroll of the leaving sheet that still covers the bread: where the browser sends
-    // a tap there, and a press and its click sent to it, as a mouse's are. Not `userEvent`, whose
-    // round trip lets the slide end first (#428), as Sheet's tests say.
+    // At the first scroll of the leaving sheet, while it still covers the bread: where the browser
+    // sends a tap there, and a press and its click sent to it, as a mouse's are. Not `userEvent`,
+    // whose round trip lets the slide end first (#428), as Sheet's tests say. A machine too busy to
+    // draw a frame of the slide before it passes the bread fails here, naming why.
     const midSlide = atScrollWhere(
-      () => sheetCovers(point.x, point.y),
-      () => tapAt(point) === bread,
-      {
-        waitingFor: 'a scroll of the leaving sheet that still covers the bread',
-        scheduler: createScheduler(window),
-      },
+      () => document.querySelector('[data-leaving]') !== null,
+      () => (sheetCovers(point.x, point.y) ? tapAt(point) : 'slid past'),
+      { waitingFor: 'a scroll of the leaving sheet', scheduler: createScheduler(window) },
     );
     // Escape closes it at once, though its close button is still too new to take a tap.
     await userEvent.keyboard('{Escape}');
+    const hit = await midSlide;
+    expect(
+      hit,
+      'The leaving sheet had slid past the bread by its first scroll, so no tap could land while it covered the bread: the machine was too slow to draw the slide.',
+    ).not.toBe('slid past');
     // The sheet is inert as it leaves, so the browser sends the tap to the bread beneath.
-    expect(await midSlide).toBe(true);
+    expect(hit).toBe(bread);
     await expect.element(sheet).not.toBeInTheDocument();
     expect(onBread).not.toHaveBeenCalled();
   });
@@ -182,15 +246,17 @@ describe('the tap guard as a sheet rises', () => {
     const screen = await render(<Opener onYes={onYes} />);
     guarded();
     const risen = sheetRises({ scheduler: createScheduler(window) });
+    const lastScroll = lastSheetScroll();
     document.body.dispatchEvent(new Event('touchmove', { bubbles: true }));
     await userEvent.click(screen.getByRole('button', { name: 'Change who you are' }));
     await risen;
-    await wait(300);
+    const stopped = lastScroll();
     const yes = screen.getByRole('button', { name: 'Yes, I’m Bob' });
-    await userEvent.click(yes);
+    // About 300 ms after the rise stopped: too soon.
+    await wait(Math.max(0, Math.round(stopped + 300 - performance.now())));
+    tapWithinTheHold(yes.element(), { at: stopped, what: 'the rise stopped' });
     expect(onYes).not.toHaveBeenCalled();
-    await wait(HOLD_MS);
-    await userEvent.click(yes);
+    await tapOnceItTakesTaps(yes.element(), { at: stopped, what: 'the rise stopped' });
     expect(onYes).toHaveBeenCalledOnce();
   });
 
@@ -206,6 +272,7 @@ describe('the tap guard as a sheet rises', () => {
     guarded();
     const opener = screen.getByRole('button', { name: 'Change who you are' }).element();
     const risen = sheetRises({ scheduler: createScheduler(window) });
+    const lastScroll = lastSheetScroll();
     // Opened from a script, or the keyboard, as the page scrolls: a click with no tap.
     const opened = atScrollWhere(
       () => true,
@@ -217,12 +284,13 @@ describe('the tap guard as a sheet rises', () => {
     await userEvent.wheel(document.body, { delta: { y: 200 } });
     await opened;
     await risen;
-    await wait(300);
+    const stopped = lastScroll();
     const yes = screen.getByRole('button', { name: 'Yes, I’m Bob' });
-    await userEvent.click(yes);
+    // About 300 ms after the rise stopped: too soon.
+    await wait(Math.max(0, Math.round(stopped + 300 - performance.now())));
+    tapWithinTheHold(yes.element(), { at: stopped, what: 'the rise stopped' });
     expect(onYes).not.toHaveBeenCalled();
-    await wait(HOLD_MS);
-    await userEvent.click(yes);
+    await tapOnceItTakesTaps(yes.element(), { at: stopped, what: 'the rise stopped' });
     expect(onYes).toHaveBeenCalledOnce();
   });
 });
@@ -260,7 +328,10 @@ describe('the tap guard during a view transition', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Put Cy first' }));
     await expect.poll(() => document.activeViewTransition ?? null).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Copy the total' }));
-    expect(document.activeViewTransition).not.toBeNull();
+    expect(
+      document.activeViewTransition,
+      'The tap came after the 3 s view transition had ended: the machine was too slow.',
+    ).not.toBeNull();
     expect(onTap).not.toHaveBeenCalled();
     await document.activeViewTransition?.finished;
   });
@@ -272,8 +343,10 @@ describe('the tap guard during a view transition', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Put Cy first' }));
     await expect.poll(() => document.activeViewTransition ?? null).not.toBeNull();
     await document.activeViewTransition?.finished;
+    // At once, as a mouse does, where `userEvent`'s round trip would land it later. The guard holds
+    // what moved from its last frame of the transition, a frame or so before `finished` resolves.
     const cy = screen.getByRole('button', { name: 'Cy' });
-    await userEvent.click(cy);
+    expect(tapAt(middleOf(cy.element()))).toBe(cy.element());
     expect(onTap).not.toHaveBeenCalled();
     await wait(HOLD_MS);
     await userEvent.click(cy);
@@ -384,6 +457,7 @@ describe('the tap guard with reduced motion', () => {
     onTestFinished(() => commands.emulateReducedMotion(false));
     const onTap = vi.fn();
     const { settled } = guarded();
+    const rendering = performance.now();
     const screen = await render(
       <CallerOfSheet title="Is that you?" applies="nothing" onClose={vi.fn()} onGone={vi.fn()}>
         <button onClick={onTap}>Yes, I’m Bob</button>
@@ -391,7 +465,7 @@ describe('the tap guard with reduced motion', () => {
     );
     await settled();
     const yes = screen.getByRole('button', { name: 'Yes, I’m Bob' });
-    await userEvent.click(yes);
+    tapWithinTheHold(yes.element(), { at: rendering, what: 'the sheet started rendering' });
     expect(onTap).not.toHaveBeenCalled();
     await wait(HOLD_MS);
     await userEvent.click(yes);
@@ -426,10 +500,11 @@ describe('the tap guard with reduced motion', () => {
     const screen = await render(<Page />);
     const sheet = screen.getByRole('dialog', { name: 'Who are you on this bill?' });
     await settled();
+    const closing = performance.now();
     await userEvent.keyboard('{Escape}');
     await expect.element(sheet).not.toBeInTheDocument();
     const bread = screen.getByRole('button', { name: 'Claim the bread' });
-    await userEvent.click(bread);
+    tapWithinTheHold(bread.element(), { at: closing, what: 'Escape was sent' });
     expect(onBread).not.toHaveBeenCalled();
     await wait(HOLD_MS);
     await userEvent.click(bread);

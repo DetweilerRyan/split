@@ -44,7 +44,7 @@ export function CallerOfSheet(props: Omit<SheetProps, 'open'>) {
  * test, or a fake the test moves on. Call it before rendering the sheet, so the end can't come
  * first. A tap during the rise can land on what has moved under the finger by the time it lifts, as
  * it did in WebKit under load. `scrollend` doesn't bubble, so it's heard on its way down to the
- * sheet.
+ * sheet. The end of a scroll of the page itself, as after the wheel, isn't a sheet's rise.
  */
 export function sheetRises({
   scheduler,
@@ -54,16 +54,21 @@ export function sheetRises({
   readonly withinMs?: number;
 }): Promise<void> {
   return new Promise((resolve, reject) => {
-    function risen() {
+    function stop() {
       cancel();
+      document.removeEventListener('scrollend', risen, { capture: true });
+    }
+    function risen({ target }: Readonly<Event>) {
+      if (target === document) return;
+      stop();
       resolve();
     }
     const cancel = scheduler.after(withinMs, () => {
-      document.removeEventListener('scrollend', risen, { capture: true });
+      stop();
       reject(new Error(`The sheet didn't finish rising within ${withinMs} ms.`));
     });
     // oxlint-disable-next-line motion/no-real-time -- the end of the scroll that brings a sheet up, which comes at once under reduced motion as at the end of a real rise; Sheet.testing.browser.test.tsx checks it under reduced motion.
-    document.addEventListener('scrollend', risen, { capture: true, once: true });
+    document.addEventListener('scrollend', risen, { capture: true });
   });
 }
 
