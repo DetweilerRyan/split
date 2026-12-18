@@ -93,7 +93,7 @@ export function Sheet({
   children,
 }: SheetProps) {
   const ref = useRiseWhileMounted(focusOnClose);
-  const closing = useClosing(discardWarning, onClose, onGone);
+  const closing = useClosing(discardWarning, onClose, onGone, focusOnClose);
   const titleId = useId();
   useLayoutEffect(() => {
     if (ref.current !== null) closing.follow(ref.current, open);
@@ -129,11 +129,12 @@ export function Sheet({
         if (event.target === event.currentTarget) closing.leave(event.currentTarget);
       }}
       // React's development-mode double effect closes the dialog and opens it again, and the
-      // browser still fires that `close` afterwards. It's stale once the dialog is open again.
+      // browser still fires that `close` afterwards. It's stale once the dialog is open again. A
+      // sheet sliding away sent focus on as it closed the dialog.
       onClose={(event) => {
-        if (event.currentTarget.open) return;
+        if (event.currentTarget.open || leaving(event.currentTarget)) return;
         focusOnClose?.current?.focus();
-        closing.closed(event.currentTarget);
+        closing.closed();
       }}
     >
       {/* The space above the sheet, part of the scrim; hidden from a screen reader, as above. */}
@@ -251,6 +252,7 @@ function useClosing(
   discardWarning: DiscardWarning | undefined,
   onClose: () => void,
   onGone: () => void,
+  focusOnClose: FocusTarget | undefined,
 ) {
   // The person has closed the sheet, and it hasn't come back since.
   const closed = useRef(false);
@@ -274,7 +276,7 @@ function useClosing(
       if (leaving(dialog)) gone.call();
     },
     follow(dialog: SheetScroller, open: boolean) {
-      if (!open && !leaving(dialog)) slideAway(dialog, gone.call);
+      if (!open && !leaving(dialog)) slideAway(dialog, gone.call, focusOnClose);
       if (open && leaving(dialog)) {
         closed.current = false;
         gone.reset();
@@ -283,8 +285,7 @@ function useClosing(
       }
     },
     // The browser closed the dialog itself, such as for a close request the page can't cancel.
-    closed(dialog: SheetScroller) {
-      if (leaving(dialog)) return;
+    closed() {
       closed.current = true;
       onClose();
       gone.call();
@@ -362,13 +363,16 @@ function agreesToClose(discardWarning: DiscardWarning | undefined) {
  * Ends the sheet's modal state and slides it out of sight. `inert` lets taps through to the page
  * and keeps focus out, and the app's tap guard ignores a tap on what the panel still covers; the stylesheet's `sheet` utility keeps a leaving sheet showing, fixed in
  * front of the page, with no snapping, so nothing can stop it on its way out, such as the page
- * growing as a phone's keyboard goes. Closing the dialog returns focus to what opened it. A sheet
- * already out of sight, as after a swipe, has nowhere to scroll, so it's gone at once.
+ * growing as a phone's keyboard goes. Closing the dialog returns focus to what opened it, and
+ * focus goes on to `focusOnClose` at once, since the caller may take the sheet off the page before
+ * the dialog's `close` event. A sheet already out of sight, as after a swipe, or one that leaves at
+ * once under reduced motion, has nowhere to slide, so it's gone at once.
  */
-function slideAway(dialog: SheetScroller, gone: () => void) {
+function slideAway(dialog: SheetScroller, gone: () => void, focusOnClose: FocusTarget | undefined) {
   dialog.toggleAttribute(LEAVING, true);
   dialog.toggleAttribute('inert', true);
   dialog.close();
+  focusOnClose?.current?.focus();
   dialog.scrollTo({ top: 0 });
   if (atTop(dialog)) gone();
 }
