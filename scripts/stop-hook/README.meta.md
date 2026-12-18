@@ -123,6 +123,41 @@ Later the same day the owner added, on #464: "make sure that scoping oxcrap to c
 - **Input it can't read goes to standard error only,** as a SessionStart failure does: it may be a SessionStart's, whose output goes into Claude's context.
 - **A session that starts in the main checkout and works in a worktree has no record in the worktree,** so its first stop there compares with the merge base. Not taken: falling back to the main checkout's record for the same `session_id`, which is a tree of another working copy, often another branch, so comparing with it would name every file the branches differ in.
 
+## It leaves out what `origin/main` changed
+
+On 2026-12-18 a coordinating session pulled `main` after #473 and #474 merged. Its next stop checked both pull requests' changes, ran past the 180 s time limit and was killed ([#476](https://github.com/DetweilerRyan/split/issues/476)). The record counted every change to the working copy as the session's, a pull's included.
+
+The owner decided on #476, in a Claude Code session on 2026-12-18, after web research on how tools choose the baseline for "what changed" ([comment](https://github.com/DetweilerRyan/split/issues/476#issuecomment-7853540720)):
+
+1. **"(c) Per file".** A stop checks every file that differs from `checked`, except a file that only `main` changed. H0 is the `HEAD` commit when `checked` was taken, now recorded with it, and H1 the `HEAD` now; B0 = `merge-base(H0, origin/main)` and B1 = `merge-base(H1, origin/main)`. "A file is left out when `diff(B0, B1)` changed it, `checked` still had B0's version of it, and the working copy has B1's version." "If B1 doesn't descend from B0, use the plain `checked` diff. A first stop with no record keeps using the merge base." "Use `origin/main` only, never a local `main`." The README names the case of a session on `main` that commits and pushes in one turn, which would see its own commits as upstream.
+2. **"Yes, lint and types only".** After a pull that brings no change of the session's own, the stop "still runs lint and the type check, to catch upstream changes that break the session's code. Tests and oxCrap don't run." This replaced the issue's "A stop right after a fast-forward pull of `main`, with no other change, runs nothing."
+
+The research, read 2026-12-18: [Nx affected](https://nx.dev/ci/features/affected) and [nx-set-shas](https://github.com/nrwl/nx-set-shas), [Turborepo run](https://turborepo.dev/docs/reference/run), [Jest CLI](https://jestjs.io/docs/cli) (`--changedSince`), [Vitest changed](https://vitest.dev/config/changed), [lint-staged](https://github.com/lint-staged/lint-staged), [pre-commit](https://pre-commit.com/) and [git diff --merge-base](https://git-scm.com/docs/git-diff). Every tool there leaves out upstream through the merge base. Only nx-set-shas keeps a last-passing baseline, and only on `main`. None combines the two, as the hook does.
+
+### No library
+
+The owner asked for a formal evaluation of libraries for the rule, "have an agent formally evaluate our options not just limited ot the ones you've listed here", and decided on #476 on 2026-12-18 ([comment](https://github.com/DetweilerRyan/split/issues/476#issuecomment-7853954541)): "go with the recommendation". So the hook builds the rule with the git commands `changes.ts` already runs, and no dependency was added. The [evaluation](https://github.com/DetweilerRyan/split/issues/476#issuecomment-7853690628), following [Choosing and adding dependencies](../../docs/engineering/dependencies.md), measured the rule's core on this repository, the median of 10 runs:
+
+- **Plain git: 60 ms,** with about 15 more lines and no concern.
+- **es-git 0.7.0: 209 ms.** No ancestry check and no index of its own, an asynchronous API, a 9.5 MB native binary per platform, and one npm publisher.
+- **isomorphic-git 1.45.14: 746 ms.** It can't write a tree of the working copy, hashed a file with CRLF line endings differently from git, failed on the sandbox's git alternates, and had 3 high advisories in November 2026.
+- **simple-git 4.3.0:** the same `git` commands, asynchronously, with 10 command-execution advisories since 2022.
+
+The trial gave the same files with all three on a repository with a rebase, CRLF line endings, a symlink and a mode change. The evaluation dropped others before the shortlist, each for a reason it gives: among them nodegit, which compiles at install, dugite, which downloads git, and Nx's and Turborepo's affected commands, which are whole build systems.
+
+### Decisions
+
+- **The rule works on `checked`, so catch-up holds.** A failing check from before a pull still runs at the stop after it, since its files still differ from `checked`; the pull's files don't join it. `recent`, what the hook formats, leaves out the same files, so it never formats `main`'s.
+- **A file the session changed still counts when `main` changed it too,** since `checked` didn't have B0's version or the working copy doesn't have B1's: a rebase or merge that combines both, a conflict the session resolved, and a change of the session's own that a merge replaced with `main`'s version.
+- **The record keeps a `head` line, the commit at `seen`, and a `checked-head` line when the commit at `checked` differs.** `checked` moves to `seen` with its commit, so both are kept. A record without them, from an older hook, or with a commit git doesn't know, leaves nothing out, as when B1 doesn't descend from B0.
+- **The stop marks itself `started` when it runs lint and the type check after a pull,** as for any stop with something to check, so a kill there counts as a crash.
+- **Cost:** every stop reads `HEAD` with one `git rev-parse`. A stop with a change also reads `origin/main` and runs `git merge-base` twice, and only when the merge base moved, `git merge-base --is-ancestor` and three `git diff --name-only`.
+- **Not taken, the session's options before the owner's decision:**
+  - **Leaving out what differs from the merge base now** (`diff(seen, tree)` ∩ `diff(B1, tree)`): a session that reverts its own change, or deletes a file it made, back to `main`'s version would change nothing the stop checks, so lint wouldn't run on what the revert broke.
+  - **Moving the record's trees onto the new merge base,** rebuilding each with the files the session hadn't changed taken from B1: the same files in the end, but it rebuilt trees at a stop, and the owner's rule compares paths alone.
+  - **Only a fast-forward on `main`** (the issue's first example, the new `HEAD` an ancestor of `origin/main`): it misses a rebase, and a merge of `main` into a branch.
+  - **A local `main` as well as `origin/main`:** a local `main` can hold commits nothing has checked, such as the session's own.
+
 ## It formats, then lints and type checks, before the tests
 
 The owner decided the order on [#471](https://github.com/DetweilerRyan/split/issues/471), in a Claude Code session on 2026-12-18 ([comment](https://github.com/DetweilerRyan/split/issues/471#issuecomment-7846809709)): "fix them in place, only changed files. then run lint and typecheck. if there are lint errors or typecheck failures then the hook should stop and report to the agent to fix the errors and failures. only run the tests if lint and typecheck passes."
@@ -164,7 +199,7 @@ So a stop runs, in order: formatting of the files changed since the session's la
   - **A stop with no change does nothing,** not even mark its checks as passed: otherwise a quiet stop would drop what's still to check.
   - **A first stop with no record keeps comparing with the merge base until a stop passes,** marked `main` in the record, so the advice still says "since the branch left main". The review of #473 found it said "or its start".
   - **The gate's line after a follow-up says the tests run "at your next stop after this turn that changes a file",** not "at the next stop", since the next stop in that turn is a quiet follow-up. The re-check of #473 found it.
-  - **The record is one tree id when the trees are the same and nothing's marked,** as a start and an older hook write it. Otherwise it's `seen`, `checked`, then a line for each mark.
+  - **The record is one tree id when the trees are the same and nothing's marked,** as an older hook writes it. Otherwise it's `seen`, `checked`, then a line for each mark. From #476 a `head` line follows, and a `checked-head` line, [above](#it-leaves-out-what-originmain-changed).
   - **Not taken: not advancing the record at all while the gate fails.** Every stop would then lint and type check again, and repeat the same advice, while nothing changed, such as on a question-and-answer turn.
 - **A follow-up stop runs once more after the gate.** The owner, on #473 ([comment](https://github.com/DetweilerRyan/split/pull/473#issuecomment-7850025697)): "Run once more after a gate". The review found that after the gate Claude fixes the error, and its next stop, with `stop_hook_active` true, was quiet, so the tests never ran in that turn. Now the record marks a stop that ended at the gate, and a follow-up stop runs every step once. Its own gate isn't marked, so a turn gets at most one more round, and a second follow-up is quiet, however many tools Claude called in between. Wrong: a follow-up after every failure, which can loop, since Claude Code's own cap resets on every tool call.
 - **A time limit of 180 s,** the session's call on #473 ([comment](https://github.com/DetweilerRyan/split/pull/473#issuecomment-7850346360)), in `.claude/settings.json`. Claude Code's default is 600 s, and the slowest stop measured took 78 s. A stop killed at the limit counts as a crash, above. The README says how to reset the record to check the whole branch again.
@@ -253,6 +288,8 @@ Measured on 2026-12-18 in the sandbox (16 cores), two runs each, with other agen
 - **[#467](https://github.com/DetweilerRyan/split/issues/467) is done,** running browser tests on simulated time: revisit running the browser and motion tests that import a changed module from another folder, [below](#not-now-browser-and-motion-tests-that-import-a-change-from-elsewhere).
 - **A stop names more files than Windows' command line holds,** 8,191 characters in `cmd`, which runs `npm` there. Each Vitest run passes all its files in one command. The first stop on a long branch can, and so can an ordinary stop whose browser run names every unit test the change affects again: `amount.ts`'s 35 unit test files are about 1,500 characters. Linux and macOS run npm without a shell, and hold far more. Not done: splitting a run, which would split its coverage report.
 - **Vitest learns to narrow a browser project by imports:** drop the tests named by file name for it.
+
+- **Sessions that commit to `main` and push in one turn are common:** their pushed commits count as `main`'s at the next stop, so their tests wait for the definition of done. Weigh recording what the session pushed.
 
 ## Future considerations
 
