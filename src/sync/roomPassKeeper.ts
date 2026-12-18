@@ -56,7 +56,7 @@ export type RoomPassDeps = {
 };
 
 function nothing(): void {
-  // No request is being made, so there's none to end.
+  // No request is being made, or no wait begun, so there's none to end.
 }
 
 /**
@@ -98,7 +98,7 @@ export function roomPassKeeper({
   let asking: Promise<string | null> | null = null;
   let stopped = false;
   let waitMs = FIRST_WAIT_MS;
-  let endWait: (() => void) | null = null;
+  let endWait: () => void = nothing;
   // Before the first pass there's none to connect with, as after one has run out.
   let expiresAt = -Infinity;
   let latest: string | null = null;
@@ -143,7 +143,8 @@ export function roomPassKeeper({
         onError(new Error(`The room's pass was refused: ${JSON.stringify(answer.reason)}.`));
         return null;
       } catch (error) {
-        onError(error);
+        // A request ended by `stop` is no failure.
+        if (!hasStopped()) onError(error);
       }
       // Stopped while it asked: there's no wait to end, so none is begun.
       if (!hasStopped()) await wait(waitMs);
@@ -168,11 +169,11 @@ export function roomPassKeeper({
     /** Asks again now if it's waiting to, and soon after if that fails, such as once back online. */
     hurry() {
       waitMs = FIRST_WAIT_MS;
-      endWait?.();
+      endWait();
     },
     stop() {
       stopped = true;
-      endWait?.();
+      endWait();
       endAsk();
     },
   };

@@ -67,6 +67,11 @@ export function joinRoomPresence(
       check();
     },
     onWake() {
+      // A browser may wake a page that's still hidden, as when it unfreezes one in the background.
+      if (page.document.hidden) {
+        if (!hidden) hide();
+        return;
+      }
       hidden = false;
       server.hurry();
       // One that's still opening is left to: a page shown again may wake twice.

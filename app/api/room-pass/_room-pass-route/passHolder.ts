@@ -22,7 +22,18 @@ const HOLDER_AUDIENCE = 'splitsmart-pass-holder';
 const KEPT_FOR_SECONDS = 365 * 24 * 60 * 60;
 
 const holderSchema = z.object({ aud: z.literal(HOLDER_AUDIENCE), sub: sessionUserIdSchema });
-const passSchema = z.object({ aud: z.literal(ROOM_PASS_AUDIENCE), sub: sessionUserIdSchema });
+const passSchema = z.object({
+  aud: z.literal(ROOM_PASS_AUDIENCE),
+  sub: sessionUserIdSchema,
+  room: z.string(),
+  exp: z.number(),
+});
+
+/**
+ * How long after a pass ends it still shows whose it was. A phone that slept past its pass sends
+ * it, so not none. A script can read a pass, so not for good.
+ */
+const LAST_PASS_GOOD_FOR_MS = 24 * 60 * 60 * 1000;
 
 export type PassHolderDeps = {
   /** The key room passes are signed with. Throws when the server has none. */
@@ -32,20 +43,22 @@ export type PassHolderDeps = {
   readonly subtle: Pick<SubtleCrypto, 'importKey' | 'sign' | 'verify'>;
   /** Whether every page is served over HTTPS, as on Vercel, whatever address the request shows. */
   readonly alwaysSecure: boolean;
+  /** The time, in milliseconds since 1970. */
+  readonly now: () => number;
 };
 
 type Asked = Pick<Request, 'headers' | 'url'>;
 
-/** Each value of the holder's cookie in a request's `Cookie` header, under either name. */
-function cookiesIn(header: string | null): readonly string[] {
+/**
+ * Each value of the holder's cookie in a request's `Cookie` header. Over HTTPS only the `__Secure-`
+ * name counts: anyone on the network, or a page of a sibling site, can set the plain one.
+ */
+function cookiesIn(header: string | null, secure: boolean): readonly string[] {
+  const named = secure ? SECURE_HOLDER_COOKIE : HOLDER_COOKIE;
   return (header ?? '')
     .split(';')
     .map((pair) => pair.trim().split('='))
-    .flatMap(([name, value]) =>
-      (name === HOLDER_COOKIE || name === SECURE_HOLDER_COOKIE) && value !== undefined
-        ? [value]
-        : [],
-    );
+    .flatMap(([name, value]) => (name === named && value !== undefined ? [value] : []));
 }
 
 /**
@@ -66,33 +79,50 @@ function isSecure({ headers, url }: Asked, alwaysSecure: boolean): boolean {
 }
 
 /**
- * The id this server gave the browser before: the one in the first of its cookies this server
- * signed, or else in the last pass it sends. The pass proves no more than the cookie does: the
- * phone already holds it. Null for a browser with neither.
+ * The id on the last pass a request sends, when this server signed it for `roomId` and it ended no
+ * more than a day ago. A script can read a pass, where it can't read the cookie, so a pass counts
+ * only for its own room, and not for long.
  */
-async function knownHolder(
+async function holderOfLastPass(
   { headers }: Asked,
-  { key, subtle }: PassHolderDeps,
+  { key, subtle, now }: PassHolderDeps,
+  roomId: RoomId,
 ): Promise<SessionUserId | null> {
-  for (const sent of cookiesIn(headers.get('cookie'))) {
-    const holder = holderSchema.safeParse(await readSignedJwt(sent, key(), subtle)).data;
-    if (holder !== undefined) return holder.sub;
-  }
   const last = headers.get(LAST_PASS_HEADER);
   if (last === null) return null;
-  return passSchema.safeParse(await readSignedJwt(last, key(), subtle)).data?.sub ?? null;
+  const pass = passSchema.safeParse(await readSignedJwt(last, key(), subtle)).data;
+  if (pass?.room !== roomId) return null;
+  return pass.exp * 1000 > now() - LAST_PASS_GOOD_FOR_MS ? pass.sub : null;
 }
 
 /**
- * The id of the browser that sent `request`: the one this server gave it before, or else a new
- * one. `setCookie` is the header that has the browser keep it for a year from now. Throws what
+ * The id this server gave the browser before: the one in the first of its cookies this server
+ * signed, or else on the last pass it sends for `roomId`. Null for a browser with neither.
+ */
+async function knownHolder(
+  request: Asked,
+  deps: PassHolderDeps,
+  roomId: RoomId,
+): Promise<SessionUserId | null> {
+  const secure = isSecure(request, deps.alwaysSecure);
+  for (const sent of cookiesIn(request.headers.get('cookie'), secure)) {
+    const holder = holderSchema.safeParse(await readSignedJwt(sent, deps.key(), deps.subtle)).data;
+    if (holder !== undefined) return holder.sub;
+  }
+  return holderOfLastPass(request, deps, roomId);
+}
+
+/**
+ * The id of the browser that sent `request` for a pass to `roomId`: the one this server gave it
+ * before, or else a new one. `setCookie` is the header that has the browser keep it for a year from now. Throws what
  * `key` throws.
  */
 export async function passHolder(
   request: Asked,
   deps: PassHolderDeps,
+  roomId: RoomId,
 ): Promise<{ readonly id: SessionUserId; readonly setCookie: string }> {
-  const id = (await knownHolder(request, deps)) ?? deps.newId();
+  const id = (await knownHolder(request, deps, roomId)) ?? deps.newId();
   const token = await signJwt({ aud: HOLDER_AUDIENCE, sub: id }, deps.key(), deps.subtle);
   // A page served over plain HTTP, as in development, can't be sent a `Secure` cookie.
   const secure = isSecure(request, deps.alwaysSecure);
@@ -117,7 +147,7 @@ export function issuerForHolder(
   return {
     // The id the browser sent is left unused: it could be anyone's.
     async issue(roomId: RoomId): Promise<string> {
-      const holder = await passHolder(request, deps);
+      const holder = await passHolder(request, deps, roomId);
       const pass = await issuer.issue(roomId, holder.id);
       made.setCookie = holder.setCookie;
       return pass;
