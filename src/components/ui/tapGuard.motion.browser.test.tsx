@@ -171,12 +171,13 @@ function onceASheetLeaves<Result>(act: () => Result) {
 
 /**
  * When the view transition now playing ends, on the page's clock: the latest end of its
- * animations, which the guard holds what it moved through. `undefined` until it has animations, and
- * while any is still to start.
+ * animations not yet finished, which the guard holds what it moved through. `undefined` until it
+ * has such animations, and while any is still to start.
  */
 function transitionEnds(): number | undefined {
-  const ends = document.getAnimations().flatMap(({ effect, startTime }) => {
-    if (!(effect instanceof KeyframeEffect)) return [];
+  const ends = document.getAnimations().flatMap(({ effect, startTime, playState }) => {
+    // An earlier transition's finished animations can stay on the page's list.
+    if (playState === 'finished' || !(effect instanceof KeyframeEffect)) return [];
     if (effect.pseudoElement?.startsWith('::view-transition') !== true) return [];
     return [
       startTime === null
