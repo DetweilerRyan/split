@@ -4,6 +4,25 @@ Why the Stop hook, [`stop-hook.ts`](stop-hook.ts) and the modules beside it, wor
 
 The hook came with the CRAP check, which the owner decided on [#63](https://github.com/DetweilerRyan/split/issues/63) and built on [#64](https://github.com/DetweilerRyan/split/pull/64). The owner asked in [review](https://github.com/DetweilerRyan/split/pull/64#discussion_r4660361387) for this sidecar and its README: "lets give the stop hook an md sidecar, effectively it's readme". The reasons below moved here from [`oxcrap/oxcrap.meta.md`](../oxcrap/oxcrap.meta.md).
 
+## Its goal
+
+The owner gave the hook its goal on #464 on 2026-12-18 ([comment](https://github.com/DetweilerRyan/split/pull/464#issuecomment-7847018412)): "make sure we document the goal of the stop hook so that you're enabled to make judgment calls and recommendations for how it continues to improve. the stop hook is meant to provide early incremental and deterministic feedback to agents while they work - not to be a full quality gate like the DoD gate is."
+
+[The README's "Goal"](README.md#goal) states it, with a test for each property, and is the one place that does: other documents point to it.
+
+- **Wrong: a check that is slow, or covers the whole repository with no narrowing to the change,** such as `npm test`, every browser test, or the entry imports check.
+- **Wrong: a flaky check,** such as WebKit, or motion on real time under load.
+- **Wrong: treating the hook as a gate,** by blocking a session, exiting non-zero, or running everything so a quiet stop means the work is done.
+
+How the decisions below follow from it, written after them:
+
+- **Incremental:** a stop compares with the session's last stop, not `main`, [below](#it-checks-only-what-changed-since-the-sessions-last-stop), and oxCrap scores only the changed files.
+- **Early:** `npm test` and `npm run test:tooling` left the stop, and only the browser and motion tests beside a change run.
+- **Not narrowed, so removed:** the entry imports check builds and checks the whole app's module graph whatever changed, so the owner removed it, [below](#decisions).
+- **Not deterministic, so never run:** WebKit, whose failures came under load. Motion tests run only beside a change, one file at a time.
+- **Kept, since each is fast and deterministic:** lint, and the formatting and type checks that [#471](https://github.com/DetweilerRyan/split/issues/471) proposes.
+- **Not a gate:** the hook has always given advice, never blocked.
+
 ## Decisions
 
 Each description of the hook below was checked against the modules in this folder on 2026-12-18, except where a bullet gives its own date. Until then the hook was one file, `scripts/stop-hook.ts`, with this sidecar as `scripts/stop-hook.meta.md`; [It's split into modules](#its-split-into-modules) says why it moved.
@@ -150,6 +169,7 @@ Measured on 2026-12-18 in the sandbox (16 cores), one stop each, with one line a
 | `src/components/ui/Sheet.tsx`                                                   | 283 s  | 72 to 77 s     | 79 to 85 s  | 87 s             | 78 s            |
 | `src/utils/sharedDocument.ts`, on `spike/convex-trial`                          |        | 50 s           |             |                  |                 |
 
+- **Without the entry imports check, an ordinary stop took 6.2 to 6.3 s:** `src/sync/rememberedName.ts`, two runs on 2026-12-18 with the load average at 1.7 to 2.0, against 11 s with it. The check, which compiles the app with Turbopack, was about half of an ordinary stop.
 - **The split changes no stop's time:** it runs the same programs, plus one `rev-dep imported-by` of about 0.25 s for each changed test helper. The times after it are lower than after the review because the machine was idle.
 - **The review's fixes add no step to an ordinary stop:** the "After the review" times are higher with the machine two to three times as busy.
 - **oxCrap and coverage add 1 to 8 s to an app stop.** The `real` project's own `vitest related` is about 1.3 s of it, and a motion test beside the change the rest for `InviteCard.tsx`.

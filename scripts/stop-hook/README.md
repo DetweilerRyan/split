@@ -2,7 +2,18 @@
 
 [`stop-hook.ts`](stop-hook.ts) is this repository's Claude Code Stop hook, set in [`.claude/settings.json`](../../.claude/settings.json). It runs each time a Claude Code session in this repository finishes a turn. It checks what the session changed since its last stop, scores the changed code with oxCrap, and gives Claude what fails as advice. Claude can then fix it before you see the turn's result. The same settings run it as the SessionStart hook, where it only records the working copy.
 
-It never blocks a session and always exits 0. The [definition of done](../../AGENTS.md#definition-of-done) runs every check in full and fails on them, so the hook only gets findings to Claude sooner.
+## Goal
+
+The hook gives an agent early, incremental, deterministic feedback while it works. It isn't a quality gate: the [definition of done](../../AGENTS.md#definition-of-done) is, running every check in full and failing on them.
+
+Hold any change to the hook to each of these:
+
+- **Early:** fast enough to run at every stop.
+- **Incremental:** it checks only what changed since the last stop.
+- **Deterministic:** the same change gives the same advice. Nothing flaky, and nothing that depends on the time, the machine's load or the order things run in.
+- **Not a gate:** it never blocks a session, always exits 0, and leaves completeness to the definition of done.
+
+**A check belongs in a stop if it's fast and deterministic, and can narrow to what changed.** Otherwise it stays in the definition of done.
 
 ## What it does
 
