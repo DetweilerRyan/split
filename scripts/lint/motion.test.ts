@@ -21,6 +21,10 @@ tester.run('no-wait', noWait, {
     // Vitest's retrying assertions, and waiting for animations or a view transition to end.
     'await expect.element(row).toBeVisible();',
     'await expect.poll(() => document.activeViewTransition).toBeNull();',
+    // Handed to an awaited assertion, not awaited itself: animations, a fake's own `animate`, and
+    // a handler of an animation's event, only read.
+    'await expect(document.getAnimations()).toStrictEqual([]);',
+    'await expect(fake.animate).toHaveBeenCalledWith(keyframes);\nexpect(row.onanimationend).toBeNull();',
     "await expect.poll(() => document.getAnimations().filter(({ playState }) => playState === 'running')).toStrictEqual([]);",
     "await vi.waitFor(() => expect(circles()).toStrictEqual(['C', 'D']), { timeout: 100 });",
     'await Promise.all(document.getAnimations().map(({ finished }) => finished));',
@@ -196,11 +200,13 @@ tester.run('no-real-time', noRealTime, {
     },
     // An animation waited on: awaited, or its `finished` read.
     {
-      code: 'await Promise.all(document.getAnimations().map(({ finished }) => finished));\nawait document.activeViewTransition?.finished;\nconst played = row.animate(keyframes, 300).finished;',
+      code: 'await Promise.all(document.getAnimations().map(({ finished }) => finished));\nawait document.activeViewTransition?.finished;\nconst played = row.animate(keyframes, 300).finished;\nawait Promise.allSettled(row.getAnimations().map((each) => each.finished));\nawait (document.activeViewTransition as ViewTransition).finished;',
       errors: [
         { messageId: 'animation', line: 1 },
         { messageId: 'animation', line: 2 },
         { messageId: 'animation', line: 3 },
+        { messageId: 'animation', line: 4 },
+        { messageId: 'animation', line: 5 },
       ],
     },
     // Motion turned back on, which a motion test does.

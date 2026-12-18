@@ -189,6 +189,8 @@ const realLookalike = fc.oneof(
   ),
   fc.constant(realTimeLine("const text$i = 'animationend';")),
   fc.constant(realTimeLine('expect(document.getAnimations()).toStrictEqual([]);')),
+  fc.constant(realTimeLine('await expect(document.getAnimations()).toStrictEqual([]);')),
+  fc.constant(realTimeLine('expect(row$i.onanimationend).toBeNull();')),
   fc.constant(realTimeLine('for (const row$i of rows) draw(row$i);')),
   fc.constant(realTimeLine('const every$i = { interval: 200 };')),
   fc.constant(realTimeLine("import { framesOf as f$i } from './animationFrames.testing';")),
