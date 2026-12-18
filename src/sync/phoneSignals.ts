@@ -17,6 +17,8 @@ export type PhoneSignals = {
   readonly onNetworkChange: () => void;
   /** The page shows again, as when the phone is unlocked. */
   readonly onWake: () => void;
+  /** The page no longer shows, as when another tab or app covers it. */
+  readonly onHide: () => void;
   /** Someone touched the page, or the network said something less telling. It's often called. */
   readonly onStir: () => void;
   /** The page is closing, or going where the back button may bring it back from. */
@@ -47,7 +49,8 @@ export function followPhone(page: PhonePage, signals: PhoneSignals): () => void 
     signals.onNetworkChange();
   }
   function onVisibility() {
-    if (!document.hidden) signals.onWake();
+    if (document.hidden) signals.onHide();
+    else signals.onWake();
   }
   function onPageShow(event: Readonly<Pick<PageTransitionEvent, 'persisted'>>) {
     if (event.persisted) signals.onWake();
@@ -58,6 +61,8 @@ export function followPhone(page: PhonePage, signals: PhoneSignals): () => void 
   window.addEventListener('pagehide', signals.onLeave);
   window.addEventListener('pageshow', onPageShow);
   document.addEventListener('visibilitychange', onVisibility);
+  // A page the browser froze may come back with no word that it shows again.
+  document.addEventListener('resume', signals.onWake);
   network?.addEventListener('change', onNetwork);
   return () => {
     window.removeEventListener('online', onOnline);
@@ -65,6 +70,7 @@ export function followPhone(page: PhonePage, signals: PhoneSignals): () => void 
     window.removeEventListener('pagehide', signals.onLeave);
     window.removeEventListener('pageshow', onPageShow);
     document.removeEventListener('visibilitychange', onVisibility);
+    document.removeEventListener('resume', signals.onWake);
     network?.removeEventListener('change', onNetwork);
   };
 }

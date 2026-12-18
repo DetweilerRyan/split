@@ -11,6 +11,10 @@ export const ROOM_PASS_PATH = '/api/room-pass';
 /** How long to wait before asking again after a failure. The wait doubles each time, up to a limit. */
 const FIRST_WAIT_MS = 1_000;
 const LONGEST_WAIT_MS = 30_000;
+/** How long one request for a pass may take. A request on a dead network can hang for minutes. */
+const ASK_FOR_MS = 10_000;
+/** How far a wait may pass what it's set to, so phones cut off together don't all ask at once. */
+const SPREAD = 0.2;
 /** How long before its end a pass counts as expired, so it doesn't end on its way to the server. */
 const SPARE_MS = 3_000;
 
@@ -36,6 +40,8 @@ export type RoomPassDeps = {
    * may not. It needn't be right: only how far it moves is read.
    */
   readonly clock: () => number;
+  /** A random number from 0 up to 1, such as `Math.random` gives. */
+  readonly random: () => number;
   /** Told each time asking fails. */
   readonly onError: (error: unknown) => void;
 };
@@ -45,7 +51,7 @@ export type RoomPassDeps = {
  * gives up for good on null, and hangs if `next` fails, while a phone may be offline for hours.
  * `next` gives null only when the route refuses for good. `stop` ends the asking.
  */
-export function roomPassKeeper({ askForPass, scheduler, clock, onError }: RoomPassDeps) {
+export function roomPassKeeper({ askForPass, scheduler, clock, random, onError }: RoomPassDeps) {
   let asking: Promise<string | null> | null = null;
   let stopped = false;
   let waitMs = FIRST_WAIT_MS;
@@ -57,7 +63,7 @@ export function roomPassKeeper({ askForPass, scheduler, clock, onError }: RoomPa
   function wait(ms: number) {
     return new Promise<void>((resolve) => {
       waitMs = Math.min(ms * 2, LONGEST_WAIT_MS);
-      const cancel = scheduler.after(ms, resolve);
+      const cancel = scheduler.after(Math.round(ms * (1 + SPREAD * random())), resolve);
       endWait = () => {
         cancel();
         resolve();
@@ -65,12 +71,26 @@ export function roomPassKeeper({ askForPass, scheduler, clock, onError }: RoomPa
     });
   }
 
+  /** Whether `stop` was called, which may be while a request waited. */
+  function hasStopped(): boolean {
+    return stopped;
+  }
+
+  /** One request for a pass, which fails if it isn't answered in time. */
+  function askOnce(): Promise<RoomTokenAnswer> {
+    const { promise: late, reject } = Promise.withResolvers<never>();
+    const cancel = scheduler.after(ASK_FOR_MS, () => {
+      reject(new Error(`The room's pass wasn't given within ${String(ASK_FOR_MS / 1000)} s.`));
+    });
+    return Promise.race([askForPass(), late]).finally(cancel);
+  }
+
   async function ask(): Promise<string | null> {
     waitMs = FIRST_WAIT_MS;
     while (!stopped) {
       try {
         const askedAt = clock();
-        const answer = await askForPass();
+        const answer = await askOnce();
         if (answer.status === 'issued') {
           expiresAt = askedAt + (lifetimeOf(answer.token) ?? Infinity) - SPARE_MS;
           latest = answer.token;
@@ -81,7 +101,8 @@ export function roomPassKeeper({ askForPass, scheduler, clock, onError }: RoomPa
       } catch (error) {
         onError(error);
       }
-      await wait(waitMs);
+      // Stopped while it asked: there's no wait to end, so none is begun.
+      if (!hasStopped()) await wait(waitMs);
     }
     return null;
   }
@@ -98,8 +119,8 @@ export function roomPassKeeper({ askForPass, scheduler, clock, onError }: RoomPa
     latest: () => latest,
     /** Whether there's no pass to connect with: none yet, or one that ran out as the phone slept. */
     hasExpired: () => clock() >= expiresAt,
-    /** Whether it's asking for a pass now. */
-    isAsking: () => asking !== null,
+    /** Whether it has no pass to connect with, and is asking for one. */
+    isWaiting: () => asking !== null && clock() >= expiresAt,
     /** Asks again now if it's waiting to, and soon after if that fails, such as once back online. */
     hurry() {
       waitMs = FIRST_WAIT_MS;

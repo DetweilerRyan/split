@@ -3,17 +3,21 @@ import type { Scheduler } from '@/utils/scheduler';
 /** The shortest and longest an answer may take before the connection counts as dead. */
 const SHORTEST_WAIT_MS = 3_000;
 const LONGEST_WAIT_MS = 30_000;
+/** The least a connection gets to open. Opening takes several round trips, and nothing arrives until it's done. */
+const OPENING_WAIT_MS = 10_000;
 /** How many of the last answers set the wait: twice as long as the slowest of them took. */
 const ANSWERS_KEPT = 4;
-/** How far a wait may fall short of or pass what it's set to, so phones don't all retry at once. */
+/** How far a wait may pass what it's set to, so phones don't all retry at once. Never short of it. */
 const SPREAD = 0.2;
 
 export type SilenceDeps = {
   readonly scheduler: Scheduler;
   /** A random number from 0 up to 1, such as `Math.random` gives. */
   readonly random: () => number;
-  /** Whether silence is expected for now, as while the phone waits for a pass. */
+  /** Whether silence is expected for now, as while the phone has no pass and waits for one. */
   readonly isHeld: () => boolean;
+  /** Whether a connection is being opened, and so can't have sent anything yet. */
+  readonly isOpening: () => boolean;
   /** Called each time the server has said nothing for too long. */
   readonly onSilence: () => void;
 };
@@ -25,10 +29,11 @@ export type SilenceDeps = {
  *
  * A slow connection isn't a dead one. The wait is at least twice what the slowest of the last few
  * answers took, and doubles after each silence, so a link that takes seconds to answer is left be.
- * An answer's time is counted from the last silence or hurry, when that came after the request: the
- * time a request spent on a dead connection says nothing of the one that replaced it.
+ * An answer's time is counted from when the connection last started over, when that came after the
+ * request: the time a request spent on a dead connection says nothing of the one that replaced it.
+ * A connection that's opening gets at least 10 s, unless the phone said its network changed.
  */
-export function silenceWatch({ scheduler, random, isHeld, onSilence }: SilenceDeps) {
+export function silenceWatch({ scheduler, random, isHeld, isOpening, onSilence }: SilenceDeps) {
   let waiting = 0;
   let waitMs = SHORTEST_WAIT_MS;
   let answerTimes: readonly number[] = [];
@@ -36,6 +41,8 @@ export function silenceWatch({ scheduler, random, isHeld, onSilence }: SilenceDe
   let startedOverAt = -Infinity;
   let cancel: (() => void) | null = null;
   let stopped = false;
+  /** Whether the phone said its network changed, so a connection still opening is suspect too. */
+  let hurried = false;
 
   function clamp(ms: number): number {
     return Math.min(Math.max(ms, SHORTEST_WAIT_MS), LONGEST_WAIT_MS);
@@ -55,7 +62,8 @@ export function silenceWatch({ scheduler, random, isHeld, onSilence }: SilenceDe
     cancel?.();
     cancel = null;
     if (waiting === 0 || stopped) return;
-    cancel = scheduler.after(Math.round(waitMs * (1 - SPREAD + 2 * SPREAD * random())), onTime);
+    const wait = isOpening() && !hurried ? Math.max(waitMs, OPENING_WAIT_MS) : waitMs;
+    cancel = scheduler.after(Math.round(wait * (1 + SPREAD * random())), onTime);
   }
 
   function answered(sentAt: number): void {
@@ -76,6 +84,24 @@ export function silenceWatch({ scheduler, random, isHeld, onSilence }: SilenceDe
     },
     /** The server sent something, so the connection is alive, whatever is still unanswered. */
     heard(): void {
+      hurried = false;
+      start();
+    },
+    /**
+     * A connection has opened. How long that took says how slow the link is before any answer
+     * does, so the first answer on a slow link isn't taken for silence.
+     */
+    opened(): void {
+      hurried = false;
+      waitMs = clamp(Math.max(waitMs, 2 * (scheduler.now() - startedOverAt)));
+      start();
+    },
+    /**
+     * The connection started over: a new one was dialled, or a pass it waited for came. What's
+     * unanswered is sent again, so its time counts from now.
+     */
+    startedOver(): void {
+      startedOverAt = scheduler.now();
       start();
     },
     /**
@@ -83,6 +109,7 @@ export function silenceWatch({ scheduler, random, isHeld, onSilence }: SilenceDe
      * something a person can repeat, such as a tap: each call starts the wait over.
      */
     hurry(): void {
+      hurried = true;
       startedOverAt = scheduler.now();
       answerTimes = [];
       waitMs = SHORTEST_WAIT_MS;

@@ -79,19 +79,19 @@ describe('createDroppableSocket', () => {
   it('says when any connection opens or is sent anything, and whether the last is still opening', () => {
     const { socket, dial } = dropping();
     expect(socket.isConnecting()).toBe(false);
-    const heard = vi.fn<() => void>();
+    const [heard, opened] = [vi.fn<() => void>(), vi.fn<() => void>()];
     socket.onMessage(heard);
+    socket.onOpen(opened);
     const [first, second] = [dial().made, dial().made];
     expect(socket.isConnecting()).toBe(true);
     second.readyState = 1;
     expect(socket.isConnecting()).toBe(false);
     first.dispatchEvent(new Event('message'));
     second.dispatchEvent(new Event('message'));
-    expect(heard).toHaveBeenCalledTimes(2);
+    expect([heard.mock.calls.length, opened.mock.calls.length]).toEqual([2, 0]);
     second.dispatchEvent(new Event('open'));
-    expect(heard).toHaveBeenCalledTimes(3);
     second.dispatchEvent(new Event('close'));
-    expect(heard).toHaveBeenCalledTimes(3);
+    expect([heard.mock.calls.length, opened.mock.calls.length]).toEqual([2, 1]);
   });
 
   it('calls the listener once the client has the new socket', async () => {

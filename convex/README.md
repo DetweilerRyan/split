@@ -26,9 +26,9 @@ A phone calls these through [`connectToConvex`](../src/sync/convexRoomServer.ts)
 | `rooms:version` | Says which changes the server holds. A phone subscribes to it, and syncs when it changes                                               |
 | `rooms:message` | Gives a phone what it lacks: single changes, or the whole state when it's over 500 changes behind or the server lacks them one by one  |
 | `rooms:take`    | Merges what a phone sends, in one transaction. It skips what it already has or can't read; only a room id that isn't one makes it fail |
-| `here:list`     | Gives up to 100 phones in the room now, the asking phone first, and the id of the person on each. A phone subscribes to it             |
+| `here:list`     | Gives the asking phone's own row, then up to 100 others in the room now, with the id of the person on each. A phone subscribes to it   |
 | `here:say`      | Puts a phone on that list, or keeps it there. It also takes off each phone quiet for 18 seconds                                        |
-| `here:leave`    | Takes a phone off at once, as its page closes                                                                                          |
+| `here:leave`    | Takes the asking holder's phone off at once, as its page closes                                                                        |
 
 > > > > > > > 890f20ff (Hold a slow or waiting connection, and guard each phone's place on the list)
 
@@ -36,7 +36,7 @@ Each fails for a phone without a pass that opens the room. [Room presence](../sr
 
 ## Who may open a room
 
-Anyone with a room's link, as before. A phone asks our own server, at `/api/room-pass`, for a pass to that one room. The server signs it, and limits how often each IP address asks. Convex checks it on every call.
+Anyone with a room's link, as before. A phone asks our own server, at `/api/room-pass`, for a pass to that one room. The server signs it, and limits how often each IP address asks. It issues the pass to an id it picks for the browser, and keeps in a cookie it signs, so no browser can ask as another. Convex checks it on every call.
 
 - **A pass lasts an hour.** [`connectToConvex`](../src/sync/convexRoomServer.ts) gets the next one, and keeps asking while the phone is offline.
 - **What it says is in [`roomPass.ts`](../src/domain/room/roomPass.ts),** which the server and Convex share.
@@ -45,7 +45,7 @@ Anyone with a room's link, as before. A phone asks our own server, at `/api/room
 
 ## Rules
 
-- **Only the id that listed a phone may change or remove its row.** `checkPass` gives it, from the pass. One id lists at most 8.
+- **Find a row on the list by its holder and phone together,** never by phone alone. `checkPass` gives the holder, from the pass. One holder lists at most 8.
 - **Call `checkPass` first in every function a phone can call,** with the room's id it gave. Convex runs a function without a pass too. Then add the function to the service tests' `queries` or `mutations`, which call each with bad passes.
 - **Deploy the functions before the app,** so the server can read what new phones send. An older server ignores what it can't read, and phones send it again once it's updated. That happens only with a new kind of write or a new stored format.
 - **Store states and changes as JSON text.** Convex refuses some field names, and an item's id may be any text.

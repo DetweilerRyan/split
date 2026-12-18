@@ -19,6 +19,7 @@ export function hereKeeper<Person>(first: Person, { say, scheduler, onError }: H
   let saying = false;
   let wanted = false;
   let stopped = false;
+  let paused = false;
   let cancel: (() => void) | null = null;
   let run: Promise<void> = Promise.resolve();
 
@@ -40,19 +41,26 @@ export function hereKeeper<Person>(first: Person, { say, scheduler, onError }: H
       }
     }
     saying = false;
-    if (!stopped) cancel = scheduler.after(SAY_EVERY_MS, speak);
+    if (!stopped && !paused) cancel = scheduler.after(SAY_EVERY_MS, speak);
   }
 
   speak();
   return {
     /** Says at once who's here, such as once they've joined. */
     as(next: Person) {
+      paused = false;
       person = next;
       speak();
     },
     /** Says so at once, such as when the phone wakes. */
     now() {
+      paused = false;
       speak();
+    },
+    /** Says nothing more until `now` or `as`, so the server takes the phone off once it's quiet. */
+    pause() {
+      paused = true;
+      cancel?.();
     },
     /** Says nothing more. Settles once the server has answered what was already said. */
     stop(): Promise<void> {
