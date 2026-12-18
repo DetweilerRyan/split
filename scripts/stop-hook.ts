@@ -16,12 +16,15 @@ import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, posix, relative, resolve } from 'node:path';
 
 import { requireStarted } from './spawned.ts';
@@ -128,12 +131,15 @@ function recordsFolder(root: string) {
     run('git', ['rev-parse', '--git-path', 'claude-stop-hook'], root).output,
   );
   mkdirSync(folder, { recursive: true });
-  for (const name of readdirSync(folder)) {
+  // Only records, which `recordOf` names with no dot. Another hook running at once may delete one
+  // between the listing and its `stat`, so a missing one is skipped.
+  for (const name of readdirSync(folder).filter((entry) => /^[\w-]+$/.test(entry))) {
     const path = join(folder, name);
     // The time now, in milliseconds since 1970 as `mtimeMs` is. Not `Temporal.Now`: the hook runs
     // on whatever `node` the host has, which may be older than the Node 26 that has `Temporal`.
     const now = performance.timeOrigin + performance.now();
-    if (now - statSync(path).mtimeMs > KEEP_MS) rmSync(path, { force: true, recursive: true });
+    const modified = statSync(path, { throwIfNoEntry: false })?.mtimeMs;
+    if (modified !== undefined && now - modified > KEEP_MS) rmSync(path, { force: true });
   }
   return folder;
 }
@@ -148,13 +154,22 @@ function recordOf(folder: string, session: string | undefined) {
 }
 
 /**
+ * A new, empty folder of the hook's own, in the system's temporary folder, so two hooks running at
+ * once, even on two machines sharing the checkout, never share one.
+ */
+function ownFolder() {
+  return mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-'));
+}
+
+/**
  * The id of a git tree of the working copy as it is now: every file git doesn't ignore, staged or
  * not, new files included. Two trees differ by exactly the files that changed between them, however
  * each was changed: an Edit, a Bash command, a commit or a checkout. It's built in an index of its
- * own in `folder`, so the repository's index and stash are never touched.
+ * own, so the repository's index and stash are never touched.
  */
-function workingTree(root: string, folder: string) {
-  const index = join(folder, `index.${String(process.pid)}`);
+function workingTree(root: string) {
+  const folder = ownFolder();
+  const index = join(folder, 'index');
   const env = { GIT_INDEX_FILE: index };
   try {
     // Starts from the commit, so a tracked file that .gitignore names stays in the tree. In a
@@ -166,7 +181,7 @@ function workingTree(root: string, folder: string) {
     if (tree.status !== 0) throw new Error(`git write-tree failed: ${tree.output}`);
     return tree.stdout.trim();
   } finally {
-    rmSync(index, { force: true });
+    rmSync(folder, { force: true, recursive: true });
   }
 }
 
@@ -315,17 +330,56 @@ function crap(
   files: readonly string[],
   full: string,
 ): readonly string[] {
-  const args = [
-    'scripts/oxcrap/oxcrap.ts',
-    ...config,
-    '--coverage',
-    join(report, 'coverage-final.json'),
-  ];
-  const result = run(process.execPath, [...args, ...files], root);
-  if (result.status === 0) return [];
+  const path = join(report, 'coverage-final.json');
+  // A file no test of this stop ran shows 0% coverage, which says nothing of the tests that do
+  // run it, such as a browser test elsewhere that renders it: oxCrap doesn't score it.
+  const ran = loadedIn(root, path);
+  const loaded = files.filter(ran);
+  const notLoaded = files.filter((file) => !ran(file));
+  const sections =
+    notLoaded.length > 0
+      ? [
+          `No test this stop ran loads ${notLoaded.map(quoted).join(', ')}; \`${full}\` scores ${notLoaded.length > 1 ? 'them' : 'it'}.`,
+        ]
+      : [];
+  if (loaded.length === 0) return sections;
+  const args = ['scripts/oxcrap/oxcrap.ts', ...config, '--coverage', path];
+  const result = run(process.execPath, [...args, ...loaded], root);
+  if (result.status === 0) return sections;
   return [
     `oxCrap reports on the changed files, with the coverage of only the tests the hook ran; \`${full}\` scores them with every test's:\n${tail(result.output, 80)}`,
+    ...sections,
   ];
+}
+
+/** A path as a coverage report keys it, the same however the path was written. */
+function reportKey(path: string) {
+  const key = path.replaceAll('\\', '/');
+  return process.platform === 'win32' ? key.toLowerCase() : key;
+}
+
+/**
+ * Whether a test of the run that wrote the coverage report at `path` ran any line of a file, from
+ * `root`. Without a report, none did.
+ */
+function loadedIn(root: string, path: string): (file: string) => boolean {
+  const report: unknown = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
+  const ran = new Set<string>();
+  if (typeof report === 'object' && report !== null) {
+    const entries: readonly (readonly [string, unknown])[] = Object.entries(report);
+    for (const [key, entry] of entries) {
+      const counts: unknown =
+        typeof entry === 'object' && entry !== null && 's' in entry ? entry.s : undefined;
+      if (
+        typeof counts === 'object' &&
+        counts !== null &&
+        Object.values(counts).some((count) => typeof count === 'number' && count > 0)
+      ) {
+        ran.add(reportKey(key));
+      }
+    }
+  }
+  return (file) => ran.has(reportKey(realpathSync(join(root, file))));
 }
 
 /** Why oxCrap didn't score the changed files in `files`, or nothing when it did or had none. */
@@ -336,6 +390,68 @@ function unscored(files: readonly string[], passed: boolean): readonly string[] 
   ];
 }
 
+/** Whether a file is a test helper, `<module>.testing.ts(x)`, in the app. */
+function isHelper(file: string) {
+  return within(APP_SOURCE)(file) && /\.testing\.tsx?$/.test(file);
+}
+
+/** A module's path without its extension, as an import names it. */
+function moduleOf(path: string) {
+  return path.replace(/\.[cm]?[jt]sx?$/, '');
+}
+
+/** The module `specifier` names, imported from `importer`, from the root, or nothing for a package. */
+function moduleImported(importer: string, specifier: string) {
+  if (specifier.startsWith('@/')) return moduleOf(posix.join('src', specifier.slice(2)));
+  if (specifier.startsWith('.')) return moduleOf(posix.join(posix.dirname(importer), specifier));
+  return undefined;
+}
+
+/** What each import, export-from and dynamic import in a file names. */
+const IMPORTS = /\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
+
+/**
+ * The app's tests, stories and test helpers that import one of `helpers`, and those that import
+ * such a helper in turn, leaving out those in `found`. `vitest related` follows imports only in the
+ * Node projects, so without this a helper's browser and motion tests wouldn't run. Only tests,
+ * stories and helpers may import a helper, as dependency-direction.md's lint makes sure.
+ */
+function importersOf(
+  root: string,
+  helpers: readonly string[],
+  found: ReadonlySet<string>,
+): readonly string[] {
+  if (helpers.length === 0) return [];
+  const modules = new Set(helpers.map(moduleOf));
+  const names = [...new Set(helpers.map((helper) => posix.basename(moduleOf(helper))))];
+  const searched = run(
+    'git',
+    [
+      'grep',
+      '--untracked',
+      '-l',
+      '-z',
+      '-F',
+      ...names.flatMap((name) => ['-e', name]),
+      '--',
+      ...APP_SOURCE,
+    ],
+    root,
+  );
+  const importers = searched.stdout
+    .split('\0')
+    .filter((file) => file !== '' && !found.has(file))
+    .filter((file) => TEST.test(file) || file.endsWith('.stories.tsx') || isHelper(file))
+    .filter((file) =>
+      [...readFileSync(join(root, file), 'utf8').matchAll(IMPORTS)].some((match) => {
+        const imported = match[1] === undefined ? undefined : moduleImported(file, match[1]);
+        return imported !== undefined && modules.has(imported);
+      }),
+    );
+  const all = new Set([...found, ...importers]);
+  return [...importers, ...importersOf(root, importers.filter(isHelper), all)];
+}
+
 /**
  * What fails of the tests the changed files in `watched` need, each failing run as a section, then
  * what oxCrap says of the changed files it scores, with the coverage of those tests. Coverage
@@ -343,10 +459,15 @@ function unscored(files: readonly string[], passed: boolean): readonly string[] 
  */
 function testsAndCrap(root: string, watched: readonly string[], work: string): readonly string[] {
   const existing = watched.filter((file) => existsSync(join(root, file)));
-  // The files to check: each changed file that still exists, and the tests and stories beside
-  // every changed one, motion tests included, as the owner decided on #464.
+  // The files to check: each changed file that still exists, the tests and stories beside every
+  // changed one, motion tests included, as the owner decided on #464, and those that import a
+  // changed test helper.
   const files = [
-    ...new Set([...existing, ...watched.flatMap((file) => beside(root, file))]),
+    ...new Set([
+      ...existing,
+      ...watched.flatMap((file) => beside(root, file)),
+      ...importersOf(root, existing.filter(isHelper), new Set()),
+    ]),
   ].toSorted();
   // Run by name: `vitest related` doesn't narrow a browser project, so a browser test or a story
   // is named to `vitest run`. So is a test outside the source folders, since `vitest related` runs
@@ -504,7 +625,7 @@ function recordStart(input: HookInput) {
   if (root === undefined) return;
   const folder = recordsFolder(root);
   const record = recordOf(folder, input.session_id);
-  if (record !== undefined && !existsSync(record)) writeFileSync(record, workingTree(root, folder));
+  if (record !== undefined && !existsSync(record)) writeFileSync(record, workingTree(root));
 }
 
 /** The advice for Claude, or nothing when there's nothing to say. */
@@ -516,7 +637,7 @@ function advice(input: HookInput) {
   const folder = recordsFolder(root);
   const record = recordOf(folder, input.session_id);
   const before = baseline(root, record);
-  const tree = workingTree(root, folder);
+  const tree = workingTree(root);
   // Recorded before the checks run, so whatever they report is reported once, not on every stop
   // after. Written at every stop, so a session still stopping keeps its record.
   if (record !== undefined) writeFileSync(record, tree);
@@ -533,7 +654,7 @@ function advice(input: HookInput) {
   if (lint.status !== 0)
     sections.push(`\`npm run lint\` fails. Fix it first:\n${tail(lint.output, 40)}`);
   // The coverage reports of this stop's tests, deleted once oxCrap has read them.
-  const work = join(folder, `run.${String(process.pid)}`);
+  const work = ownFolder();
   try {
     sections.push(...testsAndCrap(root, watched, work));
   } finally {
@@ -556,9 +677,18 @@ function failure(error: unknown) {
 
 /** What to tell Claude for the hook's input on stdin: the advice, why the hook couldn't run, or nothing. */
 function adviceForStdin(): string | undefined {
+  let json: unknown;
   try {
     const stdin = readFileSync(0, 'utf8').trim();
-    const input = parseInput(stdin !== '' ? JSON.parse(stdin) : {});
+    json = stdin !== '' ? JSON.parse(stdin) : {};
+  } catch (error) {
+    // Not to Claude: input the hook can't read may be a SessionStart's, whose output would go into
+    // the session's context as it starts.
+    console.error(failure(error));
+    return undefined;
+  }
+  try {
+    const input = parseInput(json);
     if (input.event === 'Stop') return advice(input);
     try {
       recordStart(input);

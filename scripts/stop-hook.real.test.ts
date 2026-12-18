@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -45,15 +45,16 @@ const scripts = {
   'oxcrap:app': named('oxcrap:app'),
   'oxcrap:tooling': named('oxcrap:tooling'),
 } as const;
-// The folder of a stop's own files in the hook's records folder, as the fakes write it in
-// vitest-runs and oxcrap-runs: `<run>`.
-const ownFolder = String.raw`/^(.*=)?.*[\\/]run\.\d+[\\/]/`;
+// The temporary folder of a stop's own files, as the fakes write it in vitest-runs and
+// oxcrap-runs: `<run>`.
+const ownFolder = String.raw`/^(.*=)?.*[\\/]splitsmart-stop-hook-[^\\/]+[\\/]/`;
 // A fake of Vitest, as node_modules/.bin/vitest, where `npm exec` finds it. It adds its arguments
 // to vitest-runs, and fails when they contain the text of a file named vitest-fails. Unless it
-// fails, it writes the coverage report it's asked for, `{"from":"<its folder's name>"}`, and the
-// JSON report it's asked for, of the tests a file named vitest-related lists.
+// fails, it writes the coverage report it's asked for: `"from"`, its folder's name, and a line run
+// in each file a file named vitest-loads lists, or without it each file it was given that isn't a
+// test. It writes the JSON report it's asked for, of the tests a file named vitest-related lists.
 const fakeVitest = `#!/usr/bin/env node
-const { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs');
+const { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } = require('node:fs');
 const { basename, join, resolve } = require('node:path');
 const args = process.argv.slice(2);
 appendFileSync('vitest-runs', args.map((arg) => arg.replace(${ownFolder}, '$1<run>/')).join(' ') + '\\n');
@@ -69,7 +70,12 @@ function option(name) {
 const coverage = option('--coverage.reportsDirectory');
 if (coverage !== undefined) {
   mkdirSync(coverage, { recursive: true });
-  writeFileSync(join(coverage, 'coverage-final.json'), JSON.stringify({ from: basename(coverage) }));
+  const loads = existsSync('vitest-loads')
+    ? readFileSync('vitest-loads', 'utf8').split('\\n').filter((line) => line !== '')
+    : args.filter((arg) => !arg.startsWith('-') && !arg.includes('.test.') && existsSync(arg));
+  const report = { from: basename(coverage) };
+  for (const file of loads) report[realpathSync(file)] = { s: { 0: 1, 1: 0 } };
+  writeFileSync(join(coverage, 'coverage-final.json'), JSON.stringify(report));
 }
 const json = option('--outputFile.json');
 if (json !== undefined) {
@@ -146,7 +152,7 @@ function repository() {
     'node_modules/.bin/vitest': fakeVitest,
     'scripts/oxcrap/oxcrap.ts': fakeOxCrap,
     '.gitignore':
-      'node_modules\nentry-imports-fails\nvitest-fails\nvitest-related\nvitest-runs\nnpm-runs\noxcrap-fails\noxcrap-runs\n',
+      'node_modules\nentry-imports-fails\nvitest-fails\nvitest-loads\nvitest-related\nvitest-runs\nnpm-runs\noxcrap-fails\noxcrap-runs\n',
     'src/keep.ts': 'export const keep = 1;\n',
   });
   chmodSync(join(cwd, 'node_modules/.bin/vitest'), 0o755);
@@ -185,7 +191,8 @@ function runs(cwd: string, file: 'vitest-runs' | 'npm-runs' | 'oxcrap-runs') {
   return lines;
 }
 
-describe('stop-hook', () => {
+// Each test runs the hook, which runs git and the fakes, several times: under load one took 6.6 s.
+describe('stop-hook', { timeout: 60_000 }, () => {
   it('gives Claude what fails as additional context, saying what it checked, and exits 0', () => {
     const cwd = repository();
     write(cwd, { 'src/grade.ts': 'export const grade = 1;\n', 'vitest-fails': '--project unit' });
@@ -490,6 +497,7 @@ describe('stop-hook', () => {
     write(cwd, {
       'app/card/Card.tsx': 'export const changed = 1;\n',
       'vitest-related': 'app/card/useCard.test.ts\n',
+      'vitest-loads': 'app/card/Card.tsx\n',
     });
 
     hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
@@ -567,21 +575,144 @@ describe('stop-hook', () => {
     );
   });
 
-  it('deletes the coverage reports after oxCrap has read them, and records older than a week', () => {
+  it('deletes its own temporary folders, coverage reports included, after oxCrap has read them', () => {
+    const cwd = repository();
+    const temporary = mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-test-tmp-'));
+    onTestFinished(() => rmSync(temporary, { recursive: true }));
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+
+    hook(cwd, { stop_hook_active: false, session_id: 'session-1' }, { TMPDIR: temporary });
+
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} src/grade.ts from unit`]);
+    // Node keeps its compile cache there too.
+    expect(readdirSync(temporary).filter((name) => name.startsWith('splitsmart-'))).toStrictEqual(
+      [],
+    );
+    expect(readdirSync(join(cwd, '.git/claude-stop-hook'))).toStrictEqual(['session-1']);
+  });
+
+  it('prunes only records older than a week, and nothing else in their folder', () => {
     const cwd = repository();
     const records = join(cwd, '.git/claude-stop-hook');
-    const old = join(records, 'run.1');
     write(cwd, {
-      'src/grade.ts': 'export const grade = 1;\n',
+      '.git/claude-stop-hook/old-session': 'a'.repeat(40),
+      '.git/claude-stop-hook/index.1': '',
       '.git/claude-stop-hook/run.1/unit/x': '',
     });
     // Last changed in 1970.
-    utimesSync(old, 0, 0);
+    for (const name of ['old-session', 'index.1', 'run.1']) utimesSync(join(records, name), 0, 0);
 
-    hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+    hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+
+    expect(readdirSync(records).toSorted()).toStrictEqual(['index.1', 'run.1', 'session-1']);
+  });
+
+  it('records many sessions starting at once, while they prune the same old records', async () => {
+    const cwd = repository();
+    const records = join(cwd, '.git/claude-stop-hook');
+    const sessions = Array.from({ length: 24 }, (_, index) => `session-${String(index)}`);
+    for (const session of sessions) {
+      write(cwd, { [`.git/claude-stop-hook/old-${session}`]: 'a'.repeat(40) });
+      utimesSync(join(records, `old-${session}`), 0, 0);
+    }
+
+    const results = await Promise.all(
+      sessions.map(
+        (session) =>
+          new Promise<{ readonly status: number | null; readonly output: string }>((done) => {
+            const child = spawn(process.execPath, [script], { cwd });
+            let output = '';
+            child.stdout.setEncoding('utf8');
+            child.stderr.setEncoding('utf8');
+            child.stdout.on('data', (chunk: string) => (output += chunk));
+            child.stderr.on('data', (chunk: string) => (output += chunk));
+            child.on('close', (status) => done({ status, output }));
+            child.stdin.end(
+              JSON.stringify({ cwd, hook_event_name: 'SessionStart', session_id: session }),
+            );
+          }),
+      ),
+    );
+
+    expect(results).toStrictEqual(sessions.map(() => ({ status: 0, output: '' })));
+    expect(readdirSync(records).toSorted()).toStrictEqual(sessions.toSorted());
+  });
+
+  it('says why it can’t read its input on standard error only, since it may be a SessionStart’s', () => {
+    const cwd = repository();
+
+    const result = spawnSync(process.execPath, [script], {
+      cwd,
+      input: '{"hook_event_name": "SessionStart", ',
+      encoding: 'utf8',
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toMatch(/^The Stop hook couldn't run: /);
+  });
+
+  it('scores only the changed files a test it ran loads, and names the others', () => {
+    const cwd = repository();
+    // A hook no test beside it covers: the browser tests that do import it from elsewhere.
+    write(cwd, {
+      'app/room/usePeople.ts': 'export function usePeople() {}\n',
+      'app/room/Room.browser.test.tsx': "import { usePeople } from './usePeople';\n",
+      'src/grade.ts': 'export const grade = 1;\n',
+    });
+    commit(cwd, 'a room');
+    hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+    write(cwd, {
+      'app/room/usePeople.ts': 'export function usePeople() {}\n// probe\n',
+      'src/grade.ts': 'export const grade = 2;\n',
+      'vitest-loads': 'src/grade.ts\n',
+      'oxcrap-fails': '',
+    });
+
+    const { context } = hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
 
     expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} src/grade.ts from unit`]);
-    expect(readdirSync(records)).toStrictEqual(['session-1']);
+    expect(context).toBe(
+      "oxCrap reports on the changed files, with the coverage of only the tests the hook ran; `npm test && npm run oxcrap:app` scores them with every test's:\n" +
+        'CRAP findings:\nsrc/grade.ts:1:8: grade: CRAP 56, complexity 7, coverage 0%.\n\n' +
+        'No test this stop ran loads app/room/usePeople.ts; `npm test && npm run oxcrap:app` scores it.\n\n' +
+        SINCE_LAST_STOP,
+    );
+
+    // With no file loaded, oxCrap doesn't run at all.
+    write(cwd, {
+      'app/room/usePeople.ts': 'export function usePeople() {}\n// probe 2\n',
+      'vitest-loads': '',
+    });
+    expect(hook(cwd, { stop_hook_active: false, session_id: 'session-1' }).context).toContain(
+      'No test this stop ran loads app/room/usePeople.ts;',
+    );
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
+  });
+
+  it('runs the tests, stories and helpers that import a changed test helper, in every project', () => {
+    const cwd = repository();
+    write(cwd, {
+      'src/list/list.testing.ts': 'export const listed = 1;\n',
+      'app/room/Room.motion.browser.test.tsx': "import { listed } from '@/list/list.testing';\n",
+      'app/room/Unrelated.browser.test.tsx': '// Mentions list.testing, imports nothing.\n',
+      'src/other/Other.stories.tsx': "import { listed } from '../list/list.testing';\n",
+      'src/table/table.testing.ts': "export { listed } from '@/list/list.testing';\n",
+      'src/table/Table.test.ts': "import { listed } from './table.testing.ts';\n",
+    });
+    commit(cwd, 'a helper');
+    hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
+
+    write(cwd, { 'src/list/list.testing.ts': 'export const listed = 2;\n' });
+    hook(cwd, { stop_hook_active: false, session_id: 'session-1' });
+
+    const followed = 'src/list/list.testing.ts src/table/Table.test.ts src/table/table.testing.ts';
+    expect(runs(cwd, 'vitest-runs')).toStrictEqual([
+      `${UNIT} ${followed}`,
+      `${REAL} ${followed}`,
+      `${BESIDE} app/room/Room.motion.browser.test.tsx`,
+      `${STORIES} src/other/Other.stories.tsx`,
+    ]);
   });
 
   it('runs the tooling tests a changed script affects or sits beside, not the app’s, with no entry imports check', () => {
