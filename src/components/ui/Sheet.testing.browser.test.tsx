@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 
 import { fakeScheduler } from '@/utils/scheduler.testing';
@@ -20,6 +20,24 @@ async function renderList() {
   return {
     scrollTo: (top: number) => list.scrollTo({ top, behavior: 'instant' }),
   };
+}
+
+/**
+ * A page taller than the screen, and a way to scroll it to `top` at once. It's scrolled back to the
+ * top once the test ends.
+ */
+async function renderLongPage() {
+  await render(<div className="h-[300dvh]" />);
+  onTestFinished(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  return { scrollTo: (top: number) => window.scrollTo({ top, behavior: 'instant' }) };
+}
+
+/** Resolves once a scroll of the page itself ends: its next `scrollend`, sent to the document. */
+function pageScrollEnds() {
+  return new Promise((resolve) => {
+    // oxlint-disable-next-line motion/no-real-time -- the end of an instant scroll the test makes, which comes on simulated time too.
+    document.addEventListener('scrollend', resolve, { once: true });
+  });
 }
 
 describe('atScrollWhere', () => {
@@ -85,6 +103,20 @@ describe('sheetRises', () => {
     await risen;
     expect(clock.pending()).toBe(0);
     await expect.element(screen.getByRole('dialog', { name: 'Split the bill?' })).toBeInViewport();
+  });
+
+  it('waits on through the end of a scroll of the page itself', async () => {
+    const list = await renderList();
+    const { scrollTo } = await renderLongPage();
+    const clock = fakeScheduler();
+    const risen = sheetRises({ scheduler: clock });
+    const pageEnded = pageScrollEnds();
+    scrollTo(200);
+    await pageEnded;
+    expect(clock.pending()).toBe(1);
+    list.scrollTo(200);
+    await risen;
+    expect(clock.pending()).toBe(0);
   });
 
   it('rejects only once the test’s clock passes its limit', async () => {
