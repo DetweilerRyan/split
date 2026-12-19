@@ -170,9 +170,50 @@ function isSame(a: object, b: object): boolean {
   return before.length === after.size && before.every(([key, value]) => after.get(key) === value);
 }
 
-/** `next`, or `last` when it holds the same, so what didn't change stays the same object. */
-function kept<T extends object>(last: T | undefined, next: T): T {
-  return last !== undefined && isSame(last, next) ? last : next;
+function isList(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value);
+}
+
+/** Whether `value` is a plain object, as a literal or a parsed value is, and not a class's. */
+function isPlain(value: unknown): value is Readonly<Record<string, unknown>> {
+  if (typeof value !== 'object' || value === null) return false;
+  const made: unknown = Object.getPrototypeOf(value);
+  return made === Object.prototype || made === null;
+}
+
+/**
+ * `next`, built from as much of `before` as holds the same: `before` itself when all of it does,
+ * and otherwise each list or plain object inside that does. Two values hold the same when they're
+ * identical, or are lists or plain objects whose parts hold the same. So what shows the same stays
+ * the same object, however the copy it was read from was made.
+ */
+function sharing(before: unknown, next: unknown): unknown {
+  if (Object.is(before, next)) return before;
+  if (isList(before) && isList(next)) {
+    const items = next.map((each, index) => sharing(before[index], each));
+    return keptList(before, items);
+  }
+  return isPlain(before) && isPlain(next) ? sharingParts(before, next) : next;
+}
+
+/** `next`, a plain object, built from as much of `before` as holds the same. */
+function sharingParts(
+  before: Readonly<Record<string, unknown>>,
+  next: Readonly<Record<string, unknown>>,
+): unknown {
+  const parts = Object.entries(next).map(([key, each]) => {
+    return [key, sharing(Object.hasOwn(before, key) ? before[key] : undefined, each)] as const;
+  });
+  const isKept =
+    parts.length === Object.keys(before).length &&
+    parts.every(([key, each]) => Object.hasOwn(before, key) && before[key] === each);
+  return isKept ? before : Object.fromEntries(parts);
+}
+
+/** `next` as an object, sharing what it can with `before`. */
+function kept(before: object | undefined, next: object): object {
+  const shared = sharing(before, next);
+  return typeof shared === 'object' && shared !== null ? shared : next;
 }
 
 /**
@@ -307,11 +348,44 @@ function rowReader(read: ReturnType<typeof valueReader>) {
   };
 }
 
+/** A row a reader gave: `row`, which it made from `from`, what the stored row shows. */
+type GivenRow = { readonly from: object; readonly row: object };
+
 /** `next`, or `before` when it lists the same rows, so a list that didn't change stays the same. */
 function keptList<T>(before: readonly T[] | undefined, next: readonly T[]): readonly T[] {
   const same =
     before?.length === next.length && before.every((each, index) => each === next[index]);
   return same ? before : next;
+}
+
+/**
+ * What lists a table's rows for one reader. It remembers the rows it gave last, and gives a row
+ * again when it shows the same, and the list again when it lists the same rows.
+ */
+function rowsReader(shownRow: ReturnType<typeof rowReader>) {
+  const lists = new Map<string, readonly object[]>();
+  /** For each table, each row given last, by id, and what it was read from. */
+  const given = new Map<string, ReadonlyMap<string, GivenRow>>();
+
+  return function shownRows(copy: SharedCopy, table: string, rowDef: AnyRowDef): readonly object[] {
+    const before = given.get(table);
+    const now = new Map<string, GivenRow>();
+    for (const { id, row: stored } of storedRows(copy, table)) {
+      const from = shownRow(rowDef, id, stored);
+      const last = before?.get(id);
+      // A stored row that's new may show what the last one did: after a merge of whole copies
+      // every row is new. The row given before is kept then, so it's compared once.
+      if (from !== null)
+        now.set(id, last?.from === from ? last : { from, row: kept(last?.row, from) });
+    }
+    given.set(table, now);
+    const list = keptList(
+      lists.get(table),
+      [...now.values()].map(({ row }) => row),
+    );
+    lists.set(table, list);
+    return list;
+  };
 }
 
 /** Remembers what was made of each object, for a `show` step to keep what didn't change. */
@@ -375,16 +449,7 @@ export function document<
   function reader(): (copy: SharedCopy) => Document {
     const last: { values?: object; tables?: object; shown?: Document; of?: SharedCopy['state'] } =
       {};
-    const lists = new Map<string, readonly object[]>();
-
-    function shownRows(copy: SharedCopy, table: string, rowDef: AnyRowDef): readonly object[] {
-      const listed = storedRows(copy, table).flatMap(({ id, row: stored }) => {
-        return shownRow(rowDef, id, stored) ?? [];
-      });
-      const list = keptList(lists.get(table), listed);
-      lists.set(table, list);
-      return list;
-    }
+    const shownRows = rowsReader(shownRow);
 
     return function shownBy(copy) {
       if (last.shown !== undefined && last.of === copy.state) return last.shown;
@@ -392,10 +457,11 @@ export function document<
         last.values,
         mapped<V, object>(def.values, (each, name) => read(each, entryAt(copy.state.values, name))),
       );
-      const tables = kept(
-        last.tables,
-        mapped<T, object>(def.tables, (rowDef, table) => shownRows(copy, table, rowDef)),
+      // Each list is already the one given before when it lists the same rows.
+      const lists = mapped<T, object>(def.tables, (rowDef, table) =>
+        shownRows(copy, table, rowDef),
       );
+      const tables = last.tables !== undefined && isSame(last.tables, lists) ? last.tables : lists;
       // A link is read from the copy when it's asked for, so each copy has its own.
       const links = mapped<L, object>(def.links, (linkDef, name) => (from: string, to: string) => {
         const ends = [

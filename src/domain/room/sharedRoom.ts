@@ -309,10 +309,9 @@ const room = described.show(() => {
 });
 
 /**
- * What reads one room's copies as they change. After an edit, or a change from another phone, a
- * person, an item, or either list that shows the same is the same object as before. After a merge
- * of whole copies, as `roomCopyStore` makes on each save, they're new and equal. Make one for
- * each open room.
+ * What reads one room's copies as they change. A person, an item, or either list that shows the
+ * same after a change is the same object as before, so a screen can tell what changed by identity.
+ * Make one for each open room.
  */
 export function roomReader(): (copy: SharedCopy) => ShownRoom {
   return room.reader();

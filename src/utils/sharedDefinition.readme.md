@@ -87,8 +87,9 @@ const shown = read(copy); // shown.values.title, shown.tables.people, shown.link
 ```
 
 - **Make one reader for each open room,** and give it each copy the room comes to.
-- **Compare by identity to tell what changed.** Read the same copy twice and the result is the same object. After a change, each of these is the same object as before unless what it shows differs: `values`, `tables`, each table's list, each row.
-- **A copy merged with a whole state, or with one a device stored, comes back with every row new,** though each shows the same. [The sidecar](sharedDefinition.meta.md#what-a-review-found) says where that happens today.
+- **Compare by identity to tell what changed.** Read the same copy twice and the result is the same object. After a change, each of these is the same object as before unless what it shows differs: `values`, `tables`, each table's list, each row, and each list or plain object inside a value.
+- **That holds however the copy was made:** by an edit, a change from another phone, a whole state, or a copy loaded from storage. A reader compares what a new stored row shows with what it gave before.
+- **A value that isn't a list or a plain object,** such as a `Temporal` date, is compared by identity alone. Give a value like that a schema that reads it as text, or expect it new after a merge.
 - **A link is read when it's asked for,** so `links` is new for each copy. A link's value is still checked and resolved once.
 - **Don't change what a reader gives.** Every reader of a description shares what a stored row shows.
 
