@@ -525,6 +525,107 @@ describe('what stays the same object', () => {
   });
 });
 
+describe('a list whose items have ids', () => {
+  type Card = { readonly id: string | number; readonly face: string };
+  /** A reader of a document that shows the cards `deal` makes of its one number. */
+  function dealing<Item>(deal: (n: number) => readonly Item[]) {
+    const dealt = shared
+      .document({
+        values: { n: shared.value(z.number(), { resolve: shared.either, fallback: 0 }) },
+        tables: {},
+        links: {},
+      })
+      .show(({ values }) => deal(values.n));
+    const see = dealt.reader();
+    return (n: number) => see(written(emptyCopy(), 'a', [{ kind: 'setValues', values: { n } }]));
+  }
+  function cards(...ids: readonly (string | number)[]): readonly Card[] {
+    return ids.map((id) => ({ id, face: `card ${String(id)}` }));
+  }
+
+  it('keeps each item after one that was removed', () => {
+    const see = dealing((n) => cards('a', 'b', 'c').slice(n));
+    const [, b, c] = see(0);
+    const after = see(1);
+
+    expect(after).toStrictEqual(cards('b', 'c'));
+    expect(after[0]).toBe(b);
+    expect(after[1]).toBe(c);
+  });
+
+  it('keeps each item after one that was added before the end, and when they change places', () => {
+    const see = dealing(
+      (n) => [cards('b', 'c'), cards('a', 'b', 'c'), cards('c', 'a', 'b')][n] ?? [],
+    );
+    const [b, c] = see(0);
+    const [a, ...rest] = see(1);
+    const moved = see(2);
+
+    expect(rest).toStrictEqual([b, c]);
+    expect(rest[0]).toBe(b);
+    expect(moved).toStrictEqual(cards('c', 'a', 'b'));
+    expect([moved[0], moved[1], moved[2]].map((each) => [c, a, b].includes(each))).toStrictEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(moved[0]).toBe(c);
+  });
+
+  it('gives an item anew when it shows something else under the same id', () => {
+    const see = dealing((n) => [{ id: 'a', face: n === 0 ? 'up' : 'down' }, ...cards('b')]);
+    const [, b] = see(0);
+    const after = see(1);
+
+    expect(after[0]).toStrictEqual({ id: 'a', face: 'down' });
+    expect(after[1]).toBe(b);
+  });
+
+  it('matches by number ids, and tells 1 from the text 1', () => {
+    const see = dealing((n) => (n === 0 ? cards(0, 1, '1') : cards(1, '1')));
+    const [, one, text] = see(0);
+    const after = see(1);
+
+    expect(after[0]).toBe(one);
+    expect(after[1]).toBe(text);
+  });
+
+  it('matches by place when two items share an id, and still gives what a fresh read would', () => {
+    const see = dealing((n) => (n === 0 ? cards('a', 'b', 'b') : cards('b', 'b')));
+    const before = see(0);
+    const after = see(1);
+
+    expect(after).toStrictEqual(cards('b', 'b'));
+    // By place: the first is compared with what was first, which showed something else.
+    expect(after[0]).not.toBe(before[1]);
+    expect(after[1]).toBe(before[1]);
+  });
+
+  it('matches by place when an item has no id of its own, or one that isn’t text or a number', () => {
+    const inherited: Card = Object.assign(Object.create({ id: 'a' }) as Card, { face: 'card a' });
+    const odd = dealing((n) => [inherited, ...cards('b')].slice(n));
+    const nested = dealing((n) =>
+      [
+        { id: { n: 1 }, face: 'x' },
+        { id: { n: 2 }, face: 'y' },
+      ].slice(n),
+    );
+    const [, b] = odd(0);
+    const [, y] = nested(0);
+
+    expect(odd(1)).toStrictEqual(cards('b'));
+    expect(odd(1)[0]).not.toBe(b);
+    expect(nested(1)[0]).not.toBe(y);
+    expect(nested(1)).toStrictEqual([{ id: { n: 2 }, face: 'y' }]);
+  });
+
+  it('keeps the whole list when it lists the same items', () => {
+    const see = dealing(() => cards('a', 'b'));
+
+    expect(see(1)).toBe(see(0));
+  });
+});
+
 describe('what a reader never gives', () => {
   /** A reader of a document with one number, shown as `seen` makes of it. */
   function reading<Seen>(seen: (n: number) => Seen) {

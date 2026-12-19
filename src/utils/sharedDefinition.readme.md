@@ -111,7 +111,7 @@ const read = seen.reader(); // seen.rows and seen.act are the description's
 - **Put here what has one right way to be seen, whatever the screen.** Leave one screen's question, such as what one person owes, to that screen's code.
 - **Write it as a plain function of the stored parts.** Build the whole result each time, and keep nothing between calls. It runs once for each copy a reader is given, unless that's the copy it was given last.
 - **A reader keeps what shows the same.** It compares the result with the one before, and gives each part that holds the same as the same object: the whole, a list, or a plain object inside. So nobody lists what a part is made from.
-- **A list's items are compared place by place.** When an item is removed, or one is added before the end, each item after it is a new object that holds the same. [#470](https://github.com/DetweilerRyan/split/issues/470) tracks matching them by id.
+- **Give each item of a list an `id` of its own,** text or a number, that no other item in the list has. A reader then matches each item with the one that had its id before, so the items after one that was removed, or added before the end, stay the same objects. A list without them is matched place by place, and those items come back new.
 - **What a reader gives may or may not be frozen,** whatever `show` gave. Don't rely on either.
 - **Read nothing but the stored parts.** A clock or a random number would show differently on two phones.
 - **Where a schema needs another value,** such as the room's currency, describe the value with `z.unknown()` and check it here.

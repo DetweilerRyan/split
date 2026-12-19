@@ -206,6 +206,25 @@ function isPlain(value: unknown): value is Readonly<Record<string, unknown>> {
   );
 }
 
+/** The id of `item`, when it's an object with a text or number `id` of its own. */
+function idOf(item: unknown): string | number | undefined {
+  if (typeof item !== 'object' || item === null || !Object.hasOwn(item, 'id')) return undefined;
+  const id: unknown = Reflect.get(item, 'id');
+  return typeof id === 'string' || typeof id === 'number' ? id : undefined;
+}
+
+/** Each of `list`'s items by its id, or null unless every item has one and no two share one. */
+function byId(list: readonly unknown[]): ReadonlyMap<string | number | undefined, unknown> | null {
+  // `Array.from`, since `map` would pass over a gap, which has no id either.
+  const found = new Map(Array.from(list, (item) => [idOf(item), item] as const));
+  return found.size === list.length && !found.has(undefined) ? found : null;
+}
+
+/** Whether every item of `list` has an id, and no two share one. */
+function hasIds(list: readonly unknown[]): boolean {
+  return list.length > 0 && byId(list) !== null;
+}
+
 /**
  * `next`, built from as much of `before` as holds the same: `before` itself when all of it does,
  * and otherwise each list or plain object inside that does. Two values hold the same when they're
@@ -215,7 +234,12 @@ function isPlain(value: unknown): value is Readonly<Record<string, unknown>> {
 function sharing(before: unknown, next: unknown): unknown {
   if (Object.is(before, next)) return before;
   if (isList(before) && isList(next)) {
-    const items = next.map((each, index) => sharing(before[index], each));
+    // Items that each have an id are matched by it, so one that moved is still found: when an
+    // item is removed, or added before the end, those after it are matched with themselves.
+    const known = hasIds(next) ? byId(before) : null;
+    const items = next.map((each, index) => {
+      return sharing(known === null ? before[index] : known.get(idOf(each)), each);
+    });
     return keptList(before, items);
   }
   return isPlain(before) && isPlain(next) ? sharingParts(before, next) : next;
