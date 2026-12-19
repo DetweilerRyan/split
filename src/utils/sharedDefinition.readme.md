@@ -98,27 +98,21 @@ const shown = read(copy); // shown.values.title, shown.tables.people, shown.link
 Some of what a screen shows depends on more than one value: the number in "Bob 2" depends on the people before Bob, and a price's limits on the room's currency. Add a `show` step for these.
 
 ```ts
-const seen = room.show(() => {
-  const keep = keeper<Person>();
-  const keepList = listKeeper<Person>();
-  return ({ tables }) => ({
-    people: keepList(
-      tables.people.map((each, index) =>
-        keep(each, [index], () => ({ id: each.id, label: `${index + 1}. ${each.values.name}` })),
-      ),
-    ),
-  });
-});
+const seen = room.show(({ tables }) => ({
+  people: tables.people.map((each, index) => ({
+    id: each.id,
+    label: `${index + 1}. ${each.values.name}`,
+  })),
+}));
 
 const read = seen.reader(); // seen.rows and seen.act are the description's
 ```
 
 - **Put here what has one right way to be seen, whatever the screen.** Leave one screen's question, such as what one person owes, to that screen's code.
-- **The outer function runs once for each reader.** Make each `keeper` and `listKeeper` there. The inner function runs when a stored part changed.
-- **Keep each thing made from a row with a `keeper`.** `keep(row, from, make)` gives what `make` gave last time for that row, unless something in `from` differs.
-- **List in `from` everything `make` reads besides the row.** Leave one out and a stale value shows. A test that changes only that thing catches it.
-- **Keep each list with a `listKeeper`,** so a list of the same things is the same list.
-- **Where a schema needs another value,** such as the room's currency, describe the value with `z.unknown()` and check it here, inside a `keeper`.
+- **Write it as a plain function of the stored parts.** Build the whole result each time, and keep nothing between calls. It runs when a stored part changed.
+- **A reader keeps what shows the same.** It compares the result with the one before, and gives each part that holds the same as the same object: the whole, a list, or a plain object inside. So nobody lists what a part is made from.
+- **Read nothing but the stored parts.** A clock or a random number would show differently on two phones.
+- **Where a schema needs another value,** such as the room's currency, describe the value with `z.unknown()` and check it here.
 
 ## Changing this document
 
