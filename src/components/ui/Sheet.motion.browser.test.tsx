@@ -4,7 +4,7 @@ import { cdp, commands, page, server, userEvent, type Locator } from 'vitest/bro
 
 import { createScheduler } from '@/utils/scheduler';
 
-import { drag, scrollEndsOf } from './Sheet.motion.testing';
+import { drag, holdSheetMidSlide, scrollEndsOf } from './Sheet.motion.testing';
 import { discardWarning, openSheetPage, rows, sheetTitle as title } from './Sheet.page.testing';
 import { atScrollWhere, CallerOfSheet } from './Sheet.testing';
 
@@ -282,27 +282,29 @@ describe('Sheet as it moves', () => {
 
   it('lets the page behind take a tap while it slides away', async () => {
     const { screen, sheet, onClose, onTapBehind } = await openSheet();
+    const slide = holdSheetMidSlide();
     await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    // Handed back as it started to leave. The tap alone would wait out a late one.
+    expect(await slide.held()).toMatchObject({ inert: true, modal: false });
     await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     // The tap landed while the sheet was still on its way out, not after it had gone.
     expect(onTapBehind).toHaveBeenCalledExactlyOnceWith(true);
+    slide.letGo();
     await expect.element(sheet).not.toBeInTheDocument();
     expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('hands the page back as soon as it starts to slide away', async () => {
-    const { screen, sheet, heading, opener, openTop, onGone } = await openSheet({ content: rows });
+    const { screen, sheet, heading, opener, onGone } = await openSheet({ content: rows });
     const headingElement = heading.element();
+    const slide = holdSheetMidSlide();
     await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
-    await expect
-      .poll(() => headingElement.getBoundingClientRect().top, {
-        message:
-          'The sheet was never seen more than 20 px down its slide: it never started to leave, or had gone before the first look, as the machine was too slow.',
-      })
-      .toBeGreaterThan((openTop ?? 0) + 20);
-    // Each read at once, with no retry, while the sheet is still on screen.
-    expect(document.activeElement).toBe(opener.element());
+    // Handed back as it started to leave, before it had moved.
+    const { inert, modal, focused } = await slide.held();
+    expect({ inert, modal }).toStrictEqual({ inert: true, modal: false });
+    expect(focused).toBe(opener.element());
     await userEvent.tab();
+    // Each read at once, with no retry, while the sheet is still on screen.
     expect(document.activeElement).toBe(
       screen.getByRole('textbox', { name: 'Your name' }).element(),
     );
