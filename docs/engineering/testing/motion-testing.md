@@ -189,16 +189,23 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   ```
 
 - **Time a "no sooner than" check from the latest moment you know is before the code can have started counting.** An earlier one, such as the test's start, lets almost anything pass. The code can see a change up to a frame before its event reaches the test, so the event's own time is too late.
+  - **When the test passes the code its clock, time from the code's own first reading of it after the change.** Pass a real clock that also looks at the page at each reading. No frame's gap is left between that moment and the code's.
   - **Measure the margin:** how far past the limit a correct implementation comes, in each browser, on a quiet machine.
   - **State the margin in a comment on the check, with what it lets through.** An implementation that's short by less than the margin can still pass.
 
   ```ts
   // ✅ From the last scroll with the banner still over the voucher, before its 200 ms can start.
   // A correct voucher opens 210 to 230 ms after it, so one that waits only 175 ms can pass.
-  expect(openedAt - lastCoveredAt).toBeGreaterThanOrEqual(200);
+  expect(
+    openedAt - lastCoveredAt,
+    'The voucher opened sooner than 200 ms after the banner last covered it.',
+  ).toBeGreaterThanOrEqual(200);
 
   // ❌ From the scroll that uncovered it, which the voucher can have seen a frame before the test
-  expect(openedAt - uncoveredAt).toBeGreaterThanOrEqual(200);
+  expect(
+    openedAt - uncoveredAt,
+    'The voucher opened sooner than 200 ms after the scroll that uncovered it.',
+  ).toBeGreaterThanOrEqual(200);
   ```
 
 - **Move the app's own timers on a fake clock in a motion test, if the test needs to,** such as a notice that shows after 5 s, while animations play on real time. Pass the scheduler to each helper that takes one, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) says. The tap guard is the exception, below.
@@ -207,9 +214,11 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - Wrong: `await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })`, then `clock.advance(150)`.
 - **Run the app's tap guard on real time in a motion test,** with `guardTaps(createScheduler(window))` from [`tapGuard.testing.ts`](../../../src/components/ui/tapGuard.testing.ts). A motion test shows what a person gets.
   - Wrong: `guardTaps(fakeScheduler())` in a motion test, moving the clock on past the 500 ms by hand.
-  - **Send a tap the guard should ignore at once, and first check it comes within the hold.** Press and click what the browser hit-tests at the control's middle. Time the hold from the kind of moment a "no sooner than" check uses, above: after a sheet's rise, the scroll before its last. A busy machine then fails at that check, naming why, rather than letting the tap through by chance. `userEvent`'s round trip can outlast the 500 ms on a busy machine.
+  - **Send a tap the guard should ignore at once, and first check it comes within the hold.** Press and click what the browser hit-tests at the control's middle. Time the hold from the kind of moment a "no sooner than" check uses, above. A busy machine then fails at that check, naming why, rather than letting the tap through by chance. `userEvent`'s round trip can outlast the 500 ms on a busy machine.
   - Wrong: `await userEvent.click(confirm)` 300 ms after a sheet rose, then expecting the guard to have ignored it.
-  - **Check how long the guard holds with `whenTakesTaps`, from the same moment:** no sooner than 500 ms after it, and no later than a ceiling that leaves room for a frame or two and a busy machine's lag.
+  - **Check how long the guard holds by tapping until it takes a tap.** Start just before the hold ends, and tap every few milliseconds. Expect the first tap taken no sooner than 500 ms after the guard's own first reading of the clock, as above. Expect it no later than a ceiling that leaves room for a busy machine's lag.
+  - Wrong: timing the hold with `whenTakesTaps`, which also waits for two still frames, so a hold that much short passes.
+  - **Check the hold to the millisecond in the guard's ordinary browser test,** on its fake clock: a tap ignored at 499 ms and taken at 500.
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
   - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.
 - **Record what a change plays with `animationsWithin`, or `recordAnimations`, from `app/r/[room]/_room-view/animations.motion.testing.ts`.** The examples' other helpers are made up, in its style.

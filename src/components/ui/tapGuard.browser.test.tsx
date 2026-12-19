@@ -94,9 +94,10 @@ describe('the tap guard', () => {
     await screen.rerender(<Pushed by={10} onTap={onTap} />);
     await settled();
     const bread = screen.getByRole('button', { name: 'Claim the bread' });
+    clock.advance(HOLD_MS - 1);
     await userEvent.click(bread);
     expect(onTap).not.toHaveBeenCalled();
-    clock.advance(HOLD_MS);
+    clock.advance(1);
     await userEvent.click(bread);
     expect(onTap).toHaveBeenCalledOnce();
   });
@@ -209,9 +210,10 @@ describe('the tap guard', () => {
     screen.getByTestId('list').element().scrollTo({ top: 300, behavior: 'instant' });
     await settled();
     const bread = screen.getByRole('button', { name: 'Claim the bread' });
+    clock.advance(HOLD_MS - 1);
     await userEvent.click(bread);
     expect(onTap).not.toHaveBeenCalled();
-    clock.advance(HOLD_MS);
+    clock.advance(1);
     await userEvent.click(bread);
     expect(onTap).toHaveBeenCalledOnce();
   });
@@ -431,11 +433,40 @@ describe('the tap guard with a sheet', () => {
     );
     const sheet = screen.getByRole('dialog', { name: 'Is that you?' });
     await settled();
+    clock.advance(HOLD_MS - 1);
     await userEvent.click(sheet, { position: { x: 8, y: 8 }, force: true });
     expect(onClose).not.toHaveBeenCalled();
-    clock.advance(HOLD_MS);
+    clock.advance(1);
     await userEvent.click(sheet, { position: { x: 8, y: 8 }, force: true });
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('ignores a tap on a control a closed sheet uncovered, until 500 ms after', async () => {
+    const onBread = vi.fn();
+    const { clock, settled } = guarded();
+    const screen = await render(
+      <>
+        <button onClick={onBread}>Claim the bread</button>
+        <CallerOfSheet title="Is that you?" applies="nothing" onClose={vi.fn()} onGone={vi.fn()}>
+          <p>Bob joined 5 minutes ago.</p>
+        </CallerOfSheet>
+      </>,
+    );
+    await settled();
+    // Past the hold from when the bread appeared, so only being uncovered can hold it.
+    clock.advance(HOLD_MS);
+    await userEvent.keyboard('{Escape}');
+    await expect
+      .element(screen.getByRole('dialog', { name: 'Is that you?' }))
+      .not.toBeInTheDocument();
+    await settled();
+    const bread = screen.getByRole('button', { name: 'Claim the bread' });
+    clock.advance(HOLD_MS - 1);
+    await userEvent.click(bread);
+    expect(onBread).not.toHaveBeenCalled();
+    clock.advance(1);
+    await userEvent.click(bread);
+    expect(onBread).toHaveBeenCalledOnce();
   });
 });
 
