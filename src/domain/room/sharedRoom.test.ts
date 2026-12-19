@@ -165,15 +165,14 @@ describe('what stays the same object', () => {
     expect(after.items).toBe(before.items);
   });
 
-  it('reads every item anew when the room’s currency changes, since a price depends on it', () => {
+  it('reads every item in the room’s new currency, and keeps everyone', () => {
     const read = roomReader();
     const before = read(full);
-    const yen = read(edited(full, [{ kind: 'setDetails', details: { currency: jpy } }]));
+    const inYen = edited(full, [{ kind: 'setDetails', details: { currency: jpy } }]);
+    const yen = read(inYen);
 
-    expect(yen.items[0]).not.toBe(before.items[0]);
-    expect(yen.items).toStrictEqual(
-      showRoom(edited(full, [{ kind: 'setDetails', details: { currency: jpy } }])).items,
-    );
+    expect(yen.currency).toBe(jpy);
+    expect(yen.items).toStrictEqual(showRoom(inYen).items);
     expect(yen.participants).toBe(before.participants);
   });
 

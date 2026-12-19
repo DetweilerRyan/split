@@ -7,10 +7,7 @@ import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 import {
   type ItemFields,
   type ItemId,
-  type Participant,
   type ParticipantId,
-  type ReceiptItem,
-  type RoomMeta,
   type RoomMetaFields,
   type RoomSnapshot,
   PARTICIPANT_COLOURS,
@@ -21,16 +18,7 @@ import {
   roomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';
 import { storedTextSchema } from '@/utils/schemas/storedText';
-import {
-  type DocumentHandle,
-  document,
-  either,
-  keeper,
-  link,
-  listKeeper,
-  row,
-  value,
-} from '@/utils/sharedDefinition';
+import { type DocumentHandle, document, either, link, row, value } from '@/utils/sharedDefinition';
 import type { SharedCopy, Write } from '@/utils/sharedDocument';
 
 import { shownNumbers } from './shownNames';
@@ -246,18 +234,6 @@ const described = document({
 /** What a room shows of the receipt, as the app's screens read it. */
 export type ShownRoom = Omit<RoomSnapshot, 'copy' | 'whoIsHere'>;
 
-/** What reads an item's fields in a room of one currency. It's made anew only when that changes. */
-function itemFieldsReader() {
-  let last: ReturnType<typeof fieldsIn> | undefined;
-  function fieldsIn(currency: CurrencyCode) {
-    return { currency, schema: receiptItemFieldsSchema(currency) };
-  }
-  return (currency: CurrencyCode) => {
-    if (last?.currency !== currency) last = fieldsIn(currency);
-    return last.schema;
-  };
-}
-
 /** Whether each of `people` claims an item, from `claimed`, which is in their order. */
 function claimsOf(
   people: readonly ParticipantId[],
@@ -273,39 +249,23 @@ function claimsOf(
 /**
  * The room as screens see it. A value worked out from more than one stored value is worked out
  * here: a detail or a price read in the room's currency, the number after a shared name, and each
- * item's claims. A person or an item that shows the same is the same object as before.
+ * item's claims.
  */
-const room = described.show(() => {
-  const keepDetails = keeper<RoomMeta>();
-  const keepPerson = keeper<Participant>();
-  const keepPeople = listKeeper<Participant>();
-  const keepItem = keeper<ReceiptItem>();
-  const keepItems = listKeeper<ReceiptItem>();
-  const fieldsIn = itemFieldsReader();
-
-  return (held): ShownRoom => {
-    const meta = keepDetails(held.values, [], () => roomMetaSchema.parse(held.values));
-    const numbers = shownNumbers(held.tables.people.map(({ values }) => values.name));
-    const participants = keepPeople(
-      held.tables.people.map((each, index) => {
-        const number = numbers[index] ?? null;
-        return keepPerson(each, [number], () => {
-          return { id: each.id, name: each.values.name, colorIdx: each.given.colour, number };
-        });
-      }),
-    );
-    const ids = participants.map(({ id }) => id);
-    const items = keepItems(
-      held.tables.items.map((each) => {
-        const claimed = ids.map((id) => held.links.claims(each.id, id));
-        return keepItem(each, [meta.currency, ...ids, ...claimed], () => {
-          const read = fieldsIn(meta.currency).parse(each.values);
-          return { id: each.id, ...read, claims: claimsOf(ids, claimed) };
-        });
-      }),
-    );
-    return { ...meta, participants, items };
-  };
+const room = described.show((held): ShownRoom => {
+  const meta = roomMetaSchema.parse(held.values);
+  const numbers = shownNumbers(held.tables.people.map(({ values }) => values.name));
+  const participants = held.tables.people.map((each, index) => {
+    const number = numbers[index] ?? null;
+    return { id: each.id, name: each.values.name, colorIdx: each.given.colour, number };
+  });
+  const ids = participants.map(({ id }) => id);
+  // One schema reads every item, so a room's 200 items don't each build their own.
+  const fields = receiptItemFieldsSchema(meta.currency);
+  const items = held.tables.items.map((each) => {
+    const claimed = ids.map((id) => held.links.claims(each.id, id));
+    return { id: each.id, ...fields.parse(each.values), claims: claimsOf(ids, claimed) };
+  });
+  return { ...meta, participants, items };
 });
 
 /**

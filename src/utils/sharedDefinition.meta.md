@@ -11,7 +11,7 @@ The owner, in a Claude Code session on 2026-12-17: "SharedView does not accept d
 - **TypeScript infers every type from a description,** which #470 listed as an open question to check first. `sharedDefinition.test.ts` checks it: branded ids survive, a link or an action takes only ids of its own tables, and a misspelt name fails the type check in a read or a write. No caller writes a type.
 - **Rule 1, check once.** A stored value is checked and resolved the first time it's read. A test counts the checks.
 - **Rule 2, never show a value that fails its checks, and keep it.** A test reads a stored value that fails, and finds it still stored.
-- **Rule 3, the same object for what didn't change.** Tests cover a row, a table's list, the tables, the values and the whole document, and in the receipt room a person and an item.
+- **Rule 3, the same object for what didn't change.** Tests cover a row, a table's list, the tables, the values, the parts of a value and the whole document. In the receipt room they cover a person and an item, at the store, across a save.
 - **Rules 7, 8 and 11.** A value's description names how it resolves. A resolver gets values only, so it can't change what copies hold.
 - **Rules 9 and 10.** A part's actions are the only way to write, and copies send the writes.
 
@@ -56,15 +56,13 @@ What ticks would need, when a use asks for them: a counter stored with each writ
 - **The receipt room keeps `RoomEdit` and a `switch` over it,** which names the action for each kind of edit. The merge tests make edits as data, and the union is what makes the type check fail for a kind of edit with no test. The `switch` holds no logic.
 - **A row's action gives one write, and to its own row only.** Anything wider is the document's.
 - **Adding a row is a document's action,** where the owner's choice had "the people table defines `add`". Adding a person needs every person's colour, which only the document sees. A table has no description of its own to hold an action.
-- **`show` takes a function that gives a function,** so each reader gets its own `keeper`s, each typed by what it keeps, with no cast.
-- **A `keeper` is told what else its result depends on,** which leaks: [A `keeper`'s list is a leak](#a-keepers-list-is-a-leak-not-yet-closed).
 - **The receipt room describes its details and an item's fields as `z.unknown()`,** and checks them in `show`. Their schemas need the room's currency, and are shared with the Yjs room in `roomSnapshot.ts`. Their names are still typed, so a misspelt write fails. Splitting those schemas by field waits until the Yjs room goes.
 
 ## Where identity is kept
 
 A reader keeps what shows the same, by comparing. When a stored row is new, it compares what the row shows with what it gave for that row before, and gives the earlier object again when they hold the same. A value is compared the same way, part by part.
 
-The owner agreed to this on 2026-12-19: "i agree with your recommendation". The session had offered three places for it:
+The owner agreed to this on 2026-12-19: "i agree with your recommendation". It covers what `show` gives too. The session had offered three places for it:
 
 - **The engine's merge,** keeping an entry a join didn't change. It fixes the cause, but adds a comparison of every write both copies hold to each merge, in the code that once lost unsent edits ([#461](https://github.com/DetweilerRyan/split/pull/461)'s fourth review).
 - **The store,** skipping the join when the stored copy adds nothing. It covers a save, and not a whole state from the server or another tab.
@@ -76,14 +74,21 @@ Immer wasn't used, though the owner asked: "would using immer help or would usin
 
 What it costs: a comparison of each row whose stored object is new, once. After a save that's every row. It isn't measured.
 
-### A `keeper`'s list is a leak, not yet closed
+### Why `show` keeps nothing itself
 
-A `show` step's `keeper` is told everything its result is made from, and shows a stale value when one is left out. That hands the module's bookkeeping to its caller. The session first wrote here that tracking reads with a `Proxy` was ruled out by least power. The owner corrected that on 2026-12-19: "the lest-power principle never forbids any any construct, it just ranks them in order of complexity. if a Proxy enables a deep module to be deeper and better encapsulates an abstraction without leaks then it is warrented."
+`show` first took helpers, `keeper` and `listKeeper`, that remembered what was made of each row, and were told everything a row's result was made from. Leave one out and a stale value showed. That handed the module's bookkeeping to its caller. They're gone: `show` is a plain function, and a reader compares its result with the one before.
 
-Two ways to close it are before the owner, on [#482](https://github.com/DetweilerRyan/split/pull/482):
+The owner's part in it, on 2026-12-19:
 
-- **Compare what `show` returns.** `show` becomes a plain function that builds everything on each change, and the reader keeps each part that holds the same, as it does for rows. No list, and no `keeper`. On a room of 200 items that 20 people all claim, building everything took about 4.2 ms a change against 2.5 ms with lists, on a loaded machine, before the comparison. A price is checked again on each change.
-- **Track reads with a proxy.** Nothing is built that didn't change, and each value is still checked once. It's the most machinery of the three.
+- **Least power ranks constructs, and forbids none.** The session had written here that a `Proxy` to track reads was ruled out. The owner: "the lest-power principle never forbids any any construct, it just ranks them in order of complexity. if a Proxy enables a deep module to be deeper and better encapsulates an abstraction without leaks then it is warrented."
+- **The likeness to React's dependency arrays:** "reacts deps array for useEffect (useMemo, useCallback, ect.) and it's accompanying lint rule to catch undeclared values captured in it's closure is very similar to this problem we're facing. the react team decided the problem was pervasive enough that it invested years into building their own compiler. maybe going with a proxy oursevles is warrented?"
+- **Comparing the result, chosen:** "that sounds good", to the session's case for it over a proxy.
+
+Why not a proxy, for now. A proxy sees reads of what it wraps, and not what a closure captured. The number in "Bob 2" is worked out from everyone's names, outside what builds Bob, and closed over. A proxy wouldn't see it read, so Bob would go stale: the same fault, with no list to look at. React's answer to captured values was a compiler, since only the source shows them. MobX and Vue, which are built on proxies, each document this as a pitfall, and Vue lints for it. Comparing the result has nothing to declare and nothing to track, so nothing can be left out.
+
+What it costs. On a room of 200 items that 20 people all claim, building everything took about 4.2 ms a change, against 2.5 ms with the lists, on a loaded machine, before the comparison, which isn't measured. A price is checked again on each change, where #470's rule 1 says once. The room before this did the same.
+
+A proxy can still be added beneath this, as a way to skip building a row whose reads it can all see, with the comparison as the net. Nothing a caller writes would change.
 
 ## What a review found
 

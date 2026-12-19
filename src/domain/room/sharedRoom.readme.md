@@ -29,7 +29,7 @@ Phones on an older app keep it and pass it on, though they don't show it.
 ### Add something about a person
 
 1. Describe it as a value of `person`, with its schema, how it resolves, and a fallback for when it's missing.
-2. Show it in `room`'s `show` step, where each person is made. Add anything else it's made from to that `keepPerson`'s list.
+2. Show it in `room`'s `show` step, where each person is made.
 3. Give it to `ShownRoom`'s people as a type of their own, such as `Participant & { paid: boolean }`. `Participant` is used across the app, so adding to it changes about 100 tests.
 4. Follow [Add something a person can do](#add-something-a-person-can-do) for the edit that sets it.
 
