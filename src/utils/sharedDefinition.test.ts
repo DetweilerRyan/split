@@ -6,6 +6,8 @@ import {
   type SharedCopy,
   type Write,
   emptyCopy,
+  joinCopies,
+  loadCopy,
   messageFor,
   readCopy,
   receive,
@@ -389,6 +391,112 @@ describe('what stays the same object', () => {
 
     expect(again.values).toBe(before.values);
     expect(again.tables).toBe(before.tables);
+  });
+
+  it('keeps every row and value when a copy is merged with one loaded from storage', () => {
+    const settings = z.object({ open: z.boolean(), hours: z.array(z.number()) });
+    const place = shared.document({
+      values: {
+        settings: shared.value(settings, {
+          resolve: shared.either,
+          fallback: { open: false, hours: [] },
+        }),
+      },
+      tables: {
+        books: shared.row({
+          id: bookId,
+          given: { by: shared.value(z.string(), { resolve: shared.either, fallback: 'Anon' }) },
+          values: { title: shared.value(z.string(), { resolve: shared.either, fallback: '' }) },
+        }),
+      },
+      links: {},
+    });
+    const copy = written(shelf, 'a', [
+      { kind: 'setValues', values: { settings: { open: true, hours: [9, 17] } } },
+    ]);
+    const see = place.reader();
+    const before = see(copy);
+    // What a device stored comes back as new objects throughout, and so does a join with it.
+    const stored = loadCopy(structuredClone<unknown>(copy));
+    assert(stored !== null);
+    const joined = joinCopies(copy, stored);
+    const after = see(joined);
+
+    expect(joined.state.tables.books).not.toBe(copy.state.tables.books);
+    expect(after.tables.books[0]).toBe(before.tables.books[0]);
+    expect(after.tables.books).toBe(before.tables.books);
+    expect(after.tables).toBe(before.tables);
+    expect(after.values).toBe(before.values);
+    // And again from the joined copy, with nothing compared twice.
+    expect(see(written(joined, 'a', [setTitle('dune', 'Dune Messiah')])).tables.books[0]).toBe(
+      before.tables.books[0],
+    );
+  });
+
+  it('keeps the parts of a value that show the same when another part changed', () => {
+    const settings = z.object({ open: z.boolean(), hours: z.array(z.number()) });
+    const place = shared.document({
+      values: {
+        settings: shared.value(settings, {
+          resolve: shared.either,
+          fallback: { open: false, hours: [] },
+        }),
+      },
+      tables: {},
+      links: {},
+    });
+    const see = place.reader();
+    function set(open: boolean, hours: readonly number[]) {
+      const values = { settings: { open, hours } };
+      return see(written(emptyCopy(), 'a', [{ kind: 'setValues', values }]));
+    }
+    const before = set(true, [9, 17]);
+    const shut = set(false, [9, 17]);
+    const later = set(false, [9, 18]);
+
+    expect(shut.values.settings).toStrictEqual({ open: false, hours: [9, 17] });
+    expect(shut.values.settings).not.toBe(before.values.settings);
+    expect(shut.values.settings.hours).toBe(before.values.settings.hours);
+    expect(later.values.settings.hours).toStrictEqual([9, 18]);
+    expect(later.values.settings.hours).not.toBe(shut.values.settings.hours);
+  });
+
+  it('gives a value anew when it lost a part, though every part it has left shows the same', () => {
+    const place = shared.document({
+      values: {
+        sign: shared.value(z.object({ text: z.string(), colour: z.string().optional() }), {
+          resolve: shared.either,
+          fallback: { text: '' },
+        }),
+      },
+      tables: {},
+      links: {},
+    });
+    const see = place.reader();
+    function set(sign: object) {
+      return see(written(emptyCopy(), 'a', [{ kind: 'setValues', values: { sign } }]));
+    }
+    set({ text: 'Open', colour: 'red' });
+
+    expect(set({ text: 'Open' }).values.sign).toStrictEqual({ text: 'Open' });
+  });
+
+  it('gives a row anew when it shows something else, and a value that isn’t a plain object as it is', () => {
+    const see = library.reader();
+    const before = see(shelf);
+    const stored = loadCopy(
+      structuredClone<unknown>(written(shelf, 'a', [setTitle('dune', 'Dune II')])),
+    );
+    assert(stored !== null);
+    const after = see(stored);
+
+    expect(after.tables.books[0]).toBe(before.tables.books[0]);
+    expect(after.tables.books[1]).toStrictEqual({
+      id: 'dune',
+      given: { by: 'Herbert' },
+      values: { title: 'Dune II' },
+    });
+    expect(after.tables.books[1]?.given).toBe(before.tables.books[1]?.given);
   });
 
   it('checks a stored value once, however often the copy changes around it', () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { assert, describe, expect, it, vi } from 'vitest';
 
 import { zeroAmount } from '@/domain/money/amount';
 import { createParticipantId, itemIdSchema } from '@/domain/receipt/roomSnapshot';
@@ -149,6 +149,34 @@ describe('openRoomCopy', () => {
     const phone = await open(fakeServer().server);
     expect(phone.join('  ')).toBe(false);
     expect(phone.names()).toEqual([]);
+  });
+
+  it('gives the same person and item after a save, and after an edit to someone else', async () => {
+    const phone = await open(fakeServer().server);
+    phone.join('Ana');
+    phone.join('Bob');
+    phone.edit({
+      kind: 'addItem',
+      item: fries,
+      fields: { name: 'Fries', en: '', eur: zeroAmount },
+    });
+    const before = phone.state().room;
+    await vi.waitFor(() => expect(phone.state().synced).toBe(true));
+    // Saving joined the copy with the stored one, which rebuilds every row.
+    const saved = phone.state().room;
+    const bob = before.participants[1]?.id;
+    assert(bob !== undefined);
+    phone.edit({ kind: 'renamePerson', person: bob, name: 'Robert' });
+    await vi.waitFor(() => expect(phone.state().synced).toBe(true));
+    const after = phone.state().room;
+
+    expect(saved.participants[0]).toBe(before.participants[0]);
+    expect(saved.participants).toBe(before.participants);
+    expect(saved.items).toBe(before.items);
+    expect(after.participants.map(({ name }) => name)).toStrictEqual(['Ana', 'Robert']);
+    expect(after.participants[0]).toBe(before.participants[0]);
+    expect(after.items[0]).toBe(before.items[0]);
+    expect(after.items).toBe(before.items);
   });
 
   it('keeps changes it never sent across a reload, and sends them from then on', async () => {
