@@ -156,16 +156,20 @@ Why the rules in [motion testing](motion-testing.md) are as they are, where they
 
 - **Reading only unfinished animations, or the test's own element's, comes from [#485](https://github.com/DetweilerRyan/split/issues/485),** which the owner asked for in a Claude Code session on 2026-12-18. An early version of [#477](https://github.com/DetweilerRyan/split/pull/477) timed the tap guard's hold from every view-transition animation on the page's list. An earlier test's were among them, and it failed every quiet run. **(evidence)**
 - **Filling forwards keeps a finished animation listed.** `getAnimations()` returns animations that are current or in effect, and one that fills forwards stays in effect after it ends ([Web Animations](https://drafts.csswg.org/web-animations-1/#relevant-animations-section), checked 2026-12-19).
-- **What lingered in #477's case was React's own animation, in Chromium only,** checked on 2026-12-19 with React 19.3.1 and Playwright 1.65.0:
-  - **Its source:** when the page itself doesn't change, React hides its snapshot with a script's animation on `::view-transition-group(root)`, of 0 ms and `fill: 'forwards'`.
-  - **In Chromium,** the next test still listed it as `finished`, about 3 s after it started, though its transition had ended. Each later transition added one. Setting its fill to `none` took it off the list, so the fill is what kept it there. **(evidence)**
-  - **In WebKit,** it left the list when its transition ended, with the same fill. So the fill alone doesn't explain it: Chromium also keeps it after its pseudo-element has gone. **(evidence)**
-  - **The browser's own view-transition animations didn't linger** in either browser, though they fill both ways. **(evidence)**
+- **What lingered in #477's case was an animation of React's that React didn't cancel, in Chromium only.** Found by #486's review and confirmed by the session's own probes, on 2026-12-19, with React 19.3.1 and Playwright 1.65.0. **(evidence)**
+  - **What React plays:** when the page itself doesn't change, it hides the page's snapshot with two scripted animations of 0 ms that fill forwards. One is on `::view-transition-group(root)`, the other on `::view-transition`.
+  - **What React cancels:** once the transition is ready, it collects the animations `documentElement.getAnimations({ subtree: true })` lists, and cancels those when the transition finishes.
+  - **What it misses:** `app/index.css` gave the page `view-transition-name: none`, so there was no root group. Chromium's scoped list then left out the animation on it, though `document.getAnimations()` had it. WebKit's scoped list had both, so React cancelled both.
+  - **With `cancel` made to do nothing,** both animations lingered in both browsers. They did too after a plain `startViewTransition` that played the same two. So neither browser drops them itself.
+  - **With the page named `root`,** Chromium's scoped list had both, and nothing lingered in either browser.
+- **The recorder keeps finished animations,** as #486's review pointed out on 2026-12-19: under reduced motion a fade lasts 1 ms, so it can finish before the next frame's look.
+- **A test resumes or cancels what it pauses,** from the same review: a paused animation's `playState` is `paused`, which the filter lets through.
 
 ## Timing a "no sooner than" check
 
 - **The rule generalises what #477 wrote for the tap guard,** from [#485](https://github.com/DetweilerRyan/split/issues/485), on 2026-12-19. Web research on 2026-12-18 found no outside guidance. The evidence is the guard's:
   - **The reference:** timed from the last scroll's event, a correct guard failed under load, as [The tap guard on real time](#the-tap-guard-on-real-time) records.
   - **The margin:** that section also has #477's, measured on a quiet machine. A busy machine's lag adds to the margin, so it would hide the smallest one.
-  - **What gets past:** the review of [#478](https://github.com/DetweilerRyan/split/pull/478) shortened the guard's 500 ms hold by hand on 2026-12-18. 470 ms passed in both browsers, and 460 ms was caught by only 1 to 17 ms. [#479](https://github.com/DetweilerRyan/split/issues/479) tracks closing that gap. **(evidence)**
+  - **What gets past:** the review of [#478](https://github.com/DetweilerRyan/split/pull/478) shortened the guard's 500 ms hold by hand on 2026-12-18. 470 ms passed in both browsers, and 460 ms was caught by only 1 to 17 ms. [#479](https://github.com/DetweilerRyan/split/issues/479) tracks closing that gap, and stating each check's margin. **(evidence)**
+- **The latest moment, not just an earlier one,** from #486's review on 2026-12-19: each millisecond the reference is early adds one to what a short hold gets past.
 - **The margin goes in the test's comment,** the session's call on #485, so whoever next changes the check sees what it can't catch. **(house choice)**

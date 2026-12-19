@@ -79,8 +79,9 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 - **Ask the page which animations it plays, through `document.getAnimations()`.**
   - It returns CSS animations and transitions, and a view transition's animations on its pseudo-elements.
   - No event announces a view transition's animations, so read the page at every frame.
-- **Read only the animations that haven't finished, or only those on the test's own element.** `document.getAnimations()` can still list one an earlier test in the file played: a finished animation that fills forwards stays in effect.
+- **When a test reads that list itself, read only the animations that haven't finished, or only those on the test's own element.** `document.getAnimations()` can still list one an earlier test in the file played: a finished animation that fills forwards stays in effect.
   - **Filter, rather than scope, when the test reads a view transition.** Its animations aren't on the test's element.
+  - **Leave the recording helpers below unfiltered.** They keep finished animations on purpose, since one of 1 ms can finish between two frames.
 
   ```ts
   // ✅ Only what hasn't finished
@@ -130,6 +131,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   ```
 
 - **When a test needs a particular frame, seek to it: pause each animation and set its `currentTime`.** Fake clocks don't drive CSS animations or view transitions, and a sleep lands on a different frame each run.
+  - **Resume or cancel what the test pauses before it ends.** A paused animation hasn't finished, so a later test's filter lets it through.
 
   ```ts
   // ✅ The slide, held at its middle, once it has started (component and hook testing says how to wait for that)
@@ -173,7 +175,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   await vi.waitFor(() => expect(coupons()).toStrictEqual([]), { timeout: 100 });
   ```
 
-- **Time a "no sooner than" check from a moment before the code can have started counting.** The code can see a change up to a frame before its event reaches the test, so the event's own time is too late.
+- **Time a "no sooner than" check from the latest moment you know is before the code can have started counting.** An earlier one, such as the test's start, lets almost anything pass. The code can see a change up to a frame before its event reaches the test, so the event's own time is too late.
   - **Measure the margin:** how far past the limit a correct implementation comes, in each browser, on a quiet machine.
   - **State the margin in a comment on the check, with what it lets through.** An implementation that's short by less than the margin can still pass.
 
