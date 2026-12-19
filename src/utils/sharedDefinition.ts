@@ -1,14 +1,22 @@
 import type { z } from 'zod';
 
 import type { Cell } from './_shared-document/cell';
-import type { Row } from './_shared-document/state';
-import { type SharedCopy, storedLink, storedRows, writtenIn } from './sharedDocument';
+import { type Row, entryAt } from './_shared-document/state';
+import {
+  type SharedCopy,
+  type Write,
+  record,
+  storedLink,
+  storedRows,
+  writtenIn,
+} from './sharedDocument';
 
 // What a shared document holds, described once, from small parts, as zod describes a value. A
 // description says each part's type, which of the writes made at once it shows, and what shows in
 // place of a value no check passes. Reading through it gives typed values, checked once when they
-// arrive, and the same object for whatever didn't change. sharedDefinition.readme.md says how to
-// describe a document.
+// arrive, and the same object for whatever didn't change. Each part also says the actions that
+// change it, which are the only way to write. sharedDefinition.readme.md says how to describe a
+// document.
 
 /**
  * Which one to show of the writes of a value that phones made without hearing each other. It gets
@@ -27,24 +35,60 @@ export type ValueDef<T> = { readonly shown: (written: readonly unknown[]) => T }
 
 type ValueDefs = Readonly<Record<string, ValueDef<unknown>>>;
 
+type Shown<Defs extends ValueDefs> = {
+  readonly [Name in keyof Defs]: Defs[Name] extends ValueDef<infer T> ? T : never;
+};
+
+/** A row an action reaches, and the writes the action may make to it. */
+export type RowHandle<Id extends string, Values extends ValueDefs> = {
+  readonly id: Id;
+  /** The write that sets some of the row's values. */
+  readonly set: (values: Partial<Shown<Values>>) => Write;
+  /** The write that removes the row for good. */
+  readonly remove: () => Write;
+};
+
+/** The actions of a part described without any. */
+// oxlint-disable-next-line typescript/no-generated-empty-object-type -- no actions is the empty object. With any wider default, asking a part for an action it lacks would pass the type check.
+type NoActions = Readonly<Record<never, never>>;
+
+/**
+ * A part's actions as a caller makes them. Each gives the copy after, or null, with nothing
+ * changed, when the action refused or the copy didn't take its writes.
+ */
+export type Acts<Actions> = {
+  readonly [Name in keyof Actions]: Actions[Name] extends (...args: infer Args) => unknown
+    ? (...args: Args) => SharedCopy | null
+    : never;
+};
+
 /** A table's rows, as `row` describes them: what a row is given when added, and its values. */
-export type RowDef<Id extends string, Given extends ValueDefs, Values extends ValueDefs> = {
+export type RowDef<
+  Id extends string,
+  Given extends ValueDefs,
+  Values extends ValueDefs,
+  Actions = object,
+> = {
   /** A row's id as its schema reads it, or null for text that isn't one. */
   readonly readId: (text: string) => Id | null;
   readonly given: Given;
   readonly values: Values;
+  /** For rows of the table named, what gives a row's actions as `phone` makes them on `copy`. */
+  readonly actsOn: (table: string) => (copy: SharedCopy, phone: string, id: Id) => Acts<Actions>;
 };
 
-type AnyRowDef = RowDef<string, ValueDefs, ValueDefs>;
+/** Any table's rows. An id goes in to `actsOn` and comes out of `readId`, so it's spelt out. */
+type AnyRowDef = {
+  readonly readId: (text: string) => string | null;
+  readonly given: ValueDefs;
+  readonly values: ValueDefs;
+  readonly actsOn: (table: string) => (copy: SharedCopy, phone: string, id: never) => object;
+};
 
 /** A link between the rows of two tables, such as whether a person claims an item. */
 export type LinkDef<From extends string, To extends string, T> = ValueDef<T> & {
   readonly from: From;
   readonly to: To;
-};
-
-type Shown<Defs extends ValueDefs> = {
-  readonly [Name in keyof Defs]: Defs[Name] extends ValueDef<infer T> ? T : never;
 };
 
 /** A row as a description shows it. One that didn't change is the same object as before. */
@@ -60,6 +104,30 @@ type Links<T extends Tables> = Readonly<
 
 type IdOf<T extends Tables, Name extends keyof T> =
   T[Name] extends RowDef<infer Id, ValueDefs, ValueDefs> ? Id : never;
+
+/** What an action may write to a table: a new row, or an existing row's writes. */
+type TableHandle<Def extends AnyRowDef> =
+  Def extends RowDef<infer Id, infer Given, infer Values extends ValueDefs>
+    ? {
+        /** The write that adds a row, listed after the rows this phone lists. */
+        readonly add: (id: Id, given: Shown<Given>, values: Partial<Shown<Values>>) => Write;
+        readonly row: (id: Id) => RowHandle<Id, Values>;
+      }
+    : never;
+
+/** A document an action reaches: what it shows now, and the writes the action may make. */
+export type DocumentHandle<V extends ValueDefs, T extends Tables, L extends Links<T>> = {
+  readonly shown: ShownDocument<V, T, L>;
+  /** The write that sets some of the document's own values. */
+  readonly set: (values: Partial<Shown<V>>) => Write;
+  readonly tables: { readonly [Name in keyof T]: TableHandle<T[Name]> };
+  /** For each link, the write that sets it from one row to another. */
+  readonly links: {
+    readonly [Name in keyof L]: L[Name] extends LinkDef<infer From, infer To, infer Value>
+      ? (from: IdOf<T, From>, to: IdOf<T, To>, value: Value) => Write
+      : never;
+  };
+};
 
 /** What a document shows, as its description types it. */
 export type ShownDocument<V extends ValueDefs, T extends Tables, L extends Links<T>> = {
@@ -92,7 +160,7 @@ function mapped<Source extends object, Result>(
 ): Result {
   const entries: (readonly [string, unknown])[] = [];
   for (const name in source) entries.push([name, each(source[name], name)]);
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- a mapped type can't be built key by key any other way. sharedDefinition.types.test.ts checks what callers are given.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- a mapped type can't be built key by key any other way. sharedDefinition.test.ts checks what callers are given.
   return Object.fromEntries(entries) as Result;
 }
 
@@ -122,6 +190,11 @@ function valueReader() {
   };
 }
 
+/** Whether `list` holds anything. A value a schema reads as `undefined` still counts. */
+function isFilled<T>(list: readonly T[]): list is readonly [T, ...(readonly T[])] {
+  return list.length > 0;
+}
+
 /** One value. `resolve` is which to show of writes made at once: there's no default. */
 export function value<S extends z.ZodType>(
   schema: S,
@@ -129,11 +202,11 @@ export function value<S extends z.ZodType>(
 ): ValueDef<z.output<S>> {
   return {
     shown(written) {
-      const [first, ...rest] = written.flatMap((each) => {
+      const passed = written.flatMap((each) => {
         const read = schema.safeParse(each);
         return read.success ? [read.data] : [];
       });
-      return first === undefined ? options.fallback : options.resolve([first, ...rest]);
+      return isFilled(passed) ? options.resolve(passed) : options.fallback;
     },
   };
 }
@@ -143,19 +216,38 @@ export function value<S extends z.ZodType>(
  * the phone whose id sorts last. That's no better than chance, so use it where any will do.
  */
 export function either<T>(written: readonly [T, ...(readonly T[])]): T {
-  return written.at(-1) ?? written[0];
+  // Not `at(-1) ?? …`: a write of null is a write, and may be the one to show.
+  return written.reduce((_, each) => each);
 }
 
-/** A table's rows. A row whose id fails `id` isn't shown. */
+/** What an action may write to the row `id` of `table`. */
+function rowHandle<Id extends string, Values extends ValueDefs>(
+  table: string,
+  id: Id,
+): RowHandle<Id, Values> {
+  return {
+    id,
+    set: (values) => ({ kind: 'setRow', table, id, values: { ...values } }),
+    remove: () => ({ kind: 'removeRow', table, id }),
+  };
+}
+
+/**
+ * A table's rows. A row whose id fails `id` isn't shown. `actions` gets the row an action is made
+ * on, and gives the actions: each gives one write to the row, or null to refuse.
+ */
 export function row<
   S extends z.ZodType<string>,
   Given extends ValueDefs,
   Values extends ValueDefs,
+  Actions extends Readonly<Record<string, (...args: readonly never[]) => Write | null>> = NoActions,
 >(def: {
   readonly id: S;
   readonly given: Given;
   readonly values: Values;
-}): RowDef<z.output<S>, Given, Values> {
+  readonly actions?: ((row: RowHandle<z.output<S>, Values>) => Actions) | undefined;
+}): RowDef<z.output<S>, Given, Values, Actions> {
+  type Id = z.output<S>;
   return {
     readId(text) {
       const read = def.id.safeParse(text);
@@ -163,6 +255,18 @@ export function row<
     },
     given: def.given,
     values: def.values,
+    actsOn(table) {
+      return (copy, phone, id) =>
+        mapped<Actions, Acts<Actions>>(
+          def.actions?.(rowHandle<Id, Values>(table, id)) ??
+            mapped<object, Actions>({}, () => null),
+          (action) =>
+            (...args: readonly never[]) => {
+              const write = action(...args);
+              return write === null ? null : record(copy, phone, [write]);
+            },
+        );
+    },
   };
 }
 
@@ -192,10 +296,10 @@ function rowReader(read: ReturnType<typeof valueReader>) {
       id,
       // What a row was given is written once, with the row, so there's nothing to resolve.
       given: mapped<ValueDefs, object>(rowDef.given, (each, name) =>
-        each.shown(name in given ? [given[name]] : []),
+        each.shown(Object.hasOwn(given, name) ? [given[name]] : []),
       ),
       values: mapped<ValueDefs, object>(rowDef.values, (each, name) =>
-        read(each, stored.values[name]),
+        read(each, entryAt(stored.values, name)),
       ),
     };
     rows.set(stored, shown);
@@ -204,76 +308,175 @@ function rowReader(read: ReturnType<typeof valueReader>) {
 }
 
 /** `next`, or `before` when it lists the same rows, so a list that didn't change stays the same. */
-function keptList(
-  before: readonly object[] | undefined,
-  next: readonly object[],
-): readonly object[] {
+function keptList<T>(before: readonly T[] | undefined, next: readonly T[]): readonly T[] {
   const same =
     before?.length === next.length && before.every((each, index) => each === next[index]);
   return same ? before : next;
 }
 
+/** Remembers what was made of each object, for a `show` step to keep what didn't change. */
+export function keeper<T>(): (of: object, from: readonly unknown[], make: () => T) => T {
+  const made = new WeakMap<object, { readonly from: readonly unknown[]; readonly value: T }>();
+  /**
+   * What `make` gave for `of` last time, when each of `from` is the same as then. Otherwise what
+   * it gives now. List in `from` everything `make` reads besides `of`.
+   */
+  return (of, from, make) => {
+    const known = made.get(of);
+    if (known !== undefined && keptList(known.from, from) === known.from) return known.value;
+    const value = make();
+    made.set(of, { from, value });
+    return value;
+  };
+}
+
+/** Remembers a list, and gives the earlier one again for a list of the same things in order. */
+export function listKeeper<T>(): (next: readonly T[]) => readonly T[] {
+  const last: { list?: readonly T[] } = {};
+  return (next) => {
+    last.list = keptList(last.list, next);
+    return last.list;
+  };
+}
+
 /**
- * A document: its own values, its tables and the links between their rows. `reader` gives what
- * reads one room's copies, as they change.
+ * A document: its own values, its tables and the links between their rows.
+ *
+ * - `reader` gives what reads one room's copies, as they change.
+ * - `rows` and `act` change a copy: a row's actions by its table, and the document's own.
+ *   `actions` gets the document as an action finds it, and gives the actions: each gives its
+ *   writes, or null to refuse.
+ * - `show` adds what's worked out from more than one value.
  */
-export function document<V extends ValueDefs, T extends Tables, L extends Links<T>>(def: {
+export function document<
+  V extends ValueDefs,
+  T extends Tables,
+  L extends Links<T>,
+  Actions extends Readonly<Record<string, (...args: readonly never[]) => readonly Write[] | null>> =
+    NoActions,
+>(def: {
   readonly values: V;
   readonly tables: T;
   readonly links: L;
+  readonly actions?: ((doc: DocumentHandle<V, T, L>) => Actions) | undefined;
 }) {
   type Document = ShownDocument<V, T, L>;
-  // What each stored value and row shows. They're kept by the stored object, which the shared
-  // document keeps the same until it changes, so every reader shares them.
+  // What each stored value and row shows. They're kept by the stored object, so every reader
+  // shares them, and one that a change left alone is read once.
   const read = valueReader();
   const shownRow = rowReader(read);
 
-  return {
-    /**
-     * What reads the copies of one room. Give it each copy the room comes to, and it gives what
-     * that shows. It remembers what it gave last, and gives the same object again for whatever
-     * shows the same: the whole document, a table, a row, or the document's values. Make one for
-     * each room that's open, and keep it while it is.
-     */
-    reader(): (copy: SharedCopy) => Document {
-      const last: { values?: object; tables?: object; shown?: Document; of?: SharedCopy['state'] } =
-        {};
-      const lists = new Map<string, readonly object[]>();
+  /**
+   * What reads the copies of one room. Give it each copy the room comes to, and it gives what
+   * that shows. It remembers what it gave last, and gives the same object again for whatever
+   * shows the same: the whole document, a table, a row, or the document's values. Make one for
+   * each room that's open, and keep it while it is.
+   */
+  function reader(): (copy: SharedCopy) => Document {
+    const last: { values?: object; tables?: object; shown?: Document; of?: SharedCopy['state'] } =
+      {};
+    const lists = new Map<string, readonly object[]>();
 
-      function shownRows(copy: SharedCopy, table: string, rowDef: AnyRowDef): readonly object[] {
-        const listed = storedRows(copy, table).flatMap(({ id, row: stored }) => {
-          return shownRow(rowDef, id, stored) ?? [];
-        });
-        const list = keptList(lists.get(table), listed);
-        lists.set(table, list);
-        return list;
-      }
+    function shownRows(copy: SharedCopy, table: string, rowDef: AnyRowDef): readonly object[] {
+      const listed = storedRows(copy, table).flatMap(({ id, row: stored }) => {
+        return shownRow(rowDef, id, stored) ?? [];
+      });
+      const list = keptList(lists.get(table), listed);
+      lists.set(table, list);
+      return list;
+    }
 
-      return function shownBy(copy) {
-        if (last.shown !== undefined && last.of === copy.state) return last.shown;
-        const values = kept(
-          last.values,
-          mapped<V, object>(def.values, (each, name) => read(each, copy.state.values[name])),
-        );
-        const tables = kept(
-          last.tables,
-          mapped<T, object>(def.tables, (rowDef, table) => shownRows(copy, table, rowDef)),
-        );
-        // A link is read from the copy when it's asked for, so each copy has its own.
-        const links = mapped<L, object>(
-          def.links,
-          (linkDef, name) => (from: string, to: string) => {
-            const ends = [
-              { table: linkDef.from, id: from },
-              { table: linkDef.to, id: to },
-            ] as const;
-            return read(linkDef, storedLink(copy, name, ...ends));
+    return function shownBy(copy) {
+      if (last.shown !== undefined && last.of === copy.state) return last.shown;
+      const values = kept(
+        last.values,
+        mapped<V, object>(def.values, (each, name) => read(each, entryAt(copy.state.values, name))),
+      );
+      const tables = kept(
+        last.tables,
+        mapped<T, object>(def.tables, (rowDef, table) => shownRows(copy, table, rowDef)),
+      );
+      // A link is read from the copy when it's asked for, so each copy has its own.
+      const links = mapped<L, object>(def.links, (linkDef, name) => (from: string, to: string) => {
+        const ends = [
+          { table: linkDef.from, id: from },
+          { table: linkDef.to, id: to },
+        ] as const;
+        return read(linkDef, storedLink(copy, name, ...ends));
+      });
+      const parts = { values, tables, links };
+      const shown = mapped<typeof parts, Document>(parts, (part) => part);
+      Object.assign(last, { values, tables, shown, of: copy.state });
+      return shown;
+    };
+  }
+
+  /** What an action may write to the document `copy` holds. */
+  function handleOn(copy: SharedCopy): DocumentHandle<V, T, L> {
+    const parts = {
+      shown: reader()(copy),
+      set: (values: object): Write => ({ kind: 'setValues', values: { ...values } }),
+      tables: mapped<T, object>(def.tables, (_, table) => ({
+        add: (id: string, given: object, values: object): Write => {
+          return { kind: 'addRow', table, id, given: { ...given }, values: { ...values } };
+        },
+        row: (id: string) => rowHandle(table, id),
+      })),
+      links: mapped<L, object>(
+        def.links,
+        (linkDef, name) =>
+          (from: string, to: string, value: unknown): Write => ({
+            kind: 'setLink',
+            link: name,
+            from: { table: linkDef.from, id: from },
+            to: { table: linkDef.to, id: to },
+            value,
+          }),
+      ),
+    };
+    return mapped<typeof parts, DocumentHandle<V, T, L>>(parts, (part) => part);
+  }
+
+  const acts = {
+    /** A row's actions, by its table: `rows.people(copy, phone, id).rename(name)`. */
+    rows: mapped<T, { readonly [Name in keyof T]: ReturnType<T[Name]['actsOn']> }>(
+      def.tables,
+      (rowDef, table) => rowDef.actsOn(table),
+    ),
+    /** The document's own actions: `act(copy, phone).claim(item, person)`. */
+    act(copy: SharedCopy, phone: string): Acts<Actions> {
+      return mapped<Actions, Acts<Actions>>(
+        def.actions?.(handleOn(copy)) ?? mapped<object, Actions>({}, () => null),
+        (action) =>
+          (...args: readonly never[]) => {
+            const writes = action(...args);
+            return writes === null ? null : record(copy, phone, writes);
           },
-        );
-        const parts = { values, tables, links };
-        const shown = mapped<typeof parts, Document>(parts, (part) => part);
-        Object.assign(last, { values, tables, shown, of: copy.state });
-        return shown;
+      );
+    },
+  };
+
+  return {
+    reader,
+    ...acts,
+    /**
+     * This document, read as `make` shows it. `make` is called once for each reader, and gives
+     * what turns the stored parts into what screens see. It runs again only when a stored part
+     * changed. Keep what didn't change with a `keeper` or `listKeeper` made inside `make`.
+     */
+    show<Seen>(make: () => (stored: Document) => Seen) {
+      return {
+        ...acts,
+        reader(): (copy: SharedCopy) => Seen {
+          const stored = reader();
+          const seen = make();
+          let last: { readonly of: Document; readonly seen: Seen } | undefined;
+          return (copy) => {
+            const of = stored(copy);
+            if (last?.of !== of) last = { of, seen: seen(of) };
+            return last.seen;
+          };
+        },
       };
     },
   };

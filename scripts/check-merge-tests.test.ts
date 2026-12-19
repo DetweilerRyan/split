@@ -34,6 +34,27 @@ describe('problems', () => {
     expect(problems([{ file, text }])).toStrictEqual([]);
   });
 
+  it.each([
+    ['by name', "import {\n  document,\n  row,\n} from '@/utils/sharedDefinition';"],
+    ['as a namespace', "import * as shared from '@/utils/sharedDefinition';"],
+  ])('names a module that describes a shared document %s, with no merge test', (_how, text) => {
+    expect(problems([{ file, text }])).toHaveLength(1);
+    expect(problems([{ file, text }, test])).toStrictEqual([]);
+  });
+
+  it('passes a module that only reads a description’s types', () => {
+    const text = "import type { InferShown } from '@/utils/sharedDefinition';";
+
+    expect(problems([{ file, text }])).toStrictEqual([]);
+  });
+
+  it('passes the shared document’s own modules, which record changes for others', () => {
+    const text = "import { type SharedCopy, record } from './sharedDocument';";
+
+    expect(problems([{ file: 'src/utils/sharedDefinition.ts', text }])).toStrictEqual([]);
+    expect(problems([{ file: 'src/utils/sharedOther.ts', text }])).toHaveLength(1);
+  });
+
   it('passes a test that records changes of its own', () => {
     expect(problems([{ ...builds, file: 'src/sync/roomCopyStore.test.ts' }])).toStrictEqual([]);
   });
