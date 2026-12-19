@@ -1,0 +1,147 @@
+# Shared definition: reasons
+
+The reasons for [the shared definition](sharedDefinition.readme.md), as it stood on 2026-12-18. [#470](https://github.com/DetweilerRyan/split/issues/470) holds the owner's decisions and the rules they led to, by number. This file cites them and doesn't repeat them.
+
+## Why it exists
+
+The owner, in a Claude Code session on 2026-12-17: "SharedView does not accept domain generics. it allows for invalid state to be stored. therefore, selectors like shownPeople need to use zod schemas and the like to parse and validate state on every read. anytime the room document chagnes the shown\* selectors will all return new objects even when their contents haven't changed." Then: "i'd prefer that the sharedDocument utility be inspired by zod and how zod schemas are composed of other zod schemas."
+
+## What it answers
+
+- **TypeScript infers every type from a description,** which #470 listed as an open question to check first. `sharedDefinition.test.ts` checks it: branded ids survive, a link or an action takes only ids of its own tables, and a misspelt name fails the type check in a read or a write. No caller writes a type.
+- **Rule 1, check once.** A stored value is checked and resolved the first time it's read. A test counts the checks.
+- **Rule 2, never show a value that fails its checks, and keep it.** A test reads a stored value that fails, and finds it still stored.
+- **Rule 3, the same object for what didn't change.** Tests cover a row, a table's list, the tables, the values, the parts of a value and the whole document. In the receipt room they cover a person and an item, at the store, across a save.
+- **Rules 7, 8 and 11.** A value's description names how it resolves. A resolver gets values only, so it can't change what copies hold.
+- **Rules 9 and 10.** A part's actions are the only way to write, and copies send the writes.
+
+Rule 5, that one change touches one thing, isn't met: a person joining still changes every item, since each item lists everyone's claim.
+
+## Choices the session made
+
+- **A separate module, not a change to `readCopy`.** `readCopy` and `record` stay. A definition's actions call `record`, and the merge tests use both. No other module outside tests calls either.
+- **`resolve` has no default,** the owner's decision: "latest being a prebuilt one that can be used (but not by default)".
+- **The ready-made resolver is `either`, not "latest".** The owner's "drop the tick" on 2026-12-18 left no way to say which of two writes made at once is later. A name that claimed it would mislead.
+- **A resolver gets its writes in every copy's order.** A stored value's writes aren't always held in that order, and a resolver that reads position, as `either` does, would otherwise show differently on two copies. `writtenIn` sorts them.
+- **A resolver gets only writes that pass the schema.** It then has one type to handle, and a broken phone's write can't win.
+- **A description is opaque:** a value's is one function, `shown`. A value's type then appears in one place, so a table of descriptions of different types needs no cast, and nothing outside can skip the check.
+- **Two lines disable a lint rule in `mapped`.** TypeScript can't build a mapped type key by key, so one function states the result's type. The type tests check what callers get.
+- **A reader for each room, and what a stored row shows shared by all.** A reader remembers one room's last result. Kept on the description, two open rooms would each wipe the other's. What a stored row shows depends only on the row, so sharing it is safe.
+- **It rests on the shared document keeping stored objects.** `record`, and `receive` of single changes, keep a row or a value's writes as the same object until one changes. Tests in `sharedDocument.test.ts` pin that for rows. Where it doesn't hold, such as after a join with a stored copy, a reader compares instead: [Where identity is kept](#where-identity-is-kept).
+- **Links aren't kept between copies.** A link is looked up when asked for, so `links` closes over its copy. Keeping it would need the document to say which links changed.
+
+## The owner's decisions
+
+In the same session on 2026-12-18, each answering a question the session put with its precedent in other libraries and how the repository's design principles read on it:
+
+- **Values worked out from others:** "go with C". One with one right way to be seen, such as "Bob 2" or an amount in the room's currency, goes inside a description. One screen's question, such as what Ana owes, stays outside. The other choices were all inside, and all beside. `show` is this.
+- **Actions:** "A". Each part of a description defines the actions that reach it, as plain functions that give typed writes. Nothing else writes, and copies send the writes. The other choices were typed writes with the receipt room's `switch` kept, and sending the action to re-run on every copy, which needs a server in charge.
+- **An action's check is a courtesy,** rule 10. Asked with the question above, the owner answered only "A". The session built on it, since it follows from copies merging as equals, and research on local-first invariants says the same: a rule each phone checked can break when their changes merge.
+- **The ready-made resolver stays `either`,** and ticks must stay possible: "go with A now. in the future there may be a user inspired usecase where a last write wins resolution is needed and we'll therfore want to have ticks. although it doesn't need to now, this shared document module should support both apporaches."
+- **Custom resolvers:** "any caller may write its own resolver". A resolver never changes what's stored, so the worst a bad one does is show differently on two phones, which a merge test catches.
+
+### Keeping ticks possible
+
+Nothing is built for this. Two things in this version leave room for it, and a change should keep both:
+
+- **A resolver is given its writes in an order, and takes no stamp.** A value that asked for ticks would get its writes ordered by tick, then phone. "Latest" is then the last one, with no change to what a resolver is.
+- **The choice is each value's.** A description names how a value resolves, so one value can use ticks while the rest don't.
+
+What ticks would need, when a use asks for them: a counter stored with each write, so a new stored format, and an answer to a phone that claims a huge one, which wins every conflict after. [#461](https://github.com/DetweilerRyan/split/pull/461)'s sidecar says why the tick was dropped.
+
+## How actions and `show` are shaped
+
+- **A part's actions are a function of the row or document they act on,** `actions: (one) => ({ … })`, not a table of functions that each take it first. TypeScript infers the first form in full. With the second it couldn't type the first parameter, and every action needed an annotation.
+- **A call names the copy and phone first, then the action:** `rows.people(copy, phone, id).rename(name)`. The actions are then made for one row, with no lookup by name at run time, which [least power](../../docs/engineering/code-design-principles.md#3-least-power-use-the-least-powerful-construct-that-does-the-job) ranks last, for when nothing weaker works.
+- **The receipt room keeps `RoomEdit` and a `switch` over it,** which names the action for each kind of edit. The merge tests make edits as data, and the union is what makes the type check fail for a kind of edit with no test. The `switch` holds no logic.
+- **A row's action gives one write, and to its own row only.** Anything wider is the document's.
+- **Adding a row is a document's action,** where the owner's choice had "the people table defines `add`". Adding a person needs every person's colour, which only the document sees. A table has no description of its own to hold an action.
+- **The receipt room describes its details and an item's fields as `z.unknown()`,** and checks them in `show`. Their schemas need the room's currency, and are shared with the Yjs room in `roomSnapshot.ts`. Their names are still typed, so a misspelt write fails. Splitting those schemas by field waits until the Yjs room goes.
+
+## Where identity is kept
+
+A reader keeps what shows the same, by comparing. When a stored row is new, it compares what the row shows with what it gave for that row before, and gives the earlier object again when they hold the same. A value is compared the same way, part by part.
+
+The owner agreed to this on 2026-12-19: "i agree with your recommendation". It covers what `show` gives too. The session had offered three places for it:
+
+- **The engine's merge,** keeping an entry a join didn't change. It fixes the cause, but adds a comparison of every write both copies hold to each merge, in the code that once lost unsent edits ([#461](https://github.com/DetweilerRyan/split/pull/461)'s fourth review).
+- **The store,** skipping the join when the stored copy adds nothing. It covers a save, and not a whole state from the server or another tab.
+- **The reader,** which was chosen. It covers every way a copy is made, touches no merge code, and makes "shows the same, so is the same object" true whatever the engine does.
+
+The owner also asked whether callers should project and memoise for themselves. They do, for what they build: one screen's question is that screen's to keep stable, with a shallow comparison. But a shallow comparison can't see through a list of new, equal objects, so what's beneath a caller has to be stable first. Redux's and Zustand's guidance on selectors assumes that, and TanStack Query's `replaceEqualDeep` does this same comparison when data arrives, so its callers needn't.
+
+Immer wasn't used, though the owner asked: "would using immer help or would using immer's proxy object as inspiration help?" Immer keeps what a draft's writes didn't touch, by watching the writes. Here nothing is written: two trees arrive that were built apart and hold the same, which Immer doesn't compare.
+
+What it costs: a comparison of each row whose stored object is new, once. After a save that's every row. It isn't measured.
+
+### Why `show` keeps nothing itself
+
+`show` first took helpers, `keeper` and `listKeeper`, that remembered what was made of each row, and were told everything a row's result was made from. Leave one out and a stale value showed. That handed the module's bookkeeping to its caller. They're gone: `show` is a plain function, and a reader compares its result with the one before.
+
+The owner's part in it, on 2026-12-19:
+
+- **Least power ranks constructs, and forbids none.** The session had written here that a `Proxy` to track reads was ruled out. The owner: "the lest-power principle never forbids any any construct, it just ranks them in order of complexity. if a Proxy enables a deep module to be deeper and better encapsulates an abstraction without leaks then it is warrented."
+- **The likeness to React's dependency arrays:** "reacts deps array for useEffect (useMemo, useCallback, ect.) and it's accompanying lint rule to catch undeclared values captured in it's closure is very similar to this problem we're facing. the react team decided the problem was pervasive enough that it invested years into building their own compiler. maybe going with a proxy oursevles is warrented?"
+- **Comparing the result, chosen:** "that sounds good", to the session's case for it over a proxy.
+
+Why not a proxy, for now. A proxy sees reads of what it wraps, and not what a closure captured. The number in "Bob 2" is worked out from everyone's names, outside what builds Bob, and closed over. A proxy wouldn't see it read, so Bob would go stale: the same fault, with no list to look at. React's answer to captured values was a compiler, since only the source shows them. MobX and Vue, which are built on proxies, each document this as a pitfall, and Vue lints for it. Comparing the result has nothing to declare and nothing to track, so nothing can be left out.
+
+What it costs. On a room of 200 items that 20 people all claim, building everything took about 4.2 ms a change, against 2.5 ms with the lists, on a loaded machine, before the comparison, which isn't measured. A price is checked again on each change, where #470's rule 1 says once. The room before this did the same.
+
+A proxy can still be added beneath this, as a way to skip building a row whose reads it can all see, with the comparison as the net. Nothing a caller writes would change.
+
+## What a review found
+
+An independent review on 2026-12-19 rebuilt the old receipt room from the diff and compared it with the new one over 5,000 generated runs of three phones, with hostile writes, every kind of sync, reloads and compaction. It found no stale read and no two copies that showed differently.
+
+Fixed:
+
+- **`either` skipped a write of null** and showed an earlier one, where `readCopy` shows the null. It was the one difference from the old room, in 104 of 3,920 raced states, and only for a null that no honest phone writes.
+- **A value named as something every object inherits,** such as `constructor`, threw when read.
+- **A write a schema reads as `undefined` was taken for no write,** so its resolver was skipped.
+- **A field added to the receipt and never described compiled,** though the room's readme said it wouldn't. `details` and an item's `values` now must cover `RoomMetaFields` and `ItemFields`.
+
+Fixed after it, at the owner's word:
+
+- **Identity was lost on every save in `roomCopyStore`.** After each edit and each pull, the store joins its copy with the one the device stored, and the join rebuilds every row and value both hold. Every person and item came back new, though equal. [Where identity is kept](#where-identity-is-kept) says what changed.
+
+Not fixed:
+
+- **Typed writes check a literal's names, and no more.** `one.set(fields)` with a variable isn't checked for extra names, and the receipt room's values are `unknown`, so their types aren't checked at all. An action can also return a write built by hand, to any table.
+- **A write takes what the schema gives, and stores it as it is,** so a schema that transforms wouldn't read its own write back. The receipt room has none. The readme says to avoid one.
+- **The lint rule for merge tests can be passed by** a module that imports only `row` and calls its actions, a re-export of `document`, a `.ts` extension or double quotes in the import, or a `show` step added to another module's description.
+
+## What a second review found
+
+A second independent review, on 2026-12-19, after the rebase onto `main`. It looked hardest at what the first hadn't seen: the reader's comparison, `show` as a plain function, and the first review's fixes. It rebuilt the old receipt room again and ran 6,000 generated runs of three phones, 73,420 steps, against a fresh read, a reader for each phone, and one reader given every phone's copies in any order. Its verdict: safe to build screens on.
+
+Fixed, each with a test that fails without it. None could be reached from the receipt room but the key order:
+
+- **A reader gave `0` where a fresh read gives `-0`,** since two comparisons used `===`. They use `Object.is`.
+- **A reader kept a list with a gap where the new one had a value.**
+- **A reader kept an object's earlier key order.** In the receipt room that took two phones adding a person under one id, which honest phones don't.
+- **A reader kept an object that differed only under a symbol or a hidden key,** and gave an object with a prototype for one with none. An object is compared part by part now only when its own listed keys and their values say all of it.
+- **Four statements in the documents were wrong,** such as that `show` runs only when a stored part changed.
+
+Not fixed, and for the owner:
+
+- **A list's items are matched by place.** Delete the first item and every item after it is a new, equal object, in what `show` gives. Rows beneath are matched by id and keep theirs. The choice is to match a list's items by a key such as `id`, or to leave it. The readme now says what happens.
+- **What a reader gives may not be frozen** where `show` gave something frozen. A part is frozen when it's `show`'s own, and not when a reader rebuilt it. The receipt room's `purchasedAt` and `website` are frozen on the read after they're set, and not after the next change.
+- **A value that isn't plain, which a `show` step makes, is new on every change.** In the receipt room that's `purchasedAt` and `rateDate`, which hold `Temporal` dates, and `website`, which holds a `URL`, each once it's set. The readme now says so.
+- **Only the details a person writes are checked as described.** `address`, `phone`, `website`, `purchasedAt`, `mealType` and `exchange` aren't in `RoomMetaFields`, so leaving one out of the description compiles. The comparison with the Yjs room fails on it, until that room goes.
+- **A value that refers to itself** overflows the stack in the comparison. Nothing read from JSON can.
+
+## What a third review found
+
+A third independent review, the same day, of the fixes above and the whole change again. Its verdict: safe to build screens on, and the fixes sound. It ran the old receipt room against the new once more, with key order compared: 5,500 runs, 106,358 reads of one reader given every phone's copies forwards and backwards, and no difference. A generated test of the reader's promise, over 35,000 runs, found the kinds of value below and no other.
+
+Fixed, each with a test that fails without it. None can be reached from the receipt room:
+
+- **A list that carries more than its items was compared item by item,** so a reader gave an earlier pattern match's `input`, dropped an extra key, and gave a plain list for a class's. A list with no prototype threw. A list is compared item by item now only when it's a plain one.
+- **A getter came back as a plain value.** An object with a getter is compared by identity now.
+- **Two tests of the last fixes didn't guard what they named:** a gap against `undefined`, and `-0` in an object with no list beside it. Each has a test of its own now.
+- **Two statements in the readme were wrong:** that a reader never gives anything frozen, and that `record` is for syncing.
+
+Not fixed, and for the owner:
+
+- **One object under two keys comes back as two objects** after a change, where a fresh read gives one. The receipt room shows no object twice. Giving back the new object when none of it was kept would cover most cases; covering all needs a record of what was already rebuilt.

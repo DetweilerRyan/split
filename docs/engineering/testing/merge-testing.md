@@ -44,7 +44,7 @@ describeMerging<ShelfEdit, Shelf>('a bookshelf', {
 
 ### When to write one
 
-- **Write one for each module that calls `record`.** `npm run lint` fails without it ([`check-merge-tests.ts`](../../../scripts/check-merge-tests.ts)).
+- **Write one for each module that describes a shared document, or calls `record`.** `npm run lint` fails without it ([`check-merge-tests.ts`](../../../scripts/check-merge-tests.ts)).
 - **It plays honest phones only.** What a broken or hostile phone can send is tested in [`sharedDocument.hostile.property.test.ts`](../../../src/utils/sharedDocument.hostile.property.test.ts), for the shared document itself.
 - **Put other checks in `<module>.test.ts`:** which edits are refused, and a stored copy that must still load.
 
@@ -61,7 +61,7 @@ describeMerging<ShelfEdit, Shelf>('a bookshelf', {
 ### When one fails
 
 - **Read the test's name first.** It says which promise broke, and a broken rule of yours is named in the error.
-- **When only your rule fails,** look at `writesOf` and `show` in your module, or at the rule.
+- **When only your rule fails,** look at your module's actions and its `show` step, or at the rule.
 - **When a promise fails and only your module changed,** look for `show` using something that isn't in the copy, such as the clock.
 - **When "makes every kind of edit, race and fault" fails,** make the edits it names easier to reach. Give fewer values to pick from, or a row more in `opening`. Don't lower its 5%.
 - **Otherwise follow [When one fails](property-testing.md#when-one-fails).**
