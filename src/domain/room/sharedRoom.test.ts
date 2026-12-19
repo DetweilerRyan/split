@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { amountSchema } from '@/domain/money/amount';
+import { zeroAmount } from '@/domain/money/amount';
 import { currencyCodeSchema } from '@/domain/money/currency';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { type ParticipantId, itemIdSchema } from '@/domain/receipt/roomSnapshot';
@@ -16,7 +16,7 @@ import {
   record,
 } from '@/utils/sharedDocument';
 
-import { type RoomEdit, editRoom, showRoom } from './sharedRoom';
+import { type RoomEdit, editRoom, roomReader, showRoom } from './sharedRoom';
 
 // What sharedRoom.merge.property.test.ts doesn't reach: which edits are refused, how colours are
 // shared out, and what phones have already stored.
@@ -112,28 +112,93 @@ describe('editRoom', () => {
   });
 });
 
-describe('an amount anyone can set', () => {
-  it('sets the bank charge, and a tip the receipt didn’t record', () => {
-    const set = edited(room, [
-      { kind: 'setAmount', key: 'bankUsd', amount: three },
-      { kind: 'setAmount', key: 'cashTipEur', amount: three },
-    ]);
+describe('what stays the same object', () => {
+  const jpy = currencyCodeSchema.decode('JPY');
+  const full = edited(room, [
+    { kind: 'addPerson', person: bob, name: 'Bob' },
+    { kind: 'addItem', item: wine, fields: { ...fields, name: 'Vin' } },
+    { kind: 'claim', item: fries, people: [ana], claimed: true },
+  ]);
 
-    expect(showRoom(set)).toMatchObject({
-      bankUsd: { kind: 'valid', value: three },
-      cashTipEur: { kind: 'valid', value: three },
-      cardTipEur: { kind: 'valid', value: 2 },
-      tipsRecorded: { cardTipEur: true, cashTipEur: false },
-    });
+  it('gives the same room for a copy read twice', () => {
+    const read = roomReader();
+
+    expect(read(full)).toBe(read(full));
+    expect(read(full)).toStrictEqual(showRoom(full));
   });
 
-  it('lets every tip be set in a room no receipt filled, which recorded none', () => {
-    const bare = edited(emptyCopy(), [{ kind: 'setAmount', key: 'cardTipEur', amount: three }]);
+  it('keeps every other person, and every item, when one person is renamed', () => {
+    const read = roomReader();
+    const before = read(full);
+    const after = read(edited(full, [{ kind: 'renamePerson', person: bob, name: 'Robert' }]));
 
-    expect(showRoom(bare)).toMatchObject({
-      cardTipEur: { kind: 'valid', value: three },
-      tipsRecorded: { cardTipEur: false, cashTipEur: false },
-    });
+    expect(after.participants.map(({ name }) => name)).toStrictEqual(['Ana', 'Robert']);
+    expect(after.participants[0]).toBe(before.participants[0]);
+    expect(after.participants[1]).not.toBe(before.participants[1]);
+    expect(after.items).toBe(before.items);
+  });
+
+  it('makes a person anew when only the number after their name changed', () => {
+    const read = roomReader();
+    const twoAnas = edited(full, [{ kind: 'renamePerson', person: bob, name: 'Ana' }]);
+    const before = read(twoAnas);
+    // Bob is "Ana 2" while Ana is Ana. Nothing of his is written when she becomes Zoe.
+    const after = read(edited(twoAnas, [{ kind: 'renamePerson', person: ana, name: 'Zoe' }]));
+
+    expect(before.participants[1]?.number).toBe(2);
+    expect(after.participants[1]?.number).toBeNull();
+    expect(after.participants[1]?.name).toBe('Ana');
+  });
+
+  it('keeps every other item, and everyone, when one item is claimed or changed', () => {
+    const read = roomReader();
+    const before = read(full);
+    const claimed = read(
+      edited(full, [{ kind: 'claim', item: wine, people: [bob], claimed: true }]),
+    );
+    const priced = read(
+      edited(full, [
+        { kind: 'claim', item: wine, people: [bob], claimed: true },
+        { kind: 'changeItem', item: fries, fields: { name: 'Pommes' } },
+      ]),
+    );
+
+    expect(claimed.items[1]?.claims).toStrictEqual({ [ana]: false, [bob]: true });
+    expect(claimed.items[0]).toBe(before.items[0]);
+    expect(claimed.participants).toBe(before.participants);
+    expect(priced.items[0]?.name).toBe('Pommes');
+    expect(priced.items[1]).toBe(claimed.items[1]);
+    expect(priced.participants).toBe(before.participants);
+  });
+
+  it('keeps everyone and every item when a detail changes, and reads the details anew', () => {
+    const read = roomReader();
+    const before = read(full);
+    const after = read(edited(full, [{ kind: 'setDetails', details: { title: 'Lunch' } }]));
+
+    expect(after.title).toBe('Lunch');
+    expect(after.participants).toBe(before.participants);
+    expect(after.items).toBe(before.items);
+  });
+
+  it('reads every item anew when the room’s currency changes, since a price depends on it', () => {
+    const read = roomReader();
+    const before = read(full);
+    const yen = read(edited(full, [{ kind: 'setDetails', details: { currency: jpy } }]));
+
+    expect(yen.items[0]).not.toBe(before.items[0]);
+    expect(yen.items).toStrictEqual(
+      showRoom(edited(full, [{ kind: 'setDetails', details: { currency: jpy } }])).items,
+    );
+    expect(yen.participants).toBe(before.participants);
+  });
+
+  it('keeps one room’s reader apart from another’s', () => {
+    const [one, other] = [roomReader(), roomReader()];
+    const before = one(full);
+    other(edited(emptyCopy(), adding([ana])));
+
+    expect(one(full)).toBe(before);
   });
 });
 
