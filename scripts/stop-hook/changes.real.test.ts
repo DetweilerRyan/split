@@ -30,8 +30,8 @@ import {
   wasGated,
 } from './changes.ts';
 
-// Claude Code shows what the hook prints to standard error, so no test may make Node warn, such as
-// by giving `existsSync` no path at a stop without a session. Node warns of each deprecation only
+// The hook shouldn't print warnings, so no test may make Node warn, such as by giving `existsSync`
+// no path at a stop without a session. Node warns of each deprecation only
 // once in a process, so this watches every test, whichever comes first.
 const emitWarning = vi.spyOn(process, 'emitWarning');
 afterEach(() => {

@@ -169,6 +169,7 @@ Asked on 2026-12-18 whether to extend Stryker to `scripts/stop-hook/`, the owner
 - **Both configs sit in `scripts/stop-hook/`,** which the hook's own `TOOLING` list and CI's path list already covered.
 - **One flat Vitest config, with no `projects`,** since a config with `projects` can score a killed mutant as survived ([stryker-js#6213](https://github.com/stryker-mutator/stryker-js/issues/6213), open).
 - **A temporary folder for each test file.** The hook deletes old folders from the system's temporary folder by their prefix. A mutant that drops the prefix or the age check deletes whatever else is there, such as another session's files, or the fixtures of a test running beside it, which would score a false kill. `GIT_CEILING_DIRECTORIES` stops git finding the checkout that Stryker's copy is inside, for a mutant that drops the folder git runs in. A folder a day old, put in `/tmp` as a canary, outlived a run over `command.ts`.
+- **A working folder outside the checkout, for `npm run test:examples`.** A mutant made by hand runs in the checkout, where git finds `.git` in the working folder itself, which `GIT_CEILING_DIRECTORIES` doesn't hide. #488's review emptied `command`'s `spawnSync` options, and the tests then staged an untracked file and the mutant in the checkout's index. So the setup file moves the test process into its temporary folder. Stryker's worker threads can't move, but its copy of the repository has no `.git`.
 - **`concurrency` 4, half oxCrap's,** since most of these tests start git: the session's choice.
 - **No mutant is active in a program a test starts.** Stryker's Vitest runner sets the active mutant on the test process's global object, and a child process has its own.
   - **Checked:** with `related` off, so that `stop-hook.real.test.ts` ran, the first 16 mutants tested of `stop-hook.ts` and `tools.ts` all survived, though its 24 tests run the whole hook. The run was stopped there.
@@ -180,13 +181,13 @@ Asked on 2026-12-18 whether to extend Stryker to `scripts/stop-hook/`, the owner
 | Full run on 2026-12-19             | Mutation score | Mutants | Killed | Timed out | Survived | No coverage | Time       |
 | :--------------------------------- | -------------: | ------: | -----: | --------: | -------: | ----------: | :--------- |
 | The first, `stop-hook.ts` included |         81.53% |   1,272 |  1,031 |         6 |      117 |         118 | 4 min 20 s |
-| After the review, without it       |         99.74% |   1,154 |  1,145 |         6 |        3 |           0 | 3 min 42 s |
+| After the review, without it       |         99.74% |   1,155 |  1,146 |         6 |        3 |           0 | 3 min 44 s |
 
 - **Both ran on 4 cores,** beside other agents' work.
 - **The timeouts are all in `select.ts`'s walk of a test helper's importers,** where each makes it recurse without end.
 - **What survives: `force: true` where the hook deletes an old record or folder,** three mutants. It matters only when another hook deletes the same one between this hook's look and its delete. They aren't equivalent. No test can time that without replacing the file system, so they stay unmarked.
-- **A changed-lines run near those lines fails the threshold when it starts from no results.** Stryker then scores only the changed lines, where three survivors are more than 1% of any run under 300 mutants. With no other survivor, that failure needs no work. With results to start from, it scores the whole scope. Both on #481's own change, of 133 mutants:
-  - **From no results:** 97.74%, exit status 1, in 58 s.
+- **A changed-lines run near those lines fails the threshold when it starts from no results.** Stryker then scores only the changed lines, where three survivors are more than 1% of any run under 300 mutants. With no other survivor, that failure needs no work. With results to start from, it scores the whole scope. Both on #481's own change, of 128 mutants:
+  - **From no results:** 97.66%, exit status 1, in 53 s.
   - **From a full run's results:** 99.74%, exit status 0, in 11 s.
 - **Guards no input can reach were deleted,** as "Delete dead code first" asks. [#488](https://github.com/DetweilerRyan/split/pull/488)'s independent review found two deletions that did change what the hook does, and both guards came back with a test:
   - **`format`'s return when no file is left to format.** Without it, a stop that only deleted files still looked for oxfmt. When oxfmt wasn't installed, the hook said it couldn't run and recorded the stop as passed, so a lint failure was never reported.
