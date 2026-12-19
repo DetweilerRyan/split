@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Fails when a module builds on the shared document, `src/utils/sharedDocument.ts`, without a merge
 // test beside it, or reaches past it into its private parts. A module builds on it when it imports
-// `record`, which is how a document is changed. `npm run lint` runs it from the repository root.
+// `record`, which is how a document is changed, or describes one with `document`, whose actions
+// change it. `npm run lint` runs it from the repository root.
 //
 // Usage: node scripts/check-merge-tests.ts
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
@@ -17,6 +18,11 @@ export type Code = { readonly file: string; readonly text: string };
 
 const GUIDE = 'docs/engineering/testing/merge-testing.md';
 const RECORDS = /import\s*\{[^}]*\brecord\b[^}]*\}\s*from\s*'[^']*\/sharedDocument'/;
+/** Describing a document, from `src/utils/sharedDefinition.ts`: by name, or as a namespace. */
+const DESCRIBES =
+  /import\s*(?:\{[^}]*\bdocument\b[^}]*\}|\*\s*as\s+\w+)\s*from\s*'[^']*\/sharedDefinition'/;
+/** The shared document's own modules, which the kit's tests of the document cover. */
+const OWN = /^src\/utils\/shared(?:Document|Definition)\.ts$/;
 const PRIVATE = /from\s*'[^']*\/_shared-document\//;
 const RUNS_THE_KIT = /^\s*describeMerging\b/m;
 
@@ -33,7 +39,8 @@ export function problems(files: readonly Code[]): readonly string[] {
         `${file} imports a private part of the shared document. Import src/utils/sharedDocument.ts.`,
       ];
     }
-    if (isTest(file) || !RECORDS.test(text)) return [];
+    const builds = RECORDS.test(text) || DESCRIBES.test(text);
+    if (isTest(file) || OWN.test(file) || !builds) return [];
     const test = file.replace(/\.tsx?$/, '.merge.property.test.ts');
     return RUNS_THE_KIT.test(texts.get(test) ?? '')
       ? []

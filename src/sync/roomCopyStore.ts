@@ -1,5 +1,5 @@
 import type { RoomId } from '@/domain/room/roomId';
-import { type RoomEdit, type ShownRoom, editRoom, showRoom } from '@/domain/room/sharedRoom';
+import { type RoomEdit, type ShownRoom, editRoom, roomReader } from '@/domain/room/sharedRoom';
 import { parseJson } from '@/utils/parseJson';
 import {
   type SharedCopy,
@@ -134,6 +134,8 @@ export async function openRoomCopy(
   /** How many changes this load has made under `phone`. */
   let made = 0;
   const listeners = new Set<() => void>();
+  // One reader for the room, so a person or an item that didn't change stays the same object.
+  const showRoom = roomReader();
   let copy = emptyCopy();
   let serverVersion: Version | null = null;
   let needsUpdate = false;

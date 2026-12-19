@@ -1,38 +1,47 @@
 # Shared definition
 
-[`sharedDefinition.ts`](sharedDefinition.ts) describes what a [shared document](sharedDocument.readme.md) holds, once, from small parts, as zod describes a value. Reading a copy through a description gives typed values that need no further check, and the same object for whatever didn't change.
+[`sharedDefinition.ts`](sharedDefinition.ts) describes what a [shared document](sharedDocument.readme.md) holds, once, from small parts, as zod describes a value. A description gives three things:
 
-It only reads. Change a document with `record`, as [the shared document](sharedDocument.readme.md#how-to-use-it) says.
+- **typed reads** that need no further check, with the same object for whatever didn't change;
+- **actions,** the only way to change the document, each beside the part it changes;
+- **a `show` step** for what's worked out from more than one value.
+
+[`sharedRoom.ts`](../domain/room/sharedRoom.readme.md) is built this way.
 
 ## Describing a document
 
 ```ts
-import * as shared from '@/utils/sharedDefinition';
+import { document, either, link, row, value } from '@/utils/sharedDefinition';
 
-const person = shared.row({
+const person = row({
   id: participantIdSchema,
-  given: { colour: shared.value(colourSchema, { resolve: shared.either, fallback: 0 }) },
-  values: { name: shared.value(nameSchema, { resolve: shared.either, fallback: 'Friend' }) },
+  given: { colour: value(colourSchema, { resolve: either, fallback: 0 }) },
+  values: { name: value(nameSchema, { resolve: either, fallback: 'Friend' }) },
+  actions: (one) => ({
+    rename: (name: string) => (name.trim() === '' ? null : one.set({ name: name.trim() })),
+    remove: () => one.remove(),
+  }),
 });
 
-const room = shared.document({
-  values: { title: shared.value(titleSchema, { resolve: shared.either, fallback: 'Receipt' }) },
+const room = document({
+  values: { title: value(titleSchema, { resolve: either, fallback: 'Receipt' }) },
   tables: { people: person, items: item },
   links: {
-    claims: shared.link('items', 'people', z.boolean(), {
+    claims: link('items', 'people', z.boolean(), {
       resolve: (claims) => claims.some(Boolean),
       fallback: false,
     }),
   },
+  actions: (doc) => ({
+    claim: (item: ItemId, by: ParticipantId) => [doc.links.claims(item, by, true)],
+  }),
 });
-
-type Room = shared.InferShown<typeof room>;
 ```
 
-- **Use the names the document's writes use:** a table's name, a value's, a link's. Nothing checks that a description and the writes agree, so a test should write and read each one.
 - **Give every value a schema, a `resolve` and a `fallback`.** None has a default.
-- **Give a row's `id` the schema of that table's ids.** A row whose id fails it isn't shown, and a link takes only ids of its own two tables.
-- **Don't write the types.** `InferShown` gives what a description shows, and a misspelt name fails the type check.
+- **Give a row's `id` the schema of that table's ids.** A row whose id fails it isn't shown, and a link or an action takes only ids of its own tables.
+- **Don't write the types.** `InferShown<typeof room>` gives what a description shows. A misspelt name fails the type check in a read, and in a write given as a literal, `one.set({ naem })`. A write built elsewhere and passed in isn't checked for extra names.
+- **Write a merge test beside the module,** as [Merge tests](../../docs/engineering/testing/merge-testing.md) says. `npm run lint` fails without one.
 
 ## How a value resolves
 
@@ -40,7 +49,7 @@ type Room = shared.InferShown<typeof room>;
 
 - **It gets only writes that pass the schema,** at least one, in an order every copy shares. The order says nothing of which was written first, since none was.
 - **Return the same answer for the same values.** Read nothing else: no clock, no random number, no other value.
-- **Use `shared.either` where any of them will do.** It gives the one from the phone whose id sorts last, which is no better than chance.
+- **Use `either` where any of them will do.** It gives the one from the phone whose id sorts last, which is no better than chance.
 - **Write your own where one answer is right:** the larger, the longer, true if any is.
 
 Resolving changes what's shown and never what's stored. Every write stays until a phone that has heard them all writes again.
@@ -48,6 +57,27 @@ Resolving changes what's shown and never what's stored. Every write stays until 
 ## A value that fails its schema
 
 It's never shown, and it stays stored. `fallback` shows when no write passes the schema, and when the value was never written. A schema that turns a bad value into a good one, as `.catch()` does, passes it, so the fallback then only covers a value never written.
+
+## Actions
+
+Change a document through its actions. Put each on the part it changes. `record` stays, for tests and for syncing.
+
+```ts
+const after = room.rows.people(copy, phoneId, bob).rename('Robert'); // a row's
+const claimed = room.act(copy, phoneId).claim(fries, bob); // the document's
+```
+
+- **A row's action gives one write to that row, or `null` to refuse.** It gets the row: `one.set({ … })` and `one.remove()`.
+- **A document's action gives a list of writes, or `null`.** It gets the document:
+  - `doc.shown`, what the copy shows now;
+  - `doc.set({ … })`, for the document's own values;
+  - `doc.tables.<table>.add(id, given, values)` and `.row(id)`;
+  - `doc.links.<link>(from, to, value)`.
+- **A call gives the copy after, or `null` with nothing changed,** when the action refused or the copy didn't take a write, such as one to a row that's gone.
+- **Every write of one action happens together,** or none does.
+- **Describe a value with a schema that reads what it's written as.** A write takes the type the schema gives and stores it as it is. With a schema that transforms, such as text to a number, what's written wouldn't read back.
+- **Treat an action's check as a courtesy to the person, not a rule the data keeps.** Two phones can each pass a check and merge into something neither would allow, and a phone on another version checks differently. What holds after a merge is each value's schema and fallback.
+- **Copies send what an action wrote, never the action.** So an action can read anything, and needn't give the same writes twice.
 
 ## Reading
 
@@ -58,16 +88,36 @@ const shown = read(copy); // shown.values.title, shown.tables.people, shown.link
 
 - **Make one reader for each open room,** and give it each copy the room comes to.
 - **Compare by identity to tell what changed.** Read the same copy twice and the result is the same object. After a change, each of these is the same object as before unless what it shows differs: `values`, `tables`, each table's list, each row.
+- **A copy merged with a whole state, or with one a device stored, comes back with every row new,** though each shows the same. [The sidecar](sharedDefinition.meta.md#what-a-review-found) says where that happens today.
 - **A link is read when it's asked for,** so `links` is new for each copy. A link's value is still checked and resolved once.
 - **Don't change what a reader gives.** Every reader of a description shares what a stored row shows.
 
-## What it doesn't do yet
+## What's worked out from more than one value
 
-[#470](https://github.com/DetweilerRyan/split/issues/470) tracks each:
+Some of what a screen shows depends on more than one value: the number in "Bob 2" depends on the people before Bob, and a price's limits on the room's currency. Add a `show` step for these.
 
-- **Actions.** A description doesn't say what may be written, so nothing ties a write's names to it.
-- **Values worked out from others,** such as "Bob 2", or a price read in the room's currency.
-- **The receipt room.** [`sharedRoom.ts`](../domain/room/sharedRoom.readme.md) still reads through `readCopy`.
+```ts
+const seen = room.show(() => {
+  const keep = keeper<Person>();
+  const keepList = listKeeper<Person>();
+  return ({ tables }) => ({
+    people: keepList(
+      tables.people.map((each, index) =>
+        keep(each, [index], () => ({ id: each.id, label: `${index + 1}. ${each.values.name}` })),
+      ),
+    ),
+  });
+});
+
+const read = seen.reader(); // seen.rows and seen.act are the description's
+```
+
+- **Put here what has one right way to be seen, whatever the screen.** Leave one screen's question, such as what one person owes, to that screen's code.
+- **The outer function runs once for each reader.** Make each `keeper` and `listKeeper` there. The inner function runs when a stored part changed.
+- **Keep each thing made from a row with a `keeper`.** `keep(row, from, make)` gives what `make` gave last time for that row, unless something in `from` differs.
+- **List in `from` everything `make` reads besides the row.** Leave one out and a stale value shows. A test that changes only that thing catches it.
+- **Keep each list with a `listKeeper`,** so a list of the same things is the same list.
+- **Where a schema needs another value,** such as the room's currency, describe the value with `z.unknown()` and check it here, inside a `keeper`.
 
 ## Changing this document
 

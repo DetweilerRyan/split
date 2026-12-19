@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { assert, describe, expect, expectTypeOf, it } from 'vitest';
 import { z } from 'zod';
 
 import * as shared from './sharedDefinition';
@@ -37,6 +37,10 @@ const library = shared.document({
       values: {
         title: shared.value(z.string().min(1), { resolve: longest, fallback: 'Untitled' }),
       },
+      actions: (book) => ({
+        retitle: (title: string) => (title === '' ? null : book.set({ title })),
+        pulp: () => book.remove(),
+      }),
     }),
     readers: shared.row({ id: readerId, given: {}, values: {} }),
   },
@@ -47,6 +51,19 @@ const library = shared.document({
       fallback: false,
     }),
   },
+  actions: (doc) => ({
+    /** Adds a book by a new author, or refuses one whose author is already on the shelf. */
+    shelve: (id: BookId, title: string, by: string) =>
+      doc.shown.tables.books.some((book) => book.given.by === by)
+        ? null
+        : [doc.tables.books.add(id, { by }, { title })],
+    /** Marks every book read by `reader`, and grows the library a floor. */
+    readAll: (reader: ReaderId) => [
+      ...doc.shown.tables.books.map((book) => doc.links.read(book.id, reader, true)),
+      doc.set({ floors: doc.shown.values.floors + 1 }),
+    ],
+    rewrite: (id: BookId, title: string) => [doc.tables.books.row(id).set({ title })],
+  }),
 });
 
 /** Reads the library as a new reader does, with no memory of another copy. */
@@ -230,6 +247,58 @@ describe('reading through a description', () => {
     ]);
   });
 
+  it('gives `either` a write of null, as `readCopy` shows it', () => {
+    expect(shared.either(['a', null])).toBeNull();
+    expect(shared.either([null, 'a'])).toBe('a');
+    expect(shared.either([false])).toBe(false);
+  });
+
+  it('resolves a write its schema reads as undefined, and doesn’t take it for no write', () => {
+    const blank = shared.value(z.string().optional().catch(undefined), {
+      resolve: (all) => (all.length === 2 ? 'both' : 'one'),
+      fallback: 'never written',
+    });
+
+    expect(blank.shown([5, 'a'])).toBe('both');
+    expect(blank.shown([])).toBe('never written');
+  });
+
+  it.each(['constructor', 'toString', 'valueOf', 'hasOwnProperty'])(
+    'reads a value, a row’s value and what a row is given named %s',
+    (name) => {
+      const text = shared.value(z.string(), { resolve: shared.either, fallback: 'none' });
+      const odd = shared.document({
+        values: { [name]: text },
+        tables: {
+          books: shared.row({ id: bookId, given: { [name]: text }, values: { [name]: text } }),
+        },
+        links: {},
+      });
+      const unset = written(emptyCopy(), 'a', [
+        { kind: 'addRow', table: 'books', id: 'emma', given: {}, values: {} },
+      ]);
+      const set = written(emptyCopy(), 'a', [
+        { kind: 'setValues', values: { [name]: 'x' } },
+        {
+          kind: 'addRow',
+          table: 'books',
+          id: 'emma',
+          given: { [name]: 'y' },
+          values: { [name]: 'z' },
+        },
+      ]);
+
+      expect(odd.reader()(unset)).toMatchObject({
+        values: { [name]: 'none' },
+        tables: { books: [{ given: { [name]: 'none' }, values: { [name]: 'none' } }] },
+      });
+      expect(odd.reader()(set)).toMatchObject({
+        values: { [name]: 'x' },
+        tables: { books: [{ given: { [name]: 'y' }, values: { [name]: 'z' } }] },
+      });
+    },
+  );
+
   it('resolves only among writes that pass the schema', () => {
     const [left] = synced(
       written(shelf, 'b', [setTitle('emma', 'Emma!')]),
@@ -345,5 +414,192 @@ describe('what stays the same object', () => {
     counted.reader()(shelf);
 
     expect(checks).toBe(1);
+  });
+});
+
+describe('actions', () => {
+  const dune = bookId.parse('dune');
+
+  it('types each action by its part, made by a phone on a copy', () => {
+    const books = library.rows.books(shelf, 'a', emma);
+
+    expectTypeOf(library.rows.books).parameter(2).toEqualTypeOf<BookId>();
+    expectTypeOf(books.retitle).toEqualTypeOf<(title: string) => SharedCopy | null>();
+    expectTypeOf(books.pulp).toEqualTypeOf<() => SharedCopy | null>();
+    expectTypeOf(library.act(shelf, 'a').readAll).toEqualTypeOf<
+      (reader: ReaderId) => SharedCopy | null
+    >();
+    // @ts-expect-error -- readers have no actions.
+    void library.rows.readers(shelf, 'a', ana).retitle;
+    // @ts-expect-error -- a title is text.
+    books.retitle(7);
+    // @ts-expect-error -- a reader's id isn't a book's.
+    library.rows.books(shelf, 'a', ana);
+    expect(Object.keys(books)).toStrictEqual(['retitle', 'pulp']);
+  });
+
+  it('refuses, at the type check, a write of a name or a type the description lacks', () => {
+    shared.row({
+      id: bookId,
+      given: {},
+      values: { title: shared.value(z.string(), { resolve: shared.either, fallback: '' }) },
+      actions: (book) => ({
+        // @ts-expect-error -- a book has no `titel`.
+        misspelt: () => book.set({ titel: 'x' }),
+        // @ts-expect-error -- a title is text.
+        mistyped: () => book.set({ title: 7 }),
+        fine: () => book.set({ title: 'x' }),
+      }),
+    });
+    expect(true).toBe(true);
+  });
+
+  it('makes a row’s action on the row named, and leaves the copy it was given alone', () => {
+    const after = library.rows.books(shelf, 'b', dune).retitle('Dune Messiah');
+
+    assert(after !== null);
+    expect(read(after).tables.books.map(({ values }) => values.title)).toStrictEqual([
+      'Emma',
+      'Dune Messiah',
+    ]);
+    expect(read(shelf).tables.books[1]?.values.title).toBe('Dune');
+  });
+
+  it('changes nothing when an action refuses', () => {
+    const persuasion = bookId.parse('persuasion');
+
+    expect(library.rows.books(shelf, 'b', dune).retitle('')).toBeNull();
+    expect(library.act(shelf, 'b').shelve(persuasion, 'Persuasion', 'Austen')).toBeNull();
+  });
+
+  it('removes a row for good', () => {
+    const after = library.rows.books(shelf, 'b', dune).pulp();
+
+    assert(after !== null);
+    expect(read(after).tables.books.map(({ id }) => id)).toStrictEqual(['emma']);
+  });
+
+  it('gives a document’s action what the copy shows, and records all its writes as one change', () => {
+    const after = library.act(shelf, 'b').readAll(ana);
+
+    assert(after !== null);
+    const shown = read(after);
+    expect([shown.links.read(emma, ana), shown.links.read(dune, ana)]).toStrictEqual([true, true]);
+    expect(shown.values.floors).toBe(3);
+    expect(after.log).toHaveLength(shelf.log.length + 1);
+  });
+
+  it('adds a row with what it’s given and its values, and writes to a row by its table', () => {
+    const kim = bookId.parse('kim');
+    const added = library.act(shelf, 'b').shelve(kim, 'Kim', 'Kipling');
+    assert(added !== null);
+    const rewritten = library.act(added, 'b').rewrite(kim, 'Kim, again');
+    assert(rewritten !== null);
+
+    expect(read(rewritten).tables.books[2]).toStrictEqual({
+      id: 'kim',
+      given: { by: 'Kipling' },
+      values: { title: 'Kim, again' },
+    });
+  });
+
+  it('gives null when the copy doesn’t take the writes, as for a row that’s gone', () => {
+    const gone = library.rows.books(shelf, 'b', dune).pulp();
+    assert(gone !== null);
+
+    expect(library.rows.books(gone, 'b', dune).retitle('Dune Messiah')).toBeNull();
+  });
+
+  it('merges what two phones’ actions wrote', () => {
+    const one = library.rows.books(shelf, 'b', emma).retitle('Emma, a novel');
+    const other = library.act(shelf, 'c').readAll(ana);
+    assert(one !== null && other !== null);
+    const [left, right] = synced(one, other);
+
+    for (const copy of [left, right]) {
+      expect(read(copy).tables.books[0]?.values.title).toBe('Emma, a novel');
+      expect(read(copy).links.read(emma, ana)).toBe(true);
+    }
+  });
+});
+
+describe('show', () => {
+  type Listed = { readonly id: BookId; readonly label: string };
+  /** The library as a catalogue: each book numbered by its place, under the library's name. */
+  const catalogue = library.show(() => {
+    const keep = shared.keeper<Listed>();
+    const keepList = shared.listKeeper<Listed>();
+    return ({ values, tables }) => ({
+      name: values.name,
+      books: keepList(
+        tables.books.map((book, index) =>
+          keep(book, [index], () => ({ id: book.id, label: `${index + 1}. ${book.values.title}` })),
+        ),
+      ),
+    });
+  });
+
+  it('shows what’s worked out from more than one value, typed', () => {
+    const seen = catalogue.reader()(shelf);
+
+    expectTypeOf(seen).toEqualTypeOf<shared.InferShown<typeof catalogue>>();
+    expectTypeOf(seen.books).toEqualTypeOf<readonly Listed[]>();
+    expect(seen).toStrictEqual({
+      name: 'Hall',
+      books: [
+        { id: 'emma', label: '1. Emma' },
+        { id: 'dune', label: '2. Dune' },
+      ],
+    });
+  });
+
+  it('gives the same object for a copy read twice, and keeps what a change didn’t reach', () => {
+    const see = catalogue.reader();
+    const before = see(shelf);
+    expect(see(shelf)).toBe(before);
+    const after = see(written(shelf, 'a', [setTitle('dune', 'Dune Messiah')]));
+
+    expect(after.books[0]).toBe(before.books[0]);
+    expect(after.books[1]).toStrictEqual({ id: 'dune', label: '2. Dune Messiah' });
+  });
+
+  it('keeps the whole list when a change shows nothing new in it', () => {
+    const see = catalogue.reader();
+    const before = see(shelf);
+    const after = see(written(shelf, 'a', [{ kind: 'setValues', values: { name: 'Study' } }]));
+
+    expect(after.name).toBe('Study');
+    expect(after.books).toBe(before.books);
+  });
+
+  it('makes a row anew when something else it was made from changed', () => {
+    const see = catalogue.reader();
+    const before = see(shelf);
+    // Emma goes, so Dune is now first: its row didn't change, and its number did.
+    const after = see(written(shelf, 'a', [{ kind: 'removeRow', table: 'books', id: 'emma' }]));
+
+    expect(after.books).toStrictEqual([{ id: 'dune', label: '1. Dune' }]);
+    expect(before.books[1]).toStrictEqual({ id: 'dune', label: '2. Dune' });
+  });
+
+  it('runs once for a copy read twice', () => {
+    let runs = 0;
+    const counted = library.show(() => (stored) => {
+      runs += 1;
+      return stored.values.name;
+    });
+    const see = counted.reader();
+    see(shelf);
+    see(shelf);
+
+    expect(runs).toBe(1);
+  });
+
+  it('keeps the description’s actions', () => {
+    const after = catalogue.rows.books(shelf, 'b', emma).retitle('Emma!');
+
+    assert(after !== null);
+    expect(catalogue.reader()(after).books[0]?.label).toBe('1. Emma!');
+    expect(catalogue.act(shelf, 'b').readAll(ana)).not.toBeNull();
   });
 });
