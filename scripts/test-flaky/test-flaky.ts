@@ -4,7 +4,8 @@
 //
 // Usage: npm run test:flaky -- <test file> [--quiet N] [--loaded N] [--project <name>]... [--compare-main]
 //   --quiet N       Runs with no load. 5 unless given.
-//   --loaded N      Runs beside the load, which need stress-ng. 10 unless given.
+//   --loaded N      Runs beside the load, which need stress-ng, so the sandbox. 10 unless given. 0 runs
+//                   anywhere.
 //   --project       A Vitest project to run the file in. Every project that takes the file unless
 //                   given, so both browsers for a browser or motion test.
 //   --compare-main  Also runs the file as origin/main was last fetched, in turn with this checkout's,
@@ -182,8 +183,8 @@ function requireRunnable(options: Options, root: string): void {
   if (problem === undefined) return;
   throw new Error(
     `Loaded runs need stress-ng, which didn't run: ${problem}\n` +
-      'In the sandbox, install it with `sh scripts/prepare-sandbox.sh`. In the dev container, run ' +
-      '"Dev Containers: Rebuild Container". Or measure without load, with `--loaded 0`.',
+      'In the sandbox, install it with `sh scripts/prepare-sandbox.sh`. Anywhere else, ' +
+      'measure without load, with `--loaded 0`.',
   );
 }
 

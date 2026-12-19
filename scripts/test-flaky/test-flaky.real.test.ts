@@ -171,7 +171,7 @@ quiet, 2 of 2: passed, <time and load>
       status: 2,
       stdout: '',
       stderr: `Loaded runs need stress-ng, which didn't run: no stress-ng
-In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. In the dev container, run "Dev Containers: Rebuild Container". Or measure without load, with \`--loaded 0\`.
+In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. Anywhere else, measure without load, with \`--loaded 0\`.
 `,
     });
     expect(existsSync(join(root, 'vitest.calls'))).toBe(false);
