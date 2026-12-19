@@ -14,6 +14,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it, onTestFinished } from 'vitest';
 
+import mutationConfig from './stop-hook/vitest.mutation.config.ts';
+
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 // What a tooling test does: it commits in a repository of its own, which git finds by the folder
@@ -133,5 +135,15 @@ describe('git-environment.setup.ts', { timeout: 60_000 }, () => {
       left,
     );
     expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
+  });
+
+  // Run side by side, as Vitest does by default, the two usually still end in the right order, so
+  // the test above wouldn't notice.
+  it('runs before mutation.setup.ts, which sets a variable it would clear', () => {
+    expect(mutationConfig.test?.sequence).toStrictEqual({ setupFiles: 'list' });
+    expect(mutationConfig.test?.setupFiles).toStrictEqual([
+      'scripts/git-environment.setup.ts',
+      'scripts/stop-hook/mutation.setup.ts',
+    ]);
   });
 });
