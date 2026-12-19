@@ -79,6 +79,20 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 - **Ask the page which animations it plays, through `document.getAnimations()`.**
   - It returns CSS animations and transitions, and a view transition's animations on its pseudo-elements.
   - No event announces a view transition's animations, so read the page at every frame.
+- **Read only the animations that haven't finished, or only those on the test's own element.** `document.getAnimations()` can still list one an earlier test in the file played: a finished animation that fills forwards stays in effect.
+  - **Filter, rather than scope, when the test reads a view transition.** Its animations aren't on the test's element.
+
+  ```ts
+  // ✅ Only what hasn't finished
+  const playing = document.getAnimations().filter(({ playState }) => playState !== 'finished');
+
+  // ✅ Only what's on the voucher this test rendered, and inside it
+  const onVoucher = voucher.getAnimations({ subtree: true });
+
+  // ❌ Can time from an animation an earlier test played
+  const started = Math.min(...document.getAnimations().map(({ startTime }) => Number(startTime)));
+  ```
+
 - **Record what a change plays over a fixed window, started before the change.** One look can miss a view transition's animations, which start after the change, as [component and hook testing](component-and-hook-testing.md#writing-one) says.
   - **[Component and hook testing](component-and-hook-testing.md#writing-one) lists this window among the exceptions to its ban on waits of your own.**
   - **Make the window long enough for any animation the change could play to start and finish.**
@@ -119,7 +133,8 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 
   ```ts
   // ✅ The slide, held at its middle, once it has started (component and hook testing says how to wait for that)
-  for (const animation of document.getAnimations()) {
+  const playing = document.getAnimations().filter(({ playState }) => playState !== 'finished');
+  for (const animation of playing) {
     animation.pause();
     animation.currentTime = Number(animation.effect?.getTiming().duration) / 2;
   }
@@ -158,13 +173,26 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   await vi.waitFor(() => expect(coupons()).toStrictEqual([]), { timeout: 100 });
   ```
 
+- **Time a "no sooner than" check from a moment before the code can have started counting.** The code can see a change up to a frame before its event reaches the test, so the event's own time is too late.
+  - **Measure the margin:** how far past the limit a correct implementation comes, in each browser, on a quiet machine.
+  - **State the margin in a comment on the check, with what it lets through.** An implementation that's short by less than the margin can still pass.
+
+  ```ts
+  // ✅ From the last scroll with the banner still over the voucher, before its 200 ms can start.
+  // A correct voucher opens 210 to 230 ms after it, so one that waits only 175 ms can pass.
+  expect(openedAt - lastCoveredAt).toBeGreaterThanOrEqual(200);
+
+  // ❌ From the scroll that uncovered it, which the voucher can have seen a frame before the test
+  expect(openedAt - uncoveredAt).toBeGreaterThanOrEqual(200);
+  ```
+
 - **Move the app's own timers on a fake clock in a motion test, if the test needs to,** such as a notice that shows after 5 s, while animations play on real time. Pass the scheduler to each helper that takes one, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) says. The tap guard is the exception, below.
   - Wrong: waiting 5 s of real time in a motion test for a notice that has no animation to check.
   - **Move the clock, or scroll, only once the page has handled the input before it.** `cdp()` answers once Chromium has taken a touch, which can be before the page's passive listeners have run, so a timer the touch starts may not exist yet when the clock moves. Send a finger's touches through a helper that waits for the page to handle each, as `putAFingerOn`, `wiggleTheFinger` and `liftTheFinger` in [`JoiningScreen.testing.tsx`](../../../app/r/[room]/_room-view/_joining-screen/JoiningScreen.testing.tsx) do.
   - Wrong: `await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })`, then `clock.advance(150)`.
 - **Run the app's tap guard on real time in a motion test,** with `guardTaps(createScheduler(window))` from [`tapGuard.testing.ts`](../../../src/components/ui/tapGuard.testing.ts). A motion test shows what a person gets.
   - Wrong: `guardTaps(fakeScheduler())` in a motion test, moving the clock on past the 500 ms by hand.
-  - **Send a tap the guard should ignore at once, and first check it comes within the hold.** Press and click what the browser hit-tests at the control's middle, and time the hold from a moment the guard can't have seen the control still before, such as the scroll before the last of a sheet's rise: the guard can see a scroll's move a frame before its event. A busy machine then fails at that check, naming why, rather than letting the tap through by chance. `userEvent`'s round trip can outlast the 500 ms on a busy machine.
+  - **Send a tap the guard should ignore at once, and first check it comes within the hold.** Press and click what the browser hit-tests at the control's middle. Time the hold from the kind of moment a "no sooner than" check uses, above: after a sheet's rise, the scroll before its last. A busy machine then fails at that check, naming why, rather than letting the tap through by chance. `userEvent`'s round trip can outlast the 500 ms on a busy machine.
   - Wrong: `await userEvent.click(confirm)` 300 ms after a sheet rose, then expecting the guard to have ignored it.
   - **Check how long the guard holds with `whenTakesTaps`, from the same moment:** no sooner than 500 ms after it, and no later than a ceiling that leaves room for a frame or two and a busy machine's lag.
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
