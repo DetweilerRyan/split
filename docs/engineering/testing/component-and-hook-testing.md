@@ -93,7 +93,9 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
         .getAnimations()
         .some(
           (animation) =>
-            animation instanceof CSSAnimation && animation.animationName === 'voucher-slide',
+            animation instanceof CSSAnimation &&
+            animation.animationName === 'voucher-slide' &&
+            animation.playState !== 'finished',
         ),
     )
     .toBe(true);

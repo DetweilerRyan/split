@@ -535,10 +535,11 @@ describe('what stays over the names', () => {
 
       await show(offlineWith([first, alice, ...rest]));
       await expect.poll(sliding).toBe(true);
-      // Holds every animation where it is, so the screenshot sees the rows mid-slide.
-      document.getAnimations().forEach((animation) => animation.pause());
+      // Holds every animation still playing where it is, so the screenshot sees the rows mid-slide.
+      const playing = document.getAnimations().filter(({ playState }) => playState !== 'finished');
+      playing.forEach((animation) => animation.pause());
       const during = await pixelsAt(points);
-      document.getAnimations().forEach((animation) => animation.play());
+      playing.forEach((animation) => animation.play());
 
       expect(during).toStrictEqual(before);
     },
