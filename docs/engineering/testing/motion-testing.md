@@ -140,6 +140,8 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
     animation.pause();
     animation.currentTime = Number(animation.effect?.getTiming().duration) / 2;
   }
+  // Resumes them however the test ends
+  onTestFinished(() => playing.forEach((animation) => animation.play()));
 
   // ❌ Hopes the slide is halfway after 200 ms
   await new Promise((resolve) => setTimeout(resolve, 200));
