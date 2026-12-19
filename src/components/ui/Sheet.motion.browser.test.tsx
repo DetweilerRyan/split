@@ -137,6 +137,23 @@ function slidPast(openTop: number | undefined) {
     heading.getBoundingClientRect().top > (openTop ?? 0) + 20;
 }
 
+/**
+ * Follows the sheet's scrolls from now until the test ends. Returns what says whether it has slid
+ * more than 20 px down from where it was open, at `openTop`, at any of them.
+ */
+function followSlide(heading: Locator, openTop: number | undefined) {
+  const parts = { heading: heading.element() };
+  const past = slidPast(openTop);
+  let slid = false;
+  function scrolled() {
+    slid ||= past(parts);
+  }
+  const listening = { capture: true, passive: true } as const;
+  document.addEventListener('scroll', scrolled, listening);
+  onTestFinished(() => document.removeEventListener('scroll', scrolled, listening));
+  return () => slid;
+}
+
 /** Whether the close button has slid out of sight, below the screen's bottom edge. */
 function closeOutOfSight({ close }: Pick<SheetParts, 'close'>) {
   return close.getBoundingClientRect().top >= window.innerHeight;
@@ -214,8 +231,12 @@ describe('Sheet as it moves', () => {
       const { sheet, heading, openTop, onClose } = await openSheet();
       const close = sheet.getByRole('button', { name: 'Close' }).element().getBoundingClientRect();
       const height = window.innerHeight - close.top;
+      const slid = followSlide(heading, openTop);
       await drag(heading, Math.round(height / 3), 600);
       await expectStillOpen(heading, openTop);
+      expect(slid(), 'The drag never moved the sheet, so it had nothing to settle from.').toBe(
+        true,
+      );
       expect(onClose).not.toHaveBeenCalled();
     },
   );
@@ -449,8 +470,12 @@ describe('Sheet holding something the person would lose, as it moves', () => {
       const warning = discardWarning(false);
       const { sheet, heading, openTop } = await openSheet({ discardWarning: warning });
       const close = sheet.getByRole('button', { name: 'Close' }).element().getBoundingClientRect();
+      const slid = followSlide(heading, openTop);
       await drag(heading, Math.round((window.innerHeight - close.top) / 3), 600);
       await expectStillOpen(heading, openTop);
+      expect(slid(), 'The drag never moved the sheet, so it had nothing to settle from.').toBe(
+        true,
+      );
       expect(warning.confirm).not.toHaveBeenCalled();
     },
   );

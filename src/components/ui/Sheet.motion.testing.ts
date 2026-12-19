@@ -3,6 +3,7 @@
 // sheet holds, which reduced motion doesn't stop. What works on simulated time too is in
 // Sheet.testing.tsx.
 
+import { expect } from 'vitest';
 import { cdp, type Locator } from 'vitest/browser';
 
 /**
@@ -17,9 +18,9 @@ export function scrollEndsOf(scroller: Element): Promise<void> {
 }
 
 /**
- * Sends one touch event through the browser's own input, at `timestamp` seconds since the epoch. It
- * doesn't wait for the page to handle it: once the browser scrolls for a drag, the page gets no more
- * of its touches. So it's only for `drag`, which the browser answers, not the page's listeners.
+ * Sends one touch event through the browser's own input, at `timestamp` seconds since the epoch.
+ * The browser answers once it has taken the touch, which can be before the page hears it, so `drag`
+ * waits for the page to hear the last.
  */
 async function touch(
   type: 'touchStart' | 'touchMove' | 'touchEnd',
@@ -49,7 +50,8 @@ function middle(locator: Locator) {
  * for a negative one, over `milliseconds`, and lifts it. The browser's own scrolling handles the
  * touches, as it would a person's. Each touch carries its time, so the browser reads the drag's
  * speed from them, not from when the busy test machine gets round to sending them. It resolves once
- * the browser has taken the touches, so wait for what the drag does, as for the sheet to keep still.
+ * the page has handled the lift, and so every touch before it: the sheet's own listeners hear the
+ * lift even once the browser scrolls for the drag. A drag the page never gets fails here.
  */
 export async function drag(from: Locator, distance: number, milliseconds = 100) {
   const { x, y } = middle(from);
@@ -58,10 +60,28 @@ export async function drag(from: Locator, distance: number, milliseconds = 100) 
   function at(step: number) {
     return start + (milliseconds * step) / steps / 1000;
   }
-  await touch('touchStart', { x, y }, at(0));
-  for (let step = 1; step <= steps; step += 1) {
-    await touch('touchMove', { x, y: y + Math.round((distance * step) / steps) }, at(step));
+  let lifted = false;
+  function heardLift() {
+    lifted = true;
   }
-  // Lifted where it stopped, a moment later, so the drag ends at rest rather than mid-flick.
-  await touch('touchEnd', undefined, at(steps + 1));
+  const once = { capture: true, passive: true, once: true } as const;
+  // The lift goes to what the finger went down on, which needn't be `from` itself.
+  function heardFinger({ target }: Readonly<Event>) {
+    target?.addEventListener('touchend', heardLift, once);
+  }
+  window.addEventListener('touchstart', heardFinger, once);
+  try {
+    await touch('touchStart', { x, y }, at(0));
+    for (let step = 1; step <= steps; step += 1) {
+      await touch('touchMove', { x, y: y + Math.round((distance * step) / steps) }, at(step));
+    }
+    // Lifted where it stopped, a moment later, so the drag ends at rest rather than mid-flick.
+    await touch('touchEnd', undefined, at(steps + 1));
+    // Retried in a task of its own, so the page's own listeners for the lift have all run.
+    await expect
+      .poll(() => lifted, { message: 'The page never handled the lift that ended the drag.' })
+      .toBe(true);
+  } finally {
+    window.removeEventListener('touchstart', heardFinger, { capture: true });
+  }
 }

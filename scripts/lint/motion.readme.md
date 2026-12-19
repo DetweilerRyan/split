@@ -151,7 +151,7 @@ await liftTheFinger(finger);
 clock.advance(150);
 ```
 
-To fix one, send the touch through a helper in a `.testing` or `.motion.testing` file, which waits for the page's own event. A helper for a drag the browser scrolls for can't wait so, since the page stops getting its touches. Its test waits for what the drag does instead.
+To fix one, send the touch through a helper in a `.testing` or `.motion.testing` file, which waits for the page's own event. For a drag the browser scrolls for, wait for the lift, which the page still gets, on what the finger went down on.
 
 ### What it doesn't report
 
@@ -168,7 +168,7 @@ It's on for motion files, as `motion/no-wait` is, with the same requirements.
 
 ### What it reports
 
-A call of `animationsWithin` kept in a variable, when the test awaits an action after the window starts and before the first `await` of that variable, in the same function. An action is a call that starts from `userEvent`, `cdp` or `page`, imported by name from `vitest/browser`, under that name or another.
+A call of `animationsWithin` kept in a variable, when the test awaits an action after the window starts and before the first `await` of that variable, in the same function. An action is a call that starts from `userEvent`, `cdp` or `page`, imported by name from `vitest/browser`, under that name or another, or from a `const` that holds one, as `button` in `const button = page.getByRole('button')` or `click` in `const { click } = userEvent`.
 
 ```ts
 // ❌ The click's round trip can outlast the window
@@ -182,44 +182,41 @@ await userEvent.click(redeem);
 await expect.element(voucher).not.toBeInTheDocument();
 await document.activeViewTransition?.finished;
 expect(recording.stop()).toHaveLength(1);
-
-// ✅ Nothing should play, so nothing says when to stop: a window that starts after the click
-const recording = recordAnimations();
-await userEvent.click(redeem);
-expect(await animationsWithin(SETTLES_MS)).toStrictEqual([]);
-expect(recording.stop()).toStrictEqual([]);
 ```
+
+When nothing should play, nothing says when to stop. [Motion testing](../../docs/engineering/testing/motion-testing.md#writing-one) says what to record then.
 
 ### What it doesn't report
 
 - **A change made in the page,** such as a render or a store's change, or a locator of `page`'s handed to an assertion, as `await expect.element(page.getByText('Redeemed')).toBeVisible()`.
 - **An action it can't see:**
-  - one inside a helper, such as `await scrollDown(60)`;
-  - one through a locator the test was given, as `await screen.getByRole('button').click()`, or through `userEvent.setup()`;
-  - one through `commands`, or through a namespace import;
-  - one kept and awaited later, or awaited in a `Promise.all`.
-- **A window it can't follow:** one assigned to a variable declared earlier, handed on before it's awaited, never awaited in the file, or started by a helper other than `animationsWithin`.
+  - one inside a helper, such as `await scrollDown(60)`, or in a call's arguments, as `await settles(userEvent.click(redeem))`;
+  - one through a locator the test was given, as `await screen.getByRole('button').click()`;
+  - one through `commands`, a namespace import, or a variable declared with `let`;
+  - one awaited in a `Promise.all`, as `await Promise.all([animationsWithin(600), userEvent.click(redeem)])`.
+- **A locator's look from inside the page:** `element()`, `elements()`, `query()` and `findElement()`, which make no round trip, and what's done with what they give.
+- **A window it can't follow:** one assigned to a variable declared earlier, kept in a second variable, as `const slides = played.then(moves)`, returned or handed on before it's awaited, never awaited in the file, or started by a helper other than `animationsWithin`.
 
 It reads the file from top to bottom, so it takes an action in one branch to come before an `await` in the next.
 
 ## `motion/named-timing`
 
-A timing check can fail because the app is wrong or because the machine was busy. This rule asks for a message where the failure's own text would tell neither.
+A timing check can fail because the app is wrong or because the machine was busy. This rule asks for a message where the failure's own text wouldn't show what the test was waiting to see.
 
 It's on for motion files, as `motion/no-wait` is, with the same requirements.
 
 ### What it reports
 
-- **An `expect.poll` with no `message`, whose matcher shows only that a value wasn't so:**
-  - a threshold: `toBeLessThan`, `toBeLessThanOrEqual`, `toBeGreaterThan` or `toBeGreaterThanOrEqual`;
-  - a yes or no: `toBe`, `toEqual` or `toStrictEqual` of `true` or `false`, `toBeTruthy`, `toBeFalsy`, `toBeDefined`, `toBeUndefined`, `toBeNull` or `toBeNaN`;
+- **An `expect.poll` with no `message`, whose failure doesn't show what the test was waiting to see:**
+  - a threshold, which shows a number and a limit: `toBeLessThan`, `toBeLessThanOrEqual`, `toBeGreaterThan` or `toBeGreaterThanOrEqual`;
+  - a yes or no: `toBe`, `toEqual` or `toStrictEqual` of `true`, `false`, `null` or `undefined`, `toBeTruthy`, `toBeFalsy`, `toBeDefined`, `toBeUndefined`, `toBeNull` or `toBeNaN`;
   - any matcher after `.not`.
 - **An `expect` with no message that checks a time on the page's clock against a threshold,** on either side, or that checks a comparison of one, as `expect(performance.now() - since < 500).toBe(true)`. These are times on the page's clock:
   - `performance.now()` and `document.timeline.currentTime`;
   - any object's `timeStamp` or `startTime`, read from it or destructured;
-  - a value worked out from one by arithmetic, `Number`, `Math`, `??` or a condition, through the variables in between.
+  - a value worked out from one by arithmetic, `Number`, `Math`, `??` or a condition, through the variables in between. A variable counts as holding the last value given to it above the check in the same function, and any value given to it in another.
 
-An empty message counts as none.
+A message that's empty, or only spaces, counts as none.
 
 ```ts
 // ❌ Fails with "expected null not to be null"
@@ -248,12 +245,19 @@ To fix one, name what never happened and each cause it could have. Name the mach
 ### What it doesn't report
 
 - **An `expect.poll` against a value,** as `.toBe(120)` or `.toStrictEqual([])`, whose failure shows what the test waited for and what it got.
+- **The order of two moments the page gives,** as `expect(fade.startTime).toBeLessThan(slide.startTime)`, for events' `timeStamp` and animations' `startTime` as they came. A busy machine doesn't change which came first.
+- **A time checked against `0`,** written out. So it misses a time limit written as what's left of it, as `expect(until - performance.now()).toBeGreaterThan(0)`.
+- **A yes or no it can't tell from the matcher,** as a polled `toHaveBeenCalled()`, or a time among other conditions, as `expect(shown && performance.now() < until).toBe(true)`.
 - **Whether a message says anything useful.** It reports only one that's missing or empty.
 - **Options it can't read,** such as `expect.poll(sliding, waiting)` or `{ ...waiting }`, which may hold a message.
 - **A time it can't follow:** one a function returns or is given, one kept in an object's property or an array, or one read another way, as `Date.now()` or an animation's own `currentTime`.
 - **A comparison kept in a variable,** as `const inTime = performance.now() < until; expect(inTime).toBe(true)`.
 - **A test that depends on time with no time in what it checks,** such as a tap it expects ignored because it comes within 500 ms.
 - **Other retries and assertions,** such as `expect.element`, `vi.waitFor`, `expect.soft` and `assert`.
+
+### What it reports that isn't a timing check
+
+- **A variable that held a time,** and holds something else by the check, when the rule can't tell which: it was given the other value in another function, or it's given a time only after the check. Use a variable for each.
 
 ## Tests
 
