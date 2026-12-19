@@ -96,6 +96,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 
 - **Make only the waits [component and hook testing](component-and-hook-testing.md#writing-one) allows,** and the recording window above. [`motion/no-wait`](../../../scripts/lint/motion.readme.md) says which of the others `npm run lint` refuses in a motion file.
   - **Wait through a helper that names what it waits for,** such as a made-up `scrollStops()`. Wrong: `await new Promise((resolve) => document.addEventListener('scroll', resolve, { once: true }))` in the test.
+- **Make a test fail by what the page did, not by how busy the machine was.** [`motion/no-raw-touch`, `motion/no-tight-window` and `motion/named-timing`](../../../scripts/lint/motion.readme.md) say what `npm run lint` refuses for this, and what to write instead.
 - **Read each token from the page's computed style,** so the test follows the stylesheet.
   - **Compare a `linear()` easing by its stops' outputs.** The browser may write in where each stop falls. This holds while the tokens' stops are evenly spaced, as they are.
 
