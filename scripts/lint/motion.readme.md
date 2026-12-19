@@ -215,7 +215,7 @@ It's on for motion files, as `motion/no-wait` is, with the same requirements.
 - **An `expect` with no message that checks a time on the page's clock against a threshold,** on either side, or that checks a comparison of one, as `expect(performance.now() - since < 500).toBe(true)`. These are times on the page's clock:
   - `performance.now()` and `document.timeline.currentTime`;
   - any object's `timeStamp` or `startTime`, read from it or destructured;
-  - a value worked out from one by arithmetic, including `+=`, by `Number`, `Math` or `??`, or by a choice with a time in either branch, through the variables in between. A variable counts as holding each value it's given, but those an assignment that certainly runs before the check has replaced: a statement of its own, in a block around the check.
+  - a value worked out from one by arithmetic, including `+=`, by `Number`, `Math`, `??` or `||`, or by a choice with a time in either branch, through the variables in between.
 
 A message that's empty, or only spaces, counts as none.
 
@@ -258,7 +258,7 @@ To fix one, name what never happened and each cause it could have. Name the mach
 
 ### What it reports that isn't a timing check
 
-- **A variable that held a time,** and holds something else by the check, when the rule can't tell which: it was given the other value in a branch, a loop or another function, or it's given a time only after the check. Use a variable for each.
+- **A variable that holds a time anywhere in the file,** and something else by the check. One that ever held a time counts as one, so use a variable for each.
 
 ## Tests
 

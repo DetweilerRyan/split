@@ -409,7 +409,7 @@ const source = fc.oneof(
     .constantFrom('event.timeStamp', 'sentAt')
     .map((code) => ({ code, time: true, moment: 'timeStamp' })),
   fc
-    .constantFrom('slide.startTime', 'began')
+    .constantFrom('slide.startTime', 'began', 'shown')
     .map((code) => ({ code, time: true, moment: 'startTime' })),
   fc
     .constantFrom(
@@ -430,36 +430,48 @@ const through = fc.array(
     { wrap: (code: string) => `Number(${code})`, changes: false },
     { wrap: (code: string) => `Math.round(${code})`, changes: false },
     { wrap: (code: string) => `(${code} ?? 0)`, changes: false },
+    { wrap: (code: string) => `(${code} ?? since)`, changes: true },
     { wrap: (code: string) => `(late ? 0 : ${code})`, changes: true },
     { wrap: (code: string) => `(${code} as number)`, changes: false },
   ),
   { maxLength: 3 },
 );
 
-/** How the value reaches the assertion: written there, or through names of its own. */
+/**
+ * How the value reaches the assertion: written there, or through names of its own. `alone` is
+ * whether it's all they were ever given, and `time` whether they were given a time besides it.
+ */
 const route = fc.constantFrom(
-  (code: string) => ({ set: '', read: code, sure: true }),
+  (code: string) => ({ set: '', read: code, alone: true, time: false }),
   (code: string, i: number) => ({
     set: `const held${i} = ${code}; `,
     read: `held${i}`,
-    sure: true,
+    alone: true,
+    time: false,
+  }),
+  (code: string, i: number) => ({
+    set: `const { held${i} = ${code} } = rows; `,
+    read: `held${i}`,
+    alone: false,
+    time: false,
   }),
   (code: string, i: number) => ({
     set: `let at${i} = 0; at${i} = ${code}; const held${i} = at${i}; `,
     read: `held${i}`,
-    sure: true,
+    alone: false,
+    time: false,
   }),
-  // A name that may have been given something else since, and may not.
   (code: string, i: number) => ({
     set: `let held${i} = ${code}; if (late) { held${i} = rows; } `,
     read: `held${i}`,
-    sure: false,
+    alone: false,
+    time: false,
   }),
-  // A name that held a time, and has been given the value since.
   (code: string, i: number) => ({
     set: `let held${i} = performance.now(); held${i} = ${code}; `,
     read: `held${i}`,
-    sure: true,
+    alone: false,
+    time: true,
   }),
 );
 
@@ -501,9 +513,11 @@ const check = fc
       const turned = !polled && to.threshold && side === 'matcher';
       const compared = !polled && side === 'compared';
       // Which of two events, or animations, came first is no time limit, nor is having one at all.
-      const asItCame = by('', 0).sure && !wraps.some(({ changes }) => changes) ? moment : undefined;
+      const { alone, time: timeBesides } = by('', 0);
+      const asItCame = alone && !wraps.some(({ changes }) => changes) ? moment : undefined;
       const limited = against.endsWith(`.${asItCame}`) || against === '0';
-      const timed = (time || against.includes('.')) && !(asItCame !== undefined && limited);
+      const timed =
+        (time || timeBesides || against.includes('.')) && !(asItCame !== undefined && limited);
       const reported = !says && (polled ? to.saysLittle : timed && (to.threshold || compared));
       return {
         write: (index: number) => {
@@ -534,7 +548,7 @@ describe('motion/named-timing', () => {
           'named-timing',
           namedTiming,
           [
-            'const { startTime: began } = slide, { timeStamp: sentAt } = event;',
+            'const { startTime: began } = slide, { startTime: shown = 0 } = fade, { timeStamp: sentAt } = event;',
             ...checks.map(({ write }, index) => write(index)),
           ].join('\n'),
           checks.flatMap(({ messageIds }, index) =>

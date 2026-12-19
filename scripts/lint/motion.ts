@@ -806,50 +806,34 @@ function partsOf(node: Walked): readonly Walked[] {
   );
 }
 
-/** Whether the assignment to the name `write` certainly runs before `read`, whenever that's reached. */
-function runsBefore(write: Walked, read: Walked): boolean {
-  // The assignment or the declaration, then its statement, then the block that holds it.
-  const statement = write.parent?.parent;
-  const block = statement?.parent;
-  return (
-    (statement?.type === 'ExpressionStatement' || statement?.type === 'VariableDeclaration') &&
-    (block?.type === 'BlockStatement' || block?.type === 'Program') &&
-    Number(statement.end) <= Number(read.start) &&
-    (block.type === 'Program' || enclosing(read, (at) => at === block) !== undefined)
-  );
+/** What gives the name `identifier` its value, looking through a default, as in `{ startTime = 0 }`. */
+function giverOf(identifier: Walked): Walked | null | undefined {
+  const { parent } = identifier;
+  return parent?.type === 'AssignmentPattern' ? parent.parent : parent;
 }
 
-/**
- * The values `variable` may hold where `read` reads it: all that are written to it, but those
- * before an assignment that certainly runs first, and replaces them. One in a branch or a loop may
- * not have run, so it replaces nothing. One in another function may run at any time, so it neither
- * replaces one nor is replaced.
- */
+/** Every value written to `variable`, anywhere in the file, but a literal default. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's scope analysis is mutable.
-function heldAt(variable: Variable, read: Walked): readonly Walked[] {
-  const writes = variable.references.flatMap((reference) => {
+function writtenTo(variable: Variable): readonly Walked[] {
+  return variable.references.flatMap((reference): readonly Walked[] => {
     const { identifier, writeExpr } = reference;
     if (!reference.isWrite() || writeExpr === null) return [];
+    // A default is a write of its own. A literal one only stands in for no value.
+    if (identifier.parent.type === 'AssignmentPattern' && identifier.parent.right === writeExpr) {
+      return writeExpr.type === 'Literal' ? [] : [writeExpr];
+    }
+    const giver = giverOf(identifier);
     // Taken out of an object, or worked on what was there, as in `held -= since`, or given as it is.
-    const value: Walked =
-      identifier.parent.type === 'Property' || reference.isRead() ? identifier.parent : writeExpr;
-    const replaces = runsBefore(identifier, read);
-    const elsewhere = functionOf(identifier) !== functionOf(read);
-    return [{ value, start: identifier.start, replaces, elsewhere }];
+    return [giver?.type === 'Property' || reference.isRead() ? (giver ?? writeExpr) : writeExpr];
   });
-  const last = Math.max(...writes.filter(({ replaces }) => replaces).map(({ start }) => start));
-  return writes
-    .filter(({ start, elsewhere }) => elsewhere || start >= last)
-    .map(({ value }) => value);
 }
 
-/** What gives the values a name may hold where it's read. */
+/** What gives the values a name may hold. */
 type Given = (identifier: Walked) => readonly Walked[];
 
 /**
- * What says what a name in the file was given, by where it's read: each value its variable may hold
- * there, or for a parameter, what it's declared in, as the `{ startTime }` that takes it out of an
- * object.
+ * What says what a name in the file was given: every value written to its variable, and for a
+ * parameter, what it's declared in, as the `{ startTime }` that takes it out of an object.
  */
 function givenTo(context: Context): Given {
   const variables = new Map<Walked, Variable | null>(
@@ -861,7 +845,7 @@ function givenTo(context: Context): Given {
     const variable = variables.get(identifier);
     if (variable === undefined || variable === null) return [];
     const parameters = variable.defs.filter(({ type }) => type === 'Parameter');
-    return [...heldAt(variable, identifier), ...parameters.map(({ name }) => name.parent)];
+    return [...writtenTo(variable), ...parameters.flatMap(({ name }) => giverOf(name) ?? [])];
   };
 }
 
@@ -878,11 +862,13 @@ function fromClock(node: Walked, given: Given): boolean {
 
 /**
  * The values `node` gives on as they came: what it wraps, or what its name may hold, or `[]` for
- * anything else, such as a sum or a choice. In `at ?? 0`, the 0 only stands in for no value.
+ * anything else, such as a sum or a choice. In `at ?? 0` or `at || 0`, the literal only stands in for no value.
  */
 function givenOn(node: Walked, given: Given): readonly Walked[] {
   if (node.type === 'Identifier') return given(node);
-  if (node.type === 'LogicalExpression' && node.operator === '??') return partsOf(node).slice(0, 1);
+  if (node.type === 'LogicalExpression') {
+    return partsOf(node).filter((part) => part !== node.right || part.type !== 'Literal');
+  }
   return WRAPPERS.has(node.type) || node.type === 'CallExpression' ? partsOf(node) : [];
 }
 
