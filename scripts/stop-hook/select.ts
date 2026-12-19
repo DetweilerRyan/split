@@ -116,7 +116,7 @@ export function watched(changed: readonly string[]): readonly string[] {
  */
 function beside(file: string, lookup: Lookup): readonly string[] {
   const folder = posix.dirname(file);
-  const named = `${posix.basename(file).replace(/^\./, '').replace(/\..*/, '')}.`;
+  const named = `${posix.basename(file).replace(/^\./, '').replace(/\..*$/, '')}.`;
   return lookup
     .filesIn(folder)
     .filter((name) => name.startsWith(named) && (TEST.test(name) || inBrowser(name)))
