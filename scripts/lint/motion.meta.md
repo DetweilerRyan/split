@@ -101,10 +101,10 @@ The reasons for `motion/no-raw-touch`, `motion/no-tight-window` and `motion/name
 - **Times on the page's clock, followed through variables.** It reported three checks, all in `tapGuard.motion.browser.test.tsx`'s closing-sheet test, each on a variable or a difference of two. They got messages. None needed a disable comment.
 - **Not which of two events, or of two animations, came first, nor whether one has a time at all,** from #487's review on 2026-12-19, which found both reported. They check an order, or that a time is there, not how long something took.
   - **Only two `timeStamp`s, or two `startTime`s, and only `0` against one as it came,** from its re-check the same day. The first version skipped any two moments, and any check against `0`, for the reason that a busy machine changes neither. It can: an event's time can shift against an animation's start, and `until - performance.now()` above `0` is a deadline.
-- **Only an assignment that certainly runs before the check replaces a variable's earlier values,** from the same review and re-check. A variable that had held a time was reported once it held a count. The first fix took the last value written above the check, so one in a branch, as `if (late) at = 0`, hid a time. The rule errs towards reporting: anything less certain leaves the time counted.
+- **A variable that ever held a time counts as one,** settled in #487's reviews on 2026-12-19. Two versions let a later value replace a time. The first hid a time when the later write was in a branch, as `if (late) at = 0`. The second counted only a write certain to run before the check, which took more code, and reported nothing different in any motion test. Counting every value errs towards reporting.
 - **Not through a function's result or an object's property,** which would take a guess at what the function gives back. A count of what was drawn since a time isn't a time.
 - **Option not taken: every threshold in a motion test.** It would report checks of places and counts, as `expect(slides.length).toBeGreaterThan(0)`, which no clock decides.
 
 ### Checked
 
-On 2026-12-19, each of 92 breaks made in the three rules by hand, such as a command or a matcher left out, a window's end ignored or variables not followed, failed `motion.test.ts`.
+On 2026-12-19, each of 94 breaks made in the three rules by hand, such as a command or a matcher left out, a window's end ignored or variables not followed, failed `motion.test.ts`.
