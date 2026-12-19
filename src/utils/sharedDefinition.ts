@@ -210,10 +210,10 @@ function sharingParts(
   return isKept ? before : Object.fromEntries(parts);
 }
 
-/** `next` as an object, sharing what it can with `before`. */
-function kept(before: object | undefined, next: object): object {
-  const shared = sharing(before, next);
-  return typeof shared === 'object' && shared !== null ? shared : next;
+/** `next`, sharing what it can with `before`: `sharing`, with `next`'s type kept. */
+function kept<T>(before: T | undefined, next: T): T {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- `sharing` gives `next`, `before`, or an object built with `next`'s keys from parts that hold what `next`'s do. Each holds what `next` holds, which no type can say.
+  return sharing(before, next) as T;
 }
 
 /**
@@ -388,28 +388,19 @@ function rowsReader(shownRow: ReturnType<typeof rowReader>) {
   };
 }
 
-/** Remembers what was made of each object, for a `show` step to keep what didn't change. */
-export function keeper<T>(): (of: object, from: readonly unknown[], make: () => T) => T {
-  const made = new WeakMap<object, { readonly from: readonly unknown[]; readonly value: T }>();
-  /**
-   * What `make` gave for `of` last time, when each of `from` is the same as then. Otherwise what
-   * it gives now. List in `from` everything `make` reads besides `of`.
-   */
-  return (of, from, make) => {
-    const known = made.get(of);
-    if (known !== undefined && keptList(known.from, from) === known.from) return known.value;
-    const value = make();
-    made.set(of, { from, value });
-    return value;
-  };
-}
-
-/** Remembers a list, and gives the earlier one again for a list of the same things in order. */
-export function listKeeper<T>(): (next: readonly T[]) => readonly T[] {
-  const last: { list?: readonly T[] } = {};
-  return (next) => {
-    last.list = keptList(last.list, next);
-    return last.list;
+/**
+ * What reads one room's copies as `seen` shows them, from `stored`, which reads their stored
+ * parts. It gives each part of what `seen` gives that holds the same as before as the same object.
+ */
+function seenBy<Document, Seen>(
+  stored: (copy: SharedCopy) => Document,
+  seen: (stored: Document) => Seen,
+): (copy: SharedCopy) => Seen {
+  let last: { readonly of: Document; readonly seen: Seen } | undefined;
+  return (copy) => {
+    const of = stored(copy);
+    if (last?.of !== of) last = { of, seen: kept(last?.seen, seen(of)) };
+    return last.seen;
   };
 }
 
@@ -526,23 +517,14 @@ export function document<
     reader,
     ...acts,
     /**
-     * This document, read as `make` shows it. `make` is called once for each reader, and gives
-     * what turns the stored parts into what screens see. It runs again only when a stored part
-     * changed. Keep what didn't change with a `keeper` or `listKeeper` made inside `make`.
+     * This document, read as `seen` shows it: a plain function from the stored parts to what
+     * screens see. It runs when a stored part changed. A reader gives each part of its result
+     * that holds the same as before as the same object, so `seen` keeps nothing itself.
      */
-    show<Seen>(make: () => (stored: Document) => Seen) {
+    show<Seen>(seen: (stored: Document) => Seen) {
       return {
         ...acts,
-        reader(): (copy: SharedCopy) => Seen {
-          const stored = reader();
-          const seen = make();
-          let last: { readonly of: Document; readonly seen: Seen } | undefined;
-          return (copy) => {
-            const of = stored(copy);
-            if (last?.of !== of) last = { of, seen: seen(of) };
-            return last.seen;
-          };
-        },
+        reader: () => seenBy(reader(), seen),
       };
     },
   };

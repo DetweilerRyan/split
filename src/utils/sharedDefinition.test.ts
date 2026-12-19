@@ -634,24 +634,19 @@ describe('actions', () => {
 describe('show', () => {
   type Listed = { readonly id: BookId; readonly label: string };
   /** The library as a catalogue: each book numbered by its place, under the library's name. */
-  const catalogue = library.show(() => {
-    const keep = shared.keeper<Listed>();
-    const keepList = shared.listKeeper<Listed>();
-    return ({ values, tables }) => ({
-      name: values.name,
-      books: keepList(
-        tables.books.map((book, index) =>
-          keep(book, [index], () => ({ id: book.id, label: `${index + 1}. ${book.values.title}` })),
-        ),
-      ),
+  type Catalogue = { readonly name: string; readonly books: readonly Listed[] };
+  const catalogue = library.show(({ values, tables }): Catalogue => {
+    const books = tables.books.map((book, index) => {
+      return { id: book.id, label: `${index + 1}. ${book.values.title}` };
     });
+    return { name: values.name, books };
   });
 
   it('shows what’s worked out from more than one value, typed', () => {
     const seen = catalogue.reader()(shelf);
 
     expectTypeOf(seen).toEqualTypeOf<shared.InferShown<typeof catalogue>>();
-    expectTypeOf(seen.books).toEqualTypeOf<readonly Listed[]>();
+    expectTypeOf(seen).toEqualTypeOf<Catalogue>();
     expect(seen).toStrictEqual({
       name: 'Hall',
       books: [
@@ -692,7 +687,7 @@ describe('show', () => {
 
   it('runs once for a copy read twice', () => {
     let runs = 0;
-    const counted = library.show(() => (stored) => {
+    const counted = library.show((stored) => {
       runs += 1;
       return stored.values.name;
     });
