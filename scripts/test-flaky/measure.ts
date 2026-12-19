@@ -22,8 +22,8 @@ export type MadeRun = PlannedRun & {
 };
 
 /**
- * The runs to make: the quiet ones, then the loaded ones. The sources take turns, so a machine that
- * gets busier or quieter over time changes them alike.
+ * The runs to make: the quiet ones, then the loaded ones. The sources take turns, and turns at going
+ * first, so a machine that gets busier or quieter over time changes them alike.
  */
 export function plan(
   counts: { readonly quiet: number; readonly loaded: number },
@@ -32,7 +32,12 @@ export function plan(
   return [false, true].flatMap((loaded) => {
     const of = loaded ? counts.loaded : counts.quiet;
     return Array.from({ length: of }, (_, index) =>
-      sources.map((source) => ({ source, loaded, number: index + 1, of })),
+      (index % 2 === 0 ? sources : sources.toReversed()).map((source) => ({
+        source,
+        loaded,
+        number: index + 1,
+        of,
+      })),
     ).flat();
   });
 }

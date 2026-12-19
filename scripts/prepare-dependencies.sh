@@ -58,8 +58,9 @@ missing_libs() {
 }
 # Every apt step, here and in prepare-sandbox.sh, runs with apt.conf's configuration. It forbids
 # removing a package, so a step that would remove one fails instead. And it keeps a config file the
-# machine has changed: browsers' libraries upgrade some of the image's packages, such as util-linux, whose /etc/pam.d/su the
-# sandbox has changed, and dpkg would otherwise ask, with no one to answer, and stop half-configured.
+# machine has changed: browsers' libraries upgrade some of the image's packages, such as util-linux,
+# whose /etc/pam.d/su the sandbox has changed, and dpkg would otherwise ask, with no one to answer,
+# and stop half-configured.
 apt_config=$(cd "$(dirname "$0")" && pwd)/apt.conf
 if [ -n "$(missing_libs)" ]; then
   echo "Installing the system libraries headless Chromium needs..."
