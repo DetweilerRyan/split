@@ -109,6 +109,9 @@ describeMerging<RoomEdit, ShownRoom>('a room', {
         cashTipEur: 0,
         bankUsd: 0,
         roster: ['Dan', 'dan'],
+        // A URL, and a date or a date and time, which two seeds may each set at once.
+        website: pick(['daenzoal29.com', 'https://a.example/menu', '']),
+        purchasedAt: pick(['2026-12-01T20:15', '2026-12-02', '']),
       }),
       people: [shortPersonIdFor(`seeded ${String(fresh)}`)],
     }),
