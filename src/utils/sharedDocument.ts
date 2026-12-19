@@ -59,15 +59,22 @@ export function versionOf(copy: SharedCopy): Version {
   return copy.state.version;
 }
 
+declare const storedMark: unique symbol;
+/**
+ * A copy, or a part of one, that `storable` has made ready for storage or for JSON. Take this type
+ * wherever a copy leaves, so that giving the copy itself fails the type check.
+ */
+export type Stored<T> = T & { readonly [storedMark]: true };
+
 /**
  * A copy, or any part of one, as storage or another copy can hold it: with each date, time or URL
  * in it as a tagged object JSON can hold. Store or send this, never the copy itself, since JSON
  * and a device's storage would each make something else of a date. `loadCopy` and `receive` read
  * it back. It's `held` itself when it holds no such value.
  */
-export function storable<T>(held: T): T {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- A copy types each value as unknown, so what `encoded` gives has the type of what it was given. TypeScript can't follow that through a walk of any value.
-  return encoded(held) as T;
+export function storable<T>(held: T): Stored<T> {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- A copy types each value as unknown, so what `encoded` gives has the type of what it was given, which TypeScript can't follow through a walk of any value. Only this function marks one as stored.
+  return encoded(held) as Stored<T>;
 }
 
 /**
@@ -301,14 +308,13 @@ const messageSchema = z.discriminatedUnion('kind', [
  * What `copy` sends a copy whose version is `theirs`: the changes it lacks, or the whole state when
  * `copy` no longer has those one by one. A version it can't read counts as holding none.
  */
-export function messageFor(copy: SharedCopy, theirs: unknown): SyncMessage {
+export function messageFor(copy: SharedCopy, theirs: unknown): Stored<SyncMessage> {
   const version = readVersion(theirs) ?? {};
-  if (missing(copy.compacted, version).length > 0)
-    return { kind: 'whole', state: storable(copy.state) };
-  return {
-    kind: 'changes',
-    changes: storable(copy.log.filter(({ at }) => at.seq > heldFrom(version, at.phone))),
-  };
+  if (missing(copy.compacted, version).length > 0) {
+    return storable({ kind: 'whole', state: copy.state });
+  }
+  const changes = copy.log.filter(({ at }) => at.seq > heldFrom(version, at.phone));
+  return storable({ kind: 'changes', changes });
 }
 
 const anyChangeSchema = z.looseObject({ at: changeStampSchema });

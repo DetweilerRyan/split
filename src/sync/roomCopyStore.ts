@@ -3,6 +3,7 @@ import { type RoomEdit, type ShownRoom, editRoom, roomReader } from '@/domain/ro
 import { parseJson } from '@/utils/parseJson';
 import {
   type SharedCopy,
+  type Stored,
   type Version,
   emptyCopy,
   isReadable,
@@ -40,7 +41,7 @@ export type RoomCopyStorage = {
    */
   readonly update: (
     roomId: RoomId,
-    change: (stored: unknown) => SharedCopy | null,
+    change: (stored: unknown) => Stored<SharedCopy> | null,
   ) => Promise<void>;
 };
 
@@ -95,6 +96,11 @@ function oneAtATime(job: () => Promise<void>, onError: (error: unknown) => void)
     running ??= run();
     return running;
   };
+}
+
+/** `copy` as storage takes it, or null for none: a device's storage refuses a date as it is. */
+function forStorage(copy: SharedCopy | null): Stored<SharedCopy> | null {
+  return copy === null ? null : storable(copy);
 }
 
 /**
@@ -180,7 +186,7 @@ export async function openRoomCopy(
       // Before anything else runs, so no edit is made under an id another phone has used.
       keepOwnId();
       // As storage can hold it: a device's storage would make something else of a date.
-      return storable(merged);
+      return forStorage(merged);
     });
     show();
   }
