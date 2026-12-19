@@ -380,7 +380,12 @@ describe('the tap guard during a view transition', () => {
     const screen = await render(<Rows onTap={onTap} />);
     guarded();
     await userEvent.click(screen.getByRole('button', { name: 'Put Cy first' }));
-    await expect.poll(() => document.activeViewTransition ?? null).not.toBeNull();
+    await expect
+      .poll(() => document.activeViewTransition ?? null, {
+        message:
+          'No view transition was seen playing: none started, or its 3 s had passed before the first look, as the machine was too slow.',
+      })
+      .not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Copy the total' }));
     expect(
       document.activeViewTransition,
@@ -433,7 +438,11 @@ describe('the tap guard with a sheet', () => {
     await userEvent.click(yes);
     expect(onTap).not.toHaveBeenCalled();
     await userEvent.wheel(content, { delta: { y: 200 } });
-    await expect.poll(() => content.element().scrollTop).toBeGreaterThan(0);
+    await expect
+      .poll(() => content.element().scrollTop, {
+        message: 'The wheel never scrolled the sheet: the guard, or the page, stopped it.',
+      })
+      .toBeGreaterThan(0);
     await userEvent.keyboard('{Escape}');
     expect(onClose).toHaveBeenCalledOnce();
   });
@@ -495,7 +504,10 @@ describe('the tap guard as a sheet slides away, on its clock', () => {
     // tap lands when the test says; `userEvent`'s round trip would land it later.
     await wait(Math.max(0, Math.round(at + 300 - performance.now())));
     // A machine too slow to tap within the hold fails here, rather than at the tap.
-    expect(performance.now() - covered).toBeLessThan(HOLD_MS);
+    expect(
+      performance.now() - covered,
+      "The tap came too long after the last scroll that covered the bread for the guard's hold to cover it, or no scroll was seen to cover it: the machine was too slow.",
+    ).toBeLessThan(HOLD_MS);
     expect(tapAt(point)).toBe(bread);
     expect(onBread).not.toHaveBeenCalled();
 
@@ -503,8 +515,14 @@ describe('the tap guard as a sheet slides away, on its clock', () => {
     // not much later. The ceiling leaves room for a frame or two, and a loaded machine's lag.
     await whenTakesTaps(bread);
     const held = performance.now() - covered;
-    expect(held).toBeGreaterThanOrEqual(HOLD_MS);
-    expect(held).toBeLessThan(HOLD_MS + SLACK_MS);
+    expect(
+      held,
+      'The guard took taps sooner than its hold after the last scroll that covered the bread.',
+    ).toBeGreaterThanOrEqual(HOLD_MS);
+    expect(
+      held,
+      'The guard took taps far later than its hold after the last scroll that covered the bread: it held too long, or the machine was too slow.',
+    ).toBeLessThan(HOLD_MS + SLACK_MS);
     expect(tapAt(point)).toBe(bread);
     expect(onBread).toHaveBeenCalledOnce();
   });

@@ -291,7 +291,12 @@ describe('someone another phone removes', () => {
 
     expect(moves(await played)).toStrictEqual([]);
     // The third name now sits one row closer to the first.
-    await expect.poll(() => topOf(third) - topOf(first)).toBeLessThan(firstToThird);
+    await expect
+      .poll(() => topOf(third) - topOf(first), {
+        message:
+          'The room Guest number 2 left never closed once the scroll took it off the screen, so the third name never moved up.',
+      })
+      .toBeLessThan(firstToThird);
   });
 
   // Not in WebKit: it holds a finger down through `cdp()`, which only Chromium has, and Playwright's
@@ -534,7 +539,12 @@ describe('what stays over the names', () => {
       assert(first !== undefined);
 
       await show(offlineWith([first, alice, ...rest]));
-      await expect.poll(sliding).toBe(true);
+      await expect
+        .poll(sliding, {
+          message:
+            'No name was seen sliding: none started to, or the slide had ended before the first look, as the machine was too slow.',
+        })
+        .toBe(true);
       // Holds every animation still playing where it is, so the screenshot sees the rows mid-slide.
       const playing = document.getAnimations().filter(({ playState }) => playState !== 'finished');
       onTestFinished(() => playing.forEach((animation) => animation.play()));
