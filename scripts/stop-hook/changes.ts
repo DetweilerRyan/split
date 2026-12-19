@@ -91,7 +91,7 @@ function treeFrom(root: string, base: string, adds: readonly (readonly string[])
     if (tree.status !== 0) throw new Error(`git write-tree failed: ${tree.output}`);
     return tree.stdout.trim();
   } finally {
-    rmSync(folder, { recursive: true });
+    rmSync(folder, { force: true, recursive: true });
   }
 }
 
@@ -141,9 +141,7 @@ function known(root: string, tree: string) {
  * then a line for each flag. A session's start and an older hook write one tree alone.
  */
 function recordedTrees(root: string, record: string | undefined): Recorded | undefined {
-  // Stryker disable next-line ConditionalExpression: existsSync, given no path, says no file exists, so without this the next line returns the same. Only its type needs it.
-  if (record === undefined) return undefined;
-  if (!existsSync(record)) return undefined;
+  if (record === undefined || !existsSync(record)) return undefined;
   const lines = readFileSync(record, 'utf8').split('\n');
   const trees = lines.filter((line) => TREE.test(line));
   const [seen] = trees;
@@ -391,7 +389,8 @@ function afterKill(recorded: Baseline): Baseline {
 function changedSince(root: string, before: Baseline, tree: string, head: string | undefined) {
   const sinceSeen = changedFiles(root, before.seen, tree);
   if (sinceSeen.length === 0) return { files: sinceSeen, recent: [], pulled: false };
-  const sinceChecked = changedFiles(root, before.checked, tree);
+  const sinceChecked =
+    before.checked === before.seen ? sinceSeen : changedFiles(root, before.checked, tree);
   const left = leftOut(root, before, tree, head);
   return {
     files: sinceChecked.filter((file) => !left.has(file)),

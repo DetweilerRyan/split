@@ -63,6 +63,16 @@ describe('format', { timeout: 60_000 }, () => {
     expect(lstatSync(join(root, 'src/link.ts')).isSymbolicLink()).toBe(true);
   });
 
+  it('looks for no formatter when nothing is left to format, so a missing one can’t stop the checks', () => {
+    const root = folder({});
+
+    expect(
+      format(root, ['src/gone.ts'], () => {
+        throw new Error("Cannot find module 'oxfmt/package.json'");
+      }),
+    ).toStrictEqual({ reformatted: [], failures: [] });
+  });
+
   it('gives the output of a formatter that fails, and formats the other files', () => {
     const root = folder({ 'src/broken.ts': 'export const = ;\n', 'src/messy.ts': MESSY });
 

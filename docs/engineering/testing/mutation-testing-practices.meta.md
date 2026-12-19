@@ -180,13 +180,19 @@ Asked on 2026-12-18 whether to extend Stryker to `scripts/stop-hook/`, the owner
 | Full run on 2026-12-19             | Mutation score | Mutants | Killed | Timed out | Survived | No coverage | Time       |
 | :--------------------------------- | -------------: | ------: | -----: | --------: | -------: | ----------: | :--------- |
 | The first, `stop-hook.ts` included |         81.53% |   1,272 |  1,031 |         6 |      117 |         118 | 4 min 20 s |
-| After the survivors, without it    |         99.74% |   1,139 |  1,130 |         6 |        3 |           0 | 3 min 34 s |
+| After the review, without it       |         99.74% |   1,154 |  1,145 |         6 |        3 |           0 | 3 min 42 s |
 
 - **Both ran on 4 cores,** beside other agents' work.
 - **The timeouts are all in `select.ts`'s walk of a test helper's importers,** where each makes it recurse without end.
 - **What survives: `force: true` where the hook deletes an old record or folder,** three mutants. It matters only when another hook deletes the same one between this hook's look and its delete. They aren't equivalent. No test can time that without replacing the file system, so they stay unmarked.
-- **Guards that couldn't change a result were deleted,** as "Delete dead code first" asks, such as a check for no files before a loop over them.
-- **Two disable comments,** each an argument only a library's type needs: `recordedTrees`' check for no record, before an `existsSync` that says the same, and `'utf8'` for text `JSON.parse` reads. The first also hides a killed mutant, the check made `true`.
+- **A changed-lines run near those lines fails the threshold when it starts from no results.** Stryker then scores only the changed lines, where three survivors are more than 1% of any run under 300 mutants. With no other survivor, that failure needs no work. With results to start from, it scores the whole scope. Both on #481's own change, of 133 mutants:
+  - **From no results:** 97.74%, exit status 1, in 58 s.
+  - **From a full run's results:** 99.74%, exit status 0, in 11 s.
+- **Guards no input can reach were deleted,** as "Delete dead code first" asks. [#488](https://github.com/DetweilerRyan/split/pull/488)'s independent review found two deletions that did change what the hook does, and both guards came back with a test:
+  - **`format`'s return when no file is left to format.** Without it, a stop that only deleted files still looked for oxfmt. When oxfmt wasn't installed, the hook said it couldn't run and recorded the stop as passed, so a lint failure was never reported.
+  - **`score`'s check for no files.** Without it, the hook read a coverage report it didn't need, and an unreadable one was reported as a crash.
+- **One disable comment:** `'utf8'` for text `JSON.parse` reads, an argument only its type needs. The review, the second judge, agreed it's equivalent.
+- **One proposed equivalent was refused:** dropping `recordedTrees`' check for no record, before an `existsSync` that says the same. Given no path, `existsSync` makes Node 26 print the deprecation warning DEP0187. `changes.real.test.ts` now fails on any warning, which kills it.
 
 ## Where it lives
 
