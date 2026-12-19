@@ -769,6 +769,23 @@ describe('changes, when origin/main moves', { timeout: 60_000 }, () => {
     });
   });
 
+  it('takes no branch named `none` for the commit of an older hook’s `checked`', () => {
+    const { upstream, cwd } = cloned();
+    git(cwd, 'branch', '--quiet', 'none');
+    recordStart(cwd, 'session-1');
+    const record = join(cwd, '.git/claude-stop-hook/session-1');
+    const [tree = ''] = readFileSync(record, 'utf8').split('\n');
+    writeFileSync(record, tree);
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    stopAt(cwd, 'session-1');
+    expect(readFileSync(record, 'utf8')).toMatch(/\nchecked-head none$/);
+    merge(upstream, MERGED);
+
+    git(cwd, 'pull', '--quiet', '--ff-only');
+
+    expect(stopAt(cwd, 'session-1')).toMatchObject({ files: ['src/grade.ts', 'src/merged.ts'] });
+  });
+
   it('uses origin/main only, never a local main, for what a pull brought', () => {
     const cwd = repository();
     recordStart(cwd, 'session-1');
