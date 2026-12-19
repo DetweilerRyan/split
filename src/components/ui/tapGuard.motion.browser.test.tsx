@@ -1,12 +1,11 @@
 import { startTransition, useState, ViewTransition } from 'react';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, type Mock, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { commands, userEvent } from 'vitest/browser';
 
 import { createScheduler } from '@/utils/scheduler';
 
 import { atScrollWhere, CallerOfSheet, sheetRises } from './Sheet.testing';
-import { whenTakesTaps } from './tapGuard';
 import { guardTaps } from './tapGuard.testing';
 
 // The guard on real time, as a person meets it: real slides, real view transitions, a real clock.
@@ -16,6 +15,12 @@ const HOLD_MS = 500;
 
 /** How much later than its hold a test lets the guard take a tap, for frames and a loaded machine. */
 const SLACK_MS = 300;
+
+/** How far a control moves before it counts as moved: #441's 10 px. */
+const MOVE_PX = 10;
+
+/** How long before the hold's end `tapUntilOneIsTaken` starts tapping. */
+const EARLY_MS = 60;
 
 /**
  * Resolves after `ms` of real time: the guard's hold, which these tests check a person meets, as
@@ -68,6 +73,72 @@ function guarded() {
   return guardTaps(createScheduler(window));
 }
 
+/** Whether two of what `lastChangeOf` reads are places less than `MOVE_PX` apart. */
+function near(a: boolean | number | undefined, b: boolean | number | undefined) {
+  return typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < MOVE_PX;
+}
+
+/**
+ * The guard on the page's own clock and timers. Each time the guard reads that clock to look at the
+ * page, this looks too. The guard can time a change only by a reading it takes once the page shows
+ * it, so its hold can't start before the first such reading. A scroll event's time would need a
+ * frame's slack, since the guard can see a scroll before its event comes.
+ */
+function guardedAndWatched() {
+  const scheduler = createScheduler(window);
+  let looks: readonly ((now: number) => void)[] = [];
+  // The last scroll, heard before the guard hears it. Its `eventPhase` is `NONE` once every
+  // listener has run.
+  let scroll: Event | null = null;
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
+  function scrolled(event: Event) {
+    scroll = event;
+  }
+  const listening = { capture: true, passive: true } as const;
+  window.addEventListener('scroll', scrolled, listening);
+  onTestFinished(() => window.removeEventListener('scroll', scrolled, listening));
+  const { settled } = guardTaps({
+    ...scheduler,
+    now() {
+      const now = scheduler.now();
+      // At a scroll, the guard only notes the time: it looks at the page at the next frame.
+      const atScroll = scroll !== null && scroll.eventPhase !== Event.NONE;
+      if (!atScroll) for (const look of looks) look(now);
+      return now;
+    },
+  });
+  return {
+    settled,
+    /**
+     * Follows what `read` gives from now: where something is, in pixels, or whether something holds.
+     * Returns what says when the guard first read its clock after `read`'s last change so far:
+     * `NaN` before any. After a place is still for a reading, as a rise on a busy machine can be,
+     * moving on less than `MOVE_PX` is no change, as it's no move for the guard.
+     */
+    lastChangeOf: (read: () => boolean | number | undefined) => {
+      let was = read();
+      let restedAt = was;
+      let changing = false;
+      let changedAt = Number.NaN;
+      looks = [
+        ...looks,
+        (now) => {
+          const is = read();
+          if (is === was) {
+            restedAt = is;
+            changing = false;
+          } else if (changing || !near(is, restedAt)) {
+            changing = true;
+            changedAt = now;
+          }
+          was = is;
+        },
+      ];
+      return () => changedAt;
+    },
+  };
+}
+
 /** Whether a sheet that's leaving still covers the point `x`, `y`. */
 function sheetCovers(x: number, y: number) {
   const panel = document.querySelector('[data-tap-layer="cover"]');
@@ -76,36 +147,20 @@ function sheetCovers(x: number, y: number) {
   return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 }
 
-/** Whether a sheet that's leaving still covers any of `element`, as the guard reads a cover. */
+/** Whether a sheet, up or leaving, covers any of `element`, as the guard reads a cover. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
 function sheetCoversAnyOf(element: Element) {
-  const panel = document.querySelector('[data-tap-layer="cover"]');
-  if (panel?.closest('[data-leaving]') === null || panel === null) return false;
+  const cover = document.querySelector('[data-tap-layer="cover"]')?.getBoundingClientRect();
+  if (cover === undefined) return false;
   const box = element.getBoundingClientRect();
-  const cover = panel.getBoundingClientRect();
   return cover.top < box.bottom && cover.bottom > box.top;
 }
 
-/**
- * Follows a sheet's scrolls from now, as it rises or leaves, until the test ends. Returns what
- * says when the scroll before the last one so far came, on the page's clock: the last one's, if
- * it's the only one, and `-Infinity` before any. The guard can see a control in the sheet move to
- * where a scroll leaves it up to a frame before that scroll's event reaches the page, as it did in
- * both browsers, so it can't have seen the control still any sooner than the scroll before.
- */
-function sheetStoppedScrolling() {
-  let last = -Infinity;
-  let before = -Infinity;
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
-  function scrolled({ target }: Event) {
-    if (!(target instanceof HTMLDialogElement)) return;
-    before = last;
-    last = performance.now();
-  }
-  const listening = { capture: true, passive: true } as const;
-  window.addEventListener('scroll', scrolled, listening);
-  onTestFinished(() => window.removeEventListener('scroll', scrolled, listening));
-  return () => (before === -Infinity ? last : before);
+/** The answer in an `Opener`'s sheet, once it's on the page. */
+function answerOnPage() {
+  return [...document.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Yes, I’m Bob',
+  );
 }
 
 /**
@@ -130,30 +185,46 @@ function tapWithinTheHold(
 }
 
 /**
- * Waits until the guard says `element` takes taps, then taps its middle at once, as `tapAt` does,
- * and expects the tap to land on it. First checks the guard said so no sooner than the hold after
- * `since`, as `tapWithinTheHold` takes it, and not much later: the ceiling leaves room for a frame
- * or two, and a loaded machine's lag. A guard that took taps on it sooner, as if the move before
- * `since` were the person's own, fails the first check whatever the machine's speed. `orIf` names
- * another way the guard could have held it too long, when the test has one.
+ * Taps the middle of `element`, as `tapAt` does, again and again from just before its hold ends
+ * until `onTap` hears one. Expects that to be no sooner than the hold after `since`, the first
+ * moment the guard can have counted from, as `guardedAndWatched` gives it. Also expects it not much
+ * later: the ceiling leaves room for a loaded machine's lag. `orIf` names another way the guard
+ * could have held it too long, when the test has one.
+ *
+ * Tapping, rather than awaiting `whenTakesTaps`, leaves out the two still frames that waits for. It
+ * also needs no tap to land at a set time: on a busy machine the taps come further apart, so the
+ * check sees less, but a guard that holds long enough never fails the "no sooner" half.
  */
-async function tapOnceItTakesTaps(
+async function tapUntilOneIsTaken(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
   element: Element,
-  since: { readonly at: number; readonly what: string },
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a Vitest mock, whose calls it reads.
+  onTap: Mock,
+  since: { readonly at: () => number; readonly what: string },
   orIf?: string,
 ) {
-  await whenTakesTaps(element);
-  const held = performance.now() - since.at;
+  expect(since.at(), `The guard never read its clock after ${since.what}.`).not.toBeNaN();
+  await wait(Math.max(0, Math.round(since.at() + HOLD_MS - EARLY_MS - performance.now())));
+  let takenAt = Infinity;
+  while (takenAt === Infinity && performance.now() < since.at() + HOLD_MS + SLACK_MS) {
+    expect(tapAt(middleOf(element))).toBe(element);
+    if (onTap.mock.calls.length > 0) takenAt = performance.now();
+    // oxlint-disable-next-line no-await-in-loop -- Each tap waits for the one before to have been ignored.
+    else await wait(1);
+  }
+  const held = takenAt - since.at();
+  // A correct guard takes one 500 to 509 ms after it, in both browsers on a quiet machine, as the
+  // taps come about 4 ms apart. So a hold up to about 10 ms short can pass, and one 20 ms short
+  // fails. tapGuard.browser.test.tsx catches one 1 ms short, on a fake clock.
+  expect(
+    takenAt,
+    `The guard took a tap ${held} ms after ${since.what}, sooner than its hold.`,
+  ).toBeGreaterThanOrEqual(since.at() + HOLD_MS);
   expect(
     held,
-    `The guard took taps sooner than its hold after ${since.what}.`,
-  ).toBeGreaterThanOrEqual(HOLD_MS);
-  expect(
-    held,
-    `The guard took taps far later than its hold after ${since.what}: it held too long, ${orIf === undefined ? '' : `or ${orIf}, `}or the machine was too slow.`,
+    `The guard took no tap until far later than its hold after ${since.what}: it held too long, ${orIf === undefined ? '' : `or ${orIf}, `}or the machine was too slow.`,
   ).toBeLessThan(HOLD_MS + SLACK_MS);
-  expect(tapAt(middleOf(element))).toBe(element);
+  expect(onTap).toHaveBeenCalledOnce();
 }
 
 /**
@@ -258,19 +329,14 @@ describe('the tap guard as a sheet rises', () => {
     const screen = await render(<Opener onYes={onYes} />);
     guarded();
     const risen = sheetRises({ scheduler: createScheduler(window) });
-    function yes() {
-      return [...document.querySelectorAll('button')].find(
-        (button) => button.textContent === 'Yes, I’m Bob',
-      );
-    }
     // At the first scroll of the rise with the answer wholly on screen, a tap where it is.
     const midRise = atScrollWhere(
       () => {
-        const box = yes()?.getBoundingClientRect();
+        const box = answerOnPage()?.getBoundingClientRect();
         return box !== undefined && box.top >= 0 && box.bottom <= window.innerHeight;
       },
       () => {
-        const answer = yes();
+        const answer = answerOnPage();
         return answer !== undefined && tapAt(middleOf(answer)) === answer;
       },
       {
@@ -292,23 +358,14 @@ describe('the tap guard as a sheet rises', () => {
   it('counts the rise as a move though a finger moved just before', async () => {
     const onYes = vi.fn();
     const screen = await render(<Opener onYes={onYes} />);
-    guarded();
+    const { lastChangeOf } = guardedAndWatched();
     const risen = sheetRises({ scheduler: createScheduler(window) });
-    const stoppedAt = sheetStoppedScrolling();
+    const stoppedAt = lastChangeOf(() => answerOnPage()?.getBoundingClientRect().top);
     document.body.dispatchEvent(new Event('touchmove', { bubbles: true }));
     await userEvent.click(screen.getByRole('button', { name: 'Change who you are' }));
     await risen;
-    const stopped = stoppedAt();
     const yes = screen.getByRole('button', { name: 'Yes, I’m Bob' });
-    // About 300 ms after the rise stopped: too soon.
-    await wait(Math.max(0, Math.round(stopped + 300 - performance.now())));
-    tapWithinTheHold(yes.element(), { at: stopped, what: 'the rise’s last scroll but one' });
-    expect(onYes).not.toHaveBeenCalled();
-    await tapOnceItTakesTaps(yes.element(), {
-      at: stopped,
-      what: 'the rise’s last scroll but one',
-    });
-    expect(onYes).toHaveBeenCalledOnce();
+    await tapUntilOneIsTaken(yes.element(), onYes, { at: stoppedAt, what: 'the rise stopped' });
   });
 
   // The page holds every sheet, but a sheet scrolls apart from it: its rise as the person's scroll
@@ -320,10 +377,10 @@ describe('the tap guard as a sheet rises', () => {
         <Opener onYes={onYes} />
       </div>,
     );
-    guarded();
+    const { lastChangeOf } = guardedAndWatched();
     const opener = screen.getByRole('button', { name: 'Change who you are' }).element();
     const risen = sheetRises({ scheduler: createScheduler(window) });
-    const stoppedAt = sheetStoppedScrolling();
+    const stoppedAt = lastChangeOf(() => answerOnPage()?.getBoundingClientRect().top);
     // Opened from a script, or the keyboard, as the page scrolls: a click with no tap.
     const opened = atScrollWhere(
       () => true,
@@ -335,17 +392,8 @@ describe('the tap guard as a sheet rises', () => {
     await userEvent.wheel(document.body, { delta: { y: 200 } });
     await opened;
     await risen;
-    const stopped = stoppedAt();
     const yes = screen.getByRole('button', { name: 'Yes, I’m Bob' });
-    // About 300 ms after the rise stopped: too soon.
-    await wait(Math.max(0, Math.round(stopped + 300 - performance.now())));
-    tapWithinTheHold(yes.element(), { at: stopped, what: 'the rise’s last scroll but one' });
-    expect(onYes).not.toHaveBeenCalled();
-    await tapOnceItTakesTaps(yes.element(), {
-      at: stopped,
-      what: 'the rise’s last scroll but one',
-    });
-    expect(onYes).toHaveBeenCalledOnce();
+    await tapUntilOneIsTaken(yes.element(), onYes, { at: stoppedAt, what: 'the rise stopped' });
   });
 });
 
@@ -472,59 +520,16 @@ describe('the tap guard as a sheet slides away, on its clock', () => {
         </div>
       );
     }
-    const { settled } = guarded();
+    const { settled, lastChangeOf } = guardedAndWatched();
     const screen = await render(<Page />);
     const sheet = screen.getByRole('dialog', { name: 'Who are you on this bill?' });
     await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
     await settled();
     const bread = screen.getByRole('button', { name: 'Claim the bread' }).element();
-    const point = middleOf(bread);
-    // The last scroll of the leaving sheet at which it still covers the bread, on the page's clock.
-    // The guard can't see the bread uncovered before then, so its 500 ms start no sooner. It reads
-    // in the same scroll that uncovers the bread, at times a moment before this test would.
-    let covered = 0;
-    const uncovered = atScrollWhere(
-      () => {
-        if (document.querySelector('[data-leaving]') === null) return false;
-        if (!sheetCoversAnyOf(bread)) return true;
-        covered = performance.now();
-        return false;
-      },
-      () => performance.now(),
-      {
-        waitingFor: 'a scroll of the leaving sheet that uncovers the bread',
-        scheduler: createScheduler(window),
-      },
-    );
+    const uncoveredAt = lastChangeOf(() => sheetCoversAnyOf(bread));
     await userEvent.keyboard('{Escape}');
-    const at = await uncovered;
     await expect.element(sheet).not.toBeInTheDocument();
-
-    // About 300 ms after it was uncovered: too soon. Tapped at once, where the bread is, so the
-    // tap lands when the test says; `userEvent`'s round trip would land it later.
-    await wait(Math.max(0, Math.round(at + 300 - performance.now())));
-    // A machine too slow to tap within the hold fails here, rather than at the tap.
-    expect(
-      performance.now() - covered,
-      "The tap came too long after the last scroll that covered the bread for the guard's hold to cover it, or no scroll was seen to cover it: the machine was too slow.",
-    ).toBeLessThan(HOLD_MS);
-    expect(tapAt(point)).toBe(bread);
-    expect(onBread).not.toHaveBeenCalled();
-
-    // Once the guard says the bread takes taps: no sooner than 500 ms after it was uncovered, and
-    // not much later. The ceiling leaves room for a frame or two, and a loaded machine's lag.
-    await whenTakesTaps(bread);
-    const held = performance.now() - covered;
-    expect(
-      held,
-      'The guard took taps sooner than its hold after the last scroll that covered the bread.',
-    ).toBeGreaterThanOrEqual(HOLD_MS);
-    expect(
-      held,
-      'The guard took taps far later than its hold after the last scroll that covered the bread: it held too long, or the machine was too slow.',
-    ).toBeLessThan(HOLD_MS + SLACK_MS);
-    expect(tapAt(point)).toBe(bread);
-    expect(onBread).toHaveBeenCalledOnce();
+    await tapUntilOneIsTaken(bread, onBread, { at: uncoveredAt, what: 'the bread was uncovered' });
   });
 });
 
@@ -617,63 +622,41 @@ describe('the tap guard as a sheet slides away, control by control', () => {
         </div>
       );
     }
-    const { settled } = guarded();
+    const { settled, lastChangeOf } = guardedAndWatched();
     const screen = await render(<Page />);
     const sheet = screen.getByRole('dialog', { name: 'Who are you on this bill?' });
     await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
     await settled();
     const rename = screen.getByRole('button', { name: 'Rename the receipt' }).element();
     const bread = screen.getByRole('button', { name: 'Claim the bread' }).element();
-    // The last scroll of the leaving sheet at which it still covers each, on the page's clock, as
-    // "keeps what a closing sheet still covers waiting…" times it: the guard's 500 ms for each
-    // start no sooner.
-    const covered = { rename: Number.NaN, bread: Number.NaN };
-    const uncovered = atScrollWhere(
-      () => {
-        if (document.querySelector('[data-leaving]') === null) return false;
-        const now = performance.now();
-        if (sheetCoversAnyOf(rename)) covered.rename = now;
-        if (!sheetCoversAnyOf(bread)) return true;
-        covered.bread = now;
-        return false;
-      },
-      () => undefined,
-      {
-        waitingFor: 'a scroll of the leaving sheet that uncovers the bread',
-        scheduler: createScheduler(window),
-      },
-    );
+    const uncovered = {
+      rename: lastChangeOf(() => sheetCoversAnyOf(rename)),
+      bread: lastChangeOf(() => sheetCoversAnyOf(bread)),
+    };
     await userEvent.keyboard('{Escape}');
-    await uncovered;
-    // A first frame too late to see the sheet still covering a control leaves nothing to time from.
-    function slidPast(control: string) {
-      return `The leaving sheet had slid past ${control} by its first scroll: the machine was too slow to draw the slide`;
-    }
-    expect(covered.rename, slidPast('the receipt’s name')).not.toBeNaN();
-    expect(covered.bread, slidPast('the bread')).not.toBeNaN();
+    await expect
+      .poll(uncovered.bread, { message: 'The leaving sheet never uncovered the bread.' })
+      .not.toBeNaN();
 
-    // Once the guard says the receipt's name takes taps, 500 ms after the last scroll that covered
-    // it and not much later, it takes one. The bread, uncovered later, is tapped in the same moment,
-    // within its own 500 ms, and doesn't. A guard that held both alike fails here: no such moment
-    // is left.
-    await tapOnceItTakesTaps(
+    // Once the receipt's name has taken a tap, the bread, uncovered later, is tapped in the same
+    // moment, within its own 500 ms, and takes none. A guard that held both alike fails here: no
+    // such moment is left.
+    await tapUntilOneIsTaken(
       rename,
-      { at: covered.rename, what: 'the last scroll that covered the receipt’s name' },
+      onRename,
+      { at: uncovered.rename, what: 'the receipt’s name was uncovered' },
       'held it as long as a control uncovered later',
     );
     tapWithinTheHold(
       bread,
-      { at: covered.bread, what: 'the last scroll that covered the bread' },
+      { at: uncovered.bread(), what: 'the bread was uncovered' },
       'the guard held the receipt’s name as long as the bread',
     );
-    expect(onRename).toHaveBeenCalledOnce();
     expect(onBread).not.toHaveBeenCalled();
 
-    // Then the bread takes one, 500 ms after the last scroll that covered it and not much later.
-    await tapOnceItTakesTaps(bread, {
-      at: covered.bread,
-      what: 'the last scroll that covered the bread',
+    await tapUntilOneIsTaken(bread, onBread, {
+      at: uncovered.bread,
+      what: 'the bread was uncovered',
     });
-    expect(onBread).toHaveBeenCalledOnce();
   });
 });
