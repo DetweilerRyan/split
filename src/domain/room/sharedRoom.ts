@@ -269,9 +269,10 @@ const room = described.show((held): ShownRoom => {
 });
 
 /**
- * What reads one room's copies as they change. A person, an item, or either list that shows the
- * same after a change is the same object as before, so a screen can tell what changed by identity.
- * Make one for each open room.
+ * What reads one room's copies as they change. A person or an item that shows the same after a
+ * change is the same object as before, so a screen can tell what changed by identity. One
+ * exception: when a person or an item is removed, or added before the end, each one after it in
+ * the list is a new object that holds the same. Make one for each open room.
  */
 export function roomReader(): (copy: SharedCopy) => ShownRoom {
   return room.reader();
