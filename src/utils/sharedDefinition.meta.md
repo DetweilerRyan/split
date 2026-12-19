@@ -90,6 +90,27 @@ What it costs. On a room of 200 items that 20 people all claim, building everyth
 
 A proxy can still be added beneath this, as a way to skip building a row whose reads it can all see, with the comparison as the net. Nothing a caller writes would change.
 
+### How a list's items are matched
+
+By `id`, when every item of both lists has a text or number `id` of its own and no two in a list share one. Otherwise by place.
+
+A list was first matched by place alone. Delete the first of 200 items and each of the rest was compared with what stood in its place before, matched nothing, and came back new. A second phone's row can also land before the end, since rows added at once list by phone id, so a merge shifts a list as a matter of course.
+
+The owner chose this on 2026-12-19: "match by id now and record change-driven reads on 470". The session had offered three ways, with their precedent:
+
+- **By `id`,** chosen. Every row a description gives `show` has one already, so it's the module's own notion of identity carried one step further, and a caller says nothing. Redux Toolkit's entity adapter builds its ids in the same way.
+- **Leave it, and have a screen key its rows.** React's `key` reuses the row's elements, but the row still runs again, since its item is a new object. #470's rule 3 has "React code never compensates".
+- **Have `show` say what identifies an item.** It's explicit, as React's `key` and Solid's `<Key by>` are. But it asks the caller for something so the module can keep its promise, which is what `keeper`'s lists did.
+
+TanStack Query's `replaceEqualDeep` matches by place, read from its source, and has the same limit.
+
+The owner then put a fourth way: "since we both reads and writes are encapsulated, don't we know which item in a list has been removed or which one has been added and write time? can't the caching take advantage of the intent to know which items actually change so that we don't even need to compare the entire list against itself on each change." Yjs's events, Automerge's patches and Replicache's watch all work so. It isn't built, and [#470](https://github.com/DetweilerRyan/split/issues/470) records it. What stands in its way here:
+
+- **Not every change arrives as writes.** A whole state, a join with the stored copy on each save, and a load from storage arrive as a finished state. Those still need a comparison, which has to match by `id`, so this is the part of it needed either way.
+- **What's written isn't always what changes on screen.** A write can lose to one made at once, a change can wait for an earlier one, and removing a person hides their claims. The engine would have to report what took effect.
+- **`show` works across rows.** Renaming Ana can change the number after Bob's name. To update what's shown from what changed, the module would need to know what each shown thing is made from, which comparing the result spares it.
+- **The engine walks the whole room on each change already,** to hide what a removal hides and to list each table in order. Dropping the reader's pass leaves those.
+
 ## What a review found
 
 An independent review on 2026-12-19 rebuilt the old receipt room from the diff and compared it with the new one over 5,000 generated runs of three phones, with hostile writes, every kind of sync, reloads and compaction. It found no stale read and no two copies that showed differently.
@@ -125,7 +146,7 @@ Fixed, each with a test that fails without it. None could be reached from the re
 
 Not fixed, and for the owner:
 
-- **A list's items are matched by place.** Delete the first item and every item after it is a new, equal object, in what `show` gives. Rows beneath are matched by id and keep theirs. The choice is to match a list's items by a key such as `id`, or to leave it. The readme now says what happens.
+- **A list's items were matched by place.** Delete the first item and every item after it was a new, equal object, in what `show` gives. Since fixed: [How a list's items are matched](#how-a-lists-items-are-matched).
 - **What a reader gives may not be frozen** where `show` gave something frozen. A part is frozen when it's `show`'s own, and not when a reader rebuilt it. The receipt room's `purchasedAt` and `website` are frozen on the read after they're set, and not after the next change.
 - **A value that isn't plain, which a `show` step makes, is new on every change.** In the receipt room that's `purchasedAt` and `rateDate`, which hold `Temporal` dates, and `website`, which holds a `URL`, each once it's set. The readme now says so.
 - **Only the details a person writes are checked as described.** `address`, `phone`, `website`, `purchasedAt`, `mealType` and `exchange` aren't in `RoomMetaFields`, so leaving one out of the description compiles. The comparison with the Yjs room fails on it, until that room goes.

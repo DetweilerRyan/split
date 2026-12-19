@@ -192,6 +192,22 @@ describe('what stays the same object', () => {
     expect(yen.participants).toBe(before.participants);
   });
 
+  it('keeps each item after one that was deleted, and each person after one that was removed', () => {
+    const read = roomReader();
+    const cara = shortPersonIdFor('Cara');
+    const three = edited(full, [{ kind: 'addPerson', person: cara, name: 'Cara' }]);
+    const before = read(three);
+    const fewer = read(edited(three, [{ kind: 'deleteItem', item: fries }]));
+    const without = read(edited(three, [{ kind: 'removePerson', person: ana }]));
+
+    expect(fewer.items.map(({ id }) => id)).toStrictEqual([wine]);
+    expect(fewer.items[0]).toBe(before.items[1]);
+    expect(fewer.participants).toBe(before.participants);
+    expect(without.participants.map(({ name }) => name)).toStrictEqual(['Bob', 'Cara']);
+    expect(without.participants[0]).toBe(before.participants[1]);
+    expect(without.participants[1]).toBe(before.participants[2]);
+  });
+
   it('keeps one room’s reader apart from another’s', () => {
     const [one, other] = [roomReader(), roomReader()];
     const before = one(full);
