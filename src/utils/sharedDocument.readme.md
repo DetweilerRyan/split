@@ -50,6 +50,7 @@ if (phone !== null) {
 - **Ask the person to update when `isReadable(message)` is false.** A newer app sent it. Nothing is lost: the updated app asks for it again.
 - **Parse every value `readCopy` gives, with a fallback.** Any phone may have written anything there.
 - **Store the whole copy, as `storable(copy)` gives it,** never the copy itself. JSON would write a date as bare text, and a device's storage refuses one. `loadCopy` reads it back, and gives `null` for one this app can't read, so leave it stored.
+- **Take `Stored<…>` wherever a copy, or a part of one, leaves:** a storage's parameter, or a function that writes JSON. Only `storable` and `messageFor` give one, so handing over the copy itself fails the type check.
 - **Send what `messageFor` gives as it is.** It's ready for JSON, and `receive` reads it back.
 - **Never change a `URL` a copy holds.** Nothing can freeze one.
 - **Test what you build with `describeMerging`,** as [Merge testing](../../docs/engineering/testing/merge-testing.md) says. `npm run lint` fails without it.

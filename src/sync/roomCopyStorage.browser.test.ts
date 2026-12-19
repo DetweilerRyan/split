@@ -3,7 +3,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { createParticipantId } from '@/domain/receipt/roomSnapshot';
 import { createRoomId } from '@/domain/room/roomId';
 import { editRoom } from '@/domain/room/sharedRoom';
-import { type SharedCopy, emptyCopy } from '@/utils/sharedDocument';
+import {
+  type SharedCopy,
+  type Stored,
+  emptyCopy,
+  loadCopy,
+  readCopy,
+  record,
+  storable,
+} from '@/utils/sharedDocument';
 
 import { createRoomCopyStorage } from './roomCopyStorage';
 import type { RoomCopyStorage } from './roomCopyStore';
@@ -16,9 +24,10 @@ function newStorage() {
   return createRoomCopyStorage(indexedDB, `copies-${crypto.randomUUID()}`);
 }
 
-function copyWith(name: string): SharedCopy {
+/** A copy with one person in it, as storage takes one. */
+function copyWith(name: string): Stored<SharedCopy> {
   const person = createParticipantId(() => crypto.randomUUID());
-  return editRoom(emptyCopy(), 'phone-a', { kind: 'addPerson', person, name })!;
+  return storable(editRoom(emptyCopy(), 'phone-a', { kind: 'addPerson', person, name })!);
 }
 
 /** What's stored for the room, read without changing it. */
@@ -41,6 +50,20 @@ describe('createRoomCopyStorage', () => {
     expect(await storedIn(storage, first)).toEqual([ana]);
     expect(await storedIn(storage, second)).toEqual([bob]);
     expect(await storedIn(storage, third)).toEqual([undefined]);
+  });
+
+  it('stores a date and a URL, and gives back what loads as the same ones', async () => {
+    const storage = newStorage();
+    const roomId = newRoomId();
+    const values = {
+      on: Temporal.PlainDate.from('2026-12-19'),
+      at: { site: new URL('https://daenzoal29.com/') },
+    };
+    const copy = record(emptyCopy(), 'phone-a', [{ kind: 'setValues', values }])!;
+    await storage.update(roomId, () => storable(copy));
+    const [stored] = await storedIn(storage, roomId);
+
+    expect(readCopy(loadCopy(stored)!).values).toStrictEqual(values);
   });
 
   it('gives each of two updates made at once what the other stored', async () => {
