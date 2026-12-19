@@ -1,6 +1,6 @@
 # Shared definition: reasons
 
-The reasons for [the shared definition](sharedDefinition.readme.md), as it stood on 2026-12-18. [#470](https://github.com/DetweilerRyan/split/issues/470) holds the owner's decisions and the rules they led to, by number. This file cites them and doesn't repeat them.
+The reasons for [the shared definition](sharedDefinition.readme.md), as it stood on 2026-12-19. [#470](https://github.com/DetweilerRyan/split/issues/470) holds the owner's decisions and the rules they led to, by number. This file cites them and doesn't repeat them.
 
 ## Why it exists
 
@@ -148,7 +148,7 @@ What it costs: one pass through what a reader hasn't frozen before. It remembers
 What it reaches beyond a reader's own objects:
 
 - **What `show` gave is frozen,** though the caller made it. Immer does the same to what a producer returns.
-- **A value described with `z.unknown()` is frozen in the copy,** since zod gives the stored object itself. The engine builds a changed copy and never changes one in place, and its tests pass with this on.
+- **A value described with `z.unknown()` is frozen in the copy,** since zod gives the stored object itself. The engine builds a changed copy and never changes one in place. A reviewer ran it on copies frozen all through, 1,500 generated runs, and it never failed.
 - **A value that isn't plain can't be frozen** to any effect: freezing a `URL` doesn't stop its setters.
 
 ## What a review found
@@ -206,3 +206,22 @@ Fixed, each with a test that fails without it. None can be reached from the rece
 Not fixed, and for the owner:
 
 - **One object under two keys came back as two objects** after a change, where a fresh read gives one. Since narrowed: [An object in two places](#an-object-in-two-places).
+
+## What a fourth review found
+
+An independent review of `8333e985`, which the owner asked for on 2026-12-19, of matching by id, giving back `show`'s own object, and freezing. It judged the receipt room safe to build screens on: nothing it found can be reached from there. It ran 43,000 generated runs on a `show` reader, 9,000 through the engine, 4,500 on the receipt room, and 20 planted bugs.
+
+Fixed:
+
+- **A link's value wasn't frozen,** and a change to one changed the copy, since a link is read when it's asked for and was in nothing a reader froze.
+- **Two planted bugs lived.** No test had an id missing or shared in the new list only, or a part frozen on top and not inside.
+- **A test asserted nothing** once everything was frozen: the one of `show`'s own object being given back. It checks identity now.
+- **`hasIds` checked for an empty list,** which changed nothing.
+- **The readme didn't say** that freezing reaches a fallback, a constant, what a schema's `.catch()` gives and what `loadCopy` was given, nor that a list is matched by id all or nothing.
+
+Not fixed:
+
+- **A value that holds itself runs out of stack on a second read.** Freezing ends on one; comparing doesn't. The readme now forbids one. Recording each pair compared would fix it.
+- **An item under a new id loses its unchanged parts,** where matching by place kept them. Falling back to the item in its place would keep them. Not run.
+- **An object on a link is new after a merge or a load,** where the same value among the document's values is kept. A link's values aren't compared with the last read's.
+- **The engine costs more than a reader.** On the largest test room, on a loaded machine, a reader took 6 to 7 ms for a change, an edit 15 to 18 ms, and the join with the stored copy on each save about 93 ms. The join predates this module.

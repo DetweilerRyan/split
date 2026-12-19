@@ -619,7 +619,48 @@ describe('what a reader gives is frozen', () => {
     expect(Object.isFrozen(shown)).toBe(true);
   });
 
-  it('freezes a value that holds itself', () => {
+  it('freezes what’s inside a part `show` froze only on top', () => {
+    const seen = place.show(() => Object.freeze({ inner: { list: [{ a: 1 }] } }));
+    const shown = seen.reader()(filled);
+
+    expect(unfrozenIn(shown)).toStrictEqual([]);
+    expect(Object.isFrozen(shown.inner.list[0])).toBe(true);
+  });
+
+  it('freezes a link’s value, and its fallback, so neither it nor the copy can be changed', () => {
+    const linked = shared.document({
+      values: {},
+      tables: {
+        books: shared.row({ id: bookId, given: {}, values: {} }),
+      },
+      links: {
+        notes: shared.link('books', 'books', z.unknown(), {
+          resolve: shared.either,
+          fallback: { none: [0] },
+        }),
+      },
+    });
+    const [emma, dune] = [bookId.parse('emma'), bookId.parse('dune')];
+    const copy = written(emptyCopy(), 'a', [
+      { kind: 'addRow', table: 'books', id: emma, given: {}, values: {} },
+      { kind: 'addRow', table: 'books', id: dune, given: {}, values: {} },
+      {
+        kind: 'setLink',
+        link: 'notes',
+        from: { table: 'books', id: emma },
+        to: { table: 'books', id: dune },
+        value: { deep: [1] },
+      },
+    ]);
+    const { links } = linked.reader()(copy);
+
+    expect(unfrozenIn(links.notes(emma, dune))).toStrictEqual([]);
+    expect(unfrozenIn(links.notes(dune, emma))).toStrictEqual([]);
+    expect(Object.isFrozen(links.notes(emma, dune))).toBe(true);
+    expect(JSON.stringify(copy.state)).toContain('{"deep":[1]}');
+  });
+
+  it('freezes a value that holds itself, on a first read', () => {
     const seen = place.show(() => {
       const loop: { self?: unknown; list: unknown[] } = { list: [] };
       loop.self = loop;
@@ -732,6 +773,26 @@ describe('a list whose items have ids', () => {
 
     expect(see(1)).toBe(see(0));
   });
+
+  it('matches by place when only the new list has two items that share an id, or one with none', () => {
+    for (const odd of [{ id: 'a', n: 9 }, { n: 9 }]) {
+      const lists = [
+        [
+          { id: 'a', n: 1 },
+          { id: 'b', n: 2 },
+        ],
+        [{ id: 'b', n: 2 }, { id: 'a', n: 1 }, odd],
+      ];
+      const see = dealing((n) => lists[n] ?? []);
+      const before = see(0);
+      const after = see(1);
+
+      expect(after).toStrictEqual(lists[1]);
+      // By place, so neither matches: by id, each would be the one before.
+      expect(after[0]).not.toBe(before[1]);
+      expect(after[1]).not.toBe(before[0]);
+    }
+  });
 });
 
 describe('what a reader never gives', () => {
@@ -761,13 +822,18 @@ describe('what a reader never gives', () => {
     expect(after.both[1]).toBe(after.x);
   });
 
-  it('gives back what `show` made, frozen or not, when none of it is kept', () => {
-    const see = reading((n) => Object.freeze({ n, list: Object.freeze([n]) }));
+  it('gives back the object and the list `show` made, when none of the last is kept in them', () => {
+    const made: object[] = [];
+    const see = reading((n) => {
+      const one = { n, list: [n] };
+      made.push(one, one.list);
+      return one;
+    });
     see(1);
     const after = see(2);
 
-    expect(Object.isFrozen(after)).toBe(true);
-    expect(Object.isFrozen(after.list)).toBe(true);
+    expect(made.at(-2)).toBe(after);
+    expect(made.at(-1)).toBe(after.list);
   });
 
   it('keeps a part of an object that’s otherwise new, and a part of a list', () => {
