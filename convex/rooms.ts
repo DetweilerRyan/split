@@ -14,6 +14,7 @@ import { parseRoomId } from '@/domain/room/roomId';
 import { parseJson } from '@/utils/parseJson';
 import {
   type SharedCopy,
+  type Stored,
   compact,
   emptyCopy,
   loadCopy,
@@ -50,6 +51,14 @@ function rowOf(db: GenericDatabaseReader<DataModel>, roomId: string) {
 
 type StoredRoom = { readonly roomId: string; readonly state: string; readonly compacted: string };
 
+/**
+ * A part of a copy as JSON text. It takes only what `storable` gave: JSON alone would write a date
+ * as bare text, which reads back as text.
+ */
+function textOf(stored: Stored<unknown>): string {
+  return JSON.stringify(stored);
+}
+
 /** The server's copy of a room, without its log, which `messageFor` reads only what it needs of. */
 function copyIn(row: StoredRoom | null): SharedCopy {
   if (row === null) return emptyCopy();
@@ -83,7 +92,7 @@ export const message = query({
     const runs = missing(versionOf(copy), version);
     const many = runs.reduce((sum, { after, upTo }) => sum + upTo - after, 0) > MOST_CHANGES;
     const sent = messageFor(many ? compact(copy) : copy, version);
-    if (sent.kind === 'whole') return JSON.stringify(sent);
+    if (sent.kind === 'whole') return textOf(sent);
     const rows = await Promise.all(
       runs.map(({ phone, after }) =>
         ctx.db
@@ -172,8 +181,8 @@ export const take = mutation({
     if (missing(versionOf(after), versionOf(before)).length === 0) return null;
     const stored = {
       roomId,
-      state: JSON.stringify(storable(after.state)),
-      compacted: JSON.stringify(after.compacted),
+      state: textOf(storable(after.state)),
+      compacted: textOf(storable(after.compacted)),
     };
     await Promise.all(
       after.log.map((change) =>
@@ -181,7 +190,7 @@ export const take = mutation({
           roomId,
           phone: change.at.phone,
           seq: change.at.seq,
-          change: JSON.stringify(storable(change)),
+          change: textOf(storable(change)),
           owner,
         }),
       ),
