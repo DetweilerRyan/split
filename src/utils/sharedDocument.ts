@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { type Cell, shownIn } from './_shared-document/cell';
+import { encoded, heldText, isPlain } from './_shared-document/held';
 import { inListOrder } from './_shared-document/listOrder';
 import { type ChangeStamp, changeStampSchema, later } from './_shared-document/stamp';
 import {
@@ -35,7 +36,7 @@ import {
 // the document holds. sharedDocument.readme.md says how to build on it. Import only this module:
 // the parts it's built from are in _shared-document/.
 
-export { type RowRef, type Version, type Write, missing, readVersion };
+export { type RowRef, type Version, type Write, heldText, missing, readVersion };
 
 const copySchema = z
   .strictObject({
@@ -59,12 +60,23 @@ export function versionOf(copy: SharedCopy): Version {
 }
 
 /**
+ * A copy, or any part of one, as storage or another copy can hold it: with each date, time or URL
+ * in it as a tagged object JSON can hold. Store or send this, never the copy itself, since JSON
+ * and a device's storage would each make something else of a date. `loadCopy` and `receive` read
+ * it back. It's `held` itself when it holds no such value.
+ */
+export function storable<T>(held: T): T {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- A copy types each value as unknown, so what `encoded` gives has the type of what it was given. TypeScript can't follow that through a walk of any value.
+  return encoded(held) as T;
+}
+
+/**
  * `value` as storage gives it back: through JSON, which holds no `undefined`, `-0` or infinity. So
  * a copy in use and the same copy stored never differ. Undefined when JSON can't hold it.
  */
 function asStored(value: unknown): unknown {
   try {
-    const stored: unknown = JSON.parse(JSON.stringify(value));
+    const stored: unknown = JSON.parse(JSON.stringify(encoded(value)));
     return stored;
   } catch {
     return undefined;
@@ -226,12 +238,6 @@ function setsNothing(write: Change['writes'][number]): boolean {
   return setsOnly && Object.keys(write.values).length === 0;
 }
 
-/** Whether `value` is a list, or an object of no class, which JSON keeps as it is. */
-function isPlain(value: object): boolean {
-  const kind: unknown = Object.getPrototypeOf(value);
-  return kind === Object.prototype || kind === Array.prototype || kind === null;
-}
-
 /**
  * Whether JSON kept `asked` exactly as `stored`. It leaves out `undefined`, and turns `NaN` and a
  * date into something else. It follows `asked` only as deep as `stored` goes, which has a limit.
@@ -239,6 +245,8 @@ function isPlain(value: object): boolean {
 function isKept(asked: unknown, stored: unknown): boolean {
   if (typeof asked !== 'object' || asked === null) return asked === stored;
   if (typeof stored !== 'object' || stored === null) return false;
+  const held = heldText(asked);
+  if (held !== null) return held === heldText(stored);
   // A `Map`, a `Set` or a pattern would be stored as an empty object.
   if (!isPlain(asked)) return false;
   if (Array.isArray(asked) !== Array.isArray(stored)) return false;
@@ -295,10 +303,11 @@ const messageSchema = z.discriminatedUnion('kind', [
  */
 export function messageFor(copy: SharedCopy, theirs: unknown): SyncMessage {
   const version = readVersion(theirs) ?? {};
-  if (missing(copy.compacted, version).length > 0) return { kind: 'whole', state: copy.state };
+  if (missing(copy.compacted, version).length > 0)
+    return { kind: 'whole', state: storable(copy.state) };
   return {
     kind: 'changes',
-    changes: copy.log.filter(({ at }) => at.seq > heldFrom(version, at.phone)),
+    changes: storable(copy.log.filter(({ at }) => at.seq > heldFrom(version, at.phone))),
   };
 }
 

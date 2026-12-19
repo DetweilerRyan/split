@@ -29,7 +29,7 @@ import {
 // clears. Each rule gives one answer in any order and grouping, and so does all of it.
 
 /** The layout of a stored document. Raise it when an older app would misread a new one. */
-const FORMAT = 3;
+const FORMAT = 4;
 
 const cellsSchema = z.record(nameSchema, cellSchema).readonly();
 

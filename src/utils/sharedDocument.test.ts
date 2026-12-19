@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { compareOwn, compareStamps, writeKey } from './_shared-document/stamp';
+import { decoded, encoded } from './_shared-document/held';
+import { compareOwn, compareStamps, later, writeKey } from './_shared-document/stamp';
 import {
   type SharedCopy,
   type Write,
@@ -12,9 +13,11 @@ import {
   messageFor,
   missing,
   readCopy,
+  heldText,
   readVersion,
   receive,
   record,
+  storable,
   storedLink,
   storedRows,
   versionOf,
@@ -423,7 +426,7 @@ describe('what a broken or hostile phone sends', () => {
       emptyCopy(),
     );
   }
-  const wholeState = { format: 3, version: { a: 1 }, tables: {}, links: {} };
+  const wholeState = { format: 4, version: { a: 1 }, tables: {}, links: {} };
 
   it('leaves copies the same whichever of a phone’s changes another phone saw, in either order', () => {
     const first = change('a', 1, {}, 'first');
@@ -1090,12 +1093,13 @@ describe('what phones have already stored', () => {
   });
 
   const stamp = ['a', 1, 0];
-  const storedByFormat3 = {
+  const storedByFormat4 = {
     state: {
-      format: 3,
+      format: 4,
       version: { a: 2, b: 2 },
       // Two phones named the room at once.
       values: {
+        opened: [{ value: { $type: 'Temporal.PlainDate', $value: '2026-12-19' }, at: ['a', 2, 0] }],
         room: [
           { value: 'Hall', at: stamp },
           { value: 'Study', at: ['b', 1, 0] },
@@ -1126,20 +1130,29 @@ describe('what phones have already stored', () => {
   };
 
   it('reads no copy from format 2, whose stamps began with a tick, and which only test deployments stored', () => {
-    const { state } = storedByFormat3;
+    const { state } = storedByFormat4;
     const room = [{ value: 'Hall', at: [1, 'a', 1, 0] }];
 
-    expect(loadCopy({ ...storedByFormat3, state: { ...state, format: 2 } })).toBeNull();
-    expect(loadCopy({ ...storedByFormat3, state: { ...state, tick: 2 } })).toBeNull();
-    expect(loadCopy({ ...storedByFormat3, state: { ...state, values: { room } } })).toBeNull();
+    expect(loadCopy({ ...storedByFormat4, state: { ...state, format: 2 } })).toBeNull();
+    expect(loadCopy({ ...storedByFormat4, state: { ...state, tick: 2 } })).toBeNull();
+    expect(loadCopy({ ...storedByFormat4, state: { ...state, values: { room } } })).toBeNull();
+  });
+
+  it('reads no copy from format 3, which held a date only as text', () => {
+    const { state } = storedByFormat4;
+
+    expect(loadCopy({ ...storedByFormat4, state: { ...state, format: 3 } })).toBeNull();
   });
 
   it('still loads, and says the same', () => {
-    const copy = loadCopy(storedByFormat3)!;
+    const copy = loadCopy(storedByFormat4)!;
     const view = readCopy(copy);
 
-    expect(copy).toStrictEqual(storedByFormat3);
-    expect(view.values).toStrictEqual({ room: 'Study' });
+    expect(storable(copy)).toStrictEqual(storedByFormat4);
+    expect(view.values).toStrictEqual({
+      opened: Temporal.PlainDate.from('2026-12-19'),
+      room: 'Study',
+    });
     expect(view.rows('books')).toStrictEqual([
       { id: 'emma', given: { by: 'Austen' }, values: { title: 'Emma' } },
     ]);
@@ -1151,10 +1164,203 @@ describe('what phones have already stored', () => {
     );
   });
 
-  it.each([null, undefined, 'a copy', {}, { ...storedByFormat3, more: 1 }])(
+  it.each([null, undefined, 'a copy', {}, { ...storedByFormat4, more: 1 }])(
     'reads no copy from %j',
     (value) => {
       expect(loadCopy(value)).toBeNull();
     },
   );
+});
+
+describe('a date, a time or a URL', () => {
+  const day = Temporal.PlainDate.from('2026-12-19');
+  const HELD: readonly (readonly [string, object])[] = [
+    ['Temporal.PlainDate', day],
+    ['Temporal.PlainDate', Temporal.PlainDate.from('2026-12-19[u-ca=hebrew]')],
+    ['Temporal.PlainDateTime', Temporal.PlainDateTime.from('2026-12-19T20:15:30.5')],
+    ['Temporal.PlainTime', Temporal.PlainTime.from('20:15')],
+    ['Temporal.PlainYearMonth', Temporal.PlainYearMonth.from('2026-12')],
+    ['Temporal.PlainMonthDay', Temporal.PlainMonthDay.from('12-19')],
+    ['Temporal.Instant', Temporal.Instant.from('2026-12-19T20:15:00Z')],
+    ['Temporal.ZonedDateTime', Temporal.ZonedDateTime.from('2026-12-19T20:15+01:00[Europe/Paris]')],
+    ['Temporal.Duration', Temporal.Duration.from('P1DT2H')],
+    ['URL', new URL('https://daenzoal29.com/menu?x=1#top')],
+  ];
+  /** What `copy` gives another copy, as the text that crosses to it. */
+  function sent(copy: SharedCopy): unknown {
+    return JSON.parse(JSON.stringify(messageFor(copy, {})));
+  }
+  /** `copy` as a device's storage gives it back, which takes nothing but what it can clone. */
+  function reloaded(copy: SharedCopy): SharedCopy {
+    return loadCopy(structuredClone(storable(copy)))!;
+  }
+
+  it.each(HELD)(
+    'holds a %s as what it is: where it’s written, on another phone, and after a reload',
+    (type, value) => {
+      const copy = written(emptyCopy(), 'a', [{ kind: 'setValues', values: { held: value } }]);
+      const shown = [
+        copy,
+        receive(emptyCopy(), sent(copy)),
+        reloaded(copy),
+        reloaded(compact(copy)),
+      ];
+
+      for (const each of shown) {
+        const read = readCopy(each).values.held;
+        expect(read).toStrictEqual(value);
+        expect(Object.getPrototypeOf(read)).toBe(Object.getPrototypeOf(value));
+      }
+      expect(storable(copy).state.values.held?.[0]?.value).toStrictEqual({
+        $type: type,
+        $value: heldText(value)?.slice(type.length + 1),
+      });
+    },
+  );
+
+  it('holds one inside a list or an object, in a row, and on a link', () => {
+    const inside = { on: day, at: [new URL('https://a.example/'), { deep: [day] }] };
+    const emma = { table: 'books', id: 'emma' };
+    const ana = { table: 'readers', id: 'ana' };
+    const copy = written(emptyCopy(), 'a', [
+      { kind: 'setValues', values: { inside } },
+      { kind: 'addRow', table: 'books', id: 'emma', given: { on: day }, values: { due: day } },
+      { kind: 'addRow', table: 'readers', id: 'ana', given: {}, values: {} },
+      { kind: 'setLink', link: 'read', from: emma, to: ana, value: day },
+    ]);
+
+    for (const each of [copy, receive(emptyCopy(), sent(copy)), reloaded(copy)]) {
+      const view = readCopy(each);
+      expect(view.values).toStrictEqual({ inside });
+      expect(view.rows('books')).toStrictEqual([
+        { id: 'emma', given: { on: day }, values: { due: day } },
+      ]);
+      expect(view.link('read', emma, ana)).toStrictEqual(day);
+    }
+  });
+
+  it('sends and stores nothing but what JSON holds, and the copy itself when it holds no such value', () => {
+    const copy = written(shelf, 'a', [{ kind: 'setValues', values: { on: day, list: [day] } }]);
+    const kept = storable(copy);
+
+    expect(JSON.parse(JSON.stringify(kept))).toStrictEqual(kept);
+    expect(JSON.parse(JSON.stringify(messageFor(copy, {})))).toStrictEqual(messageFor(copy, {}));
+    expect(JSON.parse(JSON.stringify(messageFor(compact(copy), {})))).toStrictEqual(
+      messageFor(compact(copy), {}),
+    );
+    expect(storable(shelf)).toBe(shelf);
+    expect(storable(copy).state.tables).toBe(copy.state.tables);
+    expect(() => structuredClone(copy)).toThrow('could not be cloned');
+  });
+
+  it.each([
+    ['a kind this app doesn’t know', { $type: 'Later.Kind', $value: '2026-12-19' }],
+    ['a date written another way', { $type: 'Temporal.PlainDate', $value: '20261219' }],
+    ['a date with a time', { $type: 'Temporal.PlainDate', $value: '2026-12-19T10:00' }],
+    ['a date that isn’t one', { $type: 'Temporal.PlainDate', $value: '2026-13-40' }],
+    ['a URL written another way', { $type: 'URL', $value: 'HTTPS://A.example' }],
+    ['text that isn’t text', { $type: 'URL', $value: 7 }],
+    ['a tag with more beside it', { $type: 'URL', $value: 'https://a.example/', more: 1 }],
+    ['a tag with nothing to read', { $type: 'URL' }],
+    ['a name every object has', { $type: 'constructor', $value: 'x' }],
+  ])('keeps %s as it came, and passes it on', (_, tagged) => {
+    const message = {
+      kind: 'changes',
+      changes: [
+        {
+          at: { phone: 'z', seq: 1 },
+          saw: {},
+          writes: [{ kind: 'setValues', values: { held: tagged } }],
+        },
+      ],
+    };
+    const copy = receive(emptyCopy(), message);
+    const next = receive(emptyCopy(), sent(copy));
+
+    expect(readCopy(copy).values).toStrictEqual({ held: tagged });
+    expect(readCopy(next).values).toStrictEqual({ held: tagged });
+    expect(readCopy(reloaded(next)).values).toStrictEqual({ held: tagged });
+    expect(storable(next).state).toStrictEqual(storable(copy).state);
+  });
+
+  it('refuses to write what would read back as something else', () => {
+    const refused = [
+      { $type: 'Temporal.PlainDate', $value: '2026-12-19' },
+      [{ $type: 'URL', $value: 'https://a.example/' }],
+      /x/,
+      new Map([['a', day]]),
+      { on: new Set([day]) },
+    ];
+
+    for (const value of refused) {
+      expect(record(emptyCopy(), 'a', [{ kind: 'setValues', values: { held: value } }])).toBeNull();
+    }
+    expect(
+      record(emptyCopy(), 'a', [
+        { kind: 'setValues', values: { held: { $type: 'Later', $value: 1 } } },
+      ]),
+    ).not.toBeNull();
+  });
+
+  it('refuses one nested too deep, or too long as it’s stored, without failing', () => {
+    let deep: unknown = day;
+    for (let depth = 0; depth < 40; depth += 1) deep = [deep];
+    let deeper: unknown = day;
+    for (let depth = 0; depth < 20_000; depth += 1) deeper = [deeper];
+    const long = Array.from({ length: 200 }, () => day);
+
+    for (const value of [deep, deeper, long]) {
+      expect(record(emptyCopy(), 'a', [{ kind: 'setValues', values: { held: value } }])).toBeNull();
+    }
+    expect(
+      record(emptyCopy(), 'a', [{ kind: 'setValues', values: { held: long.slice(0, 100) } }]),
+    ).not.toBeNull();
+  });
+
+  it('tells a date from the text it writes as, whichever comes first, where two writes share a stamp', () => {
+    type Written = { readonly value: unknown; readonly at: readonly [string, number, number] };
+    const at = ['a', 1, 0] as const;
+    const date: Written = { value: day, at };
+    const text: Written = { value: '2026-12-19', at };
+    const tagged: Written = { value: { $type: 'Later.Kind', $value: '2026-12-19' }, at };
+
+    expect(later(date, text)).toBe(later(text, date));
+    expect(later(date, tagged)).toBe(later(tagged, date));
+    expect(later(date, { value: Temporal.PlainDate.from('2026-12-19'), at })).toBe(date);
+    expect(later(date, { value: Temporal.PlainDate.from('2026-12-20'), at }).value).toStrictEqual(
+      Temporal.PlainDate.from('2026-12-20'),
+    );
+  });
+
+  it('gives the same from copies that took a date and other writes in any order', () => {
+    const one = written(emptyCopy(), 'a', [{ kind: 'setValues', values: { on: day } }]);
+    const two = written(emptyCopy(), 'b', [{ kind: 'setValues', values: { on: '2026-12-19' } }]);
+    const three = written(emptyCopy(), 'c', [
+      { kind: 'setValues', values: { on: Temporal.PlainDate.from('2026-12-20') } },
+    ]);
+    const ab = receive(receive(one, sent(two)), sent(three));
+    const ba = receive(receive(three, sent(two)), sent(one));
+    const whole = receive(emptyCopy(), sent(compact(ab)));
+
+    expect(storable(ab).state).toStrictEqual(storable(ba).state);
+    expect(storable(whole).state).toStrictEqual(storable(ab).state);
+    expect(readCopy(ab).values).toStrictEqual(readCopy(ba).values);
+    expect(writtenIn(ab.state.values.on!)).toStrictEqual(writtenIn(ba.state.values.on!));
+    expect(writtenIn(ab.state.values.on!)).toHaveLength(3);
+  });
+
+  it('reads back what it encoded, and encodes back what it read', () => {
+    const value = { a: [day, { b: new URL('https://a.example/') }], c: 'x', d: null };
+    const json = encoded(value);
+
+    expect(decoded(json)).toStrictEqual(value);
+    expect(encoded(decoded(json))).toStrictEqual(json);
+    expect(decoded(decoded(json))).toStrictEqual(value);
+    expect(encoded(json)).toBe(json);
+    expect(decoded(value)).toBe(value);
+    expect(encoded({ ['__proto__']: day, plain: 1 })).toStrictEqual({
+      ['__proto__']: { $type: 'Temporal.PlainDate', $value: '2026-12-19' },
+      plain: 1,
+    });
+  });
 });

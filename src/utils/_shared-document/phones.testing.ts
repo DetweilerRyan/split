@@ -5,6 +5,7 @@ import {
   compact,
   emptyCopy,
   loadCopy,
+  storable,
   messageFor,
   receive,
   versionOf,
@@ -107,7 +108,7 @@ function replaced<T>(list: readonly T[], index: number, item: T): readonly T[] {
 
 /** `copy` as a phone's storage gives it back. */
 export function stored(copy: SharedCopy): SharedCopy {
-  const loaded = loadCopy(JSON.parse(JSON.stringify(copy)));
+  const loaded = loadCopy(JSON.parse(JSON.stringify(storable(copy))));
   if (loaded === null) throw new Error('The copy could not be loaded.');
   return loaded;
 }

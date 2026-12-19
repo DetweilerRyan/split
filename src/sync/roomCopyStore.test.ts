@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, vi } from 'vitest';
 
+import { zeroAmount } from '@/domain/money/amount';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { createParticipantId, itemIdSchema } from '@/domain/receipt/roomSnapshot';
 import { createRoomId } from '@/domain/room/roomId';
@@ -193,6 +194,55 @@ describe('openRoomCopy', () => {
     expect(after.participants[0]).toBe(before.participants[0]);
     expect(after.items[0]).toBe(before.items[0]);
     expect(after.items).toBe(before.items);
+  });
+
+  it('keeps a date and a URL as what they are: on another phone, in storage, and after a reload', async () => {
+    const { server } = fakeServer();
+    const { storage, stored } = fakeStorage();
+    const [first, other] = [await open(server, storage), await open(server)];
+    const seed = receiptSeedSchema.decode({
+      title: 'Trattoria',
+      items: [{ id: 'pain', name: 'Pain', en: 'Bread', eur: 3 }],
+      total: 3,
+      cardTipEur: 0,
+      cashTipEur: 0,
+      bankUsd: 0,
+      roster: [],
+      website: 'daenzoal29.com',
+      purchasedAt: '2026-12-01T20:15',
+      currency: 'EUR',
+      displayCurrency: 'USD',
+      rate: 1.1,
+      rateDate: '2026-12-01',
+    });
+    const shown = {
+      website: {
+        kind: 'valid',
+        value: { text: 'daenzoal29.com', url: new URL('https://daenzoal29.com/') },
+      },
+      purchasedAt: {
+        kind: 'valid',
+        value: { kind: 'dateTime', dateTime: Temporal.PlainDateTime.from('2026-12-01T20:15') },
+      },
+      rateDate: { kind: 'valid', value: Temporal.PlainDate.from('2026-12-01') },
+    };
+    expect(first.edit({ kind: 'seed', seed, people: [] })).toBe(true);
+    const before = first.state().room;
+    await vi.waitFor(() => expect(first.state().synced).toBe(true));
+    await vi.waitFor(() => expect(other.state().room).toMatchObject(shown));
+    await first.close();
+    const again = await open(server, storage);
+
+    expect(first.onError).not.toHaveBeenCalled();
+    expect(before).toMatchObject(shown);
+    // Saving joined the copy with the stored one, which makes each date anew.
+    expect(first.state().room.purchasedAt).toBe(before.purchasedAt);
+    expect(first.state().room.website).toBe(before.website);
+    expect(again.state().room).toMatchObject(shown);
+    // Storage takes only what it can clone, which a date isn't.
+    expect(JSON.stringify(stored())).toContain(
+      '{"$type":"URL","$value":"https://daenzoal29.com/"}',
+    );
   });
 
   it('keeps changes it never sent across a reload, and sends them from then on', async () => {

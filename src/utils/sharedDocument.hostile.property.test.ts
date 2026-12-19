@@ -21,7 +21,19 @@ const SLOW_MS = 60_000;
 
 const PHONES = ['a', 'b', 'c', 'd'] as const;
 const phone = fc.constantFrom(...PHONES);
-const small = fc.constantFrom('x', 'y', 1, null);
+const DAY = '2026-12-19';
+// A date as it's sent, the text it writes as, one written another way, and a kind no app knows.
+const small = fc.constantFrom(
+  'x',
+  'y',
+  1,
+  null,
+  DAY,
+  { $type: 'Temporal.PlainDate', $value: DAY },
+  { $type: 'Temporal.PlainDate', $value: '20261219' },
+  { $type: 'Later.Kind', $value: DAY },
+  { $type: 'URL', $value: 'https://a.example/' },
+);
 const bookId = fc.constantFrom('b1', 'b2');
 const book = bookId.map((id) => ({ table: 'books', id }));
 /** How many of each phone's changes something claims to have seen, true or not. */
@@ -225,7 +237,7 @@ const anyState = fc
       (by) => (counts[by] ?? 1) + (kind === 'tooMany' ? 1 : 0),
     );
     return fc.record({
-      format: fc.constant(3),
+      format: fc.constant(4),
       version: fc.constant(version),
       values: fc.dictionary(fc.constantFrom('t', 'u'), cell),
       tables: fc.dictionary(

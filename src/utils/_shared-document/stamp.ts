@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { encoded } from './held';
+
 // Which write is which, and which of two comes first in the one order every copy agrees on.
 // Everything else that merges is built on `later` and `earlier`.
 
@@ -60,7 +62,8 @@ export function compareStamps(a: Stamp, b: Stamp): number {
 
 /** `value` as JSON with each object's keys sorted, so storage that reorders keys changes nothing. */
 function sortedJson(value: unknown): string {
-  return JSON.stringify(value, (_, part: unknown) =>
+  // Encoded first: JSON would write a date as bare text, the same as that text written.
+  return JSON.stringify(encoded(value), (_, part: unknown) =>
     typeof part === 'object' && part !== null && !Array.isArray(part)
       ? Object.fromEntries(Object.entries(part).toSorted(([a], [b]) => (a < b ? -1 : 1)))
       : part,

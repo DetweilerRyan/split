@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { decoded, encoded } from './held';
 import { changeStampSchema } from './stamp';
 import { versionSchema } from './version';
 
@@ -34,21 +35,32 @@ function depthOf(json: string): number {
   return deepest;
 }
 
-/** `value` as JSON text, or null when JSON can't hold it, as with `undefined` or a `bigint`. */
+/**
+ * `value` as JSON text, with a date or a URL as `encoded` writes it. Null when JSON can't hold it,
+ * as with `undefined` or a `bigint`, or when it nests too deep to go through.
+ */
 function jsonOf(value: unknown): string | null {
   try {
     // `stringify` gives undefined for a value it leaves out, whatever its type says.
-    const json: unknown = JSON.stringify(value);
+    const json: unknown = JSON.stringify(encoded(value));
     return typeof json === 'string' ? json : null;
   } catch {
     return null;
   }
 }
 
-export const valueSchema = z.unknown().refine((value) => {
-  const json = jsonOf(value);
-  return json !== null && json.length <= LONGEST_VALUE && depthOf(json) <= DEEPEST_VALUE;
-});
+/**
+ * A value as a copy holds it. It reads one as it was stored or sent too, and makes each date, time
+ * or URL in it the object it is: only once its depth is checked, so a deep one can't run out of
+ * stack. Its size is that of what's stored.
+ */
+export const valueSchema = z
+  .unknown()
+  .refine((value) => {
+    const json = jsonOf(value);
+    return json !== null && json.length <= LONGEST_VALUE && depthOf(json) <= DEEPEST_VALUE;
+  })
+  .transform(decoded);
 export const valuesSchema = z.record(nameSchema, valueSchema).readonly();
 
 const rowRefSchema = z.strictObject({ table: nameSchema, id: idSchema }).readonly();
