@@ -19,7 +19,7 @@ Rule 5, that one change touches one thing, isn't met: a person joining still cha
 
 ## Choices the session made
 
-- **A separate module, not a change to `readCopy`.** `readCopy` and `record` stay for the merge tests and for syncing. Nothing outside tests builds on them now.
+- **A separate module, not a change to `readCopy`.** `readCopy` and `record` stay. A definition's actions call `record`, and the merge tests use both. No other module outside tests calls either.
 - **`resolve` has no default,** the owner's decision: "latest being a prebuilt one that can be used (but not by default)".
 - **The ready-made resolver is `either`, not "latest".** The owner's "drop the tick" on 2026-12-18 left no way to say which of two writes made at once is later. A name that claimed it would mislead.
 - **A resolver gets its writes in every copy's order.** A stored value's writes aren't always held in that order, and a resolver that reads position, as `either` does, would otherwise show differently on two copies. `writtenIn` sorts them.
@@ -110,3 +110,23 @@ Not fixed:
 - **Typed writes check a literal's names, and no more.** `one.set(fields)` with a variable isn't checked for extra names, and the receipt room's values are `unknown`, so their types aren't checked at all. An action can also return a write built by hand, to any table.
 - **A write takes what the schema gives, and stores it as it is,** so a schema that transforms wouldn't read its own write back. The receipt room has none. The readme says to avoid one.
 - **The lint rule for merge tests can be passed by** a module that imports only `row` and calls its actions, a re-export of `document`, a `.ts` extension or double quotes in the import, or a `show` step added to another module's description.
+
+## What a second review found
+
+A second independent review, on 2026-12-19, after the rebase onto `main`. It looked hardest at what the first hadn't seen: the reader's comparison, `show` as a plain function, and the first review's fixes. It rebuilt the old receipt room again and ran 6,000 generated runs of three phones, 73,420 steps, against a fresh read, a reader for each phone, and one reader given every phone's copies in any order. Its verdict: safe to build screens on.
+
+Fixed, each with a test that fails without it. None could be reached from the receipt room but the key order:
+
+- **A reader gave `0` where a fresh read gives `-0`,** since two comparisons used `===`. They use `Object.is`.
+- **A reader kept a list with a gap where the new one had a value.**
+- **A reader kept an object's earlier key order.** In the receipt room that took two phones adding a person under one id, which honest phones don't.
+- **A reader kept an object that differed only under a symbol or a hidden key,** and gave an object with a prototype for one with none. Only an object whose own enumerable text keys say all of it is compared part by part now.
+- **Four statements in the documents were wrong,** such as that `show` runs only when a stored part changed.
+
+Not fixed, and for the owner:
+
+- **A list's items are matched by place.** Delete the first item and every item after it is a new, equal object, in what `show` gives. Rows beneath are matched by id and keep theirs. The choice is to match a list's items by a key such as `id`, or to leave it. The readme now says what happens.
+- **What a reader gives isn't frozen** where `show` gave something frozen, as the receipt room's `purchasedAt` is.
+- **A date object a `show` step makes is new on every change,** as the receipt room's `purchasedAt` is when set. The readme now says so.
+- **Only the details a person writes are checked as described.** `address`, `phone`, `website`, `purchasedAt`, `mealType` and `exchange` aren't in `RoomMetaFields`, so leaving one out of the description compiles. The comparison with the Yjs room fails on it, until that room goes.
+- **A value that refers to itself** overflows the stack in the comparison. Nothing read from JSON can.

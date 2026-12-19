@@ -1,6 +1,6 @@
 # Shared room
 
-[`sharedRoom.ts`](sharedRoom.ts) is a receipt that many phones split at once, described as a [shared definition](../../utils/sharedDefinition.readme.md) of a [shared document](../../utils/sharedDocument.readme.md). `editRoom` makes what a person does. `roomReader` gives what reads one open room as the app's screens read it today. It keeps the same object for each person and item that didn't change. `showRoom` reads one copy. It's a spike to replace the room's [Yjs document](../../../docs/engineering/sync.md), and no screen uses it yet.
+[`sharedRoom.ts`](sharedRoom.ts) is a receipt that many phones split at once, described as a [shared definition](../../utils/sharedDefinition.readme.md) of a [shared document](../../utils/sharedDocument.readme.md). `editRoom` makes what a person does. `roomReader` gives what reads one open room as the app's screens read it today. It keeps the same object for each person and item that didn't change, but for those listed after one that was removed, or added before the end. `showRoom` reads one copy. It's a spike to replace the room's [Yjs document](../../../docs/engineering/sync.md), and no screen uses it yet.
 
 | In the room        | Stored as                                                         |
 | :----------------- | :---------------------------------------------------------------- |
