@@ -105,8 +105,8 @@ function reportKey(path: string, platform: string) {
 
 /**
  * Whether a test of the run that wrote `report`, an istanbul coverage report, ran any line of a
- * file. `keyOf` gives a file's real path, as the report keys it. With no report, none did. Paths on
- * `platform`, as `process.platform` names it, differ by case only where its file system says so.
+ * file. `keyOf` gives a file's real path, as the report keys it. With no report, none did. Paths
+ * that differ only by case are one file on Windows, which `platform` says as `process.platform` does.
  */
 export function loadedIn(
   report: unknown,

@@ -124,9 +124,9 @@ function beside(file: string, lookup: Lookup): readonly string[] {
 }
 
 /**
- * `found`, the app's tests, stories and test helpers that import one of `helpers`, and those that
- * import such a helper in turn. `vitest related` follows imports only in the
- * Node projects, so without this a helper's browser and motion tests wouldn't run.
+ * `found`, with the app's tests, stories and test helpers that import one of `helpers`, and those
+ * that import such a helper in turn. `vitest related` follows imports only in the Node projects, so
+ * without this a helper's browser and motion tests wouldn't run.
  */
 function importersOf(
   helpers: readonly string[],
