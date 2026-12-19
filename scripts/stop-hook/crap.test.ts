@@ -55,6 +55,36 @@ describe('scores', () => {
     ]);
   });
 
+  it('ignores by default node_modules, folders starting with a dot, tests and specs', () => {
+    const app = scores(
+      CONFIGS.app,
+      '{ "files": ["node_modules/*.ts", ".cache/*.ts", "src/*.ts"] }',
+    );
+
+    expect(
+      ['node_modules/a.ts', '.cache/a.ts', 'src/a.test.ts', 'src/a.spec.ts', 'src/a.ts'].filter(
+        app,
+      ),
+    ).toStrictEqual(['src/a.ts']);
+  });
+
+  it('takes oxCrap’s defaults when the config holds null', () => {
+    expect(scores(CONFIGS.app, 'null')('src/a.js')).toBe(true);
+  });
+
+  it('matches a file’s path from its own folder exactly, and no file outside it', () => {
+    const tooling = scores(CONFIGS.tooling, '{ "files": ["*.ts"] }');
+
+    expect(
+      [
+        'scripts/oxcrap/check.ts',
+        'scripts/oxcrap/sub/deep.ts',
+        // In another folder whose path is as long.
+        'scripts/oxcrab/check.ts',
+      ].filter(tooling),
+    ).toStrictEqual(['scripts/oxcrap/check.ts']);
+  });
+
   it('scores nothing without the config', () => {
     expect(scores(CONFIGS.app, undefined)('src/grade.ts')).toBe(false);
   });
@@ -64,7 +94,7 @@ describe('scores', () => {
     expect(() => scores(CONFIGS.tooling, '{ "files": "**/*.ts" }')).toThrow(
       `scripts/oxcrap/.oxcraprc.json's "files" isn't a list of strings.`,
     );
-    expect(() => scores(CONFIGS.app, '{ "ignorePatterns": [1] }')).toThrow(
+    expect(() => scores(CONFIGS.app, '{ "ignorePatterns": ["*.md", 1] }')).toThrow(
       `.oxcraprc.json's "ignorePatterns" isn't a list of strings.`,
     );
   });
@@ -92,12 +122,24 @@ describe('loadedIn', () => {
         '/repo/src/idle.ts': { s: { 0: 0 } },
         '/repo/src/odd.ts': { s: 'none' },
         '/repo/src/bare.ts': 3,
+        '/repo/src/null.ts': null,
+        '/repo/src/uncounted.ts': { s: null },
+        '/repo/src/text.ts': { s: { 0: '2' } },
       },
       (file) => `/repo/${file}`,
     );
 
     expect(
-      ['src/run.ts', 'src/idle.ts', 'src/odd.ts', 'src/bare.ts', 'src/gone.ts'].filter(loaded),
+      [
+        'src/run.ts',
+        'src/idle.ts',
+        'src/odd.ts',
+        'src/bare.ts',
+        'src/null.ts',
+        'src/uncounted.ts',
+        'src/text.ts',
+        'src/gone.ts',
+      ].filter(loaded),
     ).toStrictEqual(['src/run.ts']);
   });
 
@@ -108,6 +150,29 @@ describe('loadedIn', () => {
     );
 
     expect(loaded('src/run.ts')).toBe(true);
+  });
+
+  it.each([
+    ['win32', true],
+    ['linux', false],
+  ])('takes paths that differ only by case as one on %s: %s', (platform, same) => {
+    const loaded = loadedIn(
+      { 'c:/Repo/src/run.ts': { s: { 0: 1 } } },
+      () => 'C:/repo/src/run.ts',
+      platform,
+    );
+
+    expect(loaded('src/run.ts')).toBe(same);
+  });
+
+  it('takes `ß` and `ss` as different letters on Windows, as its file system does', () => {
+    const loaded = loadedIn(
+      { 'C:/repo/src/strasse.ts': { s: { 0: 1 } } },
+      (file) => `C:/repo/${file}`,
+      'win32',
+    );
+
+    expect(loaded('src/straße.ts')).toBe(false);
   });
 
   it.each([undefined, null, 'report'])('counts nothing loaded with no report, %j', (report) => {

@@ -28,6 +28,7 @@ export const tools: Tools = {
   folder: ownFolder,
   remove: (folder) => rmSync(folder, { force: true, recursive: true }),
   readJson: (path): unknown =>
+    // Stryker disable next-line StringLiteral: with no encoding it reads bytes, which JSON.parse reads as UTF-8 too, so no result differs. Only JSON.parse's type needs it.
     existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : undefined,
   realpath: (path) => realpathSync(path),
 };

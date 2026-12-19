@@ -8,19 +8,11 @@
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 
-import { chunks, command, ownFolder, pruneOwnFolders } from './command.ts';
+import { chunks, command, olderThan, ownFolder, pruneOwnFolders } from './command.ts';
 
 /** How long a session's record is kept after its last stop. */
 export const KEEP_MS = 7 * 24 * 60 * 60 * 1000;
@@ -49,8 +41,7 @@ export function recordsFolder(root: string): string {
   // between the listing and its `stat`, so a missing one is skipped.
   for (const name of readdirSync(folder).filter((entry) => /^[\w-]+$/.test(entry))) {
     const path = join(folder, name);
-    const modified = statSync(path, { throwIfNoEntry: false })?.mtimeMs;
-    if (modified !== undefined && now - modified > KEEP_MS) rmSync(path, { force: true });
+    if (olderThan(KEEP_MS, path, now)) rmSync(path, { force: true });
   }
   pruneOwnFolders(now);
   return folder;
@@ -77,19 +68,30 @@ function recordIn(root: string, session: string | undefined) {
  * own, so the repository's index and stash are never touched.
  */
 export function workingTree(root: string): string {
+  // Starts from the commit, so a tracked file that .gitignore names stays in the tree. In a
+  // repository with no commit yet that reads nothing, and the tree is then built from nothing.
+  return treeFrom(root, 'HEAD', [[]]);
+}
+
+/**
+ * The tree `base` with what each `git add --all` with the arguments in `adds` adds to it, built in
+ * an index of its own.
+ */
+function treeFrom(root: string, base: string, adds: readonly (readonly string[])[]) {
   const folder = ownFolder();
-  const env = { GIT_INDEX_FILE: join(folder, 'index') };
+  // A path is a path, not a pathspec: one starting `:` would otherwise be magic.
+  const env = { GIT_INDEX_FILE: join(folder, 'index'), GIT_LITERAL_PATHSPECS: '1' };
   try {
-    // Starts from the commit, so a tracked file that .gitignore names stays in the tree. In a
-    // repository with no commit yet this fails, and the tree is then built from nothing.
-    command('git', ['read-tree', 'HEAD'], root, env);
-    const added = command('git', ['add', '--all'], root, env);
-    if (added.status !== 0) throw new Error(`git add failed: ${added.output}`);
+    command('git', ['read-tree', base], root, env);
+    for (const add of adds) {
+      const added = command('git', ['add', '--all', ...add], root, env);
+      if (added.status !== 0) throw new Error(`git add failed: ${added.output}`);
+    }
     const tree = command('git', ['write-tree'], root, env);
     if (tree.status !== 0) throw new Error(`git write-tree failed: ${tree.output}`);
     return tree.stdout.trim();
   } finally {
-    rmSync(folder, { force: true, recursive: true });
+    rmSync(folder, { recursive: true });
   }
 }
 
@@ -129,9 +131,9 @@ const CHECKED_HEAD = 'checked-head ';
  */
 const UNKNOWN = 'none';
 
-/** Whether git has `tree`, a tree id. */
+/** Whether git has the tree `tree` names. */
 function known(root: string, tree: string) {
-  return TREE.test(tree) && command('git', ['cat-file', '-e', `${tree}^{tree}`], root).status === 0;
+  return command('git', ['cat-file', '-e', `${tree}^{tree}`], root).status === 0;
 }
 
 /**
@@ -139,14 +141,18 @@ function known(root: string, tree: string) {
  * then a line for each flag. A session's start and an older hook write one tree alone.
  */
 function recordedTrees(root: string, record: string | undefined): Recorded | undefined {
-  const lines = linesOf(record);
-  const [seen = '', checked = seen] = lines.filter((line) => TREE.test(line));
-  if (![seen, checked].every((tree) => known(root, tree))) return undefined;
+  // Stryker disable next-line ConditionalExpression: existsSync, given no path, says no file exists, so without this the next line returns the same. Only its type needs it.
+  if (record === undefined) return undefined;
+  if (!existsSync(record)) return undefined;
+  const lines = readFileSync(record, 'utf8').split('\n');
+  const trees = lines.filter((line) => TREE.test(line));
+  const [seen] = trees;
+  if (seen === undefined || !trees.every((tree) => known(root, tree))) return undefined;
   const flags = new Set(lines);
   const head = valueOf(lines, HEAD);
   return {
     seen,
-    checked,
+    checked: trees[1] ?? seen,
     main: flags.has('main'),
     gated: flags.has('gated'),
     started: flags.has('started'),
@@ -166,12 +172,6 @@ function valueOf(lines: readonly string[], prefix: string) {
   return lines.find((line) => line.startsWith(prefix))?.slice(prefix.length);
 }
 
-/** The lines `record` holds, or none when there's no record. */
-function linesOf(record: string | undefined): readonly string[] {
-  if (record === undefined || !existsSync(record)) return [];
-  return readFileSync(record, 'utf8').trim().split('\n');
-}
-
 /** The flags of `trees`, each a line of the record. */
 function flagsOf(trees: Recorded) {
   return FLAGS.filter((flag) => trees[flag]);
@@ -180,12 +180,8 @@ function flagsOf(trees: Recorded) {
 /** Writes `trees` to `record`, or nothing without one. */
 function writeRecord(record: string | undefined, trees: Recorded) {
   if (record === undefined) return;
-  const flags = flagsOf(trees);
-  const both = trees.seen !== trees.checked || flags.length > 0;
-  writeFileSync(
-    record,
-    [trees.seen, ...(both ? [trees.checked] : []), ...flags, ...headLines(trees)].join('\n'),
-  );
+  const ids = new Set([trees.seen, trees.checked]);
+  writeFileSync(record, [...ids, ...flagsOf(trees), ...headLines(trees)].join('\n'));
 }
 
 /**
@@ -309,7 +305,6 @@ export function baseline(root: string, record: string | undefined): Baseline | u
     (ref) =>
       command('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], root).status === 0,
   );
-  if (main === undefined) return undefined;
   const base = mergeBase(root, main, 'HEAD');
   if (base === undefined) return undefined;
   const tree = command('git', ['rev-parse', `${base}^{tree}`], root).stdout.trim();
@@ -384,7 +379,7 @@ export function atStop(cwd: string, session: string | undefined): Stop | undefin
 
 /** `recorded` with `checked` moved to what its killed stop saw, as after a crash. */
 function afterKill(recorded: Baseline): Baseline {
-  const moved = { ...only(recorded.seen, recorded.head), started: true };
+  const moved = only(recorded.seen, recorded.head);
   return { ...moved, since: sinceOf(moved), recorded: recorded.recorded };
 }
 
@@ -396,8 +391,7 @@ function afterKill(recorded: Baseline): Baseline {
 function changedSince(root: string, before: Baseline, tree: string, head: string | undefined) {
   const sinceSeen = changedFiles(root, before.seen, tree);
   if (sinceSeen.length === 0) return { files: sinceSeen, recent: [], pulled: false };
-  const sinceChecked =
-    before.checked === before.seen ? sinceSeen : changedFiles(root, before.checked, tree);
+  const sinceChecked = changedFiles(root, before.checked, tree);
   const left = leftOut(root, before, tree, head);
   return {
     files: sinceChecked.filter((file) => !left.has(file)),
@@ -435,24 +429,10 @@ export function formatted(
   }));
 }
 
-/** The tree `base` with `files` added from the working copy in `root`, `git add` in batches. */
+/** The tree `base` with `files` added from the working copy in `root`, in batches. */
 function treeWith(root: string, base: string, files: readonly string[]) {
-  const folder = ownFolder();
-  const env = { GIT_INDEX_FILE: join(folder, 'index') };
-  try {
-    command('git', ['read-tree', base], root, env);
-    // A path is a path, not a pathspec: one starting `:` would otherwise be magic.
-    const literal = { ...env, GIT_LITERAL_PATHSPECS: '1' };
-    for (const batch of chunks(files)) {
-      const added = command('git', ['add', '--all', '--', ...batch], root, literal);
-      if (added.status !== 0) throw new Error(`git add failed: ${added.output}`);
-    }
-    const tree = command('git', ['write-tree'], root, env);
-    if (tree.status !== 0) throw new Error(`git write-tree failed: ${tree.output}`);
-    return tree.stdout.trim();
-  } finally {
-    rmSync(folder, { force: true, recursive: true });
-  }
+  const adds = chunks(files).map((batch) => ['--', ...batch]);
+  return treeFrom(root, base, adds);
 }
 
 /**
@@ -492,7 +472,12 @@ export function importersOf(root: string, file: string): readonly string[] {
   const revDep = createRequire(import.meta.url).resolve('rev-dep/bin.js');
   const found = command(process.execPath, [revDep, 'imported-by', '--file', file], root);
   if (found.status !== 0) throw new Error(`rev-dep imported-by failed: ${found.output}`);
-  return found.stdout
+  return pathsIn(found.stdout);
+}
+
+/** The paths in `output`, one a line, as rev-dep prints them, with `/` separators on Windows too. */
+export function pathsIn(output: string): readonly string[] {
+  return output
     .split('\n')
     .map((line) => line.trim().replaceAll('\\', '/'))
     .filter((line) => line !== '');

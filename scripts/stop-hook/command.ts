@@ -22,6 +22,22 @@ export function quoted(argument: string): string {
   return /^[\w./:=@-]+$/.test(argument) ? argument : `"${argument}"`;
 }
 
+/** What Node's `spawnSync` is given to start a program: what it runs, its arguments, and whether through a shell. */
+type Spawned = {
+  readonly file: string;
+  readonly args: readonly string[];
+  readonly shell: boolean;
+};
+
+/**
+ * How to start `program` with `args` on `platform`, as `process.platform` names it. On Windows, npm
+ * is npm.cmd, which Node runs only through a shell.
+ */
+export function spawned(program: string, args: readonly string[], platform: string): Spawned {
+  if (platform !== 'win32' || program !== 'npm') return { file: program, args, shell: false };
+  return { file: [program, ...args].map(quoted).join(' '), args: [], shell: true };
+}
+
 /** Runs `program` with `args` in `cwd`, with `env` over the hook's own environment. */
 export function command(
   program: string,
@@ -29,19 +45,14 @@ export function command(
   cwd: string,
   env: Readonly<Record<string, string>> = {},
 ): Result {
-  // On Windows, npm is npm.cmd, which Node runs only through a shell.
-  const shell = process.platform === 'win32' && program === 'npm';
-  const result = spawnSync(
-    shell ? [program, ...args].map(quoted).join(' ') : program,
-    shell ? [] : args,
-    {
-      cwd,
-      shell,
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', ...env },
-    },
-  );
+  const { file, args: given, shell } = spawned(program, args, process.platform);
+  const result = spawnSync(file, given, {
+    cwd,
+    shell,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', ...env },
+  });
   requireStarted(program, result.error);
   return {
     status: result.status,
@@ -93,10 +104,9 @@ export function ownFolder(): string {
   return mkdtempSync(join(tmpdir(), OWN_FOLDER));
 }
 
-/** Whether `path` was last changed more than `OWN_FOLDER_MS` before `now`. Gone, it wasn't. */
-function stale(path: string, now: number) {
-  const modified = statSync(path, { throwIfNoEntry: false })?.mtimeMs;
-  return modified !== undefined && now - modified > OWN_FOLDER_MS;
+/** Whether `path` was last changed more than `age` ms before `now`. Gone, it wasn't. */
+export function olderThan(age: number, path: string, now: number): boolean {
+  return now - (statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? now) > age;
 }
 
 /**
@@ -108,6 +118,6 @@ function stale(path: string, now: number) {
 export function pruneOwnFolders(now: number, folder: string = tmpdir()): void {
   const own = readdirSync(folder).filter((entry) => entry.startsWith(OWN_FOLDER));
   for (const path of own.map((name) => join(folder, name))) {
-    if (stale(path, now)) rmSync(path, { force: true, recursive: true });
+    if (olderThan(OWN_FOLDER_MS, path, now)) rmSync(path, { force: true, recursive: true });
   }
 }

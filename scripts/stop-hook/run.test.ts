@@ -335,6 +335,35 @@ describe('run, as a session stops', () => {
     ]);
   });
 
+  it('doesn’t run failing unit tests again with the browser tests', () => {
+    const { tools, calls } = fakes(changed('app/card/Card.tsx'), {
+      files: ['app/card/Card.tsx', 'app/card/Card.browser.test.tsx'],
+      vitestFails: 'related --run --project unit',
+      reports: { '/work/unit.json': { testResults: [{ name: '/repo/app/card/useCard.test.ts' }] } },
+    });
+
+    run(stop, '/repo', tools);
+
+    expect(calls).toContain(`${BESIDE} app/card/Card.browser.test.tsx`);
+  });
+
+  it('runs no browser tests when the change has none beside it, though its unit tests ran', () => {
+    const { tools, calls } = fakes(changed('src/grade.ts'), {
+      reports: {
+        '/work/unit.json': { testResults: [{ name: '/repo/src/grade.test.ts' }] },
+        '/work/unit/coverage-final.json': coverageOf('src/grade.ts'),
+      },
+    });
+
+    run(stop, '/repo', tools);
+
+    expect(calls.filter((call) => /^(vitest|oxcrap)/.test(call))).toStrictEqual([
+      `${UNIT} src/grade.ts`,
+      `${REAL} src/grade.ts`,
+      'oxcrap scripts/oxcrap/oxcrap.ts --coverage /work/unit/coverage-final.json src/grade.ts',
+    ]);
+  });
+
   it('doesn’t run the unit tests again when nothing beside the change is scored', () => {
     const { tools, calls } = fakes(changed('app/card/Card.testing.ts'), {
       files: ['app/card/Card.testing.ts', 'app/card/Card.browser.test.tsx'],

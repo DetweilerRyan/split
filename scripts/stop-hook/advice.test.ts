@@ -54,6 +54,12 @@ describe('advice', () => {
       advice({ ...NONE, reformatted: ['reformatted'] }, 'the branch left main'),
     ).toBeUndefined();
   });
+
+  it('says a stop was interrupted beside one other section', () => {
+    expect(
+      advice({ ...NONE, interrupted: ['interrupted'], lint: ['lint'] }, 'the branch left main'),
+    ).toBe(`interrupted\n\nlint\n\n${ending('the branch left main')}`);
+  });
 });
 
 describe('the sections', () => {
@@ -91,6 +97,10 @@ describe('the sections', () => {
     ).toBe(
       'The tests beside the changes fail. Run them again with `npx vitest run --project "browser (chromium)" "app/r/[room]/Card.browser.test.tsx"`:\nFAIL adds up',
     );
+    // A test's own output keeps the same words partway through a line.
+    expect(testsFail('Tests', ['run'], 'saw JSON report written to a.json')).toBe(
+      'Tests fail. Run them again with `npx vitest run`:\nsaw JSON report written to a.json',
+    );
     expect(testsFail('Tests', ['run'], lines(61))).toBe(
       `Tests fail. Run them again with \`npx vitest run\`:\n${lines(61).slice('line 1\n'.length)}`,
     );
@@ -120,6 +130,7 @@ describe('the sections', () => {
   it('says why the hook couldn’t run, from an error or anything else thrown', () => {
     expect(failure(new Error('git failed'))).toBe("The Stop hook couldn't run: git failed");
     expect(failure('no git')).toBe("The Stop hook couldn't run: no git");
+    expect(failure(null)).toBe("The Stop hook couldn't run: null");
   });
 
   it.each(['ERR_MODULE_NOT_FOUND', 'MODULE_NOT_FOUND'])(
