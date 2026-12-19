@@ -4,7 +4,7 @@ import { cdp, commands, page, server, userEvent, type Locator } from 'vitest/bro
 
 import { createScheduler } from '@/utils/scheduler';
 
-import { scrollEndsOf } from './Sheet.motion.testing';
+import { drag, scrollEndsOf } from './Sheet.motion.testing';
 import { discardWarning, openSheetPage, rows, sheetTitle as title } from './Sheet.page.testing';
 import { atScrollWhere, CallerOfSheet } from './Sheet.testing';
 
@@ -39,30 +39,6 @@ describe('Sheet with reduced motion', () => {
   });
 });
 
-/** Sends one touch event through the browser's own input, at `timestamp` seconds since the epoch. */
-async function touch(
-  type: 'touchStart' | 'touchMove' | 'touchEnd',
-  point: { readonly x: number; readonly y: number } | undefined,
-  timestamp: number,
-) {
-  await cdp().send('Input.dispatchTouchEvent', {
-    type,
-    touchPoints: point === undefined ? [] : [point],
-    timestamp,
-  });
-}
-
-/** Now, in seconds since the epoch, as CDP takes a touch's time. */
-function now() {
-  return (performance.timeOrigin + performance.now()) / 1000;
-}
-
-/** The middle of what `locator` finds, where it is now. */
-function middle(locator: Locator) {
-  const box = locator.element().getBoundingClientRect();
-  return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) };
-}
-
 /** How many dialogs the browser's accessibility tree holds, as a screen reader would find them. */
 async function dialogsInAccessibilityTree() {
   // The test runs in a frame of the browser's page, so read every frame's tree.
@@ -84,27 +60,6 @@ async function dialogsInAccessibilityTree() {
 }
 
 /**
- * Touches the middle of `from`, drags the finger down the screen by `distance` pixels, or up it
- * for a negative one, over `milliseconds`, and lifts it. The browser's own scrolling handles the
- * touches, as it would a person's. Each touch carries its time, so the browser reads the drag's
- * speed from them, not from when the busy test machine gets round to sending them.
- */
-async function drag(from: Locator, distance: number, milliseconds = 100) {
-  const { x, y } = middle(from);
-  const steps = 10;
-  const start = now();
-  function at(step: number) {
-    return start + (milliseconds * step) / steps / 1000;
-  }
-  await touch('touchStart', { x, y }, at(0));
-  for (let step = 1; step <= steps; step += 1) {
-    await touch('touchMove', { x, y: y + Math.round((distance * step) / steps) }, at(step));
-  }
-  // Lifted where it stopped, a moment later, so the drag ends at rest rather than mid-flick.
-  await touch('touchEnd', undefined, at(steps + 1));
-}
-
-/**
  * Waits until `locator` has stopped moving: in the same place at three reads in a row, 200 ms
  * apart, and gives its top. Unlike Playwright's own wait for a still element, it doesn't scroll the
  * element into view, which would stop the sheet mid-rise.
@@ -118,7 +73,12 @@ async function untilStill(locator: Locator) {
         const [a, b, c] = tops.slice(-3);
         return tops.length >= 3 && a === b && b === c;
       },
-      { interval: 200, timeout: 5000 },
+      {
+        interval: 200,
+        timeout: 5000,
+        message:
+          'It was never in the same place at three reads in a row within 5 s: it never stopped moving, or the machine was too slow to read it three times.',
+      },
     )
     .toBe(true);
   return tops.at(-1);
@@ -175,6 +135,23 @@ async function riseBackMidSlide(
 function slidPast(openTop: number | undefined) {
   return ({ heading }: Pick<SheetParts, 'heading'>) =>
     heading.getBoundingClientRect().top > (openTop ?? 0) + 20;
+}
+
+/**
+ * Follows the sheet's scrolls from now until the test ends. Returns what says whether it has slid
+ * more than 20 px down from where it was open, at `openTop`, at any of them.
+ */
+function followSlide(heading: Locator, openTop: number | undefined) {
+  const parts = { heading: heading.element() };
+  const past = slidPast(openTop);
+  let slid = false;
+  function scrolled() {
+    slid ||= past(parts);
+  }
+  const listening = { capture: true, passive: true } as const;
+  document.addEventListener('scroll', scrolled, listening);
+  onTestFinished(() => document.removeEventListener('scroll', scrolled, listening));
+  return () => slid;
 }
 
 /** Whether the close button has slid out of sight, below the screen's bottom edge. */
@@ -254,8 +231,12 @@ describe('Sheet as it moves', () => {
       const { sheet, heading, openTop, onClose } = await openSheet();
       const close = sheet.getByRole('button', { name: 'Close' }).element().getBoundingClientRect();
       const height = window.innerHeight - close.top;
+      const slid = followSlide(heading, openTop);
       await drag(heading, Math.round(height / 3), 600);
       await expectStillOpen(heading, openTop);
+      expect(slid(), 'The drag never moved the sheet, so it had nothing to settle from.').toBe(
+        true,
+      );
       expect(onClose).not.toHaveBeenCalled();
     },
   );
@@ -314,7 +295,10 @@ describe('Sheet as it moves', () => {
     const headingElement = heading.element();
     await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
     await expect
-      .poll(() => headingElement.getBoundingClientRect().top)
+      .poll(() => headingElement.getBoundingClientRect().top, {
+        message:
+          'The sheet was never seen more than 20 px down its slide: it never started to leave, or had gone before the first look, as the machine was too slow.',
+      })
       .toBeGreaterThan((openTop ?? 0) + 20);
     // Each read at once, with no retry, while the sheet is still on screen.
     expect(document.activeElement).toBe(opener.element());
@@ -335,7 +319,10 @@ describe('Sheet as it moves', () => {
       const headingElement = heading.element();
       await userEvent.click(sheet.getByRole('button', { name: 'Close' }));
       await expect
-        .poll(() => headingElement.getBoundingClientRect().top)
+        .poll(() => headingElement.getBoundingClientRect().top, {
+          message:
+            'The sheet was never seen more than 20 px down its slide: it never started to leave, or had gone before the first look, as the machine was too slow.',
+        })
         .toBeGreaterThan((openTop ?? 0) + 20);
       // Read at once, with no retry, while the sheet is still on screen.
       expect(await dialogsInAccessibilityTree()).toBe(0);
@@ -436,7 +423,9 @@ describe('Sheet as it moves', () => {
     const dialog = sheet.element();
     // Once it has started to rise, jump it back out of sight, as a snap does when the content's
     // layout changes mid-scroll.
-    await expect.poll(() => dialog.scrollTop).toBeGreaterThan(0);
+    await expect
+      .poll(() => dialog.scrollTop, { message: 'The sheet never started to rise.' })
+      .toBeGreaterThan(0);
     dialog.scrollTo({ top: 0, behavior: 'instant' });
     await expect.element(sheet.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
     expect(onClose).not.toHaveBeenCalled();
@@ -481,8 +470,12 @@ describe('Sheet holding something the person would lose, as it moves', () => {
       const warning = discardWarning(false);
       const { sheet, heading, openTop } = await openSheet({ discardWarning: warning });
       const close = sheet.getByRole('button', { name: 'Close' }).element().getBoundingClientRect();
+      const slid = followSlide(heading, openTop);
       await drag(heading, Math.round((window.innerHeight - close.top) / 3), 600);
       await expectStillOpen(heading, openTop);
+      expect(slid(), 'The drag never moved the sheet, so it had nothing to settle from.').toBe(
+        true,
+      );
       expect(warning.confirm).not.toHaveBeenCalled();
     },
   );

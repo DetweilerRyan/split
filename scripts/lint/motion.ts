@@ -4,6 +4,10 @@
 // `motion/no-real-time` reports each wait on real time or real motion in any other browser test,
 // `<module>.browser.test.ts(x)`, which runs under reduced motion on simulated time (#438), and in a
 // test helper, `<module>.testing.ts(x)`, which works on simulated time and real time (#472).
+// Three more keep a motion test from passing or failing by how busy the machine is (#483):
+// `motion/no-raw-touch` reports a touch sent straight to the browser, `motion/no-tight-window` a
+// recording window an action's round trip can use up, and `motion/named-timing` a timing check
+// whose failure wouldn't say why.
 // `.oxlintrc.json` turns each on for its files. motion.readme.md beside this file says what each
 // reports and allows.
 // Node, and so oxlint, runs this as TypeScript by stripping the types, so use only syntax that
@@ -169,17 +173,26 @@ export const noWait: Rule = {
 /** A node and the nodes it stands in, as far as a rule walks up from it. */
 type Walked = {
   readonly type: string;
+  readonly start?: number;
+  readonly end?: number;
   readonly parent?: Walked | null;
   readonly computed?: boolean;
-  readonly property?: { readonly type: string; readonly name?: unknown };
+  readonly property?: { readonly type: string; readonly name?: unknown; readonly value?: unknown };
   readonly name?: unknown;
   readonly object?: Walked;
   readonly callee?: Walked;
-  readonly expression?: unknown;
-  readonly left?: unknown;
+  readonly expression?: Walked | boolean;
+  readonly left?: Walked;
+  readonly right?: Walked;
+  readonly consequent?: unknown;
+  readonly alternate?: unknown;
+  readonly argument?: Walked | null;
+  readonly key?: Walked;
+  readonly operator?: unknown;
   readonly id?: Walked | null;
   readonly arguments?: readonly Walked[];
   readonly value?: unknown;
+  readonly raw?: unknown;
   readonly expressions?: readonly unknown[];
   readonly quasis?: readonly { readonly value: { readonly cooked?: string | null } }[];
 };
@@ -505,7 +518,441 @@ export const noRealTime: Rule = {
   },
 };
 
+/** The DevTools commands that send a touch, which answer before the page has handled it. */
+const TOUCH_COMMANDS: ReadonlySet<string> = new Set([
+  'Input.dispatchTouchEvent',
+  'Input.synthesizeTapGesture',
+]);
+
+const MOTION_WHY = 'docs/engineering/testing/motion-testing.md#writing-one';
+
+export const noRawTouch: Rule = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'Disallow a touch a motion test sends straight to the browser' },
+    messages: {
+      touch: `Send a touch through a helper in a \`.testing\` or \`.motion.testing\` file that waits for the page to handle it, not with \`{{command}}\`, which answers before the page's listeners have run: ${MOTION_WHY}.`,
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      // Whatever it's sent through, as `cdp().send(…)`, or a session the test keeps.
+      CallExpression(node) {
+        const { callee } = node;
+        if (callee.type !== 'MemberExpression' || memberName(callee) !== 'send') return;
+        const command = stringOf(node.arguments[0]);
+        if (command !== undefined && TOUCH_COMMANDS.has(command)) {
+          context.report({ node, messageId: 'touch', data: { command } });
+        }
+      },
+    };
+  },
+};
+
+/** What `vitest/browser` gives that acts on the page through a round trip to the browser. */
+const ROUND_TRIPS: ReadonlySet<string> = new Set(['userEvent', 'cdp', 'page']);
+
+/**
+ * The members of a locator that look on the page from inside it, with no round trip. What they give
+ * is the page's, so a wait for it isn't one either.
+ */
+const IN_PAGE: ReadonlySet<unknown> = new Set(['element', 'elements', 'query', 'findElement']);
+
+/** A variable, as oxlint's scope analysis gives it. */
+type Variable = ReturnType<Context['sourceCode']['getDeclaredVariables']>[number];
+
+/** The nearest node `node` stands in that `is` holds for. */
+function enclosing(node: Walked, is: (at: Walked) => boolean): Walked | undefined {
+  for (let at = node.parent; at !== undefined && at !== null; at = at.parent) {
+    if (is(at)) return at;
+  }
+  return undefined;
+}
+
+/** The function `node` is written in, or `undefined` at the top of the file. */
+function functionOf(node: Walked): Walked | undefined {
+  return enclosing(node, ({ type }) => FUNCTIONS.has(type));
+}
+
+/** The `await` `node` stands under, in its own function. */
+function awaitOf(node: Walked): Walked | undefined {
+  const at = enclosing(node, ({ type }) => type === 'AwaitExpression' || FUNCTIONS.has(type));
+  return at?.type === 'AwaitExpression' ? at : undefined;
+}
+
+/** Where the first `await` of what `variables` hold starts, or `undefined` if nothing awaits them. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's scope analysis is mutable.
+function firstAwaited(variables: readonly Variable[]): number | undefined {
+  const starts = variables
+    .flatMap(({ references }) => references.map(({ identifier }) => awaitOf(identifier)?.start))
+    .filter((start) => start !== undefined);
+  return starts.length === 0 ? undefined : Math.min(...starts);
+}
+
+export const noTightWindow: Rule = {
+  meta: {
+    type: 'problem',
+    docs: { description: "Disallow a fixed recording window around an action's round trip" },
+    messages: {
+      window: `Record with \`recordAnimations\` until the change has played, or, if nothing should play, on over a window that starts after the action, not over this one: the test awaits \`{{action}}\` inside it, and on a busy machine its round trip can use the window up: ${MOTION_WHY}.`,
+    },
+    schema: [],
+  },
+  create(context) {
+    const windows: NodeOf<'CallExpression'>[] = [];
+    // What each expression is declared as, as `played` for `animationsWithin(600)`.
+    const declared = new Map<Walked, readonly Variable[]>();
+    // The expressions a `const` holds, whose value no later write changes.
+    const constants = new Set<Walked>();
+    // Each use of what acts on the page, however the file names it, and which of them it is.
+    const uses = new Map<Walked, string>();
+    return {
+      ImportDeclaration(node) {
+        if (node.source.value !== 'vitest/browser') return;
+        for (const specifier of node.specifiers) {
+          if (specifier.type !== 'ImportSpecifier') continue;
+          const { imported } = specifier;
+          const action = imported.type === 'Identifier' ? imported.name : String(imported.value);
+          if (!ROUND_TRIPS.has(action)) continue;
+          const [variable] = context.sourceCode.getDeclaredVariables(specifier);
+          for (const { identifier } of variable?.references ?? []) uses.set(identifier, action);
+        }
+      },
+      VariableDeclarator(node) {
+        if (node.init === null) return;
+        declared.set(node.init, context.sourceCode.getDeclaredVariables(node));
+        if (node.parent.type === 'VariableDeclaration' && node.parent.kind === 'const') {
+          constants.add(node.init);
+        }
+      },
+      CallExpression(node) {
+        if (node.callee.type === 'Identifier' && node.callee.name === 'animationsWithin') {
+          windows.push(node);
+        }
+      },
+      'Program:exit'() {
+        const actions: { action: string; start: number; within: Walked | undefined }[] = [];
+        // A map's own loop goes on to the uses added to it on the way.
+        for (const [identifier, action] of uses) {
+          const { top, members } = chainFrom(identifier);
+          if (members.some((member) => IN_PAGE.has(readName(member)))) continue;
+          // Awaited itself, not handed to an assertion, as a locator of `page`'s is.
+          if (top.parent?.type === 'AwaitExpression') {
+            const { start } = top.parent;
+            actions.push({ action, start: Number(start), within: functionOf(top) });
+          }
+          // Kept in a `const`, as `button` in `const button = page.getByRole('button')`.
+          const kept = constants.has(top) ? (declared.get(top) ?? []) : [];
+          for (const { references } of kept) {
+            for (const reference of references) uses.set(reference.identifier, action);
+          }
+        }
+        for (const node of windows) {
+          const until = firstAwaited(declared.get(chainFrom(node).top) ?? []);
+          if (until === undefined) continue;
+          const inside = actions.find(
+            ({ start, within }) => start > node.end && start < until && within === functionOf(node),
+          );
+          if (inside !== undefined) {
+            context.report({ node, messageId: 'window', data: { action: inside.action } });
+          }
+        }
+      },
+    };
+  },
+};
+
+/** What an assertion's chain holds before its matcher. */
+const MODIFIERS: ReadonlySet<unknown> = new Set(['not', 'resolves', 'rejects']);
+
+/** The matchers that check a value is past a threshold. */
+const THRESHOLDS: ReadonlySet<unknown> = new Set([
+  'toBeLessThan',
+  'toBeLessThanOrEqual',
+  'toBeGreaterThan',
+  'toBeGreaterThanOrEqual',
+]);
+
+/** The matchers that ask a yes or no of a value. */
+const YES_OR_NO: ReadonlySet<unknown> = new Set([
+  'toBeTruthy',
+  'toBeFalsy',
+  'toBeDefined',
+  'toBeUndefined',
+  'toBeNull',
+  'toBeNaN',
+]);
+
+/** The matchers that ask a yes or no when given `true`, `false`, `null` or `undefined`. */
+const EQUALITIES: ReadonlySet<unknown> = new Set(['toBe', 'toEqual', 'toStrictEqual']);
+
+/** The comparisons that give `true` or `false` for two times. */
+const COMPARISONS: ReadonlySet<unknown> = new Set(['<', '<=', '>', '>=']);
+
+/** The name a node reads: `now` for `now`, `performance.now` and `performance['now']`. */
+function readName(node: Walked | undefined): unknown {
+  if (node?.type === 'Identifier') return node.name;
+  if (node?.type !== 'MemberExpression') return undefined;
+  return node.computed === true ? node.property?.value : node.property?.name;
+}
+
+/** The matcher an assertion ends in: its name, whether `.not` comes before it, and what it's given. */
+type Matcher = {
+  readonly name: unknown;
+  readonly negated: boolean;
+  readonly given: Walked | undefined;
+};
+
+/** The matcher an `expect(…)`, or `expect.poll(…)`, ends in. */
+function matcherOf(expectation: Walked): Matcher {
+  const { members } = chainFrom(expectation);
+  const at = members.findIndex((member) => !MODIFIERS.has(readName(member)));
+  const matcher = members[at];
+  return {
+    name: readName(matcher),
+    negated: members.slice(0, at).some((member) => readName(member) === 'not'),
+    given: matcher?.parent?.arguments?.[0],
+  };
+}
+
+/** Whether `node` is `true`, `false`, `null` or `undefined`, written out. */
+function isYesOrNo(node: Walked | undefined): boolean {
+  if (node?.type === 'Identifier') return node.name === 'undefined';
+  return node?.type === 'Literal' && (typeof node.value === 'boolean' || node.raw === 'null');
+}
+
+/** Whether a matcher's failure says only that a value wasn't so, not what the test waited to see. */
+function saysLittle({ name, negated, given }: Matcher): boolean {
+  return (
+    negated ||
+    THRESHOLDS.has(name) ||
+    YES_OR_NO.has(name) ||
+    (EQUALITIES.has(name) && isYesOrNo(given))
+  );
+}
+
+/** Whether `node` is a message that says something: not left out, nor an empty string. */
+function isMessage(node: Walked | undefined): boolean {
+  return node !== undefined && stringOf(node)?.trim() !== '';
+}
+
+/** What a call may be given. */
+type Expression = NodeOf<'CallExpression'>['arguments'][number];
+
+/** Whether `options`, as `expect.poll` takes them, hold a message, or might, as `waiting` does. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's AST nodes are mutable, and `allow` can't name them once a union joins them.
+function pollNamed(options: Expression | undefined): boolean {
+  if (options === undefined) return false;
+  if (options.type !== 'ObjectExpression') return true;
+  return options.properties.some(
+    (property) =>
+      property.type === 'SpreadElement' ||
+      (readName(property.key) === 'message' && isMessage(property.value)),
+  );
+}
+
+/** The members that hold a time on the page's clock: an event's, and an animation's start. */
+const CLOCK_MEMBERS: ReadonlySet<unknown> = new Set(['timeStamp', 'startTime']);
+
+/**
+ * Whether `node` reads a moment the page gives, an event's time or an animation's start, or takes
+ * one out of an object, as `{ startTime }` does.
+ */
+function readsMoment(node: Walked): boolean {
+  if (node.type === 'Property') return CLOCK_MEMBERS.has(readName(node.key));
+  return node.type === 'MemberExpression' && CLOCK_MEMBERS.has(readName(node));
+}
+
+/** Whether `node` reads the time it is now on the page's clock. */
+function readsNow(node: Walked): boolean {
+  if (node.type === 'CallExpression') {
+    const { callee } = node;
+    return readName(callee) === 'now' && readName(callee?.object) === 'performance';
+  }
+  return (
+    node.type === 'MemberExpression' &&
+    readName(node) === 'currentTime' &&
+    readName(node.object) === 'timeline'
+  );
+}
+
+/** Whether a call gives back the number it's given, as `Number(at)` and `Math.round(at)` do. */
+function keepsNumber({ callee }: Walked): boolean {
+  return (
+    (callee?.type === 'Identifier' && callee.name === 'Number') ||
+    (callee?.type === 'MemberExpression' && readName(callee.object) === 'Math')
+  );
+}
+
+/** The kinds of node whose value is worked out from the expressions they hold. */
+const CARRIERS: ReadonlySet<string> = new Set([
+  ...WRAPPERS,
+  'BinaryExpression',
+  'LogicalExpression',
+  'ConditionalExpression',
+  'UnaryExpression',
+  'AwaitExpression',
+  'AssignmentExpression',
+]);
+
+/** The expressions `node`'s value is worked out from, as both sides of `at - since`. */
+function partsOf(node: Walked): readonly Walked[] {
+  if (node.type === 'CallExpression') return keepsNumber(node) ? (node.arguments ?? []) : [];
+  if (!CARRIERS.has(node.type)) return [];
+  const { left, right, consequent, alternate, argument, expression } = node;
+  return [left, right, consequent, alternate, argument, expression].filter(
+    (part): part is Walked => typeof part === 'object' && part !== null,
+  );
+}
+
+/** What gives the name `identifier` its value, looking through a default, as in `{ startTime = 0 }`. */
+function giverOf(identifier: Walked): Walked | null | undefined {
+  const { parent } = identifier;
+  return parent?.type === 'AssignmentPattern' ? parent.parent : parent;
+}
+
+/** Every value written to `variable`, anywhere in the file, but a literal default. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's scope analysis is mutable.
+function writtenTo(variable: Variable): readonly Walked[] {
+  return variable.references.flatMap((reference): readonly Walked[] => {
+    const { identifier, writeExpr } = reference;
+    if (!reference.isWrite() || writeExpr === null) return [];
+    // A default is a write of its own. A literal one only stands in for no value.
+    if (identifier.parent.type === 'AssignmentPattern' && identifier.parent.right === writeExpr) {
+      return writeExpr.type === 'Literal' ? [] : [writeExpr];
+    }
+    const giver = giverOf(identifier);
+    // Taken out of an object, or worked on what was there, as in `held -= since`, or given as it is.
+    return [giver?.type === 'Property' || reference.isRead() ? (giver ?? writeExpr) : writeExpr];
+  });
+}
+
+/** What gives the values a name may hold. */
+type Given = (identifier: Walked) => readonly Walked[];
+
+/**
+ * What says what a name in the file was given: every value written to its variable, and for a
+ * parameter, what it's declared in, as the `{ startTime }` that takes it out of an object.
+ */
+function givenTo(context: Context): Given {
+  const variables = new Map<Walked, Variable | null>(
+    context.sourceCode.scopeManager.scopes.flatMap(({ references }) =>
+      references.map(({ identifier, resolved }) => [identifier, resolved] as const),
+    ),
+  );
+  return (identifier) => {
+    const variable = variables.get(identifier);
+    if (variable === undefined || variable === null) return [];
+    const parameters = variable.defs.filter(({ type }) => type === 'Parameter');
+    return [...writtenTo(variable), ...parameters.flatMap(({ name }) => giverOf(name) ?? [])];
+  };
+}
+
+/** Whether `node` is worked out from a time on the page's clock, through the names in between. */
+function fromClock(node: Walked, given: Given): boolean {
+  const reached = new Set([node]);
+  // A set's own loop goes on to what's added to it on the way.
+  for (const at of reached) {
+    if (readsMoment(at) || readsNow(at)) return true;
+    for (const part of [...partsOf(at), ...given(at)]) reached.add(part);
+  }
+  return false;
+}
+
+/**
+ * The values `node` gives on as they came: what it wraps, or what its name may hold, or `[]` for
+ * anything else, such as a sum or a choice. In `at ?? 0` or `at || 0`, the literal only stands in for no value.
+ */
+function givenOn(node: Walked, given: Given): readonly Walked[] {
+  if (node.type === 'Identifier') return given(node);
+  if (node.type === 'LogicalExpression') {
+    return partsOf(node).filter((part) => part !== node.right || part.type !== 'Literal');
+  }
+  return WRAPPERS.has(node.type) || node.type === 'CallExpression' ? partsOf(node) : [];
+}
+
+/**
+ * Which moment the page gives `node` certainly is, as it came: `timeStamp` for an event's time,
+ * `startTime` for an animation's start, or `undefined` for anything else, such as a sum of one.
+ */
+function momentOf(node: Walked, given: Given, through: readonly Walked[] = []): unknown {
+  if (readsMoment(node)) return readName(node.type === 'Property' ? node.key : node);
+  if (through.includes(node)) return undefined;
+  const [first, ...rest] = givenOn(node, given).map((value) =>
+    momentOf(value, given, [...through, node]),
+  );
+  return rest.every((moment) => moment === first) ? first : undefined;
+}
+
+/**
+ * Whether comparing `one` with `other` times something on the page's clock. Not which of two events
+ * came first, or of two animations, nor whether either has a time at all, as checked against 0.
+ */
+function timesSomething(one: Walked, other: Walked, given: Given): boolean {
+  if (!fromClock(one, given) && !fromClock(other, given)) return false;
+  const [first, second] = [one, other].map((side) =>
+    side.type === 'Literal' && side.value === 0 ? 0 : momentOf(side, given),
+  );
+  if (first === undefined || second === undefined) return true;
+  return first !== second && first !== 0 && second !== 0;
+}
+
+/** Whether `expect(value)`, ending in `matcher`, checks a time on the page's clock against a limit. */
+function comparesTimes(value: Walked, matcher: Matcher, given: Given): boolean {
+  const { left, right } = value;
+  if (COMPARISONS.has(value.operator) && left !== undefined && right !== undefined) {
+    return timesSomething(left, right, given);
+  }
+  return (
+    THRESHOLDS.has(matcher.name) &&
+    matcher.given !== undefined &&
+    timesSomething(value, matcher.given, given)
+  );
+}
+
+export const namedTiming: Rule = {
+  meta: {
+    type: 'problem',
+    docs: { description: 'Require a message on a timing check whose failure would not say why' },
+    messages: {
+      poll: `Give \`expect.poll\` a \`message\` that names what never happened, and why it may not have, as \`{ message: 'The fade had ended before the first look: the machine was too slow.' }\`: this assertion's failure doesn't show what the test was waiting to see: ${MOTION_WHY}.`,
+      clock: `Give \`expect\` a message that names why the time could be wrong, as \`expect(held, 'The tap came too late: the machine was too slow.')\`: a failure shows only two numbers: ${MOTION_WHY}.`,
+    },
+    schema: [],
+  },
+  create(context) {
+    const checks: NodeOf<'CallExpression'>[] = [];
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (callee.type === 'Identifier' && callee.name === 'expect') checks.push(node);
+        if (readName(callee) !== 'poll' || !isRetry(node)) return;
+        if (!pollNamed(node.arguments[1]) && saysLittle(matcherOf(node))) {
+          context.report({ node, messageId: 'poll' });
+        }
+      },
+      'Program:exit'() {
+        const given = givenTo(context);
+        for (const node of checks) {
+          const [value, message] = node.arguments;
+          if (value === undefined || isMessage(message)) continue;
+          if (comparesTimes(value, matcherOf(node), given)) {
+            context.report({ node, messageId: 'clock' });
+          }
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: 'motion' },
-  rules: { 'no-wait': noWait, 'no-real-time': noRealTime },
+  rules: {
+    'no-wait': noWait,
+    'no-real-time': noRealTime,
+    'no-raw-touch': noRawTouch,
+    'no-tight-window': noTightWindow,
+    'named-timing': namedTiming,
+  },
 } as const;

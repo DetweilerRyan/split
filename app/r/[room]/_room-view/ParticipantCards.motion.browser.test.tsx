@@ -7,7 +7,7 @@ import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
-import { animationsWithin } from './animations.motion.testing';
+import { animationsWithin, recordAnimations } from './animations.motion.testing';
 import { ParticipantCards } from './ParticipantCards';
 import { SETTLES_MS } from './usePeopleInPlace.motion.testing';
 import { fades, moves, openASheet, settled } from './usePeopleInPlace.testing';
@@ -186,11 +186,14 @@ describe("each person's card", () => {
     const sheet = openASheet();
     onTestFinished(sheet.close);
 
-    const played = animationsWithin(SETTLES_MS);
+    // Recorded from before the tap, and on over a window that starts once the tap has landed and
+    // the sheet has gone, however long the tap's round trip takes on a busy machine.
+    const recording = recordAnimations();
     await userEvent.click(sheet.button);
     sheet.close();
 
-    expect(await played).toStrictEqual([]);
+    expect(await animationsWithin(SETTLES_MS)).toStrictEqual([]);
+    expect(recording.stop()).toStrictEqual([]);
     expect(topOfCard('Cy')).toBe(cysTop);
   });
 });

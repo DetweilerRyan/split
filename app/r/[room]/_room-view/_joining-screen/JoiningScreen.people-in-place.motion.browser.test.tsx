@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from 'vitest';
-import { cdp, server, userEvent } from 'vitest/browser';
+import { server, userEvent } from 'vitest/browser';
 
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
@@ -11,8 +11,10 @@ import {
   carol,
   guests,
   guestsBut,
+  liftTheFinger,
   onAPhone,
   onlineWith,
+  putAFingerAt,
   renderScreen,
   row,
   topOf,
@@ -131,7 +133,12 @@ describe('someone another phone removes', () => {
     await show(onlineWith(guestsBut('Guest number 2', 'Guest number 13')));
 
     await expect.element(row(screen, 'Guest number 13')).not.toBeInTheDocument();
-    await expect.poll(() => topOf(last) - topOf(third)).toBeLessThan(lastFromThird);
+    await expect
+      .poll(() => topOf(last) - topOf(third), {
+        message:
+          'The room Guest number 13 left off the screen never closed, so the last name never moved up.',
+      })
+      .toBeLessThan(lastFromThird);
     expect(topOf(third)).toBe(thirdsTop);
   });
 
@@ -153,8 +160,8 @@ describe('someone another phone removes', () => {
       await settled();
 
       const point = { x: Math.round(left + width / 2), y: Math.round(top + height / 2) };
-      await cdp().send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
-      await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      const finger = await putAFingerAt(point);
+      await liftTheFinger(finger);
 
       await expect.poll(() => topOf(row(screen, 'Carol'))).toBe(bobsTop);
     },

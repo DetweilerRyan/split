@@ -1,8 +1,8 @@
-# `motion/no-wait`: reasons
+# `motion/*`: reasons
 
-The reasons for [`motion/no-wait` and `motion/no-real-time`](motion.readme.md). Read this only when changing or questioning them. [`motion/no-real-time`'s](#motionno-real-time) are last.
+The reasons for [the `motion/*` rules](motion.readme.md). Read this only when changing or questioning them. `motion/no-wait`'s come first, then [`motion/no-real-time`'s](#motionno-real-time), then those of [the three rules about a busy machine](#a-busy-machine).
 
-Each description of the rule and the repository's tests below is as [#406](https://github.com/DetweilerRyan/split/issues/406) left them on 2026-12-15.
+Each description of `motion/no-wait` and the repository's tests below is as [#406](https://github.com/DetweilerRyan/split/issues/406) left them on 2026-12-15.
 
 ## Design
 
@@ -61,3 +61,50 @@ Each description of the rule and the repository's tests below is as [#438](https
 - **Refusing `new Promise` in browser tests too,** as `motion/no-wait` does. It would refuse a fake's answer settled by hand, which waits on nothing real.
 - **Refusing `requestAnimationFrame`,** for the reason above.
 - **Following a helper into the module that defines it.** The rule sees one file, as `motion/no-wait` does, so a wait inside a helper is the documents' to forbid.
+
+## A busy machine
+
+The reasons for `motion/no-raw-touch`, `motion/no-tight-window` and `motion/named-timing`. Each description of the rules and the repository's tests below is as [#483](https://github.com/DetweilerRyan/split/issues/483) left them on 2026-12-19.
+
+- **Asked for on #483,** from the owner's question in a Claude Code session on 2026-12-18: "is there anything you've learned from 477 that can be documented or linted for so that we can avoid these flaky tests in the future". They refuse patterns behind [#475](https://github.com/DetweilerRyan/split/issues/475) and [#468](https://github.com/DetweilerRyan/split/issues/468), which [#477](https://github.com/DetweilerRyan/split/pull/477) fixed by hand.
+- **They wouldn't have caught all of #468.** Its taps, sent through `userEvent.click` 300 ms after a rise and expected ignored, hold nothing that syntax can tell from any other tap and check. The rule tests keep that code among what isn't reported. `motion/named-timing` would have asked a message of the polls for a view transition beside them.
+
+### `motion/no-raw-touch`
+
+- **The cause of #475:** `cdp()` answers once Chromium has taken a touch, which can be before the page's passive listeners run, so `clock.advance(150)` could come before the lift it timed from.
+- **Touch commands only,** not every `Input.dispatch*`, as #483 first asked. Research recorded on #483 on 2026-12-18 read [Chromium's `input_handler.cc`](https://chromium.googlesource.com/chromium/src.git/+/HEAD/content/browser/devtools/protocol/input_handler.cc): a mouse or key event's answer waits for the renderer's acknowledgement, while a touch's comes from the touch emulator, which can be sooner. No DevTools command waits for the page to handle a touch, so the helpers listen in the page.
+- **Any object's `send`,** not only `cdp()`'s, since a command's name says enough, and a session kept in a variable is then caught too.
+- **What it found on 2026-12-19:** three sends in two motion files. Two, a press and a lift in `JoiningScreen.people-in-place.motion.browser.test.tsx`, had #475's race, and go through the finger helpers now. The third was the sheet's `drag`, in `Sheet.motion.browser.test.tsx`, which moved to `Sheet.motion.testing.ts` and waits for the page to hear the lift.
+  - **Wrong, as the move was first made:** leaving `drag` without a wait, for the reason that the page gets no more of a drag's touches once the browser scrolls for it. [#487](https://github.com/DetweilerRyan/split/pull/487)'s review found on 2026-12-19 that the page still gets `touchmove` and `touchend` after `pointercancel`, which the sheet's own `onTouchEnd` relied on. Under load, 1 of 9 drags resolved before the page had heard them.
+  - **It listens on the target the window's `touchstart` gives,** not on the element the test dragged from, which timed out in the test that drags twice.
+  - **Two tests passed with a `drag` that did nothing,** since each expects the sheet to end where it was. They now check the sheet slid.
+- **Motion tests only, as #483 asked.** On 2026-12-19, `tapGuard.browser.test.tsx`, a browser test, sent a touch drag through `cdp()` in three calls, and then polled for the scroll it made.
+
+### `motion/no-tight-window`
+
+- **The cause of #475's second test:** a 600 ms window started before a `userEvent.click`, whose round trip could use the window up on a busy machine.
+- **Precedent.** Waiting a fixed time for something asynchronous was 45% of the flaky tests in [Luo et al., FSE 2014](https://mir.cs.illinois.edu/lamyaa/publications/fse14.pdf), and [eslint-plugin-playwright](https://github.com/mskelton/eslint-plugin-playwright)'s `no-wait-for-timeout` lints the same idea, as recorded on #483 on 2026-12-18.
+- **Only an action the file awaits between the window's start and its first `await`.** Most windows are around a render or a store's change, which happens in the page. On 2026-12-19 the motion files started 32 windows, and it reported one: `ParticipantCards.motion.browser.test.tsx`'s tap in a sheet, expected to play nothing. A busy machine could have passed it by using the window up. It now records from before the tap, and over a window that starts after it.
+- **`vitest/browser`'s exports, followed from the import,** so a test's own `page` isn't taken for it.
+- **Followed through a `const`,** from #487's review on 2026-12-19, which found a locator kept first, `const { click } = userEvent` and `const person = userEvent` missed. A `let` isn't followed, since a later write can change it.
+- **A locator's `findElement()` isn't an action,** though it's awaited: Vitest 5.0.5 retries it inside the page, with no call to the browser, as read in its code on 2026-12-19.
+- **`commands` isn't among them,** though it's a round trip too: #483 named three, and on 2026-12-19 no test awaited one inside a window.
+
+### `motion/named-timing`
+
+- **Why a message:** #477's fixes made a slow machine fail with "the machine was too slow", where it had failed with numbers that could as well have been the app's fault.
+- **A rule of our own,** since Vitest takes a message on both [`expect.poll` and `expect`](https://vitest.dev/api/expect), and neither eslint-plugin-vitest nor eslint-plugin-playwright requires one, as recorded on #483 on 2026-12-18.
+- **Not every `expect.poll`, as #483 asked: narrowed by the session,** after running it over the repository on 2026-12-19.
+  - Asked of every poll, it reported 24 of the 26 in motion files, all of them correct.
+  - Fifteen compared with a value, as `.toBe(bensTop)`. There, the failure and the test's name already said what never happened, so a message would only have said it again. #475's own failing check, `expect.poll(gapsLeft).toBe(0)`, was one of this kind. A message there couldn't have named its cause, a touch the page hadn't handled yet, which `motion/no-raw-touch` refuses.
+  - Nine had a threshold or a yes or no, whose failure doesn't show what the test was waiting to see: "expected false to be true", or two numbers. Four of them watched for movement a busy machine can miss. These nine got messages.
+- **Times on the page's clock, followed through variables.** It reported three checks, all in `tapGuard.motion.browser.test.tsx`'s closing-sheet test, each on a variable or a difference of two. They got messages. None needed a disable comment.
+- **Not which of two events, or of two animations, came first, nor whether one has a time at all,** from #487's review on 2026-12-19, which found both reported. They check an order, or that a time is there, not how long something took.
+  - **Only two `timeStamp`s, or two `startTime`s, and only `0` against one as it came,** from its re-check the same day. The first version skipped any two moments, and any check against `0`, for the reason that a busy machine changes neither. It can: an event's time can shift against an animation's start, and `until - performance.now()` above `0` is a deadline.
+- **A variable that ever held a time counts as one,** settled in #487's reviews on 2026-12-19. Two versions let a later value replace a time. The first hid a time when the later write was in a branch, as `if (late) at = 0`. The second counted only a write certain to run before the check, which took more code, and reported nothing different in any motion test. Counting every value errs towards reporting.
+- **Not through a function's result or an object's property,** which would take a guess at what the function gives back. A count of what was drawn since a time isn't a time.
+- **Option not taken: every threshold in a motion test.** It would report checks of places and counts, as `expect(slides.length).toBeGreaterThan(0)`, which no clock decides.
+
+### Checked
+
+On 2026-12-19, each of 94 breaks made in the three rules by hand, such as a command or a matcher left out, a window's end ignored or variables not followed, failed `motion.test.ts`.

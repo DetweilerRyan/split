@@ -1213,9 +1213,16 @@
     {
       // #406: a motion test makes only the waits the testing documents allow, and #438: it alone
       // plays real motion on real time.
+      // #483: it fails by what the page did, not by how busy the machine was.
       // scripts/lint/motion.readme.md says what each rule refuses and allows.
       "files": ["**/*.motion.browser.test.ts", "**/*.motion.browser.test.tsx"],
-      "rules": { "motion/no-wait": "error", "motion/no-real-time": "off" }
+      "rules": {
+        "motion/no-wait": "error",
+        "motion/no-real-time": "off",
+        "motion/no-raw-touch": "error",
+        "motion/no-tight-window": "error",
+        "motion/named-timing": "error"
+      }
     },
     {
       // #472: a motion helper, `<module>.motion.testing.ts(x)`, waits on real motion or real time
