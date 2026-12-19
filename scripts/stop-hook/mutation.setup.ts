@@ -14,12 +14,18 @@ const root = process.cwd();
 // Named as the hook's own folders are, so a later hook deletes one a killed run left.
 const folder = mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-mutation-'));
 for (const name of ['TMPDIR', 'TMP', 'TEMP']) process.env[name] = folder;
-// Git looks for no repository above either folder a mutant that drops `cwd` can run it in.
-process.env.GIT_CEILING_DIRECTORIES = [root, folder].map((path) => dirname(path)).join(delimiter);
+// A git hook gives what it starts its own repository in these, such as `GIT_DIR`, which git takes
+// over the folder it runs in.
+for (const name of Object.keys(process.env)) {
+  if (name.startsWith('GIT_')) Reflect.deleteProperty(process.env, name);
+}
+// Git run anywhere inside these folders finds no repository around it. Only a mutant that names the
+// root itself as git's folder still reaches the checkout, whose `.git` no ceiling hides.
+process.env.GIT_CEILING_DIRECTORIES = [dirname(root), root, dirname(folder)].join(delimiter);
 
 // A program a mutant starts with no `cwd` runs in this process's. `npm run test:examples` runs in
-// the checkout, whose own `.git` no ceiling hides, so the tests move out of it. Stryker runs them in
-// a worker thread, which can't move, but in a copy with no `.git`.
+// the checkout's root, so the tests move out of it. Stryker runs them in a worker thread, which
+// can't move, but in a copy with no `.git`.
 if (isMainThread) {
   process.chdir(folder);
 } else if (existsSync(join(root, '.git'))) {
