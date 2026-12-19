@@ -640,6 +640,38 @@ describe('what a reader never gives', () => {
     return (n: number) => see(written(emptyCopy(), 'a', [{ kind: 'setValues', values: { n } }]));
   }
 
+  it('keeps as one an object that a new result holds in two places, when all of it is new', () => {
+    const see = reading((n) => {
+      const one = { n, list: [n] };
+      return { x: one, y: one, both: [one, one] };
+    });
+    see(1);
+    const after = see(2);
+
+    expect(after.x).toBe(after.y);
+    expect(after.both[0]).toBe(after.x);
+    expect(after.both[1]).toBe(after.x);
+  });
+
+  it('gives back what `show` made, frozen or not, when none of it is kept', () => {
+    const see = reading((n) => Object.freeze({ n, list: Object.freeze([n]) }));
+    see(1);
+    const after = see(2);
+
+    expect(Object.isFrozen(after)).toBe(true);
+    expect(Object.isFrozen(after.list)).toBe(true);
+  });
+
+  it('keeps a part of an object that’s otherwise new, and a part of a list', () => {
+    const see = reading((n) => ({ n, same: { a: 1 }, list: [{ a: 1 }, { n }] }));
+    const before = see(1);
+    const after = see(2);
+
+    expect(after).toStrictEqual({ n: 2, same: { a: 1 }, list: [{ a: 1 }, { n: 2 }] });
+    expect(after.same).toBe(before.same);
+    expect(after.list[0]).toBe(before.list[0]);
+  });
+
   it('gives 0 for minus 0, or the other way, in an object or a list', () => {
     const see = reading((n) => ({ rounded: Math.round(n), list: [Math.round(n)] }));
     see(0.4);

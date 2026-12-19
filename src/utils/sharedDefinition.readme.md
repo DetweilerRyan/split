@@ -113,6 +113,7 @@ const read = seen.reader(); // seen.rows and seen.act are the description's
 - **A reader keeps what shows the same.** It compares the result with the one before, and gives each part that holds the same as the same object: the whole, a list, or a plain object inside. So nobody lists what a part is made from.
 - **Give each item of a list an `id` of its own,** text or a number, that no other item in the list has. A reader then matches each item with the one that had its id before, so the items after one that was removed, or added before the end, stay the same objects. A list without them is matched place by place, and those items come back new.
 - **What a reader gives may or may not be frozen,** whatever `show` gave. Don't rely on either.
+- **Give a tree: no object in two places.** One that's only partly new comes back as two objects that hold the same.
 - **Read nothing but the stored parts.** A clock or a random number would show differently on two phones.
 - **Where a schema needs another value,** such as the room's currency, describe the value with `z.unknown()` and check it here.
 

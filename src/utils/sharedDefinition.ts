@@ -240,7 +240,9 @@ function sharing(before: unknown, next: unknown): unknown {
     const items = next.map((each, index) => {
       return sharing(known === null ? before[index] : known.get(idOf(each)), each);
     });
-    return keptList(before, items);
+    const list = keptList(before, items);
+    // With nothing of `before` in it, `next` itself is given, and not a copy of it.
+    return list === before ? before : keptList(next, items);
   }
   return isPlain(before) && isPlain(next) ? sharingParts(before, next) : next;
 }
@@ -259,7 +261,11 @@ function sharingParts(
   const isKept =
     parts.length === keys.length &&
     parts.every(([key, each], index) => keys[index] === key && Object.is(before[key], each));
-  return isKept ? before : Object.fromEntries(parts);
+  if (isKept) return before;
+  // With nothing of `before` in it, `next` itself is given, and not a copy of it: an object
+  // `next` holds in two places then stays one object.
+  const isNew = parts.every(([key, each]) => Object.is(next[key], each));
+  return isNew ? next : Object.fromEntries(parts);
 }
 
 /** `next`, sharing what it can with `before`: `sharing`, with `next`'s type kept. */
