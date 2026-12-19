@@ -44,10 +44,7 @@ const DEFAULT_IGNORE = ['node_modules/', '.*/', '*.test.*', '*.spec.*'];
 
 /** The list of strings `config` holds at `name`, `fallback` when it hasn't one. */
 function strings(config: unknown, name: string, fallback: readonly string[], path: string) {
-  const value: unknown =
-    typeof config === 'object' && config !== null && name in config
-      ? Object.getOwnPropertyDescriptor(config, name)?.value
-      : undefined;
+  const value: unknown = Object.getOwnPropertyDescriptor(config ?? {}, name)?.value;
   if (value === undefined) return fallback;
   if (Array.isArray(value) && value.every((item) => typeof item === 'string')) return value;
   throw new Error(`${path}'s "${name}" isn't a list of strings.`);
@@ -100,22 +97,23 @@ export function scoredIn(root: string): (file: string) => 'app' | 'tooling' | un
   );
 }
 
-/** A path as a coverage report keys it, the same however the path was written. */
-function reportKey(path: string) {
+/** A path as a coverage report on `platform` keys it, the same however the path was written. */
+function reportKey(path: string, platform: string) {
   const key = path.replaceAll('\\', '/');
-  return process.platform === 'win32' ? key.toLowerCase() : key;
+  return platform === 'win32' ? key.toLowerCase() : key;
 }
 
 /**
  * Whether a test of the run that wrote `report`, an istanbul coverage report, ran any line of a
- * file. `keyOf` gives a file's real path, as the report keys it. With no report, none did.
+ * file. `keyOf` gives a file's real path, as the report keys it. With no report, none did. Paths on
+ * `platform`, as `process.platform` names it, differ by case only where its file system says so.
  */
 export function loadedIn(
   report: unknown,
   keyOf: (file: string) => string,
+  platform: string = process.platform,
 ): (file: string) => boolean {
-  const entries: readonly (readonly [string, unknown])[] =
-    typeof report === 'object' && report !== null ? Object.entries(report) : [];
+  const entries: readonly (readonly [string, unknown])[] = Object.entries(report ?? {});
   const ran = new Set(
     entries
       .filter(([, entry]) => {
@@ -127,9 +125,9 @@ export function loadedIn(
           Object.values(counts).some((count) => typeof count === 'number' && count > 0)
         );
       })
-      .map(([key]) => reportKey(key)),
+      .map(([key]) => reportKey(key, platform)),
   );
-  return (file) => ran.has(reportKey(keyOf(file)));
+  return (file) => ran.has(reportKey(keyOf(file), platform));
 }
 
 /** Runs oxCrap, `scripts/oxcrap/oxcrap.ts` in `args`, in `root`. */

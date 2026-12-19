@@ -12,9 +12,7 @@ export type HookInput = {
 
 /** The value of `json`'s field `name`, or nothing when `json` isn't an object or hasn't it. */
 function field(json: unknown, name: string): unknown {
-  return typeof json === 'object' && json !== null
-    ? Object.getOwnPropertyDescriptor(json, name)?.value
-    : undefined;
+  return Object.getOwnPropertyDescriptor(json ?? {}, name)?.value;
 }
 
 /**

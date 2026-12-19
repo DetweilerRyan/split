@@ -73,7 +73,6 @@ function textOf(path: string) {
  */
 export function format(root: string, changed: readonly string[]): Formatted {
   const files = changed.filter((file) => isFile(join(root, file)));
-  if (files.length === 0) return { reformatted: [], failures: [] };
   const before = files.map((file) => textOf(join(root, file)));
   const failures = formatRuns(files, formatters())
     .map((args) => command(process.execPath, args, root))

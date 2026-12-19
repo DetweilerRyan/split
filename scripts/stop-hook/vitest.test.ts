@@ -63,6 +63,12 @@ describe('testsIn', () => {
     ).toStrictEqual(['src/a.test.ts', 'app/b.test.ts']);
   });
 
+  it('skips a result that isn’t an object, and gives a Windows path with `/`', () => {
+    expect(
+      testsIn('/repo', { testResults: [3, { name: String.raw`/repo/src\a.test.ts` }] }),
+    ).toStrictEqual(['src/a.test.ts']);
+  });
+
   it.each([undefined, null, 'report', {}, { testResults: 'none' }])(
     'gives none for %j',
     (report) => {

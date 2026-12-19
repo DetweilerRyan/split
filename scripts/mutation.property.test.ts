@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { changedRanges } from './mutation.ts';
+import { changedRanges, SCOPES } from './mutation.ts';
 
 // Random diffs in the format `diffArgs` asks git for, built from files and hunks the generator
 // knows, so the expected ranges come from the generator rather than from parsing. It mixes files
@@ -67,7 +67,7 @@ describe('changedRanges on generated diffs', () => {
               .filter((h) => h.count > 0)
               .map((h) => `${f.path}:${h.start}-${h.start + h.count - 1}`),
           );
-        expect(changedRanges(render(files))).toEqual(expected);
+        expect(changedRanges(SCOPES.oxcrap, render(files))).toEqual(expected);
       }),
       { numRuns: 300 },
     );

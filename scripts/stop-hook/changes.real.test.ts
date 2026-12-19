@@ -17,10 +17,12 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 
 import {
   atStop,
+  changedFiles,
   finished,
   formatted,
   gated,
   importersOf,
+  KEEP_MS,
   passed,
   recordStart,
   recordsFolder,
@@ -327,6 +329,15 @@ describe('changes', { timeout: 60_000 }, () => {
       since: SINCE_MAIN,
       files: ['src/grade.ts'],
     });
+
+    // Nothing in it is a tree at all.
+    writeFileSync(record, '');
+
+    expect(stopAt(cwd, 'session-1')).toStrictEqual({
+      root: cwd,
+      since: SINCE_MAIN,
+      files: ['src/grade.ts'],
+    });
   });
 
   it('has nothing to compare with without a record or main, and records the stop, so the next compares with it', () => {
@@ -448,6 +459,120 @@ describe('changes', { timeout: 60_000 }, () => {
     expect(readdirSync(records).toSorted()).toStrictEqual(['index.1', 'new-session', 'run.1']);
   });
 
+  it('prunes a record as soon as it’s a week old by the clock, and a hook’s own folder a killed hook left', () => {
+    const cwd = repository();
+    const record = join(recordsFolder(cwd), 'session-1');
+    writeFileSync(record, 'a'.repeat(40));
+    // A tenth of a second past a week old, where the clock's parts matter.
+    const old = (performance.timeOrigin + performance.now() - KEEP_MS - 100) / 1000;
+    utimesSync(record, old, old);
+    const left = mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-'));
+    onTestFinished(() => rmSync(left, { force: true, recursive: true }));
+    utimesSync(left, 0, 0);
+
+    recordsFolder(cwd);
+
+    expect(existsSync(record)).toBe(false);
+    expect(existsSync(left)).toBe(false);
+  });
+
+  it('records a tree alone before the first commit, with no commit named', () => {
+    const cwd = folder();
+    git(cwd, 'init', '--quiet', '--initial-branch=main');
+
+    recordStart(cwd, 'session-1');
+
+    expect(readFileSync(join(cwd, '.git/claude-stop-hook/session-1'), 'utf8')).toMatch(
+      /^[0-9a-f]{40}$/,
+    );
+  });
+
+  it('counts a record as none when git has only one of its two trees', () => {
+    const cwd = repository();
+    recordStart(cwd, 'session-1');
+    const record = join(cwd, '.git/claude-stop-hook/session-1');
+    const [tree = ''] = readFileSync(record, 'utf8').split('\n');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+
+    writeFileSync(record, `${tree}\n${'a'.repeat(40)}`);
+
+    expect(stopAt(cwd, 'session-1')).toMatchObject({ since: SINCE_MAIN });
+  });
+
+  it('compares with origin/main without a local main', () => {
+    const cwd = repository();
+    git(cwd, 'update-ref', 'refs/remotes/origin/main', 'main');
+    git(cwd, 'branch', '--quiet', '-D', 'main');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+
+    expect(stopAt(cwd, undefined)).toStrictEqual({
+      root: cwd,
+      since: SINCE_MAIN,
+      files: ['src/grade.ts'],
+    });
+  });
+
+  it('gives no file, and none to format, at a stop after which nothing changed', () => {
+    const cwd = repository();
+    recordStart(cwd, 'session-1');
+
+    expect(atStop(cwd, 'session-1')).toStrictEqual({
+      root: cwd,
+      since: SINCE_LAST_STOP,
+      files: [],
+      recent: [],
+      pulled: false,
+      interrupted: false,
+    });
+  });
+
+  it('builds no tree when it has nothing to record', () => {
+    const cwd = repository();
+    recordStart(cwd, 'session-1');
+
+    expect(gitCommands(() => recordStart(cwd, undefined))).not.toContain('write-tree');
+    expect(gitCommands(() => formatted(cwd, 'session-1', []))).toStrictEqual([]);
+  });
+
+  it('deletes the folder it builds a tree in, also when git fails', () => {
+    const cwd = repository();
+    const temporary = folder();
+    const before = process.env.TMPDIR;
+    process.env.TMPDIR = temporary;
+    try {
+      recordStart(cwd, 'session-1');
+      expect(readdirSync(temporary)).toStrictEqual([]);
+
+      // Git runs a filter that must succeed on each file it adds, and this one can't.
+      git(cwd, 'config', 'filter.broken.clean', 'false');
+      git(cwd, 'config', 'filter.broken.required', 'true');
+      write(cwd, { '.gitattributes': '*.ts filter=broken\n', 'src/grade.ts': 'export {};\n' });
+      expect(() => atStop(cwd, 'session-1')).toThrow(/^git add failed: [^]*filter/);
+      expect(readdirSync(temporary)).toStrictEqual([]);
+    } finally {
+      if (before === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = before;
+    }
+  });
+
+  it('says why git can’t write a tree, as when a file’s contents are missing from the repository', () => {
+    const cwd = repository();
+    recordStart(cwd, 'session-1');
+    const kept = git(cwd, 'rev-parse', 'HEAD:src/keep.ts').trim();
+    rmSync(join(cwd, '.git/objects', kept.slice(0, 2), kept.slice(2)), { force: true });
+    write(cwd, { 'src/grade.ts': 'export {};\n' });
+
+    expect(() => formatted(cwd, 'session-1', ['src/grade.ts'])).toThrow(
+      /^git write-tree failed: [^]*src\/keep\.ts/,
+    );
+  });
+
+  it('says why git can’t compare two trees', () => {
+    expect(() => changedFiles(repository(), 'no-such-tree', 'HEAD')).toThrow(
+      /^git diff failed: [^]*no-such-tree/,
+    );
+  });
+
   it('keeps its records in a worktree’s own git folder', () => {
     const cwd = repository();
     const worktree = join(folder(), 'worktree');
@@ -502,6 +627,7 @@ function gitCommands(run: () => void) {
     if (before === undefined) delete process.env.GIT_TRACE;
     else process.env.GIT_TRACE = before;
   }
+  if (!existsSync(trace)) return [];
   return readFileSync(trace, 'utf8')
     .split('\n')
     .flatMap((line) => /trace: built-in: git (\S+)/.exec(line)?.[1] ?? []);
@@ -784,6 +910,51 @@ describe('changes, when origin/main moves', { timeout: 60_000 }, () => {
     git(cwd, 'pull', '--quiet', '--ff-only');
 
     expect(stopAt(cwd, 'session-1')).toMatchObject({ files: ['src/grade.ts', 'src/merged.ts'] });
+  });
+
+  it('takes no branch named `undefined` for a commit it doesn’t know, nor for origin/main', () => {
+    const { upstream, cwd } = cloned();
+    git(cwd, 'branch', '--quiet', 'undefined');
+    recordStart(cwd, 'older');
+    const record = join(cwd, '.git/claude-stop-hook/older');
+    const [tree = ''] = readFileSync(record, 'utf8').split('\n');
+    writeFileSync(record, tree);
+    recordStart(cwd, 'no-main');
+    merge(upstream, MERGED);
+    git(cwd, 'pull', '--quiet', '--ff-only');
+
+    expect(stopAt(cwd, 'older')).toMatchObject({ files: ['src/merged.ts'] });
+
+    git(cwd, 'update-ref', '-d', 'refs/remotes/origin/main');
+    git(cwd, 'branch', '--quiet', '--force', 'undefined', 'HEAD');
+    expect(stopAt(cwd, 'no-main')).toMatchObject({ files: ['src/merged.ts'] });
+  });
+
+  it('counts every file that differs once HEAD shares no commit with origin/main', () => {
+    const { upstream, cwd } = cloned();
+    recordStart(cwd, 'session-1');
+    merge(upstream, MERGED);
+    git(cwd, 'fetch', '--quiet');
+    // A name git could take for the commit it can't find.
+    git(cwd, 'branch', '--quiet', 'undefined', 'origin/main');
+
+    git(cwd, 'checkout', '--quiet', '--orphan', 'unrelated', 'origin/main');
+    commit(cwd, 'a history of its own');
+
+    expect(stopAt(cwd, 'session-1')).toMatchObject({ files: ['src/merged.ts'] });
+  });
+
+  it('asks git for both merge bases, and nothing more of them, at a stop after a commit of the session’s own', () => {
+    const { cwd } = cloned();
+    recordStart(cwd, 'session-1');
+    write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    commit(cwd, 'the session’s own work');
+
+    const merged = gitCommands(() => stopAt(cwd, 'session-1')).filter(
+      (name) => name === 'merge-base',
+    );
+
+    expect(merged).toHaveLength(2);
   });
 
   it('uses origin/main only, never a local main, for what a pull brought', () => {

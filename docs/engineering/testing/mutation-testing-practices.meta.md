@@ -160,10 +160,38 @@ A static mutant is one in code that runs when its module loads, such as a module
 - **Mutants only service tests reached got unit tests** on 2026-12-10: `liveblocks.ts`'s `issuedToken` through a fake Liveblocks client, and `mcpGuard.ts`'s `toolCall` through a listing that the limit doesn't count.
 - **`readCapped.ts`'s `>` → `>=`** got an example test on 2026-12-10, of a declared length equal to the cap.
 
+## The Stop hook (#481)
+
+Asked on 2026-12-18 whether to extend Stryker to `scripts/stop-hook/`, the owner answered "Yes, permanently" ([recorded on #85](https://github.com/DetweilerRyan/split/issues/85)). [#481](https://github.com/DetweilerRyan/split/issues/481) did it on 2026-12-19. Everything below is as of that day, with Stryker 10.1.1 and Vitest 5.0.5.
+
+- **A scope of its own, not more files in oxCrap's.** Its real tests had to run, and oxCrap's scope must not run them. A shared threshold would also let one scope's survivors hide behind the other's kills. Stryker writes back only the mutants a run tests, so one results file would lose a scope's results at the other's full run.
+- **`stryker.config.ts` spreads `stryker.config.json`,** so a shared setting, such as `ignorePatterns`, is written once. JSON can't do that.
+- **Both configs sit in `scripts/stop-hook/`,** which the hook's own `TOOLING` list and CI's path list already covered.
+- **One flat Vitest config, with no `projects`,** since a config with `projects` can score a killed mutant as survived ([stryker-js#6213](https://github.com/stryker-mutator/stryker-js/issues/6213), open).
+- **A temporary folder for each test file.** The hook deletes old folders from the system's temporary folder by their prefix. A mutant that drops the prefix or the age check deletes whatever else is there, such as another session's files, or the fixtures of a test running beside it, which would score a false kill. `GIT_CEILING_DIRECTORIES` stops git finding the checkout that Stryker's copy is inside, for a mutant that drops the folder git runs in. A folder a day old, put in `/tmp` as a canary, outlived a run over `command.ts`.
+- **`concurrency` 4, half oxCrap's,** since most of these tests start git: the session's choice.
+- **No mutant is active in a program a test starts.** Stryker's Vitest runner sets the active mutant on the test process's global object, and a child process has its own.
+  - **Checked:** with `related` off, so that `stop-hook.real.test.ts` ran, the first 16 mutants tested of `stop-hook.ts` and `tools.ts` all survived, though its 24 tests run the whole hook. The run was stopped there.
+  - **With `related` on, as committed, Stryker leaves that test out,** since it imports nothing mutated.
+  - **Not taken: passing the active mutant on.** The instrumented code also reads it from the environment variable `__STRYKER_ACTIVE_MUTANT__`, which a setup file could set. Coverage would have to be collected from each child too, it would rest on Stryker's internals, and each mutant would wait up to 40 s for that test.
+- **`stop-hook.ts` isn't mutated,** as `oxcrap.ts` isn't: its 37 mutants could only show as "no coverage". `stop-hook.real.test.ts` checks it end to end. The session's choice, on the owner's precedent for `oxcrap.ts`.
+- **What only that test had reached got real tests that import it:** `tools.ts`, `format` in `format.ts`, `vitest` in `vitest.ts`, and `scoredIn` and `oxcrap` in `crap.ts`.
+
+| Full run on 2026-12-19             | Mutation score | Mutants | Killed | Timed out | Survived | No coverage | Time       |
+| :--------------------------------- | -------------: | ------: | -----: | --------: | -------: | ----------: | :--------- |
+| The first, `stop-hook.ts` included |         81.53% |   1,272 |  1,031 |         6 |      117 |         118 | 4 min 20 s |
+| After the survivors, without it    |       @SCORE@% | @TOTAL@ | @KILL@ |    @TIME@ |   @SURV@ |     @NOCOV@ | @DUR@      |
+
+- **Both ran on 4 cores,** beside other agents' work.
+- **The timeouts are all in `select.ts`'s walk of a test helper's importers,** where each makes it recurse without end.
+- **What survives: `force: true` where the hook deletes an old record or folder,** three mutants. It matters only when another hook deletes the same one between this hook's look and its delete. They aren't equivalent. No test can time that without replacing the file system, so they stay unmarked.
+- **Guards that couldn't change a result were deleted,** as "Delete dead code first" asks, such as a check for no files before a loop over them.
+- **Two disable comments,** each an argument only a library's type needs: `recordedTrees`' check for no record, before an `existsSync` that says the same, and `'utf8'` for text `JSON.parse` reads. The first also hides a killed mutant, the check made `true`.
+
 ## Where it lives
 
 - **In `docs/engineering/testing/`, moved from `docs/engineering/` on [#154](https://github.com/DetweilerRyan/split/pull/154).** The session advised that `crap.md` stay in engineering, since a CRAP finding is a check on the code that is often fixed by refactoring or a `@crap-allow`, and that mutation testing was the stronger candidate, since it checks how strong the tests are and [property testing](property-testing.md) relies on it to show a property can fail. The owner said: "move mutation testing in this pr" ([recorded](https://github.com/DetweilerRyan/split/pull/154#issuecomment-7175415375)). `crap.md` later moved here too, as `crap-testing-practices.md`, which [testing conventions' sidecar](testing-conventions.meta.md#split-into-documents) records.
-- **Its trigger stays in the engineering index's testing row,** since it fires when oxCrap's code changes, not only when someone sets out to test.
+- **Its trigger stays in the engineering index's testing row,** since it fires when a scope's code changes, not only when someone sets out to test.
 
 ## What would reopen this
 
