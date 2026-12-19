@@ -180,8 +180,8 @@ function storedFields<T extends object>(
 }
 
 /**
- * The seed's website, time of purchase and rate's date, each as the value it is, where `details`
- * has it as text: the room holds a date or a URL as what it is.
+ * The seed's website, time of purchase and rate's date, each as the value it is, to go with
+ * `details`, which was made without them: the room holds a date or a URL as what it is.
  */
 function heldDetails(
   seed: ReceiptSeed,
@@ -190,7 +190,8 @@ function heldDetails(
   const { exchange } = details;
   const held = { website: seed.website, purchasedAt: seed.purchasedAt };
   return {
-    ...Object.fromEntries(Object.entries(held).filter(([key]) => key in details)),
+    // One the receipt doesn't print is left out, or blank.
+    ...Object.fromEntries(Object.entries(held).filter(([, each]) => typeof each === 'object')),
     ...(typeof exchange === 'object' && exchange !== null
       ? { exchange: { ...exchange, date: seed.rateDate ?? '' } }
       : {}),
@@ -203,7 +204,13 @@ function seedWrites(
   seed: ReceiptSeed,
   people: readonly ParticipantId[],
 ): readonly Write[] | null {
-  const filled = storedSeed(seed);
+  // Without the three details held as what they are, so none is turned to text on the way.
+  const filled = storedSeed({
+    ...seed,
+    website: undefined,
+    purchasedAt: undefined,
+    rateDate: undefined,
+  });
   const named = filled.people.flatMap((name, index) => {
     const id = people[index];
     return id === undefined ? [] : [{ id, name }];
