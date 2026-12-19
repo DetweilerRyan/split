@@ -193,6 +193,7 @@ When nothing should play, nothing says when to stop. [Motion testing](../../docs
   - one inside a helper, such as `await scrollDown(60)`, or in a call's arguments, as `await settles(userEvent.click(redeem))`;
   - one through a locator the test was given, as `await screen.getByRole('button').click()`;
   - one through `commands`, a namespace import, or a variable declared with `let`;
+  - one through a `const` that holds a choice, as `const button = late ? page.getByText('Pay') : other`, or that's taken from an array;
   - one awaited in a `Promise.all`, as `await Promise.all([animationsWithin(600), userEvent.click(redeem)])`.
 - **A locator's look from inside the page:** `element()`, `elements()`, `query()` and `findElement()`, which make no round trip, and what's done with what they give.
 - **A window it can't follow:** one assigned to a variable declared earlier, kept in a second variable, as `const slides = played.then(moves)`, returned or handed on before it's awaited, never awaited in the file, or started by a helper other than `animationsWithin`.
@@ -214,7 +215,7 @@ It's on for motion files, as `motion/no-wait` is, with the same requirements.
 - **An `expect` with no message that checks a time on the page's clock against a threshold,** on either side, or that checks a comparison of one, as `expect(performance.now() - since < 500).toBe(true)`. These are times on the page's clock:
   - `performance.now()` and `document.timeline.currentTime`;
   - any object's `timeStamp` or `startTime`, read from it or destructured;
-  - a value worked out from one by arithmetic, `Number`, `Math`, `??` or a condition, through the variables in between. A variable counts as holding the last value given to it above the check in the same function, and any value given to it in another.
+  - a value worked out from one by arithmetic, including `+=`, by `Number`, `Math` or `??`, or by a choice with a time in either branch, through the variables in between. A variable counts as holding each value it's given, but those an assignment that certainly runs before the check has replaced: a statement of its own, in a block around the check.
 
 A message that's empty, or only spaces, counts as none.
 
@@ -245,8 +246,8 @@ To fix one, name what never happened and each cause it could have. Name the mach
 ### What it doesn't report
 
 - **An `expect.poll` against a value,** as `.toBe(120)` or `.toStrictEqual([])`, whose failure shows what the test waited for and what it got.
-- **The order of two moments the page gives,** as `expect(fade.startTime).toBeLessThan(slide.startTime)`, for events' `timeStamp` and animations' `startTime` as they came. A busy machine doesn't change which came first.
-- **A time checked against `0`,** written out. So it misses a time limit written as what's left of it, as `expect(until - performance.now()).toBeGreaterThan(0)`.
+- **Which of two events, or of two animations, came first,** as `expect(fade.startTime).toBeLessThan(slide.startTime)`, for two `timeStamp`s or two `startTime`s as they came. That checks an order, not how long something took. An event's time against an animation's start is reported.
+- **Whether an event or an animation has a time at all,** as `expect(slide.startTime).toBeGreaterThan(0)`. A difference or a sum checked against `0`, such as `until - performance.now()`, is reported.
 - **A yes or no it can't tell from the matcher,** as a polled `toHaveBeenCalled()`, or a time among other conditions, as `expect(shown && performance.now() < until).toBe(true)`.
 - **Whether a message says anything useful.** It reports only one that's missing or empty.
 - **Options it can't read,** such as `expect.poll(sliding, waiting)` or `{ ...waiting }`, which may hold a message.
@@ -257,7 +258,7 @@ To fix one, name what never happened and each cause it could have. Name the mach
 
 ### What it reports that isn't a timing check
 
-- **A variable that held a time,** and holds something else by the check, when the rule can't tell which: it was given the other value in another function, or it's given a time only after the check. Use a variable for each.
+- **A variable that held a time,** and holds something else by the check, when the rule can't tell which: it was given the other value in a branch, a loop or another function, or it's given a time only after the check. Use a variable for each.
 
 ## Tests
 
