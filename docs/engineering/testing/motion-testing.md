@@ -237,9 +237,25 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - Wrong: raising a comparison's `threshold` or allowed different pixels until the flaky test passes.
 - **Freeze the animations in a screenshot that isn't about motion, with `page.screenshot({ animations: 'disabled' })`.** By default a screenshot lets them play. Don't emulate reduced motion to keep it still.
 
+### Measuring how often one fails
+
+`npm run test:flaky` runs one test file again and again, first on a quiet machine, then beside [stress-ng](https://github.com/ColinIanKing/stress-ng)'s load. It counts each test's failures in each browser. [Its header comment](../../../scripts/test-flaky/test-flaky.ts) lists its options.
+
+```bash
+npm run test:flaky -- src/vouchers/VoucherList.motion.browser.test.tsx
+```
+
+- **Measure a file with it before you call a test in it flaky, fixed or robust under load.** Wrong: hand-written loops of busy processes, whose load differs each time and which can outlive the run.
+- **To show a fix works, measure the file before and after it, with the same options.** Use `--compare-main` when `origin/main` still has the flake, after `git fetch origin main`.
+- **Run no other tests on the machine while it measures.** When sessions share the machine, run every test command under one lock, such as `flock <lock file> npm run test:flaky -- <file>`.
+- **Report its table, with the counts.** Wrong: "passes under load", or a percentage with no number of runs.
+- **Read no failures as "fails no more often than", not "never fails".** The summary gives the rate its runs leave open. Make more loaded runs when that rate is too high to settle the question.
+- **Don't read a small difference between two counts as a change.** Wrong: calling a fix proven by 0 of 10 after 2 of 10.
+
 ### When one fails
 
-[When one fails](component-and-hook-testing.md#when-one-fails) in component and hook testing applies as written, a flaking test included.
+- **[When one fails](component-and-hook-testing.md#when-one-fails) in component and hook testing applies as written,** a flaking test included.
+- **When one flakes, [measure how often](#measuring-how-often-one-fails)** before and after you fix it.
 
 ## Changing this document
 

@@ -1,6 +1,6 @@
 # SplitSmart Docker Sandbox kit
 
-This local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) mixin provisions Node.js 26, installs the dependencies in `package-lock.json`, and installs the headless Chromium and WebKit that the browser tests run in. It also pulls the Liveblocks dev server image that the end-to-end and service tests and `npm run liveblocks` run. It is a v3 kit: current built-in `sbx` agents use v3 and cannot load v2 mixins.
+This local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) mixin provisions Node.js 26, installs the dependencies in `package-lock.json`, and installs the headless Chromium and WebKit that the browser tests run in. It also installs stress-ng, and pulls the Liveblocks dev server image that the end-to-end and service tests and `npm run liveblocks` run. It is a v3 kit: current built-in `sbx` agents use v3 and cannot load v2 mixins.
 
 ## Start and verify
 
@@ -23,6 +23,8 @@ On every start the script also provisions headless Chromium and WebKit, the brow
 - Before WebKit's libraries, it replaces the image's own builds of cairo, pango and libglvnd with the builds its apt sources serve, which apt reports as downgrades. It does this only while one of them is the image's own build, after updating apt's lists. It then installs `libbacktrace0`, which Playwright's list lacks, and refreshes the loader's cache with `ldconfig`, which the image doesn't run itself. [README.meta.md](README.meta.md#webkits-libraries-replace-some-of-the-images-own-builds) says why.
 - Every apt step runs with a configuration that forbids removing a package, so a step that would remove one fails instead, and that keeps config files the machine has changed.
 - It checks that each browser launches and renders a page (`scripts/check-browser.ts`).
+
+Then it installs stress-ng from apt, if it's missing, for the loaded runs of [`npm run test:flaky`](../../docs/engineering/testing/motion-testing.md#measuring-how-often-one-fails). If that fails, the log has a warning and setup goes on.
 
 Then it pulls the image [`test-environment/liveblocksDevServer.ts`](../../test-environment/liveblocksDevServer.ts) names, unless it's already pulled, so a test run never downloads it.
 
@@ -62,7 +64,7 @@ The kit requests runtime access to these hosts:
 
 The app, its stories and its browser tests load their fonts from npm packages, so none of them requests a font host.
 
-Chromium's and WebKit's system libraries come from the image's own apt sources. Agent kits and host policies may add or restrict access. Check redirect destinations and request narrowly scoped host approvals when needed; do not broaden the policy just to suppress an error. Application features may require additional network access, for example the optional exchange-rate service.
+Chromium's and WebKit's system libraries, and stress-ng, come from the image's own apt sources. Agent kits and host policies may add or restrict access. Check redirect destinations and request narrowly scoped host approvals when needed; do not broaden the policy just to suppress an error. Application features may require additional network access, for example the optional exchange-rate service.
 
 Keep tokens on the host: [Sandbox secrets](../../docs/sandbox/secrets.md) says how to give the sandbox a credential through the `sbx` proxy, and which secrets this repository uses.
 

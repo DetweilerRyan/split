@@ -1,10 +1,24 @@
 #!/bin/sh
-# Prepares a Docker Sandbox: the dependencies and headless Chromium, then Liveblocks' dev server
-# image, which the end-to-end and service tests and `npm run liveblocks` run, so a run never
-# downloads it.
+# Prepares a Docker Sandbox: the dependencies and headless Chromium, then stress-ng, the load
+# beside which `npm run test:flaky` measures a test file, then Liveblocks' dev server image, which
+# the end-to-end and service tests and `npm run liveblocks` run, so a run never downloads it.
 set -eu
 
 sh "$(dirname "$0")/prepare-dependencies.sh"
+
+if command -v stress-ng > /dev/null; then
+  echo "stress-ng is already installed."
+else
+  # prepare-dependencies.sh says what this configuration does.
+  apt_config=$(cd "$(dirname "$0")" && pwd)/apt.conf
+  if sudo -n env APT_CONFIG="$apt_config" apt-get update -qq &&
+    sudo -n env APT_CONFIG="$apt_config" apt-get install -y --no-install-recommends stress-ng; then
+    echo "stress-ng installed."
+  else
+    # Not fatal: only `npm run test:flaky`'s loaded runs need it, and that says so when it's missing.
+    echo "WARNING: could not install stress-ng." >&2
+  fi
+fi
 
 image=$(node --input-type=module -e \
   "console.log((await import('./test-environment/liveblocksDevServer.ts')).LIVEBLOCKS_DEV_SERVER_IMAGE)")

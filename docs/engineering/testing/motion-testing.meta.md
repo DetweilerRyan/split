@@ -174,3 +174,17 @@ Why the rules in [motion testing](motion-testing.md) are as they are, where they
   - **What gets past:** the review of [#478](https://github.com/DetweilerRyan/split/pull/478) shortened the guard's 500 ms hold by hand on 2026-12-18. 470 ms passed in both browsers, and 460 ms was caught by only 1 to 17 ms. [#479](https://github.com/DetweilerRyan/split/issues/479) tracks closing that gap, and stating each check's margin. **(evidence)**
 - **The latest moment, not just an earlier one,** from #486's review on 2026-12-19: each millisecond the reference is early adds one to what a short hold gets past.
 - **The margin goes in the test's comment,** the session's call on #485, so whoever next changes the check sees what it can't catch. **(house choice)**
+
+## Measuring how often one fails
+
+- **Asked for on [#484](https://github.com/DetweilerRyan/split/issues/484),** which the owner asked for in a Claude Code session on 2026-12-18, after #477 and #478. Agents had measured flakes with hand-written loops of busy processes. #478's review found that 12 loops on 16 cores barely loaded the machine, and ending them risked ending a process the agent hadn't started.
+- **stress-ng alone makes the load:** the owner's choice on #484, on 2026-12-19: "go with stress-ng alone". [Dependencies' sidecar](../dependencies.meta.md#owner-approval) records its approval.
+  - **The trial on #484, on 2026-12-19,** ran the people-in-place motion file 10 times under each load on 874ce942, which still had #475's flake. stress-ng's load gave 2 failures in Chromium, and one Node loop per core gave none. That's within chance, so it doesn't show that stress-ng finds more.
+  - **The script on the same commit, that day,** gave #475's failure in 1 of 10 loaded Chromium runs of `JoiningScreen.motion.browser.test.tsx`, and in none of 3 quiet ones. **(evidence)**
+  - **Option not taken: falling back to Node loops without stress-ng.** Their results wouldn't be comparable. The script stops and says how to install it.
+  - **Option not taken: `Emulation.setCPUThrottlingRate`.** It works only in Chromium, and doesn't slow the test runner or Playwright's round trips, where #468's flakes came from. It can be added if stress-ng misses a known flake.
+- **Each loaded run starts and ends a stress-ng of its own,** so no load outlives its run. A run whose stress-ng ended early doesn't count. **(house choice)**
+- **The kernel ends stress-ng when the script dies,** through `setpriv --pdeathsig`, since no handler sees a SIGKILL. stress-ng's own time limit alone would leave up to an hour of load. **(house choice)**
+- **stress-ng holds no lock the script runs under.** On #484's trial, stress-ng started under `flock` kept the lock until it ended. Node marks the files it inherits so its children don't get them, and a test checks that. **(evidence)**
+- **The summary says which failure rate its runs leave open,** since no failures in 10 runs is still what a test that fails 1 time in 4 gives 1 time in 18. The limit is the exact one-sided 95% one, `1 - 0.05^(1/n)`. **(house choice)**
+- **`--compare-main` takes turns between the two checkouts,** so a machine that gets busier over time changes both counts alike. Its worktree uses the measured checkout's packages, so it compares code, not dependencies. **(house choice)**
