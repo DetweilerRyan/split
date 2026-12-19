@@ -111,6 +111,19 @@ The owner then put a fourth way: "since we both reads and writes are encapsulate
 - **`show` works across rows.** Renaming Ana can change the number after Bob's name. To update what's shown from what changed, the module would need to know what each shown thing is made from, which comparing the result spares it.
 - **The engine walks the whole room on each change already,** to hide what a removal hides and to list each table in order. Dropping the reader's pass leaves those.
 
+### An object in two places
+
+When a `show` step gives one object in two places, a fresh read has one object there. A reader rebuilt it once for each place, so it came back as two that held the same.
+
+Now a reader gives back `show`'s own object, or list, when it kept nothing of the earlier one in it. So an object that's wholly new stays one object, and nothing is copied. One that's partly new is still rebuilt for each place. The readme asks for a tree.
+
+The owner chose this on 2026-12-19: "go with your recommendation". The session had offered it against two others:
+
+- **Record each object rebuilt in one comparison,** so a second place gets the first's result. It covers every case, and a value that holds itself. It costs an entry for each object on every read, for a case no caller has. `structuredClone` works so.
+- **Leave it, and ask for a tree.** Immer does: "no object should appear twice in the tree". So does Mutative.
+
+What a copy stores can't hold one object in two places, since it's been through JSON. Only a `show` step can make one.
+
 ## What a review found
 
 An independent review on 2026-12-19 rebuilt the old receipt room from the diff and compared it with the new one over 5,000 generated runs of three phones, with hostile writes, every kind of sync, reloads and compaction. It found no stale read and no two copies that showed differently.
@@ -165,4 +178,4 @@ Fixed, each with a test that fails without it. None can be reached from the rece
 
 Not fixed, and for the owner:
 
-- **One object under two keys comes back as two objects** after a change, where a fresh read gives one. The receipt room shows no object twice. Giving back the new object when none of it was kept would cover most cases; covering all needs a record of what was already rebuilt.
+- **One object under two keys came back as two objects** after a change, where a fresh read gives one. Since narrowed: [An object in two places](#an-object-in-two-places).
