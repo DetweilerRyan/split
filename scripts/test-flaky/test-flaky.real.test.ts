@@ -32,7 +32,7 @@ if grep -q stuck "$2"; then rm -f .git; fi
 failed=false
 messages=
 if grep -q broken "$2"; then failed=true; messages='"too late"'; fi
-echo "{\\"files\\":[\\"$PWD/$2\\"],\\"report\\":{\\"results\\":[{\\"project\\":\\"motion (webkit)\\",\\"test\\":\\"slides\\",\\"failed\\":$failed,\\"messages\\":[$messages]}],\\"errors\\":[]}}" > "$TEST_FLAKY_REPORT"
+echo "{\\"files\\":[\\"$(realpath "$2")\\"],\\"report\\":{\\"results\\":[{\\"project\\":\\"motion (webkit)\\",\\"test\\":\\"slides\\",\\"failed\\":$failed,\\"messages\\":[$messages]}],\\"errors\\":[]}}" > "$TEST_FLAKY_REPORT"
 if grep -q crashes "$2"; then echo "closing timed out"; exit 1; fi
 [ "$failed" = false ]
 `;
@@ -271,14 +271,34 @@ In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. In the dev co
     expect(stderr).toContain('No test files found');
   });
 
-  it('on SIGTERM in a run with no load, ends the run', async () => {
+  it.each([
+    ['SIGTERM', 143],
+    // A closed terminal's.
+    ['SIGHUP', 129],
+  ] as const)('on %s, ends the run, cleans up and exits %i', async (signal, status) => {
     const { root, begin, pidOf } = fixture();
     writeFileSync(join(root, 'hang'), '');
     const { child, ended } = begin(file, '--quiet=1', '--loaded=0');
     const pid = await pidOf('vitest');
-    child.kill('SIGTERM');
-    expect(await ended).toBe(143);
+    child.kill(signal);
+    expect(await ended).toBe(status);
     expect(isRunning(pid)).toBe(false);
+    expect(readdirSync(join(root, 'tmp'))).toEqual([]);
+  });
+
+  it('measures a file given by a path through a link, which Vitest reports by its real one', () => {
+    const { root, run } = fixture();
+    symlinkSync(join(root, 'app'), join(root, 'linked'));
+    const given = file.replace('app/', 'linked/');
+    expect(run(given, '--quiet=1', '--loaded=0')).toMatchObject({ status: 0, stderr: '' });
+  });
+
+  it("exits 2, not 1 as a failed run does, when it can't make its temporary folder", () => {
+    const { root, run } = fixture();
+    rmSync(join(root, 'tmp'), { recursive: true });
+    const { status, stderr } = run(file, '--quiet=1', '--loaded=0');
+    expect(status).toBe(2);
+    expect(stderr).toMatch(/^ENOENT: .*\/tmp\/test-flaky-/);
   });
 
   it('leaves no load when it is killed outright', async () => {
