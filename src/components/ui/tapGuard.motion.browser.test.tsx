@@ -218,7 +218,7 @@ async function tapUntilOneIsTaken(
   // fails. tapGuard.browser.test.tsx catches one 1 ms short, on a fake clock.
   expect(
     takenAt,
-    `The guard took a tap ${held} ms after ${since.what}, sooner than its hold.`,
+    `The guard took a tap ${held.toFixed(1)} ms after ${since.what}, sooner than its hold.`,
   ).toBeGreaterThanOrEqual(since.at() + HOLD_MS);
   expect(
     held,
