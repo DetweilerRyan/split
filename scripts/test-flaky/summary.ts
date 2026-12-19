@@ -23,8 +23,7 @@ const testResultSchema = z
 /** What one test did in one run. */
 export type TestResult = z.infer<typeof testResultSchema>;
 
-/** Reads the report of a run that reporter.ts wrote. */
-export const runReportSchema = z
+const runReportSchema = z
   .object({
     results: z.array(testResultSchema).readonly(),
     /** The errors of the run as a whole, which belong to no project. */
@@ -34,6 +33,12 @@ export const runReportSchema = z
 
 /** What one run of the test file did. */
 export type RunReport = z.infer<typeof runReportSchema>;
+
+/** Reads what reporter.ts writes: a run's report, and the path of each test file it ran. */
+export const reportFileSchema = z.object({
+  files: z.array(z.string()).readonly(),
+  report: runReportSchema,
+});
 
 /** The runs made under one condition, such as `loaded`. */
 export type Group = { readonly name: string; readonly runs: readonly RunReport[] };

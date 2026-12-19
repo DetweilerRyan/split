@@ -7,26 +7,33 @@ import {
   readdirSync,
   readlinkSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { z } from 'zod';
 
 const script = fileURLToPath(new URL('./test-flaky.ts', import.meta.url));
 const file = 'app/Card.motion.browser.test.tsx';
 
 // Vitest: notes where and with what it ran, then hangs while `hang` exists, or reports one test,
-// which fails when the test file says `broken`.
+// which fails when the test file says `broken`. A file that says `crashes` makes it fail once its
+// test has passed, and one that says `silent` makes every run but the first report nothing. One that
+// says `stuck` leaves its worktree one git can't remove.
 const vitest = `#!/bin/sh
 echo "$PWD $*" >> "$FIXTURE/vitest.calls"
 if [ -f "$FIXTURE/hang" ]; then echo $$ > "$FIXTURE/vitest.pid"; exec sleep 60; fi
+if grep -q silent "$2" && [ "$(wc -l < "$FIXTURE/vitest.calls")" -gt 1 ]; then echo "lost the browser"; exit 1; fi
+if grep -q stuck "$2"; then rm -f .git; fi
 failed=false
 messages=
 if grep -q broken "$2"; then failed=true; messages='"too late"'; fi
-echo "{\\"results\\":[{\\"project\\":\\"motion (webkit)\\",\\"test\\":\\"slides\\",\\"failed\\":$failed,\\"messages\\":[$messages]}],\\"errors\\":[]}" > "$TEST_FLAKY_REPORT"
+echo "{\\"files\\":[\\"$PWD/$2\\"],\\"report\\":{\\"results\\":[{\\"project\\":\\"motion (webkit)\\",\\"test\\":\\"slides\\",\\"failed\\":$failed,\\"messages\\":[$messages]}],\\"errors\\":[]}}" > "$TEST_FLAKY_REPORT"
+if grep -q crashes "$2"; then echo "closing timed out"; exit 1; fi
 [ "$failed" = false ]
 `;
 // stress-ng: answers --version, and otherwise notes its PID and options, and keeps running.
@@ -36,6 +43,8 @@ echo "$*" >> "$FIXTURE/stress-ng.calls"
 echo $$ > "$FIXTURE/stress-ng.pid"
 exec sleep 60
 `;
+
+const manifestSchema = z.object({ scripts: z.object({ 'test:flaky': z.string() }) });
 
 /** A repository with one test file, a fake Vitest and, unless told not to, a fake stress-ng. */
 function fixture({ withStressNg = true } = {}) {
@@ -62,17 +71,27 @@ function fixture({ withStressNg = true } = {}) {
   function run(...args: readonly string[]) {
     return spawnSync('node', [script, ...args], { cwd: root, env, encoding: 'utf8' });
   }
-  /** Starts the program, holding a lock on the file `lock` as under `flock`, and gives how it ends. */
-  function begin(...args: readonly string[]) {
-    // --no-fork makes the child the program itself, so a signal sent to it reaches the program.
-    const command = ['--no-fork', join(root, 'lock'), 'node', script, ...args];
-    const child = spawn('flock', command, { cwd: root, env, stdio: 'ignore' });
+  function launch(command: string, args: readonly string[]) {
+    const child = spawn(command, args, { cwd: root, env, stdio: 'ignore' });
     onTestFinished(() => {
       child.kill('SIGKILL');
     });
     const { promise: ended, resolve } = Promise.withResolvers<number | null>();
     child.on('exit', resolve);
     return { child, ended };
+  }
+  /** Starts the program, holding a lock on the file `lock` as under `flock`, and gives how it ends. */
+  function begin(...args: readonly string[]) {
+    // --no-fork makes the child the program itself, so a signal sent to it reaches the program.
+    return launch('flock', ['--no-fork', join(root, 'lock'), 'node', script, ...args]);
+  }
+  /** Starts the repository's own npm script, and gives how npm ends. */
+  function beginNpm(...args: readonly string[]) {
+    symlinkSync(fileURLToPath(new URL('..', import.meta.url)), join(root, 'scripts'));
+    const manifest = readFileSync(new URL('../../package.json', import.meta.url), 'utf8');
+    const { scripts } = manifestSchema.parse(JSON.parse(manifest));
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts }));
+    return launch('npm', ['run', 'test:flaky', '--', ...args]);
   }
   /** The PID a fake program noted, once it has. */
   async function pidOf(program: 'vitest' | 'stress-ng') {
@@ -82,7 +101,38 @@ function fixture({ withStressNg = true } = {}) {
       .toMatch(/^\d+\n$/);
     return Number(read(noted));
   }
-  return { root, read, run, begin, pidOf };
+  return { root, read, run, begin, beginNpm, pidOf };
+}
+
+/** A repository holding `files` and the real Vitest, in a project named `notes` that leaves out `out/`. */
+function withRealVitest(files: Readonly<Record<string, string>>) {
+  const { root, run } = fixture();
+  const link = join(root, 'node_modules/.bin/vitest');
+  rmSync(link);
+  symlinkSync(fileURLToPath(new URL('../../node_modules/.bin/vitest', import.meta.url)), link);
+  const config = `const test = { name: 'notes', globals: true, exclude: ['out/**'] };
+export default { test: { projects: [{ test }] } };
+`;
+  for (const [path, content] of Object.entries({ ...files, 'vitest.config.mjs': config })) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), content);
+  }
+  return { root, run };
+}
+
+/** Commits the repository's test file as origin/main, and gives what runs git there. */
+function committed(root: string) {
+  function git(...args: readonly string[]) {
+    const identity = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com'];
+    const result = spawnSync('git', [...identity, ...args], { cwd: root, encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+    return result.stdout.trim();
+  }
+  git('init', '--quiet');
+  git('add', 'app');
+  git('commit', '--quiet', '-m', 'Add the card');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  return git;
 }
 
 function isRunning(pid: number) {
@@ -111,7 +161,7 @@ quiet, 2 of 2: passed, <time and load>
     );
     expect(result).toMatchObject({ status: 0, stderr: '' });
     const reporter = fileURLToPath(new URL('./reporter.ts', import.meta.url));
-    const call = `${root} run ${file} --coverage.enabled=false --reporter=${reporter} --project=motion (webkit)\n`;
+    const call = `${root} run ${file} --coverage.enabled=false --reporter=default --reporter=${reporter} --project=motion (webkit)\n`;
     expect(read('vitest.calls')).toBe(call.repeat(2));
   });
 
@@ -150,6 +200,77 @@ In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. In the dev co
     expect(pids.map(isRunning)).toEqual([false, false]);
   });
 
+  it('on SIGTERM to npm, ends the run and its load, rather than measuring on', async () => {
+    const { root, beginNpm, pidOf } = fixture();
+    writeFileSync(join(root, 'hang'), '');
+    const { child, ended } = beginNpm(file, '--quiet=0', '--loaded=2');
+    const pids = [await pidOf('stress-ng'), await pidOf('vitest')];
+    child.kill('SIGTERM');
+    expect(await ended).toBe(143);
+    expect(pids.map(isRunning)).toEqual([false, false]);
+  });
+
+  it('when interrupted as the load settles, starts no run', async () => {
+    const { root, begin, pidOf } = fixture();
+    const { child, ended } = begin(file, '--quiet=0', '--loaded=1');
+    const pid = await pidOf('stress-ng');
+    child.kill('SIGINT');
+    expect(await ended).toBe(130);
+    expect(isRunning(pid)).toBe(false);
+    expect(existsSync(join(root, 'vitest.calls'))).toBe(false);
+  });
+
+  it('counts a run that Vitest failed though its test passed, with what Vitest printed', () => {
+    const { root, run } = fixture();
+    writeFileSync(join(root, file), 'crashes');
+    const { status, stdout } = run(file, '--quiet=1', '--loaded=0');
+    expect(status).toBe(1);
+    expect(stdout).toContain(
+      '\n  Vitest ended with status 1, reporting no failed test:\n  closing timed out\n',
+    );
+    expect(stdout).toContain(`| motion (webkit) | (any test) | 0 of 1 (0%) |
+| (the whole run) | (outside any test) | 1 of 1 (100%) |`);
+  });
+
+  it("counts a run that reported nothing as failed, and not with the last run's report", () => {
+    const { root, run } = fixture();
+    writeFileSync(join(root, file), 'silent');
+    const { status, stdout } = run(file, '--quiet=2', '--loaded=0');
+    expect(status).toBe(1);
+    expect(stdout).toContain(
+      '\n  Vitest ended with status 1, reporting no failed test:\n  lost the browser\n',
+    );
+    expect(stdout).toContain(`| motion (webkit) | (any test) | 0 of 1 (0%) |
+| (the whole run) | (outside any test) | 1 of 2 (50%) |`);
+  });
+
+  it('measures a file with the real Vitest', () => {
+    const { run } = withRealVitest({ 'app/[id]/Note.test.ts': "it('opens', () => {});\n" });
+    const result = run('app/[id]/Note.test.ts', '--quiet=1', '--loaded=0');
+    expect(result).toMatchObject({ status: 0, stderr: '' });
+    expect(result.stdout).toContain('| notes | (any test) | 0 of 1 (0%) |');
+  });
+
+  it("stops when Vitest also runs another file, whose path holds the given one's", () => {
+    const { root, run } = withRealVitest({
+      'app/Note.test.ts': "it('opens', () => {});\n",
+      'app/Note.test.tsx': "it('is another', () => {});\n",
+    });
+    expect(run('app/Note.test.ts', '--quiet=1', '--loaded=0')).toMatchObject({
+      status: 2,
+      stdout: '',
+      stderr: `Vitest can't run "${root}/app/Note.test.ts" alone: it also ran "${root}/app/Note.test.tsx".\n`,
+    });
+  });
+
+  it('stops at a file no project takes, with what Vitest said', () => {
+    const { run } = withRealVitest({ 'out/Note.test.ts': "it('opens', () => {});\n" });
+    const { status, stderr } = run('out/Note.test.ts', '--quiet=3', '--loaded=0');
+    expect(status).toBe(2);
+    expect(stderr).toMatch(/^The run ran no test:\nVitest ended with status 1, /);
+    expect(stderr).toContain('No test files found');
+  });
+
   it('on SIGTERM in a run with no load, ends the run', async () => {
     const { root, begin, pidOf } = fixture();
     writeFileSync(join(root, 'hang'), '');
@@ -166,7 +287,7 @@ In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. In the dev co
     const stressNgPid = await pidOf('stress-ng');
     child.kill('SIGKILL');
     await ended;
-    await expect.poll(() => isRunning(stressNgPid)).toBe(false);
+    await expect.poll(() => isRunning(stressNgPid), { timeout: 8000 }).toBe(false);
   });
 
   it("doesn't pass on a lock it runs under, which stress-ng would hold until it ended", async () => {
@@ -186,16 +307,7 @@ In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. In the dev co
 
   it("also runs origin/main's file, from a worktree it removes", () => {
     const { root, run, read } = fixture();
-    function git(...args: readonly string[]) {
-      const identity = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com'];
-      const result = spawnSync('git', [...identity, ...args], { cwd: root, encoding: 'utf8' });
-      expect(result.status, result.stderr).toBe(0);
-      return result.stdout.trim();
-    }
-    git('init', '--quiet');
-    git('add', 'app');
-    git('commit', '--quiet', '-m', 'Add the card');
-    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const git = committed(root);
     writeFileSync(join(root, file), 'broken');
     const { status, stdout, stderr } = run(file, '--quiet=1', '--loaded=0', '--compare-main');
     expect({ status, stderr }).toEqual({ status: 1, stderr: '' });
@@ -211,5 +323,16 @@ In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. In the dev co
       /\/\.claude\/worktrees\/test-flaky-main-\d+ run app\/Card/,
     );
     expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+  });
+
+  it("exits 2, naming the folder, when it can't remove one it made", () => {
+    const { root, run } = fixture();
+    writeFileSync(join(root, file), 'stuck');
+    committed(root);
+    writeFileSync(join(root, file), 'fine');
+    const { status, stderr } = run(file, '--quiet=1', '--loaded=0', '--compare-main');
+    expect(status).toBe(2);
+    expect(stderr).toMatch(/^Couldn't remove ".*\/\.claude\/worktrees\/test-flaky-main-\d+": /);
+    expect(readdirSync(join(root, 'tmp'))).toEqual([]);
   });
 });

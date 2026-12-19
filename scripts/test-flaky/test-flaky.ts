@@ -10,14 +10,22 @@
 //   --compare-main  Also runs the file as origin/main was last fetched, in turn with this checkout's,
 //                   from a temporary worktree that uses this checkout's node_modules.
 //
-// It exits 0 when no run failed, 1 when one did, 2 when it couldn't measure, and 128 plus the
-// signal's number when interrupted. It ends only the processes it started, by PID. SIGKILL ends
-// stress-ng too, but leaves the run it was making to finish, and --compare-main's worktree under
-// .claude/worktrees/.
+// It can't measure a test under scripts/, which the root vitest.config.ts leaves out, or a file whose
+// path another test file's holds, such as X.test.ts beside X.test.tsx. It stops when its first run
+// runs no test, whether no project takes the file or the browser crashed.
+//
+// It exits 0 when no run failed, 1 when one did, 2 when it couldn't measure or clean up, and 128 plus
+// the signal's number when interrupted. It ends only the processes it started, by PID.
+//
+// SIGKILL, which it can't handle, ends stress-ng too, but leaves:
+// - the run it was making, for a few seconds after any lock it ran under is free;
+// - /tmp/test-flaky-*, and --compare-main's worktree under .claude/worktrees/.
+// SIGKILL to npm doesn't reach it at all, so it goes on measuring: send signals it can handle. The npm
+// script starts it with `exec`, since npm passes a signal only to the shell it starts.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { constants, loadavg, tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -28,7 +36,7 @@ import { requireStarted } from '../spawned.ts';
 import { type MadeRun, measure, plan } from './measure.ts';
 import { type Running, start, startLoad, whyNoLoad } from './processes.ts';
 import { REPORT_VARIABLE } from './reporter.ts';
-import { type RunReport, hasFailure, runReportSchema, summarize } from './summary.ts';
+import { type RunReport, hasFailure, reportFileSchema, summarize } from './summary.ts';
 
 /** How long stress-ng gets to start its workers before a run starts. */
 const LOAD_SETTLES_MS = 5000;
@@ -130,6 +138,8 @@ function startTests({ file, projects }: Options, folders: Folders, reportFile: s
       'run',
       file,
       '--coverage.enabled=false',
+      // Beside ours, so the output says why a run ended when no test failed.
+      '--reporter=default',
       `--reporter=${fileURLToPath(new URL('./reporter.ts', import.meta.url))}`,
       ...projects.map((project) => `--project=${project}`),
     ],
@@ -138,11 +148,24 @@ function startTests({ file, projects }: Options, folders: Folders, reportFile: s
   );
 }
 
-/** What a run that has ended reported, or what it printed when it reported no failure of a test. */
-function readReport(reportFile: string, status: number | null, output: string): RunReport {
-  const report = existsSync(reportFile)
-    ? runReportSchema.parse(JSON.parse(readFileSync(reportFile, 'utf8')))
-    : { results: [], errors: [] };
+/**
+ * What a run of `testFile` that has ended reported, or what it printed when it reported no failure of
+ * a test. Throws when Vitest ran another file too, since it takes a file as any part of a path, and
+ * its own `--exclude` doesn't reach a project's files.
+ */
+function readReport(
+  testFile: string,
+  reportFile: string,
+  status: number | null,
+  output: string,
+): RunReport {
+  const { files, report } = existsSync(reportFile)
+    ? reportFileSchema.parse(JSON.parse(readFileSync(reportFile, 'utf8')))
+    : { files: [], report: { results: [], errors: [] } };
+  const other = files.find((ran) => realpathSync(ran) !== realpathSync(testFile));
+  if (other !== undefined) {
+    throw new Error(`Vitest can't run "${testFile}" alone: it also ran "${other}".`);
+  }
   if (hasFailure(report) || (status === 0 && report.results.length > 0)) return report;
   const ending = `Vitest ended with status ${status}, reporting no failed test:`;
   return { ...report, errors: [`${ending}\n${output.trim()}`] };
@@ -164,6 +187,26 @@ function requireRunnable(options: Options, root: string): void {
   );
 }
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Removes the folders the program made. Gives why each that's still there couldn't be removed. */
+function cleanUp(root: string, scratch: string, mainFolder: string): readonly string[] {
+  const removals = [
+    { folder: scratch, remove: () => rmSync(scratch, { recursive: true, force: true }) },
+    { folder: mainFolder, remove: () => git(root, 'worktree', 'remove', '--force', mainFolder) },
+  ];
+  return removals.flatMap(({ folder, remove }) => {
+    try {
+      if (existsSync(folder)) remove();
+      return [];
+    } catch (error) {
+      return [`Couldn't remove "${folder}": ${messageOf(error)}`];
+    }
+  });
+}
+
 /** Measures what `args` asks for in `root`, and gives the exit status. */
 async function main(args: readonly string[], root: string): Promise<number> {
   const interruption = new AbortController();
@@ -174,6 +217,7 @@ async function main(args: readonly string[], root: string): Promise<number> {
     });
   }
   const runs: MadeRun[] = [];
+  let status: number;
   const scratch = mkdtempSync(join(tmpdir(), 'test-flaky-'));
   // Inside this checkout, so the packages it imports are this checkout's.
   const mainFolder = join(root, '.claude/worktrees', `test-flaky-main-${process.pid}`);
@@ -198,9 +242,9 @@ async function main(args: readonly string[], root: string): Promise<number> {
           void vitest.stop();
         }
         signal.addEventListener('abort', stop);
-        const status = await vitest.ended;
+        const ending = await vitest.ended;
         signal.removeEventListener('abort', stop);
-        return readReport(reportFile, status, vitest.output());
+        return readReport(join(tested, options.file), reportFile, ending, vitest.output());
       },
       throwIfInterrupted() {
         signal.throwIfAborted();
@@ -212,21 +256,25 @@ async function main(args: readonly string[], root: string): Promise<number> {
         console.log(describeRun(run).join('\n'));
       },
     });
-    return runs.some(({ report }) => hasFailure(report)) ? 1 : 0;
+    status = runs.some(({ report }) => hasFailure(report)) ? 1 : 0;
   } catch (error) {
     const name = SIGNALS.find((each) => each === signal.reason);
-    if (name !== undefined) {
-      console.error(`Interrupted by ${name}.`);
-      return 128 + constants.signals[name];
-    }
-    console.error(error instanceof Error ? error.message : String(error));
-    return 2;
-  } finally {
-    if (runs.length > 0) console.log(`\n${summaryOf(runs).join('\n')}`);
-    rmSync(scratch, { recursive: true, force: true });
-    if (existsSync(mainFolder)) git(root, 'worktree', 'remove', '--force', mainFolder);
+    console.error(name === undefined ? messageOf(error) : `Interrupted by ${name}.`);
+    status = name === undefined ? 2 : 128 + constants.signals[name];
   }
+  if (runs.length > 0) console.log(`\n${summaryOf(runs).join('\n')}`);
+  const left = cleanUp(root, scratch, mainFolder);
+  for (const problem of left) console.error(problem);
+  return left.length > 0 ? 2 : status;
 }
 
 // Run when called as a program; a test only imports what it checks.
-if (import.meta.main) process.exitCode = await main(process.argv.slice(2), process.cwd());
+if (import.meta.main) {
+  try {
+    process.exitCode = await main(process.argv.slice(2), process.cwd());
+  } catch (error) {
+    // Such as no room for its temporary folder. Uncaught, it would exit 1, as a failed run does.
+    console.error(messageOf(error));
+    process.exitCode = 2;
+  }
+}

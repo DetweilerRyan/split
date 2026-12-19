@@ -1,6 +1,6 @@
-// The Vitest reporter test-flaky.ts gives each run: it writes what ran, by project, as JSON to the
-// file $TEST_FLAKY_REPORT names. Vitest's own JSON report leaves the project out, so it can't tell
-// Chromium's result from WebKit's.
+// The Vitest reporter test-flaky.ts gives each run: it writes the files that ran and what their tests
+// did, by project, as JSON to the file $TEST_FLAKY_REPORT names. Vitest's own JSON report leaves the
+// project out, so it can't tell Chromium's result from WebKit's.
 
 import { writeFileSync } from 'node:fs';
 
@@ -17,15 +17,20 @@ export type RanResult = {
   readonly errors?: readonly { readonly message: string }[] | undefined;
 };
 
+/** What the reporter reads of a test file, or of a `describe` in one. */
+type RanGroup = { readonly errors: () => readonly { readonly message: string }[] };
+
 /** What the reporter reads of a test file's run in one project. */
-export type RanModule = {
+export type RanModule = RanGroup & {
   readonly project: { readonly name: string };
-  readonly errors: () => readonly { readonly message: string }[];
   readonly children: {
     readonly allTests: () => Iterable<{
       readonly fullName: string;
       readonly result: () => RanResult;
+      /** Says whether it passed only on a retry. */
+      readonly diagnostic: () => { readonly flaky: boolean } | undefined;
     }>;
+    readonly allSuites: () => Iterable<RanGroup & { readonly fullName: string }>;
   };
 };
 
@@ -33,17 +38,29 @@ function messagesOf(errors: readonly { readonly message: string }[]): readonly s
   return errors.map(({ message }) => message);
 }
 
-/** The results of the tests that ran: a skipped one has none. */
+/**
+ * The results of the tests that ran: a skipped one has none. One that passed only on a retry failed,
+ * since a retry hides the very thing being measured.
+ */
 function resultsOf(module: RanModule): readonly TestResult[] {
   const project = module.project.name;
   const tests = [...module.children.allTests()].flatMap((test): readonly TestResult[] => {
     const { state, errors = [] } = test.result();
+    if (test.diagnostic()?.flaky === true) {
+      const messages = ['It passed only on a retry.', ...messagesOf(errors)];
+      return [{ project, test: test.fullName, failed: true, messages }];
+    }
     if (state === 'passed') return [{ project, test: test.fullName, failed: false, messages: [] }];
     if (state !== 'failed') return [];
     return [{ project, test: test.fullName, failed: true, messages: messagesOf(errors) }];
   });
-  // Such as a failed import, or a hook around the whole file.
-  const outside = messagesOf(module.errors());
+  // Such as a failed import, or a hook around the whole file or one `describe` in it.
+  const outside = [
+    ...messagesOf(module.errors()),
+    ...[...module.children.allSuites()].flatMap((suite) =>
+      messagesOf(suite.errors()).map((message) => `${suite.fullName}: ${message}`),
+    ),
+  ];
   if (outside.length === 0) return tests;
   return [...tests, { project, test: OUTSIDE_ANY_TEST, failed: true, messages: outside }];
 }
@@ -62,7 +79,8 @@ export default function reporter(): Reporter {
     onTestRunEnd(modules, unhandled) {
       const file = process.env[REPORT_VARIABLE];
       if (file === undefined) throw new Error(`"${REPORT_VARIABLE}" names no file to report to.`);
-      writeFileSync(file, JSON.stringify(reportOf(modules, unhandled)));
+      const files = modules.map(({ moduleId }) => moduleId);
+      writeFileSync(file, JSON.stringify({ files, report: reportOf(modules, unhandled) }));
     },
   };
 }

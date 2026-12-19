@@ -11,8 +11,11 @@ if command -v stress-ng > /dev/null; then
 else
   # prepare-dependencies.sh says what this configuration does.
   apt_config=$(cd "$(dirname "$0")" && pwd)/apt.conf
-  if sudo -n env APT_CONFIG="$apt_config" apt-get update -qq &&
-    sudo -n env APT_CONFIG="$apt_config" apt-get install -y --no-install-recommends stress-ng; then
+  # A network that doesn't answer gets 10 s a connection, since setup goes on without stress-ng.
+  quick='-o Acquire::http::Timeout=10 -o Acquire::https::Timeout=10'
+  # Word splitting is wanted: $quick is a list of options.
+  if sudo -n env APT_CONFIG="$apt_config" apt-get update -qq $quick &&
+    sudo -n env APT_CONFIG="$apt_config" apt-get install -y --no-install-recommends $quick stress-ng; then
     echo "stress-ng installed."
   else
     # Not fatal: only `npm run test:flaky`'s loaded runs need it, and that says so when it's missing.

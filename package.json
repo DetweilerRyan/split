@@ -17,7 +17,7 @@
     "test:mutation:stop-hook": "node scripts/mutation.ts --stop-hook",
     "test:mutation:changed": "node scripts/mutation.ts --changed",
     "test:mutation:property-only": "node scripts/property-only-mutants.ts",
-    "test:flaky": "node scripts/test-flaky/test-flaky.ts",
+    "test:flaky": "exec node scripts/test-flaky/test-flaky.ts",
     "test:examples": "node scripts/example-tests.ts",
     "test:e2e": "bddgen && playwright test",
     "test:service": "vitest run --project service --coverage.enabled=false",

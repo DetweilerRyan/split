@@ -13,7 +13,7 @@ export type Running = {
   readonly stop: () => Promise<void>;
 };
 
-/** How long a program has to end once asked, before it's killed. */
+/** How long a program has to end once asked, before it's killed, unless `start` is told otherwise. */
 const ENDS_WITHIN_MS = 10_000;
 
 /** Starts a program, whose input is empty and whose output is kept. */
@@ -22,6 +22,7 @@ export function start(
   args: readonly string[],
   env: Readonly<NodeJS.ProcessEnv>,
   cwd: string,
+  endsWithinMs = ENDS_WITHIN_MS,
 ): Running {
   const child = spawn(command, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
@@ -48,7 +49,7 @@ export function start(
     async stop() {
       if (over) return;
       child.kill('SIGTERM');
-      const killing = setTimeout(() => child.kill('SIGKILL'), ENDS_WITHIN_MS);
+      const killing = setTimeout(() => child.kill('SIGKILL'), endsWithinMs);
       await ended;
       clearTimeout(killing);
     },

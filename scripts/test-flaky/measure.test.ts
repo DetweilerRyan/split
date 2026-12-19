@@ -12,15 +12,15 @@ describe('plan', () => {
     ]);
   });
 
-  it('takes turns between this checkout and origin/main', () => {
+  it('takes turns between this checkout and origin/main, and at which goes first', () => {
     const order = plan({ quiet: 1, loaded: 2 }, ['here', 'main']);
     expect(order.map(({ source, loaded, number }) => [source, loaded, number])).toEqual([
       ['here', false, 1],
       ['main', false, 1],
       ['here', true, 1],
       ['main', true, 1],
-      ['here', true, 2],
       ['main', true, 2],
+      ['here', true, 2],
     ]);
   });
 });

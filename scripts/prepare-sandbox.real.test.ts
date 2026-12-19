@@ -73,8 +73,9 @@ echo "apt-get $* with $(cat "$APT_CONFIG")" >> calls
   return { cwd, run, calls };
 }
 
-const aptCalls = `apt-get update -qq with the apt configuration
-apt-get install -y --no-install-recommends stress-ng with the apt configuration
+const quick = '-o Acquire::http::Timeout=10 -o Acquire::https::Timeout=10';
+const aptCalls = `apt-get update -qq ${quick} with the apt configuration
+apt-get install -y --no-install-recommends ${quick} stress-ng with the apt configuration
 `;
 
 describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
