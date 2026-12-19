@@ -311,6 +311,9 @@ const step = fc.oneof(
       "await page.getByRole('button').click();",
       'for (const key of keys) await userEvent.keyboard(key);',
       'if (open) { await (userEvent.tab() as Promise<void>); }',
+      "{ const button = page.getByRole('button'); const pay = button.first(); await pay.click(); }",
+      '{ const { tab } = userEvent; await tab(); }',
+      '{ const session = cdp(); const sent = session.send(command); await sent; }',
     )
     .map((code) => ({ code, roundTrip: true })),
   fc
@@ -322,6 +325,10 @@ const step = fc.oneof(
       'async function later() { await userEvent.click(row); }',
       '{ const page = long(); await page.scrollTo(200); }',
       'await person.userEvent.click(row);',
+      "await page.getByText('Pay').findElement();",
+      '{ let person = userEvent; person = fake; await person.tab(); }',
+      "{ const button = page.getByText('Pay').element(); await button.animate(fade).finished; }",
+      "{ const button = page.getByText('Pay'); await expect.element(button).toBeVisible(); }",
     )
     .map((code) => ({ code, roundTrip: false })),
 );
@@ -385,25 +392,22 @@ const matcher = fc.constantFrom(
   { code: '.toBeLessThan(500)', threshold: true, saysLittle: true },
   { code: '.toBeGreaterThanOrEqual(500)', threshold: true, saysLittle: true },
   { code: '.toBe(true)', threshold: false, saysLittle: true },
+  { code: '.toEqual(null)', threshold: false, saysLittle: true },
+  { code: '.toStrictEqual(undefined)', threshold: false, saysLittle: true },
   { code: '.toBeDefined()', threshold: false, saysLittle: true },
   { code: '.not.toBe(5)', threshold: false, saysLittle: true },
   { code: '.toBe(5)', threshold: false, saysLittle: false },
   { code: '.toStrictEqual([])', threshold: false, saysLittle: false },
 );
 
-/** A value, and whether it's a time on the page's clock. */
+/** A value, whether it's a time on the page's clock, and whether it's a moment the page gives. */
 const source = fc.oneof(
   fc
-    .constantFrom(
-      'performance.now()',
-      'window.performance.now()',
-      'document.timeline.currentTime',
-      'event.timeStamp',
-      'slide.startTime',
-      'began',
-      'sentAt',
-    )
-    .map((code) => ({ code, time: true })),
+    .constantFrom('performance.now()', 'window.performance.now()', 'document.timeline.currentTime')
+    .map((code) => ({ code, time: true, moment: false })),
+  fc
+    .constantFrom('event.timeStamp', 'slide.startTime', 'began', 'sentAt')
+    .map((code) => ({ code, time: true, moment: true })),
   fc
     .constantFrom(
       'clock.now()',
@@ -413,18 +417,18 @@ const source = fc.oneof(
       'drawnBy(performance.now())',
       "'performance.now()'",
     )
-    .map((code) => ({ code, time: false })),
+    .map((code) => ({ code, time: false, moment: false })),
 );
 
-/** What a value may go through on its way to the assertion, and stay a time. */
+/** What a value may go through on its way to the assertion, and stay a time, if no longer a moment. */
 const through = fc.array(
   fc.constantFrom(
-    (code: string) => `(${code} - since)`,
-    (code: string) => `Number(${code})`,
-    (code: string) => `Math.round(${code})`,
-    (code: string) => `(${code} ?? 0)`,
-    (code: string) => `(late ? 0 : ${code})`,
-    (code: string) => `(${code} as number)`,
+    { wrap: (code: string) => `(${code} - since)`, sum: true },
+    { wrap: (code: string) => `Number(${code})`, sum: false },
+    { wrap: (code: string) => `Math.round(${code})`, sum: false },
+    { wrap: (code: string) => `(${code} ?? 0)`, sum: false },
+    { wrap: (code: string) => `(late ? 0 : ${code})`, sum: false },
+    { wrap: (code: string) => `(${code} as number)`, sum: false },
   ),
   { maxLength: 3 },
 );
@@ -437,7 +441,15 @@ const route = fc.constantFrom(
     set: `let at${i} = 0; at${i} = ${code}; const held${i} = at${i}; `,
     read: `held${i}`,
   }),
+  // A name that held a time, and has been given the value since.
+  (code: string, i: number) => ({
+    set: `let held${i} = performance.now(); held${i} = ${code}; `,
+    read: `held${i}`,
+  }),
 );
+
+/** What a value is checked against: a limit, the start of the clock, or a moment the page gives. */
+const limit = fc.constantFrom('500', '500', '500', '0', 'lift.timeStamp');
 
 /** The message a check is given, if any, and whether it says anything. */
 const message = fc.constantFrom(
@@ -453,16 +465,18 @@ const check = fc
     through,
     route,
     matcher,
+    limit,
     message,
     polled: fc.boolean(),
     side: fc.constantFrom('value', 'matcher', 'compared'),
   })
   .map(
     ({
-      source: { code, time },
+      source: { code, time, moment },
       through: wraps,
       route: by,
       matcher: to,
+      limit: against,
       message: { text, says },
       polled,
       side,
@@ -471,11 +485,14 @@ const check = fc
       // Only a threshold can be turned round, so its value is what the matcher is given.
       const turned = !polled && to.threshold && side === 'matcher';
       const compared = !polled && side === 'compared';
-      const reported = !says && (polled ? to.saysLittle : time && (to.threshold || compared));
+      // The order of two moments doesn't hang on the machine, and neither does a check against 0.
+      const ordered = moment && !wraps.some(({ sum }) => sum) && against === 'lift.timeStamp';
+      const timed = (time || against === 'lift.timeStamp') && against !== '0' && !ordered;
+      const reported = !says && (polled ? to.saysLittle : timed && (to.threshold || compared));
       return {
         write: (index: number) => {
           const { set, read } = by(
-            wraps.reduce<string>((value, wrap) => wrap(value), code),
+            wraps.reduce<string>((value, { wrap }) => wrap(value), code),
             index,
           );
           if (polled) {
@@ -483,8 +500,10 @@ const check = fc
             return `${set}await expect.poll(() => ${read}${options})${to.code};`;
           }
           const named = text === undefined ? '' : `, ${text}`;
-          if (turned) return `${set}expect(500${named}).toBeGreaterThan(${read});`;
-          return `${set}expect(${read}${compared ? ' < 500' : ''}${named})${to.code};`;
+          if (turned) return `${set}expect(${against}${named}).toBeGreaterThan(${read});`;
+          if (compared) return `${set}expect(${read} < ${against}${named})${to.code};`;
+          const ending = to.threshold ? to.code.replace('500', against) : to.code;
+          return `${set}expect(${read}${named})${ending};`;
         },
         messageIds: reported ? [messageId] : [],
       };
@@ -494,7 +513,7 @@ const check = fc
 describe('motion/named-timing', () => {
   it('reports exactly the unnamed retries whose failure says little, and the unnamed thresholds on a time', () => {
     fc.assert(
-      fc.property(fc.array(check, { minLength: 1, maxLength: 6 }), (checks) => {
+      fc.property(fc.array(check, { minLength: 1, maxLength: 10 }), (checks) => {
         reports(
           'named-timing',
           namedTiming,

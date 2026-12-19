@@ -364,6 +364,10 @@ tester.run('no-tight-window', noTightWindow, {
     'const page = renderLongPage();\nconst played = animationsWithin(SETTLES_MS);\nawait page.scrollTo(200);\nexpect(await played).toStrictEqual([]);',
     `${BROWSER}async function local(page) {\n  const played = animationsWithin(SETTLES_MS);\n  await page.scrollTo(200);\n  return moves(await played);\n}`,
     "import { page } from './pages';\nconst played = animationsWithin(SETTLES_MS);\nawait page.open();\nexpect(await played).toStrictEqual([]);",
+    // A locator's look from inside the page, whoever waits for it.
+    `${BROWSER}const played = animationsWithin(600);\nconst button = await page.getByText('Pay').findElement();\nawait page.getByText('Pay').query()?.animate(fade).finished;\nawait page.getByText('Pay').element().animate(fade).finished;\nawait page.getByText('Pay').elements()[0]?.animate(fade).finished;\nexpect(await played).toStrictEqual([]);`,
+    // A locator kept, and only handed to an assertion, and a variable that may hold something else.
+    `${BROWSER}const button = page.getByRole('button');\nlet person = userEvent;\nperson = fake;\nconst played = animationsWithin(600);\nawait expect.element(button).toBeVisible();\nawait person.tab();\nexpect(await played).toStrictEqual([]);`,
     // A window nothing awaits, and a recording of some other kind.
     `${BROWSER}const played = animationsWithin(SETTLES_MS);\nawait userEvent.click(row);`,
     `${BROWSER}const played = somethingElse(SETTLES_MS);\nawait userEvent.click(row);\nexpect(await played).toStrictEqual([]);`,
@@ -388,6 +392,11 @@ tester.run('no-tight-window', noTightWindow, {
       code: "import { userEvent as person } from 'vitest/browser';\nconst slides = animationsWithin(600).then(moves);\nawait person.tab();\nexpect(await slides).toHaveLength(1);",
       errors: [{ messageId: 'window', line: 2, data: { action: 'userEvent' } }],
     },
+    // Kept in a `const` first: a locator, an action, what acts, or one through another.
+    {
+      code: `${BROWSER}const button = page.getByRole('button');\nconst { click } = userEvent;\nconst person = userEvent;\nconst pay = button.first();\nconst a = animationsWithin(600);\nawait button.click();\nawait a;\nconst b = animationsWithin(600);\nawait click(row);\nawait b;\nconst c = animationsWithin(600);\nawait person.tab();\nawait c;\nconst d = animationsWithin(600);\nawait pay.click();\nawait d;\nconst e = animationsWithin(600);\nconst tapped = userEvent.click(row);\nawait tapped;\nawait e;`,
+      errors: [6, 9, 12, 15, 18].map((line) => ({ messageId: 'window', line })),
+    },
     // Each window on its own: the second's is awaited before the tap.
     {
       code: `${BROWSER}it('slides', async () => {\n  const whole = animationsWithin(2000);\n  const first = animationsWithin(600);\n  expect(await first).toStrictEqual([]);\n  await userEvent.click(row);\n  expect(await whole).toHaveLength(1);\n});`,
@@ -395,6 +404,14 @@ tester.run('no-tight-window', noTightWindow, {
     },
   ],
 });
+
+/** The matchers that check a value against a threshold. */
+const thresholds = [
+  'toBeLessThan',
+  'toBeLessThanOrEqual',
+  'toBeGreaterThan',
+  'toBeGreaterThanOrEqual',
+];
 
 tester.run('named-timing', namedTiming, {
   valid: [
@@ -411,13 +428,19 @@ tester.run('named-timing', namedTiming, {
     "expect(performance.now() - since, 'The tap came too late: the machine was too slow.').toBeLessThan(500);",
     // Values that aren't times on the page's clock.
     'expect(slides.length).toBeGreaterThan(0);\nexpect(box.bottom).toBeLessThanOrEqual(window.innerHeight);\nexpect(slide.duration).toBeLessThan(150);',
-    'expect(animation.currentTime).toBeGreaterThan(0);\nexpect(scheduler.now()).toBeGreaterThan(0);\nexpect(top < bottom).toBe(true);',
+    'expect(animation.currentTime).toBeGreaterThan(300);\nexpect(scheduler.now()).toBeGreaterThan(300);\nexpect(top < bottom).toBe(true);',
     // A time that's only checked to be there, or handed to what gives back something else.
-    'const at = performance.now();\nexpect(at).not.toBeNaN();\nexpect(slidesSince(at)).toBeGreaterThan(0);',
+    'const at = performance.now();\nexpect(at).not.toBeNaN();\nexpect(at).toBe(500);\nexpect(slidesSince(at)).toBeGreaterThan(3);',
+    // The order of two moments the page gives, however each is read, and a check against 0.
+    'expect(fade.startTime).toBeLessThan(slide.startTime);\nexpect(Number(fade.startTime)).toBeLessThanOrEqual(Number(slide.startTime));\nexpect(press.timeStamp < lift.timeStamp).toBe(true);',
+    'const { startTime: first } = fade;\nconst last = slide.startTime;\nexpect(last).toBeGreaterThan(first);',
+    'expect(slide.startTime).toBeGreaterThan(0);\nexpect(0).toBeLessThan(performance.now());\nexpect(lift.timeStamp - press.timeStamp > 0).toBe(true);',
+    // A variable given something else since.
+    'let count = performance.now();\ncount = rows.length;\nexpect(count).toBeLessThan(500);',
     // A name of its own, shadowing one that holds a time.
     'const held = performance.now() - since;\nfunction check(held) { expect(held).toBeLessThan(500); }',
     // Names that are worked out from each other.
-    'let last = 0;\nlet before = last;\nlast = before;\nexpect(last).toBeLessThan(5);',
+    'let last = 0;\nlet before = 0;\nfunction swap() { last = before; before = last; }\nexpect(last).toBeLessThan(5);',
     // No matcher, or nothing to check.
     'expect(performance.now());\nexpect.poll(sliding);\nexpect();',
     // #468's, as it was before #477: a tap it expects ignored, with no time in what it checks.
@@ -431,8 +454,54 @@ tester.run('named-timing', namedTiming, {
     },
     // Each other matcher whose failure says little, with options that name nothing.
     {
-      code: "await expect.poll(sliding).toBe(true);\nawait expect.poll(sliding, { timeout: 5000 }).toStrictEqual(false);\nawait expect.poll(tapped, { message: '' }).toBeDefined();\nawait expect.poll(() => sheet.scrollTop).toBeGreaterThan(0);\nawait expect.poll(names).not.toContain('Cy');",
-      errors: [1, 2, 3, 4, 5].map((line) => ({ messageId: 'poll', line })),
+      code: "await expect.poll(sliding).toBe(true);\nawait expect.poll(sliding, { timeout: 5000 }).toStrictEqual(false);\nawait expect.poll(tapped, { message: '' }).toBeDefined();\nawait expect.poll(() => sheet.scrollTop).toBeGreaterThan(0);\nawait expect.poll(names).not.toContain('Cy');\nawait expect.poll(tapped, { message: '  ' }).toBeDefined();",
+      errors: [1, 2, 3, 4, 5, 6].map((line) => ({ messageId: 'poll', line })),
+    },
+    ...[
+      'toBeTruthy',
+      'toBeFalsy',
+      'toBeDefined',
+      'toBeUndefined',
+      'toBeNull',
+      'toBeNaN',
+      ...thresholds,
+    ].map((matcher) => ({
+      name: `a poll ending in ${matcher}`,
+      code: `await expect.poll(read).${matcher}(5);`,
+      errors: [{ messageId: 'poll', line: 1 }],
+    })),
+    ...['toBe', 'toEqual', 'toStrictEqual'].map((matcher) => ({
+      name: `a poll ending in ${matcher}, of a yes or no`,
+      code: ['true', 'false', 'null', 'undefined']
+        .map((value) => `await expect.poll(read).${matcher}(${value});`)
+        .join('\n'),
+      errors: [1, 2, 3, 4].map((line) => ({ messageId: 'poll', line })),
+    })),
+    // Each threshold, and each comparison before it's checked, on a time.
+    ...thresholds.map((matcher) => ({
+      name: `a time given to ${matcher}`,
+      code: `expect(performance.now() - since).${matcher}(500);`,
+      errors: [{ messageId: 'clock', line: 1 }],
+    })),
+    ...['<', '<=', '>', '>='].map((comparison) => ({
+      name: `a time compared with ${comparison}`,
+      code: `expect(performance.now() - since ${comparison} 500).toBe(true);`,
+      errors: [{ messageId: 'clock', line: 1 }],
+    })),
+    // Each way a value stays a time, and each word before a matcher.
+    {
+      code: 'expect(slide.startTime!).toBeLessThan(500);\nexpect(slide?.startTime).toBeLessThan(500);\nexpect(slide.startTime satisfies unknown).toBeLessThan(500);\nexpect(late && slide.startTime).toBeLessThan(500);\nexpect(late ? slide.startTime : 1).toBeLessThan(500);\nexpect(late ? 1 : slide.startTime).toBeLessThan(500);\nexpect(-slide.startTime).toBeLessThan(500);\nexpect(await slide.startTime).toBeLessThan(500);\nexpect(slide.startTime).not.toBeLessThan(500);\nawait expect(slide.startTime).resolves.toBeLessThan(500);\nawait expect(slide.startTime).rejects.toBeLessThan(500);',
+      errors: Array.from({ length: 11 }, (_, index) => ({ messageId: 'clock', line: index + 1 })),
+    },
+    // Two moments, but a limit on the time between them, or on how long one was ago.
+    {
+      code: 'expect(lift.timeStamp - press.timeStamp).toBeLessThan(500);\nexpect(lift.timeStamp).toBeLessThan(press.timeStamp + 500);\nexpect(lift.timeStamp).toBeLessThan(performance.now());\nexpect(slide.startTime).toBeLessThan(document.timeline.currentTime);',
+      errors: [1, 2, 3, 4].map((line) => ({ messageId: 'clock', line })),
+    },
+    // Given a time since, worked on since, or given one in a function that may have run.
+    {
+      code: 'let at = 0;\nat = performance.now();\nexpect(at).toBeLessThan(500);\nlet held = performance.now();\nheld -= since;\nexpect(held).toBeLessThan(500);\nlet before = 0;\nlet last = 0;\nfunction scrolled() {\n  before = last;\n  last = performance.now();\n}\nexpect(before).toBeLessThan(500);\nlet sent = performance.now();\nonReset(() => { sent = 0; });\nexpect(sent).toBeLessThan(500);',
+      errors: [3, 6, 13, 16].map((line) => ({ messageId: 'clock', line })),
     },
     // The closing sheet's, from #467, which a busy machine failed with two numbers.
     {
@@ -448,11 +517,6 @@ tester.run('named-timing', namedTiming, {
     {
       code: "const { startTime: began } = slide;\nexpect(Math.round((began ?? 0) as number)).toBeLessThan(500);\nslides.forEach(({ startTime }) => expect(startTime).toBeLessThan(500));\nexpect(500).toBeGreaterThan(late ? -began : 0);\nexpect(began, '').toBeLessThan(500);",
       errors: [2, 3, 4, 5].map((line) => ({ messageId: 'clock', line })),
-    },
-    // Compared before it's checked.
-    {
-      code: 'expect(performance.now() - since < 500).toBe(true);',
-      errors: [{ messageId: 'clock', line: 1 }],
     },
   ],
 });
