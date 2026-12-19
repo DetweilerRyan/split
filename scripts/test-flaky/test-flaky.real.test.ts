@@ -1,0 +1,215 @@
+import { spawn, spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it, onTestFinished } from 'vitest';
+
+const script = fileURLToPath(new URL('./test-flaky.ts', import.meta.url));
+const file = 'app/Card.motion.browser.test.tsx';
+
+// Vitest: notes where and with what it ran, then hangs while `hang` exists, or reports one test,
+// which fails when the test file says `broken`.
+const vitest = `#!/bin/sh
+echo "$PWD $*" >> "$FIXTURE/vitest.calls"
+if [ -f "$FIXTURE/hang" ]; then echo $$ > "$FIXTURE/vitest.pid"; exec sleep 60; fi
+failed=false
+messages=
+if grep -q broken "$2"; then failed=true; messages='"too late"'; fi
+echo "{\\"results\\":[{\\"project\\":\\"motion (webkit)\\",\\"test\\":\\"slides\\",\\"failed\\":$failed,\\"messages\\":[$messages]}],\\"errors\\":[]}" > "$TEST_FLAKY_REPORT"
+[ "$failed" = false ]
+`;
+// stress-ng: answers --version, and otherwise notes its PID and options, and keeps running.
+const stressNg = `#!/bin/sh
+[ "$1" = --version ] && exit 0
+echo "$*" >> "$FIXTURE/stress-ng.calls"
+echo $$ > "$FIXTURE/stress-ng.pid"
+exec sleep 60
+`;
+
+/** A repository with one test file, a fake Vitest and, unless told not to, a fake stress-ng. */
+function fixture({ withStressNg = true } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'test-flaky-fixture-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  for (const folder of ['app', 'bin', 'tmp', 'node_modules/.bin']) {
+    mkdirSync(join(root, folder), { recursive: true });
+  }
+  writeFileSync(join(root, file), 'fine');
+  writeFileSync(join(root, 'node_modules/.bin/vitest'), vitest, { mode: 0o755 });
+  // A machine with a stress-ng of its own finds this one first, and it fails as a missing one does.
+  const missing = '#!/bin/sh\necho "no stress-ng" >&2\nexit 127\n';
+  writeFileSync(join(root, 'bin/stress-ng'), withStressNg ? stressNg : missing, { mode: 0o755 });
+  const env = {
+    ...process.env,
+    PATH: `${join(root, 'bin')}:${process.env.PATH}`,
+    TMPDIR: join(root, 'tmp'),
+    FIXTURE: root,
+  };
+  function read(name: string) {
+    return readFileSync(join(root, name), 'utf8');
+  }
+  /** Runs the program to its end. */
+  function run(...args: readonly string[]) {
+    return spawnSync('node', [script, ...args], { cwd: root, env, encoding: 'utf8' });
+  }
+  /** Starts the program, holding a lock on the file `lock` as under `flock`, and gives how it ends. */
+  function begin(...args: readonly string[]) {
+    // --no-fork makes the child the program itself, so a signal sent to it reaches the program.
+    const command = ['--no-fork', join(root, 'lock'), 'node', script, ...args];
+    const child = spawn('flock', command, { cwd: root, env, stdio: 'ignore' });
+    onTestFinished(() => {
+      child.kill('SIGKILL');
+    });
+    const { promise: ended, resolve } = Promise.withResolvers<number | null>();
+    child.on('exit', resolve);
+    return { child, ended };
+  }
+  /** The PID a fake program noted, once it has. */
+  async function pidOf(program: 'vitest' | 'stress-ng') {
+    const noted = `${program}.pid`;
+    await expect
+      .poll(() => (existsSync(join(root, noted)) ? read(noted) : ''), { timeout: 12_000 })
+      .toMatch(/^\d+\n$/);
+    return Number(read(noted));
+  }
+  return { root, read, run, begin, pidOf };
+}
+
+function isRunning(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe.skipIf(process.platform !== 'linux')('test-flaky', () => {
+  it('measures with no load where stress-ng is missing, with only the projects it was given', () => {
+    const { root, run, read } = fixture({ withStressNg: false });
+    const result = run(file, '--quiet=2', '--loaded=0', '--project=motion (webkit)');
+    expect(result.stdout.replaceAll(/\d+ s, load average [\d.]+/g, '<time and load>')).toBe(
+      `quiet, 1 of 2: passed, <time and load>
+quiet, 2 of 2: passed, <time and load>
+
+| Project | Test | Failed, quiet |
+| :-- | :-- | --: |
+| motion (webkit) | (any test) | 0 of 2 (0%) |
+
+0 of 2 doesn't rule out a test that fails up to 78% of the time (95% confidence).
+`,
+    );
+    expect(result).toMatchObject({ status: 0, stderr: '' });
+    const reporter = fileURLToPath(new URL('./reporter.ts', import.meta.url));
+    const call = `${root} run ${file} --coverage.enabled=false --reporter=${reporter} --project=motion (webkit)\n`;
+    expect(read('vitest.calls')).toBe(call.repeat(2));
+  });
+
+  it('makes no run when stress-ng is missing and a loaded run needs it', () => {
+    const { root, run } = fixture({ withStressNg: false });
+    expect(run(file, '--quiet=1', '--loaded=1')).toMatchObject({
+      status: 2,
+      stdout: '',
+      stderr: `Loaded runs need stress-ng, which didn't run: no stress-ng
+In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. In the dev container, run "Dev Containers: Rebuild Container". Or measure without load, with \`--loaded 0\`.
+`,
+    });
+    expect(existsSync(join(root, 'vitest.calls'))).toBe(false);
+  });
+
+  it('starts stress-ng for a loaded run, and ends it when the run fails', async () => {
+    const { root, run, read, pidOf } = fixture();
+    writeFileSync(join(root, file), 'broken');
+    const { status, stdout } = run(file, '--quiet=0', '--loaded=1');
+    expect(status).toBe(1);
+    expect(stdout).toContain('\n  motion (webkit) › slides\n  too late\n');
+    expect(stdout).toContain('| motion (webkit) | slides | 1 of 1 (100%) |');
+    expect(read('stress-ng.calls')).toMatch(
+      /^--cpu 0 --switch 0 --timeout 1h --temp-path \S+\/tmp\/test-flaky-\w+\n$/,
+    );
+    expect(isRunning(await pidOf('stress-ng'))).toBe(false);
+  });
+
+  it('on Ctrl-C, ends the run and its load', async () => {
+    const { root, begin, pidOf } = fixture();
+    writeFileSync(join(root, 'hang'), '');
+    const { child, ended } = begin(file, '--quiet=0', '--loaded=1');
+    const pids = [await pidOf('stress-ng'), await pidOf('vitest')];
+    child.kill('SIGINT');
+    expect(await ended).toBe(130);
+    expect(pids.map(isRunning)).toEqual([false, false]);
+  });
+
+  it('on SIGTERM in a run with no load, ends the run', async () => {
+    const { root, begin, pidOf } = fixture();
+    writeFileSync(join(root, 'hang'), '');
+    const { child, ended } = begin(file, '--quiet=1', '--loaded=0');
+    const pid = await pidOf('vitest');
+    child.kill('SIGTERM');
+    expect(await ended).toBe(143);
+    expect(isRunning(pid)).toBe(false);
+  });
+
+  it('leaves no load when it is killed outright', async () => {
+    const { begin, pidOf } = fixture();
+    const { child, ended } = begin(file, '--quiet=0', '--loaded=1');
+    const stressNgPid = await pidOf('stress-ng');
+    child.kill('SIGKILL');
+    await ended;
+    await expect.poll(() => isRunning(stressNgPid)).toBe(false);
+  });
+
+  it("doesn't pass on a lock it runs under, which stress-ng would hold until it ended", async () => {
+    const { root, begin, pidOf } = fixture();
+    writeFileSync(join(root, 'hang'), '');
+    const { child, ended } = begin(file, '--quiet=0', '--loaded=1');
+    const pids = [child.pid, await pidOf('stress-ng'), await pidOf('vitest')];
+    const holding = pids.map((pid) =>
+      readdirSync(`/proc/${pid}/fd`).some(
+        (fd) => readlinkSync(`/proc/${pid}/fd/${fd}`) === join(root, 'lock'),
+      ),
+    );
+    child.kill('SIGTERM');
+    await ended;
+    expect(holding).toEqual([true, false, false]);
+  });
+
+  it("also runs origin/main's file, from a worktree it removes", () => {
+    const { root, run, read } = fixture();
+    function git(...args: readonly string[]) {
+      const identity = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com'];
+      const result = spawnSync('git', [...identity, ...args], { cwd: root, encoding: 'utf8' });
+      expect(result.status, result.stderr).toBe(0);
+      return result.stdout.trim();
+    }
+    git('init', '--quiet');
+    git('add', 'app');
+    git('commit', '--quiet', '-m', 'Add the card');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    writeFileSync(join(root, file), 'broken');
+    const { status, stdout, stderr } = run(file, '--quiet=1', '--loaded=0', '--compare-main');
+    expect({ status, stderr }).toEqual({ status: 1, stderr: '' });
+    expect(stdout).toContain(
+      `origin/main is ${git('rev-parse', '--short', 'HEAD')} Add the card\n`,
+    );
+    expect(stdout).toContain(`| Project | Test | Failed, quiet | Failed, quiet, origin/main |
+| :-- | :-- | --: | --: |
+| motion (webkit) | (any test) | 1 of 1 (100%) | 0 of 1 (0%) |
+| motion (webkit) | slides | 1 of 1 (100%) | 0 of 1 (0%) |
+`);
+    expect(read('vitest.calls').split('\n')[1]).toMatch(
+      /\/\.claude\/worktrees\/test-flaky-main-\d+ run app\/Card/,
+    );
+    expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+  });
+});

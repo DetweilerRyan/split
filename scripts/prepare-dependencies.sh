@@ -56,14 +56,11 @@ shell=$(ls -d "$browsers"/chromium_headless_shell-*/chrome-headless-shell-linux*
 missing_libs() {
   if [ -n "$shell" ]; then ldd "$shell" 2>/dev/null | grep 'not found' || true; fi
 }
-# Every apt step below runs with this configuration. It forbids removing a package, so a step that
-# would remove one fails instead. And it keeps a config file the machine has changed: browsers'
-# libraries upgrade some of the image's packages, such as util-linux, whose /etc/pam.d/su the
+# Every apt step, here and in prepare-sandbox.sh, runs with apt.conf's configuration. It forbids
+# removing a package, so a step that would remove one fails instead. And it keeps a config file the
+# machine has changed: browsers' libraries upgrade some of the image's packages, such as util-linux, whose /etc/pam.d/su the
 # sandbox has changed, and dpkg would otherwise ask, with no one to answer, and stop half-configured.
-apt_config=$(mktemp)
-trap 'rm -f "$apt_config"' EXIT
-printf '%s\n' 'APT::Get::Remove "false";' 'Dpkg::Options { "--force-confdef"; "--force-confold"; };' \
-  > "$apt_config"
+apt_config=$(cd "$(dirname "$0")" && pwd)/apt.conf
 if [ -n "$(missing_libs)" ]; then
   echo "Installing the system libraries headless Chromium needs..."
   # A failure is reported, not fatal: the launch check below says what is still missing.

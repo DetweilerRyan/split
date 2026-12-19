@@ -51,6 +51,8 @@ On [#434](https://github.com/DetweilerRyan/split/issues/434), on 2026-12-16, the
   - **Variable lost, on 2026-12-16.** It needs packages the owner hadn't approved, and names each family with `Variable`. Fraunces' variable file is twice the static one, and its `opsz` and `full` files carry the optical-size axis, which `font-optical-sizing: auto` applies at each size, so the heading would change shape. JetBrains Mono's spans weights 100 to 800, so it outweighs Google's. Variable Plus Jakarta Sans and JetBrains Mono, with the static Fraunces, would save at most 58,304 bytes, on a page that draws every face.
   - **Reopen when** most pages draw three or more Plus Jakarta Sans weights: three static files, about 36 KB, outweigh its variable file.
 
+On [#484](https://github.com/DetweilerRyan/split/issues/484), on 2026-12-19, the owner approved [stress-ng](https://github.com/ColinIanKing/stress-ng), a system package, in the sandbox and the dev container and not in CI: "i approve adding stress-ng". It's the load beside which `npm run test:flaky` measures a test file. #484's comments hold its evaluation and trial. [Its version isn't fixed](#exact-versions-at-least-two-weeks-old).
+
 ## Exact versions, at least two weeks old
 
 - **Exact pins.** On 2026-11-21, the packages added since #35 were pinned exactly, as the approved proposals on #35 and #38 said. The procedure first said to keep the range style of the older entries (`^`). It was corrected to match practice in [#39](https://github.com/DetweilerRyan/split/pull/39) on 2026-11-21.
@@ -70,6 +72,7 @@ On [#434](https://github.com/DetweilerRyan/split/issues/434), on 2026-12-16, the
 
   The rule still applies to their updates and to every other package. The 10.x line was old enough, but its Vitest addon needs Vitest 3 or 4, and on 2026-12-09 the repository had Vitest 5.
 
+- **stress-ng has no fixed version,** an exception the owner approved with it on [#484](https://github.com/DetweilerRyan/split/issues/484), on 2026-12-19. apt serves only a Debian release's current build, so an exact pin breaks when Debian replaces it. On that day the sandbox's Debian 13 had 0.19.02 and the dev container's Debian 12 had 0.15.06, so the script uses only options both have.
 - **Older entries** with `^` ranges were left as they were on 2026-11-21. Changing them is a separate decision.
 
 ## Security updates of a transitive dependency
