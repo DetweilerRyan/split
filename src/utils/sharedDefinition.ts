@@ -167,18 +167,24 @@ function mapped<Source extends object, Result>(
 /** Whether two objects hold the same thing under each key, so the earlier one can be kept. */
 function isSame(a: object, b: object): boolean {
   const [before, after] = [Object.entries(a), new Map(Object.entries(b))];
-  return before.length === after.size && before.every(([key, value]) => after.get(key) === value);
+  return (
+    before.length === after.size && before.every(([key, value]) => Object.is(after.get(key), value))
+  );
 }
 
 function isList(value: unknown): value is readonly unknown[] {
   return Array.isArray(value);
 }
 
-/** Whether `value` is a plain object, as a literal or a parsed value is, and not a class's. */
+/**
+ * Whether `value` is a plain object, all of which its own enumerable text keys say: as a literal
+ * or a parsed value is. Not a class's, one with no prototype, or one with a symbol or a hidden
+ * key, since a copy made key by key would lose what makes it so.
+ */
 function isPlain(value: unknown): value is Readonly<Record<string, unknown>> {
   if (typeof value !== 'object' || value === null) return false;
-  const made: unknown = Object.getPrototypeOf(value);
-  return made === Object.prototype || made === null;
+  if (Object.getPrototypeOf(value) !== Object.prototype) return false;
+  return Reflect.ownKeys(value).length === Object.keys(value).length;
 }
 
 /**
@@ -204,9 +210,12 @@ function sharingParts(
   const parts = Object.entries(next).map(([key, each]) => {
     return [key, sharing(Object.hasOwn(before, key) ? before[key] : undefined, each)] as const;
   });
+  // The same keys in the same order, each holding the same: a read of `before` then can't be
+  // told from one of `next`, even by one that lists its keys.
+  const keys = Object.keys(before);
   const isKept =
-    parts.length === Object.keys(before).length &&
-    parts.every(([key, each]) => Object.hasOwn(before, key) && before[key] === each);
+    parts.length === keys.length &&
+    parts.every(([key, each], index) => keys[index] === key && Object.is(before[key], each));
   return isKept ? before : Object.fromEntries(parts);
 }
 
@@ -353,9 +362,12 @@ type GivenRow = { readonly from: object; readonly row: object };
 
 /** `next`, or `before` when it lists the same rows, so a list that didn't change stays the same. */
 function keptList<T>(before: readonly T[] | undefined, next: readonly T[]): readonly T[] {
-  const same =
-    before?.length === next.length && before.every((each, index) => each === next[index]);
-  return same ? before : next;
+  if (before?.length !== next.length) return next;
+  // Each place is compared, a gap too, which `every` would pass over.
+  for (let index = 0; index < next.length; index += 1) {
+    if (index in before !== index in next || !Object.is(before[index], next[index])) return next;
+  }
+  return before;
 }
 
 /**
@@ -434,7 +446,8 @@ export function document<
   /**
    * What reads the copies of one room. Give it each copy the room comes to, and it gives what
    * that shows. It remembers what it gave last, and gives the same object again for whatever
-   * shows the same: the whole document, a table, a row, or the document's values. Make one for
+   * shows the same: a table, a row, or the document's values, and the whole document for the
+   * copy it read last. Make one for
    * each room that's open, and keep it while it is.
    */
   function reader(): (copy: SharedCopy) => Document {
@@ -518,7 +531,8 @@ export function document<
     ...acts,
     /**
      * This document, read as `seen` shows it: a plain function from the stored parts to what
-     * screens see. It runs when a stored part changed. A reader gives each part of its result
+     * screens see. It runs once for each copy a reader is given, unless that's the copy it was
+     * given last. A reader gives each part of its result
      * that holds the same as before as the same object, so `seen` keeps nothing itself.
      */
     show<Seen>(seen: (stored: Document) => Seen) {

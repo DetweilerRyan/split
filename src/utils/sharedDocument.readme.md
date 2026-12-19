@@ -2,7 +2,7 @@
 
 [`sharedDocument.ts`](sharedDocument.ts) holds data that many phones change offline, as copies that merge as equals. Any copy can sync with any other, phone to phone or through a server. It solves the hard parts once: order, races, deletions, syncing and compacting. It knows nothing of what the data means.
 
-Build on it through a [shared definition](sharedDefinition.readme.md), as [`sharedRoom.ts`](../domain/room/sharedRoom.readme.md) does: describe what the document holds, the actions that change it, and what a copy shows. `record` and `readCopy` below are what a definition is made of, and what tests and syncing use.
+Build on it through a [shared definition](sharedDefinition.readme.md), as [`sharedRoom.ts`](../domain/room/sharedRoom.readme.md) does: describe what the document holds, the actions that change it, and what a copy shows. A definition's actions make their changes with `record`, below. `readCopy` is for tests.
 
 ## What a document holds
 

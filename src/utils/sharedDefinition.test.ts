@@ -525,6 +525,78 @@ describe('what stays the same object', () => {
   });
 });
 
+describe('what a reader never gives', () => {
+  /** A reader of a document with one number, shown as `seen` makes of it. */
+  function reading<Seen>(seen: (n: number) => Seen) {
+    const numbered = shared
+      .document({
+        values: { n: shared.value(z.number(), { resolve: shared.either, fallback: 0 }) },
+        tables: {},
+        links: {},
+      })
+      .show(({ values }) => seen(values.n));
+    const see = numbered.reader();
+    return (n: number) => see(written(emptyCopy(), 'a', [{ kind: 'setValues', values: { n } }]));
+  }
+
+  it('gives 0 for minus 0, or the other way, in an object or a list', () => {
+    const see = reading((n) => ({ rounded: Math.round(n), list: [Math.round(n)] }));
+    see(0.4);
+    const after = see(-0.4);
+
+    expect(Object.is(after.rounded, -0)).toBe(true);
+    expect(Object.is(after.list[0], -0)).toBe(true);
+  });
+
+  it('keeps what holds a number that isn’t one, which equals nothing', () => {
+    const see = reading((n) => ({ ratio: n / n, list: [n / n] }));
+
+    expect(see(0)).toBe(see(0));
+    expect(see(0).ratio).toBeNaN();
+  });
+
+  it('gives a list with a gap where the new one has a value', () => {
+    // oxlint-disable-next-line no-sparse-arrays -- a gap is what's being told from a value.
+    const see = reading((n) => (n === 0 ? [, 1] : [5, 1]));
+    see(0);
+
+    expect(see(1)).toStrictEqual([5, 1]);
+    expect(0 in see(0)).toBe(false);
+  });
+
+  it('gives an object’s keys in the earlier order', () => {
+    const see = reading((n) => (n === 0 ? { a: 1, b: 2 } : { b: 2, a: 1 }));
+    see(0);
+
+    expect(Object.keys(see(1))).toStrictEqual(['b', 'a']);
+  });
+
+  it('gives an earlier object for one that differs under a symbol or a hidden key', () => {
+    const mark = Symbol('mark');
+    const see = reading((n) => ({ a: 1, [mark]: n }));
+    const hidden = reading((n) => Object.defineProperty({ a: 1 }, 'n', { value: n }));
+    see(1);
+    hidden(1);
+
+    expect(see(2)[mark]).toBe(2);
+    expect(Object.getOwnPropertyDescriptor(hidden(2), 'n')?.value).toBe(2);
+  });
+
+  it('gives an object with a prototype for one with none, or a class’s for a plain one', () => {
+    const see = reading((n) =>
+      n === 0 ? { a: 1 } : Object.assign(Object.create(null) as object, { a: 1 }),
+    );
+    const instance = reading((n) =>
+      n === 0 ? { href: 'https://a.example/' } : new URL('https://a.example/'),
+    );
+    see(0);
+    instance(0);
+
+    expect(Object.getPrototypeOf(see(1))).toBeNull();
+    expect(instance(1)).toBeInstanceOf(URL);
+  });
+});
+
 describe('actions', () => {
   const dune = bookId.parse('dune');
 
