@@ -149,11 +149,12 @@ Why the rules in [motion testing](motion-testing.md) are as they are, where they
 [#479](https://github.com/DetweilerRyan/split/issues/479) asked for tests that catch a hold of 480 ms. What follows is the session's, on 2026-12-19, and supersedes how #467 and #477 timed the "no sooner than" checks.
 
 - **The slack was at both ends.** The scroll before a change came up to two frames before the guard's count began. `whenTakesTaps` then waited for two still frames after it ended. On `main`, a hold of 480 ms passed every motion test in WebKit. **(evidence)**
-- **The start is the guard's first reading of its clock after the change.** The test passes the guard the page's real clock, wrapped to look at the page at each reading. The guard can only time a change by such a reading, so a correct guard can't have started sooner, however busy the machine. **(house choice)**
+- **The start is the guard's first reading of its clock after the change.** The test passes the guard the page's real clock, wrapped to look at the page at each reading. On that day the guard read its clock each time it looked at the page, so its count started there, however busy the machine. Its interface doesn't promise that, as #495's review pointed out, so the test's comment says what to change if it stops being true. **(house choice)**
   - **It leaves out the readings made as a scroll event is handled.** The guard notes the scroll's time there, and looks at the page only at the next frame. Counted, they made each frame of a rise look still once. The reference then came up to about 140 ms early in loaded runs. **(evidence)**
   - **It counts a move as the guard's rules do:** after a still reading, less than 10 px is no move. A rise that stalls on a busy machine and then creeps on can then fail no correct guard. **(house choice)**
-- **The end is the first tap the guard takes,** of taps about 4 ms apart from 60 ms before the hold ends. None has to land at a set time, so a late one only makes the check see less. **(house choice)**
-- **A correct guard took its first tap 500 to 509 ms after the start,** in 3 quiet runs and 10 beside 24 busy loops, in both browsers. **(evidence)**
+- **The end is the first tap the guard takes,** of taps about 4 ms apart from 60 ms before the hold ends. None has to land at a set time, so lag alone can't fail a correct guard. **(house choice)**
+  - **A tap about 300 ms in comes first,** from #495's review. With each long wait made 90 ms late, no tap landed in the last 60 ms, and a hold of 200 ms passed 28 of 32 runs. It passed none of 32 on `main`, which had that tap. **(evidence)**
+- **A correct guard took its first tap 500 to 509 ms after the start,** in 3 quiet runs and 10 beside 24 busy loops, in both browsers. On a busier machine the taps can come later, and a shorter hold can pass. **(evidence)**
 - **The exact length is checked on the fake clock,** in `tapGuard.browser.test.tsx`: a tap ignored at 499 ms and taken at 500, for a control that appeared, was pushed, was scrolled or was uncovered.
 - **Options not taken:**
   - **A fake clock in the motion tests,** which the owner's words above rule out.
