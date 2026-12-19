@@ -5,6 +5,7 @@ import { commands, userEvent } from 'vitest/browser';
 
 import { createScheduler } from '@/utils/scheduler';
 
+import { holdSheetMidSlide } from './Sheet.motion.testing';
 import { atScrollWhere, CallerOfSheet, sheetRises } from './Sheet.testing';
 import { guardTaps } from './tapGuard.testing';
 
@@ -677,29 +678,43 @@ describe('the tap guard as a sheet slides away, control by control', () => {
       rename: lastChangeOf(() => sheetCoversAnyOf(rename)),
       bread: lastChangeOf(() => sheetCoversAnyOf(bread)),
     };
+    // Held half way down, past the receipt's name and still over the bread, for as long as the name's
+    // 500 ms take: sliding on, it would uncover the bread too soon after for a busy machine to tap
+    // the name between the two.
+    const slide = holdSheetMidSlide();
     await userEvent.keyboard('{Escape}');
+    await slide.held();
+    expect(sheetCoversAnyOf(bread)).toBe(true);
+    await expect
+      .poll(uncovered.rename, {
+        message:
+          'The held sheet never uncovered the receipt’s name, or the guard never read its clock after.',
+      })
+      .not.toBeNaN();
+
+    // The receipt's name takes a tap 500 ms after it's uncovered, while the bread, still covered,
+    // takes none.
+    const named = { at: uncovered.rename, what: 'the receipt’s name was uncovered' };
+    await tapTooSoon(rename, onRename, named);
+    await tapUntilOneIsTaken(
+      rename,
+      onRename,
+      named,
+      'held it as long as the bread, still covered',
+    );
+    expect(tapAt(middleOf(bread))).toBe(bread);
+    expect(onBread).not.toHaveBeenCalled();
+
+    // Then the bread takes one, 500 ms after the sheet slides on and uncovers it.
+    slide.letGo();
     await expect
       .poll(uncovered.bread, {
         message:
           'The leaving sheet never uncovered the bread, or the guard never read its clock after.',
       })
       .not.toBeNaN();
-
-    // The bread, uncovered later, is tapped once the receipt's name has taken a tap, within its own
-    // 500 ms, and takes none. A guard that held both alike fails here: no such moment is left.
-    await tapUntilOneIsTaken(
-      rename,
-      onRename,
-      { at: uncovered.rename, what: 'the receipt’s name was uncovered' },
-      'held it as long as a control uncovered later',
-    );
     const since = { at: uncovered.bread, what: 'the bread was uncovered' };
-    await tapTooSoon(
-      bread,
-      onBread,
-      since,
-      'the guard held the receipt’s name as long as the bread',
-    );
+    await tapTooSoon(bread, onBread, since);
     await tapUntilOneIsTaken(bread, onBread, since);
   });
 });

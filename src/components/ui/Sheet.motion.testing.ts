@@ -1,9 +1,9 @@
 // What a motion test of a sheet does and waits for on real motion: a finger's drag, which the
-// browser scrolls the sheet for, and the end of the browser's own animated scrolling of what the
-// sheet holds, which reduced motion doesn't stop. What works on simulated time too is in
-// Sheet.testing.tsx.
+// browser scrolls the sheet for, the end of the browser's own animated scrolling of what the sheet
+// holds, which reduced motion doesn't stop, and a sheet's slide away, held part way. What works on
+// simulated time too is in Sheet.testing.tsx.
 
-import { expect } from 'vitest';
+import { assert, expect, onTestFinished } from 'vitest';
 import { cdp, type Locator } from 'vitest/browser';
 
 /**
@@ -84,4 +84,87 @@ export async function drag(from: Locator, distance: number, milliseconds = 100) 
   } finally {
     window.removeEventListener('touchstart', heardFinger, { capture: true });
   }
+}
+
+/** How things stood as a sheet started to leave. */
+type AsASheetLeft = {
+  /** Whether the sheet was inert, so taps and focus passed it by. */
+  readonly inert: boolean;
+  /** Whether it was still modal, which makes the page behind it inert. */
+  readonly modal: boolean;
+  readonly focused: Element | null;
+};
+
+/**
+ * Holds the next sheet to leave still, part way down its slide, for as long as the test needs: a
+ * real key or tap is a round trip to the browser, which can outlast the slide, about 250 ms in
+ * WebKit, on a busy machine. Call it before the action that closes the sheet. The sheet is then as
+ * the app leaves it while it slides: marked as leaving, inert, on screen, and not yet gone.
+ *
+ * It jumps the sheet half way down, which stops the browser's smooth scroll, as soon as the sheet
+ * is marked as leaving, before the browser draws any of the slide. It keeps the end of that jump
+ * from the sheet, which would take it for the end of its slide, and go.
+ *
+ * A held sheet never leaves, so a real tap or key waits out a page handed back late. Check what
+ * `held` gives too: how things stood before the jump.
+ */
+export function holdSheetMidSlide() {
+  let dialog: HTMLDialogElement | null = null;
+  let asItLeft: AsASheetLeft | null = null;
+  let atRest = false;
+
+  function seek() {
+    const leaving = document.querySelector('dialog[data-leaving]');
+    if (!(leaving instanceof HTMLDialogElement)) return;
+    marked.disconnect();
+    dialog = leaving;
+    asItLeft = {
+      inert: leaving.hasAttribute('inert'),
+      modal: leaving.matches(':modal'),
+      focused: document.activeElement,
+    };
+    dialog.scrollTo({
+      top: Math.round((dialog.scrollHeight - dialog.clientHeight) / 2),
+      behavior: 'instant',
+    });
+  }
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
+  function ended(event: Event) {
+    if (dialog === null || event.target !== dialog) return;
+    event.stopPropagation();
+    atRest = true;
+  }
+  function stop() {
+    marked.disconnect();
+    window.removeEventListener('scrollend', ended, true);
+  }
+
+  const marked = new MutationObserver(seek);
+  marked.observe(document, { subtree: true, attributes: true, attributeFilter: ['data-leaving'] });
+  // On the window, on its way down, so before the sheet hears it.
+  window.addEventListener('scrollend', ended, true);
+  onTestFinished(stop);
+
+  return {
+    /**
+     * Resolves once the sheet is held still, with how things stood as it started to leave: once the
+     * app's code that sent it away had run, and before anything that code left for later.
+     */
+    async held(): Promise<AsASheetLeft> {
+      await expect
+        .poll(() => atRest, {
+          timeout: 3000,
+          message:
+            'No sheet was held mid-slide: none started to leave, it went at once, or its jump never ended.',
+        })
+        .toBe(true);
+      assert(asItLeft !== null);
+      return asItLeft;
+    },
+    /** Lets the sheet slide the rest of the way out, smoothly, as the app sent it. */
+    letGo(): void {
+      stop();
+      dialog?.scrollTo({ top: 0 });
+    },
+  };
 }
