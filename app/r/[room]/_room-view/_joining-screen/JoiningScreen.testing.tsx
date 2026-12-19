@@ -141,10 +141,17 @@ async function sendTouch(
  */
 export async function putAFingerOn(locator: Locator): Promise<Finger> {
   const box = locator.element().getBoundingClientRect();
-  const point = {
+  return putAFingerAt({
     x: Math.round(box.left + box.width / 2),
     y: Math.round(box.top + box.height / 2),
-  };
+  });
+}
+
+/** Puts a finger down at `point` on the screen, where no locator finds what's there, as `putAFingerOn` does. */
+export async function putAFingerAt(point: {
+  readonly x: number;
+  readonly y: number;
+}): Promise<Finger> {
   return { ...point, on: await sendTouch('touchStart', [point], window) };
 }
 

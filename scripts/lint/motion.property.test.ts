@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { RuleTester } from 'oxlint/plugins-dev';
 import { describe, it } from 'vitest';
 
-import { noRealTime, noWait } from './motion.ts';
+import { namedTiming, noRawTouch, noRealTime, noTightWindow, noWait } from './motion.ts';
 
 // Random motion test files from a small grammar that knows what it writes: which lines the rule
 // must report, and why. A line waits in a way the testing documents allow, builds a wait from a
@@ -231,6 +231,280 @@ describe('motion/no-real-time', () => {
           errors.length === 0
             ? { valid: [code], invalid: [] }
             : { valid: [], invalid: [{ code, errors }] },
+        );
+      }),
+    );
+  });
+});
+
+/** Runs `rule` on `code`, which must report exactly `errors`. */
+function reports(
+  name: string,
+  rule: typeof noWait,
+  code: string,
+  errors: readonly { readonly messageId: string; readonly line: number }[],
+) {
+  tester.run(
+    name,
+    rule,
+    errors.length === 0
+      ? { valid: [code], invalid: [] }
+      : { valid: [], invalid: [{ code, errors: [...errors] }] },
+  );
+}
+
+/** The commands that send a touch, and some that don't. */
+const command = fc.oneof(
+  fc
+    .constantFrom('Input.dispatchTouchEvent', 'Input.synthesizeTapGesture')
+    .map((name) => ({ name, touches: true })),
+  fc
+    .constantFrom('Input.dispatchMouseEvent', 'Input.dispatchKeyEvent', 'Page.getFrameTree')
+    .map((name) => ({ name, touches: false })),
+);
+
+/** A line that sends a command, or only names it, and whether it sends a touch. */
+const sending = fc
+  .record({
+    command,
+    quote: fc.constantFrom("'", '"', '`'),
+    way: fc.constantFrom(
+      { before: 'await cdp().send(', after: ', options);', sends: true },
+      { before: 'await session.send(', after: ');', sends: true },
+      { before: "void session['send'](", after: ', options);', sends: true },
+      { before: 'for (const x of xs) await cdp().send(', after: ', { x });', sends: true },
+      { before: 'send(', after: ');', sends: false },
+      { before: 'await cdp().send(named, ', after: ');', sends: false },
+      { before: 'names.push(', after: ');', sends: false },
+    ),
+  })
+  .map(({ command: { name, touches }, quote, way }) => ({
+    code: `${way.before}${quote}${name}${quote}${way.after}`,
+    touch: touches && way.sends,
+  }));
+
+describe('motion/no-raw-touch', () => {
+  it('reports exactly the touches sent to the browser, however they’re written', () => {
+    fc.assert(
+      fc.property(fc.array(sending, { minLength: 1, maxLength: 8 }), (lines) => {
+        reports(
+          'no-raw-touch',
+          noRawTouch,
+          lines.map(({ code }) => code).join('\n'),
+          lines.flatMap(({ touch }, index) =>
+            touch ? [{ messageId: 'touch', line: index + 1 }] : [],
+          ),
+        );
+      }),
+    );
+  });
+});
+
+/** A line of a test that records, and whether it awaits a round trip to the browser. */
+const step = fc.oneof(
+  fc
+    .constantFrom(
+      'await userEvent.click(row);',
+      "await userEvent.keyboard('{Escape}');",
+      'await cdp().send(command);',
+      'await page.viewport(414, 896);',
+      "await page.getByRole('button').click();",
+      'for (const key of keys) await userEvent.keyboard(key);',
+      'if (open) { await (userEvent.tab() as Promise<void>); }',
+    )
+    .map((code) => ({ code, roundTrip: true })),
+  fc
+    .constantFrom(
+      'await show(next);',
+      'clock.advance(149);',
+      "await expect.element(page.getByRole('button')).toBeVisible();",
+      'onTestFinished(async () => { await page.viewport(414, 896); });',
+      'async function later() { await userEvent.click(row); }',
+      '{ const page = long(); await page.scrollTo(200); }',
+      'await person.userEvent.click(row);',
+    )
+    .map((code) => ({ code, roundTrip: false })),
+);
+
+/** Some lines, few enough that a file often has none of one kind. */
+const steps = fc.array(step, { maxLength: 4 });
+
+/** How the test keeps its window, and how it awaits it. */
+const recorded = fc.record({
+  start: fc.constantFrom(
+    'const played = animationsWithin(600);',
+    'const played = animationsWithin(SETTLES_MS, list);',
+    'const played = animationsWithin(600).then(moves);',
+  ),
+  end: fc.constantFrom(
+    'expect(await played).toStrictEqual([]);',
+    'expect(moves(await played)).toHaveLength(1);',
+    'const [[slide]] = await Promise.all([played]);',
+  ),
+});
+
+/** Where the file imports what acts on the page from, which may be a module of its own. */
+const browserModule = fc.constantFrom('vitest/browser', './pages.testing');
+
+describe('motion/no-tight-window', () => {
+  it('reports a window exactly when a round trip is awaited between its start and its end', () => {
+    fc.assert(
+      fc.property(
+        browserModule,
+        steps,
+        recorded,
+        steps,
+        steps,
+        (from, before, window, during, after) => {
+          const lines = [
+            `import { cdp, page, userEvent } from '${from}';`,
+            "it('slides', async () => {",
+            ...before.map(({ code }) => code),
+            window.start,
+            ...during.map(({ code }) => code),
+            window.end,
+            ...after.map(({ code }) => code),
+            '});',
+          ];
+          reports(
+            'no-tight-window',
+            noTightWindow,
+            lines.join('\n'),
+            from === 'vitest/browser' && during.some(({ roundTrip }) => roundTrip)
+              ? [{ messageId: 'window', line: before.length + 3 }]
+              : [],
+          );
+        },
+      ),
+    );
+  });
+});
+
+/** A matcher, and what its failure shows: whether it's a threshold, and whether it says little. */
+const matcher = fc.constantFrom(
+  { code: '.toBeLessThan(500)', threshold: true, saysLittle: true },
+  { code: '.toBeGreaterThanOrEqual(500)', threshold: true, saysLittle: true },
+  { code: '.toBe(true)', threshold: false, saysLittle: true },
+  { code: '.toBeDefined()', threshold: false, saysLittle: true },
+  { code: '.not.toBe(5)', threshold: false, saysLittle: true },
+  { code: '.toBe(5)', threshold: false, saysLittle: false },
+  { code: '.toStrictEqual([])', threshold: false, saysLittle: false },
+);
+
+/** A value, and whether it's a time on the page's clock. */
+const source = fc.oneof(
+  fc
+    .constantFrom(
+      'performance.now()',
+      'window.performance.now()',
+      'document.timeline.currentTime',
+      'event.timeStamp',
+      'slide.startTime',
+      'began',
+      'sentAt',
+    )
+    .map((code) => ({ code, time: true })),
+  fc
+    .constantFrom(
+      'clock.now()',
+      'slide.currentTime',
+      'slide.duration',
+      'topOf(row)',
+      'drawnBy(performance.now())',
+      "'performance.now()'",
+    )
+    .map((code) => ({ code, time: false })),
+);
+
+/** What a value may go through on its way to the assertion, and stay a time. */
+const through = fc.array(
+  fc.constantFrom(
+    (code: string) => `(${code} - since)`,
+    (code: string) => `Number(${code})`,
+    (code: string) => `Math.round(${code})`,
+    (code: string) => `(${code} ?? 0)`,
+    (code: string) => `(late ? 0 : ${code})`,
+    (code: string) => `(${code} as number)`,
+  ),
+  { maxLength: 3 },
+);
+
+/** How the value reaches the assertion: written there, or through names of its own. */
+const route = fc.constantFrom(
+  (code: string) => ({ set: '', read: code }),
+  (code: string, i: number) => ({ set: `const held${i} = ${code}; `, read: `held${i}` }),
+  (code: string, i: number) => ({
+    set: `let at${i} = 0; at${i} = ${code}; const held${i} = at${i}; `,
+    read: `held${i}`,
+  }),
+);
+
+/** The message a check is given, if any, and whether it says anything. */
+const message = fc.constantFrom(
+  { text: undefined, says: false },
+  { text: "''", says: false },
+  { text: "'Too slow.'", says: true },
+);
+
+/** A line that checks a value, and what the rule must report on it. */
+const check = fc
+  .record({
+    source,
+    through,
+    route,
+    matcher,
+    message,
+    polled: fc.boolean(),
+    side: fc.constantFrom('value', 'matcher', 'compared'),
+  })
+  .map(
+    ({
+      source: { code, time },
+      through: wraps,
+      route: by,
+      matcher: to,
+      message: { text, says },
+      polled,
+      side,
+    }) => {
+      const messageId = polled ? 'poll' : 'clock';
+      // Only a threshold can be turned round, so its value is what the matcher is given.
+      const turned = !polled && to.threshold && side === 'matcher';
+      const compared = !polled && side === 'compared';
+      const reported = !says && (polled ? to.saysLittle : time && (to.threshold || compared));
+      return {
+        write: (index: number) => {
+          const { set, read } = by(
+            wraps.reduce<string>((value, wrap) => wrap(value), code),
+            index,
+          );
+          if (polled) {
+            const options = text === undefined ? '' : `, { message: ${text} }`;
+            return `${set}await expect.poll(() => ${read}${options})${to.code};`;
+          }
+          const named = text === undefined ? '' : `, ${text}`;
+          if (turned) return `${set}expect(500${named}).toBeGreaterThan(${read});`;
+          return `${set}expect(${read}${compared ? ' < 500' : ''}${named})${to.code};`;
+        },
+        messageIds: reported ? [messageId] : [],
+      };
+    },
+  );
+
+describe('motion/named-timing', () => {
+  it('reports exactly the unnamed retries whose failure says little, and the unnamed thresholds on a time', () => {
+    fc.assert(
+      fc.property(fc.array(check, { minLength: 1, maxLength: 6 }), (checks) => {
+        reports(
+          'named-timing',
+          namedTiming,
+          [
+            'const { startTime: began } = slide, { timeStamp: sentAt } = event;',
+            ...checks.map(({ write }, index) => write(index)),
+          ].join('\n'),
+          checks.flatMap(({ messageIds }, index) =>
+            messageIds.map((messageId) => ({ messageId, line: index + 2 })),
+          ),
         );
       }),
     );

@@ -1507,3 +1507,38 @@ describe('motion/no-real-time, from scripts/lint/motion.ts', () => {
     ).toEqual([]);
   });
 });
+
+describe('motion/no-raw-touch, motion/no-tight-window and motion/named-timing, from scripts/lint/motion.ts', () => {
+  /** A test with one problem of each rule, on its third, fourth and sixth lines. */
+  const busy =
+    "import { cdp, userEvent } from 'vitest/browser';\nexport async function slid() {\n  await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });\n  const played = animationsWithin(600);\n  await userEvent.tab();\n  await expect.poll(() => sliding()).toBe(true);\n  return played.then(await played);\n}\n";
+
+  /** The three rules' problems among `files`' problems. */
+  function busyProblems(files: Readonly<Record<string, string>>) {
+    return lint(files).problems.filter((problem) =>
+      /\[motion\((?:no-raw-touch|no-tight-window|named-timing)\)\]/.test(problem),
+    );
+  }
+
+  it('reports each in a motion test, of either extension, at any depth', () => {
+    const paths = ['app/Card.motion.browser.test.ts', 'app/r/[room]/Card.motion.browser.test.tsx'];
+    expect(busyProblems(Object.fromEntries(paths.map((path) => [path, busy])))).toEqual(
+      paths.flatMap((path) => [
+        `${path}:3 [motion(no-raw-touch)]`,
+        `${path}:4 [motion(no-tight-window)]`,
+        `${path}:6 [motion(named-timing)]`,
+      ]),
+    );
+  });
+
+  it('leaves the helpers a touch belongs in, and other tests, alone', () => {
+    expect(
+      busyProblems({
+        'app/Card.testing.ts': busy,
+        'app/r/[room]/Card.testing.tsx': busy,
+        'app/Card.motion.testing.ts': busy,
+        'app/Card.browser.test.tsx': busy,
+      }),
+    ).toEqual([]);
+  });
+});
