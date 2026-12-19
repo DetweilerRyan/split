@@ -15,7 +15,14 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { checkableModule, isTooling, type Output, readModuleTests } from './example-tests.ts';
+import {
+  checkableModule,
+  isStopHook,
+  isTooling,
+  type Output,
+  readModuleTests,
+  STOP_HOOK_CONFIG,
+} from './example-tests.ts';
 import { requireStarted } from './spawned.ts';
 
 /** The prefix of the folder the throwaway configs go in, at the root; `.gitignore` lists it. */
@@ -71,7 +78,8 @@ export function vitestConfig(module: string, files: readonly string[]): string {
   const include = JSON.stringify(files.map(literalGlob));
   const header = `// Written by scripts/property-only-mutants.ts for one Stryker run, and deleted after it.\nimport { defineConfig } from 'vitest/config';\n`;
   if (isTooling(module)) {
-    return `${header}import base from '../vitest.tooling.config.ts';\n\nexport default defineConfig({\n  ...base,\n  test: { ...base.test, include: ${include}, coverage: { enabled: false } },\n});\n`;
+    const base = isStopHook(module) ? STOP_HOOK_CONFIG : 'vitest.tooling.config.ts';
+    return `${header}import base from '../${base}';\n\nexport default defineConfig({\n  ...base,\n  test: { ...base.test, include: ${include}, coverage: { enabled: false } },\n});\n`;
   }
   return `${header}import base from '../vitest.config.ts';\n\nconst unit = base.test.projects.find((project) => project.test?.name === 'unit');\n\nexport default defineConfig({\n  plugins: base.plugins,\n  resolve: base.resolve,\n  test: { environment: 'node', include: ${include}, setupFiles: unit.test.setupFiles },\n});\n`;
 }

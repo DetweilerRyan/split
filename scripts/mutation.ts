@@ -12,9 +12,11 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, matchesGlob, resolve } from 'node:path';
 
+import oxcrapConfig from '../stryker.config.json' with { type: 'json' };
 import { requireStarted } from './spawned.ts';
+import stopHookConfig from './stop-hook/stryker.config.ts';
 
 /** Code mutation testing covers, with a Stryker config, a threshold and results of its own. */
 export type Scope = {
@@ -25,8 +27,8 @@ export type Scope = {
   readonly config: string;
   /** Where in git's folder its results are kept. */
   readonly results: string;
-  /** Its `.ts` files a changed-lines run leaves alone, tests aside. */
-  readonly leaves: (file: string) => boolean;
+  /** The globs that config mutates, with `!` before each it leaves out. */
+  readonly mutate: readonly string[];
 };
 
 export const SCOPES = {
@@ -35,27 +37,26 @@ export const SCOPES = {
     folder: 'scripts/oxcrap',
     config: 'stryker.config.json',
     results: 'stryker',
-    // The feature contract.
-    leaves: (file) => file.startsWith('scripts/oxcrap/features/'),
+    mutate: oxcrapConfig.mutate,
   },
   stopHook: {
     name: 'the Stop hook',
     folder: 'scripts/stop-hook',
     config: 'scripts/stop-hook/stryker.config.ts',
     results: 'stryker/stop-hook',
-    // What the config's `mutate` leaves out, which says why. mutation.test.ts checks they agree.
-    leaves: (file) =>
-      /\.(?:testing|setup|config)\.ts$/.test(file) || file === 'scripts/stop-hook/stop-hook.ts',
+    mutate: stopHookConfig.mutate,
   },
 } as const satisfies Readonly<Record<string, Scope>>;
 
-/** Whether a changed-lines run of `scope` mutates `file`. */
+/**
+ * Whether `scope`'s config mutates `file`. A changed-lines run has to ask, since Stryker's
+ * `--mutate` replaces the config's list.
+ */
 export function mutated(scope: Scope, file: string): boolean {
+  const left = scope.mutate.filter((glob) => glob.startsWith('!')).map((glob) => glob.slice(1));
   return (
-    file.startsWith(`${scope.folder}/`) &&
-    file.endsWith('.ts') &&
-    !file.endsWith('.test.ts') &&
-    !scope.leaves(file)
+    scope.mutate.some((glob) => matchesGlob(file, glob)) &&
+    !left.some((glob) => matchesGlob(file, glob))
   );
 }
 

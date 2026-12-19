@@ -376,6 +376,19 @@ describe('run, as a session stops', () => {
     expect(calls.filter((call) => call.startsWith('oxcrap'))).toStrictEqual([]);
   });
 
+  it('reads no coverage report when oxCrap scores none of the changed files', () => {
+    const { tools, calls } = fakes(changed('src/grade.test.ts'));
+    const unreadable: Tools = {
+      ...tools,
+      readJson: (path) => {
+        throw new Error(`${path} isn't JSON`);
+      },
+    };
+
+    expect(run(stop, '/repo', unreadable)).toStrictEqual({});
+    expect(calls).toContain(`${UNIT} src/grade.test.ts`);
+  });
+
   it('gives the tests’ failures, then why oxCrap didn’t score, and doesn’t record the stop as passed', () => {
     const { tools, calls } = fakes(changed('src/grade.ts'), { vitestFails: '--project unit' });
 

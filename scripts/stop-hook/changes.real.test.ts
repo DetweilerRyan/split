@@ -13,7 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
   atStop,
@@ -29,6 +29,16 @@ import {
   repositoryOf,
   wasGated,
 } from './changes.ts';
+
+// Claude Code shows what the hook prints to standard error, so no test may make Node warn, such as
+// by giving `existsSync` no path at a stop without a session. Node warns of each deprecation only
+// once in a process, so this watches every test, whichever comes first.
+const emitWarning = vi.spyOn(process, 'emitWarning');
+afterEach(() => {
+  const warnings = emitWarning.mock.calls;
+  emitWarning.mockClear();
+  expect(warnings).toStrictEqual([]);
+});
 
 function write(cwd: string, files: Readonly<Record<string, string>>) {
   for (const [path, content] of Object.entries(files)) {
@@ -549,6 +559,11 @@ describe('changes', { timeout: 60_000 }, () => {
       write(cwd, { '.gitattributes': '*.ts filter=broken\n', 'src/grade.ts': 'export {};\n' });
       expect(() => atStop(cwd, 'session-1')).toThrow(/^git add failed: [^]*filter/);
       expect(readdirSync(temporary)).toStrictEqual([]);
+
+      // This one deletes the folder itself, and the error is still git's.
+      git(cwd, 'config', 'filter.broken.clean', 'rm -rf "$(dirname "$GIT_INDEX_FILE")"');
+      expect(() => atStop(cwd, 'session-1')).toThrow(/^git add failed: /);
+      expect(readdirSync(temporary)).toStrictEqual([]);
     } finally {
       if (before === undefined) delete process.env.TMPDIR;
       else process.env.TMPDIR = before;
@@ -944,17 +959,20 @@ describe('changes, when origin/main moves', { timeout: 60_000 }, () => {
     expect(stopAt(cwd, 'session-1')).toMatchObject({ files: ['src/merged.ts'] });
   });
 
-  it('asks git for both merge bases, and nothing more of them, at a stop after a commit of the session’s own', () => {
+  it('compares trees once at a stop after a passing one, also when the session has committed', () => {
     const { cwd } = cloned();
     recordStart(cwd, 'session-1');
+    /** How often git compares two trees at a passing stop. */
+    function comparisons() {
+      return gitCommands(() => passingStop(cwd, 'session-1')).filter((name) => name === 'diff');
+    }
+
     write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+    expect(comparisons()).toHaveLength(1);
+
+    write(cwd, { 'src/rate.ts': 'export const rate = 1;\n' });
     commit(cwd, 'the session’s own work');
-
-    const merged = gitCommands(() => stopAt(cwd, 'session-1')).filter(
-      (name) => name === 'merge-base',
-    );
-
-    expect(merged).toHaveLength(2);
+    expect(comparisons()).toHaveLength(1);
   });
 
   it('uses origin/main only, never a local main, for what a pull brought', () => {

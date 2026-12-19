@@ -174,8 +174,14 @@ function repository() {
   return cwd;
 }
 
-function hook(cwd: string, input: object, env: Readonly<Record<string, string>> = {}) {
-  const result = spawnSync(process.execPath, [script], {
+/** Runs the hook, the repository's own or the copy at `path`, on `input`. */
+function hook(
+  cwd: string,
+  input: object,
+  env: Readonly<Record<string, string>> = {},
+  path: string = script,
+) {
+  const result = spawnSync(process.execPath, [path], {
     cwd,
     input: JSON.stringify({ cwd, ...input }),
     encoding: 'utf8',
@@ -524,6 +530,34 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     expect(hookOutput.parse(JSON.parse(stop.stdout)).hookSpecificOutput.additionalContext).toMatch(
       /^The Stop hook couldn't run: Cannot find package '[^']+' imported from [^\n]+\nRun `npm ci` to install the packages it needs\.$/,
     );
+  });
+
+  it('still reports what lint finds when the session only deleted a file and oxfmt isn’t installed', () => {
+    const cwd = repository();
+    // A copy of the hook beside every package but oxfmt.
+    const copy = mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-test-'));
+    onTestFinished(() => rmSync(copy, { recursive: true }));
+    cpSync(dirname(script), join(copy, 'scripts/stop-hook'), { recursive: true });
+    cpSync(join(repositoryRoot, 'scripts/spawned.ts'), join(copy, 'scripts/spawned.ts'));
+    mkdirSync(join(copy, 'node_modules'));
+    const packages = join(repositoryRoot, 'node_modules');
+    for (const name of readdirSync(packages).filter((entry) => entry !== 'oxfmt')) {
+      symlinkSync(join(packages, name), join(copy, 'node_modules', name), 'junction');
+    }
+    const copied = join(copy, 'scripts/stop-hook/stop-hook.ts');
+    const session = { session_id: 'session-1' };
+    hook(cwd, { hook_event_name: 'SessionStart', ...session }, {}, copied);
+    rmSync(join(cwd, 'src/keep.ts'));
+
+    const { context } = hook(
+      cwd,
+      { stop_hook_active: false, ...session },
+      { LINT_FAILS: '1' },
+      copied,
+    );
+
+    expect(context).toContain('lint: 1 problem');
+    expect(context).not.toContain("couldn't run");
   });
 
   it('formats only the files changed since the last stop, in place, before lint and the type check, `.feature` files too, and counts its own formatting as no change at the next stop', () => {
