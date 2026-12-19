@@ -147,12 +147,27 @@ export async function putAFingerOn(locator: Locator): Promise<Finger> {
   });
 }
 
-/** Puts a finger down at `point` on the screen, where no locator finds what's there, as `putAFingerOn` does. */
+/**
+ * Puts a finger down at `point` on the screen, where no locator finds what's there, as
+ * `putAFingerOn` does. A test that ends with it still down, as one that fails does, lifts it then,
+ * so the next test's finger can go down.
+ */
 export async function putAFingerAt(point: {
   readonly x: number;
   readonly y: number;
 }): Promise<Finger> {
-  return { ...point, on: await sendTouch('touchStart', [point], window) };
+  let down = true;
+  let on: EventTarget = window;
+  // Before the touch is sent, so a touch the page never hears is lifted too.
+  onTestFinished(async () => {
+    if (down) await sendTouch('touchEnd', [], on);
+  });
+  on = await sendTouch('touchStart', [point], window);
+  function lifted() {
+    down = false;
+  }
+  on.addEventListener('touchend', lifted, { capture: true, passive: true, once: true });
+  return { ...point, on };
 }
 
 /**
