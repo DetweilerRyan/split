@@ -80,6 +80,15 @@ Which files count as the app and which as tooling is `APP` and `TOOLING` in [`se
 12. **Doesn't run the entry imports check.** `npm run check:entry-imports` runs only in the [definition of done](../../AGENTS.md#definition-of-done), before pushing, as the owner decided on #464. A change to `tsconfig.json`, `next.config.ts` or `instrumentation-client.ts` still runs lint and any test beside it. Wrong: running the entry imports check at a stop.
 13. **Sends what failed to Claude** as `hookSpecificOutput.additionalContext`. It ends by saying what the hook compared with. Its last line is "This is advice; the definition of done fails on each of these." If everything passed, it sends nothing. The advice keeps the order the checks run in.
 
+### When it inherits git's variables
+
+The hook passes on the `GIT_*` variables it inherits, to its own git commands and to every check it runs. It inherits them when Claude Code itself started from a git hook, for example. Its own git commands never change the `HEAD`, index, refs or config of the repository they name.
+
+- **`GIT_INDEX_FILE` changes nothing it does:** it builds each tree in an index of its own.
+- **`GIT_DIR` names the repository it uses, whatever folder the session is in:**
+  - **In another repository or worktree,** it compares the session's files with the named one's commits. It keeps the session's record, and the objects of the trees it builds, in the named one too.
+  - **In a subfolder of the same one,** it takes the subfolder for the root. So it checks nothing, and says nothing, when no path from there looks like the app or tooling.
+
 ## What Claude sees
 
 ```text

@@ -68,8 +68,9 @@ function project() {
 }
 
 /**
- * A temporary root for one of this repository's Vitest configs: its packages, this folder at the
- * path the config's `setupFiles` names, and one passing property at `file`.
+ * A temporary root for one of this repository's Vitest configs: its packages, this folder and
+ * git-environment.setup.ts at the paths the config's `setupFiles` names, and one passing property
+ * at `file`.
  */
 function configured(file: string) {
   const cwd = mkdtempSync(join(tmpdir(), 'splitsmart-soak-config-'));
@@ -77,6 +78,8 @@ function configured(file: string) {
   symlinkSync(join(root, 'node_modules'), join(cwd, 'node_modules'), 'dir');
   mkdirSync(join(cwd, 'scripts'));
   symlinkSync(folder, join(cwd, 'scripts/property-soak'), 'dir');
+  const gitEnvironment = 'scripts/git-environment.setup.ts';
+  symlinkSync(join(root, gitEnvironment), join(cwd, gitEnvironment));
   mkdirSync(dirname(join(cwd, file)), { recursive: true });
   writeFileSync(join(cwd, file), single);
   return cwd;
