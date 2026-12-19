@@ -180,7 +180,7 @@ Asked on 2026-12-18 whether to extend Stryker to `scripts/stop-hook/`, the owner
 | Full run on 2026-12-19             | Mutation score | Mutants | Killed | Timed out | Survived | No coverage | Time       |
 | :--------------------------------- | -------------: | ------: | -----: | --------: | -------: | ----------: | :--------- |
 | The first, `stop-hook.ts` included |         81.53% |   1,272 |  1,031 |         6 |      117 |         118 | 4 min 20 s |
-| After the survivors, without it    |       @SCORE@% | @TOTAL@ | @KILL@ |    @TIME@ |   @SURV@ |     @NOCOV@ | @DUR@      |
+| After the survivors, without it    |         99.74% |   1,139 |  1,130 |         6 |        3 |           0 | 3 min 34 s |
 
 - **Both ran on 4 cores,** beside other agents' work.
 - **The timeouts are all in `select.ts`'s walk of a test helper's importers,** where each makes it recurse without end.
