@@ -66,7 +66,7 @@ export const INTERRUPTED =
 /** That `tests` fail, how to run them again with `again`, Vitest's arguments, and its `output`. */
 export function testsFail(tests: string, again: readonly string[], output: string): string {
   const shown = `npx vitest ${again.map(quoted).join(' ')}`;
-  const printed = output.replace(/^JSON report written to .*$/m, '').trim();
+  const printed = output.replace(/^JSON report written to .*/m, '').trim();
   return `${tests} fail. Run them again with \`${shown}\`:\n${tail(printed, 60)}`;
 }
 
