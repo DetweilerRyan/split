@@ -120,13 +120,28 @@ Fixed, each with a test that fails without it. None could be reached from the re
 - **A reader gave `0` where a fresh read gives `-0`,** since two comparisons used `===`. They use `Object.is`.
 - **A reader kept a list with a gap where the new one had a value.**
 - **A reader kept an object's earlier key order.** In the receipt room that took two phones adding a person under one id, which honest phones don't.
-- **A reader kept an object that differed only under a symbol or a hidden key,** and gave an object with a prototype for one with none. Only an object whose own enumerable text keys say all of it is compared part by part now.
+- **A reader kept an object that differed only under a symbol or a hidden key,** and gave an object with a prototype for one with none. An object is compared part by part now only when its own listed keys and their values say all of it.
 - **Four statements in the documents were wrong,** such as that `show` runs only when a stored part changed.
 
 Not fixed, and for the owner:
 
 - **A list's items are matched by place.** Delete the first item and every item after it is a new, equal object, in what `show` gives. Rows beneath are matched by id and keep theirs. The choice is to match a list's items by a key such as `id`, or to leave it. The readme now says what happens.
-- **What a reader gives isn't frozen** where `show` gave something frozen, as the receipt room's `purchasedAt` is.
-- **A date object a `show` step makes is new on every change,** as the receipt room's `purchasedAt` is when set. The readme now says so.
+- **What a reader gives may not be frozen** where `show` gave something frozen. A part is frozen when it's `show`'s own, and not when a reader rebuilt it. The receipt room's `purchasedAt` and `website` are frozen on the read after they're set, and not after the next change.
+- **A value that isn't plain, which a `show` step makes, is new on every change.** In the receipt room that's `purchasedAt` and `rateDate`, which hold `Temporal` dates, and `website`, which holds a `URL`, each once it's set. The readme now says so.
 - **Only the details a person writes are checked as described.** `address`, `phone`, `website`, `purchasedAt`, `mealType` and `exchange` aren't in `RoomMetaFields`, so leaving one out of the description compiles. The comparison with the Yjs room fails on it, until that room goes.
 - **A value that refers to itself** overflows the stack in the comparison. Nothing read from JSON can.
+
+## What a third review found
+
+A third independent review, the same day, of the fixes above and the whole change again. Its verdict: safe to build screens on, and the fixes sound. It ran the old receipt room against the new once more, with key order compared: 5,500 runs, 106,358 reads of one reader given every phone's copies forwards and backwards, and no difference. A generated test of the reader's promise, over 35,000 runs, found the kinds of value below and no other.
+
+Fixed, each with a test that fails without it. None can be reached from the receipt room:
+
+- **A list that carries more than its items was compared item by item,** so a reader gave an earlier pattern match's `input`, dropped an extra key, and gave a plain list for a class's. A list with no prototype threw. A list is compared item by item now only when it's a plain one.
+- **A getter came back as a plain value.** An object with a getter is compared by identity now.
+- **Two tests of the last fixes didn't guard what they named:** a gap against `undefined`, and `-0` in an object with no list beside it. Each has a test of its own now.
+- **Two statements in the readme were wrong:** that a reader never gives anything frozen, and that `record` is for syncing.
+
+Not fixed, and for the owner:
+
+- **One object under two keys comes back as two objects** after a change, where a fresh read gives one. The receipt room shows no object twice. Giving back the new object when none of it was kept would cover most cases; covering all needs a record of what was already rebuilt.

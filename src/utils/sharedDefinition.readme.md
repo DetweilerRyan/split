@@ -60,7 +60,7 @@ It's never shown, and it stays stored. `fallback` shows when no write passes the
 
 ## Actions
 
-Change a document through its actions. Put each on the part it changes. `record` stays, for tests and for syncing.
+Change a document through its actions. Put each on the part it changes. `record` stays: actions are made of it, and tests use it.
 
 ```ts
 const after = room.rows.people(copy, phoneId, bob).rename('Robert'); // a row's
@@ -89,7 +89,7 @@ const shown = read(copy); // shown.values.title, shown.tables.people, shown.link
 - **Make one reader for each open room,** and give it each copy the room comes to.
 - **Compare by identity to tell what changed.** Read the same copy twice and the result is the same object. After a change, each of these is the same object as before unless what it shows differs: `values`, `tables`, each table's list, each row, and each list or plain object inside a value.
 - **That holds however the copy was made:** by an edit, a change from another phone, a whole state, or a copy loaded from storage. A reader compares what a new stored row shows with what it gave before.
-- **A value that isn't a list or a plain object,** such as a `Temporal` date, is compared by identity alone. One a schema makes is new after a merge, and one a `show` step makes is new on every change. Where that matters, show it as text.
+- **A value that isn't a plain list or a plain object,** such as a `Temporal` date or a `URL`, is compared by identity alone. One a schema makes is new after a merge, and one a `show` step makes is new on every change. Where that matters, show it as text. Plain means made by a literal, JSON or a schema: no class, no getter, and nothing but its items or its own listed keys.
 - **A link is read when it's asked for,** so `links` is new for each copy. A link's value is still checked and resolved once.
 - **Don't change what a reader gives.** Every reader of a description shares what a stored row shows.
 
@@ -112,7 +112,7 @@ const read = seen.reader(); // seen.rows and seen.act are the description's
 - **Write it as a plain function of the stored parts.** Build the whole result each time, and keep nothing between calls. It runs once for each copy a reader is given, unless that's the copy it was given last.
 - **A reader keeps what shows the same.** It compares the result with the one before, and gives each part that holds the same as the same object: the whole, a list, or a plain object inside. So nobody lists what a part is made from.
 - **A list's items are compared place by place.** When an item is removed, or one is added before the end, each item after it is a new object that holds the same. [#470](https://github.com/DetweilerRyan/split/issues/470) tracks matching them by id.
-- **What a reader gives is never frozen,** though what `show` gave may be.
+- **What a reader gives may or may not be frozen,** whatever `show` gave. Don't rely on either.
 - **Read nothing but the stored parts.** A clock or a random number would show differently on two phones.
 - **Where a schema needs another value,** such as the room's currency, describe the value with `z.unknown()` and check it here.
 
