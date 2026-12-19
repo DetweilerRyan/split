@@ -548,6 +548,13 @@ describe('what a reader never gives', () => {
     expect(Object.is(after.list[0], -0)).toBe(true);
   });
 
+  it('gives 0 for minus 0 in an object that holds nothing else', () => {
+    const see = reading((n) => ({ rounded: Math.round(n) }));
+    see(0.4);
+
+    expect(Object.is(see(-0.4).rounded, -0)).toBe(true);
+  });
+
   it('keeps what holds a number that isn’t one, which equals nothing', () => {
     const see = reading((n) => ({ ratio: n / n, list: [n / n] }));
 
@@ -562,6 +569,61 @@ describe('what a reader never gives', () => {
 
     expect(see(1)).toStrictEqual([5, 1]);
     expect(0 in see(0)).toBe(false);
+  });
+
+  it('gives a list with a gap where the new one has undefined there', () => {
+    // oxlint-disable-next-line no-sparse-arrays -- a gap is what's being told from undefined.
+    const see = reading((n) => (n === 0 ? [, 1] : [undefined, 1]));
+    see(0);
+
+    expect(0 in see(1)).toBe(true);
+  });
+
+  it('gives a plain list for one that carries more than its items, or is of another kind', () => {
+    // A kind of list of its own, as a class that extends Array makes.
+    const stack = Object.create(Array.prototype) as object;
+    const found = reading((n) => /\d/.exec(n === 0 ? 'xa1' : 'b1'));
+    const tagged = reading((n) => Object.assign([1], { tag: n }));
+    const stacked = reading((n) =>
+      n === 0 ? [1] : (Object.setPrototypeOf([1], stack) as unknown),
+    );
+    found(0);
+    tagged(1);
+    stacked(0);
+
+    expect(found(1)?.input).toBe('b1');
+    expect(tagged(2).tag).toBe(2);
+    expect(Object.getPrototypeOf(stacked(1))).toBe(stack);
+  });
+
+  it('gives a list that differs only under a symbol or a hidden key', () => {
+    const mark = Symbol('mark');
+    const marked = reading((n) => Object.assign([1], { [mark]: n }));
+    const hidden = reading((n) => Object.defineProperty([1], 'n', { value: n }));
+    marked(1);
+    hidden(1);
+
+    expect(marked(2)[mark]).toBe(2);
+    expect(Object.getOwnPropertyDescriptor(hidden(2), 'n')?.value).toBe(2);
+  });
+
+  it('gives a list with no prototype as it is', () => {
+    const see = reading((n) => (n === 0 ? [1] : (Object.setPrototypeOf([1], null) as unknown)));
+    see(0);
+
+    expect(Object.getPrototypeOf(see(1))).toBeNull();
+  });
+
+  it('gives a getter as a getter', () => {
+    const see = reading((n) => ({
+      n,
+      get twice() {
+        return n * 2;
+      },
+    }));
+    see(1);
+
+    expect(typeof Object.getOwnPropertyDescriptor(see(2), 'twice')?.get).toBe('function');
   });
 
   it('gives an object’s keys in the earlier order', () => {

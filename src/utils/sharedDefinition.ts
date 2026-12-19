@@ -172,19 +172,38 @@ function isSame(a: object, b: object): boolean {
   );
 }
 
-function isList(value: unknown): value is readonly unknown[] {
-  return Array.isArray(value);
+/** Whether `key` names a place in a list: a whole number, written the one way a list writes it. */
+function isPlace(key: string): boolean {
+  const place = Number(key);
+  return Number.isInteger(place) && place >= 0 && String(place) === key;
 }
 
 /**
- * Whether `value` is a plain object, all of which its own enumerable text keys say: as a literal
- * or a parsed value is. Not a class's, one with no prototype, or one with a symbol or a hidden
- * key, since a copy made key by key would lose what makes it so.
+ * Whether `value` is a plain list, all of which its items say. Not a class's, one with no
+ * prototype, or one that carries more than its items, as a pattern's match carries where it was
+ * found: a copy made item by item would lose that.
+ */
+function isList(value: unknown): value is readonly unknown[] {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return false;
+  const keys = Object.keys(value);
+  // Its own keys are `length`, which isn't listed, and its items' places. Those list first, so
+  // the last key listed is a place unless the list carries something more.
+  return Reflect.ownKeys(value).length === keys.length + 1 && isPlace(keys.at(-1) ?? '0');
+}
+
+/**
+ * Whether `value` is a plain object, all of which its own enumerable text keys and their values
+ * say: as a literal or a parsed value is. Not a class's, one with no prototype, or one with a
+ * symbol key, a hidden key or a getter, since a copy made key by key would lose what makes it so.
  */
 function isPlain(value: unknown): value is Readonly<Record<string, unknown>> {
   if (typeof value !== 'object' || value === null) return false;
   if (Object.getPrototypeOf(value) !== Object.prototype) return false;
-  return Reflect.ownKeys(value).length === Object.keys(value).length;
+  const keys = Object.keys(value);
+  return (
+    Reflect.ownKeys(value).length === keys.length &&
+    keys.every((key) => Object.getOwnPropertyDescriptor(value, key)?.get === undefined)
+  );
 }
 
 /**
