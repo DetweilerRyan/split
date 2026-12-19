@@ -190,6 +190,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 
 - **Time a "no sooner than" check from the latest moment you know is before the code can have started counting.** An earlier one, such as the test's start, lets almost anything pass. The code can see a change up to a frame before its event reaches the test, so the event's own time is too late.
   - **When the test passes the code its clock, time from the code's own first reading of it after the change.** Pass a real clock that also looks at the page at each reading. No frame's gap is left between that moment and the code's.
+  - **Leave out the readings the code makes without looking at the page,** such as one that only notes when an event came.
   - **Measure the margin:** how far past the limit a correct implementation comes, in each browser, on a quiet machine.
   - **State the margin in a comment on the check, with what it lets through.** An implementation that's short by less than the margin can still pass.
 
@@ -218,7 +219,8 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - Wrong: `await userEvent.click(confirm)` 300 ms after a sheet rose, then expecting the guard to have ignored it.
   - **Check how long the guard holds by tapping until it takes a tap.** Start just before the hold ends, and tap every few milliseconds. Expect the first tap taken no sooner than 500 ms after the guard's own first reading of the clock, as above. Expect it no later than a ceiling that leaves room for a busy machine's lag.
   - Wrong: timing the hold with `whenTakesTaps`, which also waits for two still frames, so a hold that much short passes.
-  - **Check the hold to the millisecond in the guard's ordinary browser test,** on its fake clock: a tap ignored at 499 ms and taken at 500.
+  - **Before those taps, send one about 300 ms into the hold that the guard should ignore,** as above. A busy machine can start the last taps too late to see a hold that's far too short.
+  - **Check the hold's exact length in an ordinary browser test,** as [component and hook testing](component-and-hook-testing.md#writing-one) says of the fake scheduler.
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
   - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.
 - **Record what a change plays with `animationsWithin`, or `recordAnimations`, from `app/r/[room]/_room-view/animations.motion.testing.ts`.** The examples' other helpers are made up, in its style.

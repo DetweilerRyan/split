@@ -22,6 +22,9 @@ const MOVE_PX = 10;
 /** How long before the hold's end `tapUntilOneIsTaken` starts tapping. */
 const EARLY_MS = 60;
 
+/** How far into the hold `tapTooSoon` taps: with time left for a loaded machine's lag. */
+const TOO_SOON_MS = 300;
+
 /**
  * Resolves after `ms` of real time: the guard's hold, which these tests check a person meets, as
  * the owner asked on #441.
@@ -29,6 +32,11 @@ const EARLY_MS = 60;
 function wait(ms: number) {
   // oxlint-disable-next-line motion/no-wait -- The time itself is under test: the tap guard's 500 ms on a real clock, with real waits, as the owner asked on #441.
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Resolves once the page's clock reads `time`, or at once if it already has. */
+function waitUntil(time: number) {
+  return wait(Math.max(0, Math.round(time - performance.now())));
 }
 
 /** A page with a button that opens a sheet asking "Is that you?", and `onYes` for its answer. */
@@ -80,9 +88,17 @@ function near(a: boolean | number | undefined, b: boolean | number | undefined) 
 
 /**
  * The guard on the page's own clock and timers. Each time the guard reads that clock to look at the
- * page, this looks too. The guard can time a change only by a reading it takes once the page shows
- * it, so its hold can't start before the first such reading. A scroll event's time would need a
- * frame's slack, since the guard can see a scroll before its event comes.
+ * page, this looks too, so the first reading after a change is when the guard's hold starts. A scroll
+ * event's time would need a frame's slack, since the guard can see a scroll before its event comes.
+ *
+ * This relies on the guard reading its clock when, and only when, it looks at the page, which its
+ * interface doesn't promise. The exceptions are the person's input, whose time it only notes: a
+ * scroll, left out below, and a wheel, a pan or a key, which come before the changes timed here. If
+ * that stops being true:
+ * - If the guard looks without reading its clock, or looks at a scroll, its hold can start before
+ *   this says, and a correct guard fails as too soon. Look at that moment here too.
+ * - If it reads its clock anywhere else without looking, this can say a change stopped sooner than
+ *   it did, and a short hold passes. Leave that reading out, as at a scroll.
  */
 function guardedAndWatched() {
   const scheduler = createScheduler(window);
@@ -185,6 +201,23 @@ function tapWithinTheHold(
 }
 
 /**
+ * Taps `element` through `tapWithinTheHold`, about 300 ms after `since`, and expects `onTap` not to
+ * hear it. It catches a hold far too short however late `tapUntilOneIsTaken` starts, since a tap too
+ * late to show anything fails.
+ */
+async function tapTooSoon(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+  element: Element,
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a Vitest mock, whose calls it checks.
+  onTap: Mock,
+  since: { readonly at: () => number; readonly what: string },
+) {
+  await waitUntil(since.at() + TOO_SOON_MS);
+  tapWithinTheHold(element, { at: since.at(), what: since.what });
+  expect(onTap).not.toHaveBeenCalled();
+}
+
+/**
  * Taps the middle of `element`, as `tapAt` does, again and again from just before its hold ends
  * until `onTap` hears one. Expects that to be no sooner than the hold after `since`, the first
  * moment the guard can have counted from, as `guardedAndWatched` gives it. Also expects it not much
@@ -192,8 +225,9 @@ function tapWithinTheHold(
  * could have held it too long, when the test has one.
  *
  * Tapping, rather than awaiting `whenTakesTaps`, leaves out the two still frames that waits for. It
- * also needs no tap to land at a set time: on a busy machine the taps come further apart, so the
- * check sees less, but a guard that holds long enough never fails the "no sooner" half.
+ * also needs no tap to land at a set time, so lag alone never fails the "no sooner" half. But it
+ * hides a short hold: when no tap lands in the hold's last 60 ms, that half passes whatever the hold.
+ * So call `tapTooSoon` first.
  */
 async function tapUntilOneIsTaken(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
@@ -204,7 +238,7 @@ async function tapUntilOneIsTaken(
   orIf?: string,
 ) {
   expect(since.at(), `The guard never read its clock after ${since.what}.`).not.toBeNaN();
-  await wait(Math.max(0, Math.round(since.at() + HOLD_MS - EARLY_MS - performance.now())));
+  await waitUntil(since.at() + HOLD_MS - EARLY_MS);
   let takenAt = Infinity;
   while (takenAt === Infinity && performance.now() < since.at() + HOLD_MS + SLACK_MS) {
     expect(tapAt(middleOf(element))).toBe(element);
@@ -213,9 +247,10 @@ async function tapUntilOneIsTaken(
     else await wait(1);
   }
   const held = takenAt - since.at();
-  // A correct guard takes one 500 to 509 ms after it, in both browsers on a quiet machine, as the
-  // taps come about 4 ms apart. So a hold up to about 10 ms short can pass, and one 20 ms short
-  // fails. tapGuard.browser.test.tsx catches one 1 ms short, on a fake clock.
+  // On a quiet machine, a correct guard takes one 500 to 509 ms after it, in both browsers, as the
+  // taps come about 4 ms apart. So there a hold up to about 10 ms short can pass, and one 20 ms short
+  // fails. On a busy machine a shorter one can pass. tapGuard.browser.test.tsx catches one 1 ms
+  // short whatever the machine, on a fake clock.
   expect(
     takenAt,
     `The guard took a tap ${held.toFixed(1)} ms after ${since.what}, sooner than its hold.`,
@@ -365,7 +400,9 @@ describe('the tap guard as a sheet rises', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Change who you are' }));
     await risen;
     const yes = screen.getByRole('button', { name: 'Yes, I’m Bob' });
-    await tapUntilOneIsTaken(yes.element(), onYes, { at: stoppedAt, what: 'the rise stopped' });
+    const since = { at: stoppedAt, what: 'the rise stopped' };
+    await tapTooSoon(yes.element(), onYes, since);
+    await tapUntilOneIsTaken(yes.element(), onYes, since);
   });
 
   // The page holds every sheet, but a sheet scrolls apart from it: its rise as the person's scroll
@@ -393,7 +430,9 @@ describe('the tap guard as a sheet rises', () => {
     await opened;
     await risen;
     const yes = screen.getByRole('button', { name: 'Yes, I’m Bob' });
-    await tapUntilOneIsTaken(yes.element(), onYes, { at: stoppedAt, what: 'the rise stopped' });
+    const since = { at: stoppedAt, what: 'the rise stopped' };
+    await tapTooSoon(yes.element(), onYes, since);
+    await tapUntilOneIsTaken(yes.element(), onYes, since);
   });
 });
 
@@ -529,7 +568,9 @@ describe('the tap guard as a sheet slides away, on its clock', () => {
     const uncoveredAt = lastChangeOf(() => sheetCoversAnyOf(bread));
     await userEvent.keyboard('{Escape}');
     await expect.element(sheet).not.toBeInTheDocument();
-    await tapUntilOneIsTaken(bread, onBread, { at: uncoveredAt, what: 'the bread was uncovered' });
+    const since = { at: uncoveredAt, what: 'the bread was uncovered' };
+    await tapTooSoon(bread, onBread, since);
+    await tapUntilOneIsTaken(bread, onBread, since);
   });
 });
 
@@ -647,16 +688,16 @@ describe('the tap guard as a sheet slides away, control by control', () => {
       { at: uncovered.rename, what: 'the receipt’s name was uncovered' },
       'held it as long as a control uncovered later',
     );
+    const since = { at: uncovered.bread, what: 'the bread was uncovered' };
     tapWithinTheHold(
       bread,
-      { at: uncovered.bread(), what: 'the bread was uncovered' },
+      { at: since.at(), what: since.what },
       'the guard held the receipt’s name as long as the bread',
     );
     expect(onBread).not.toHaveBeenCalled();
 
-    await tapUntilOneIsTaken(bread, onBread, {
-      at: uncovered.bread,
-      what: 'the bread was uncovered',
-    });
+    // That tap can come too early in the bread's hold to show much, so tap once more.
+    await tapTooSoon(bread, onBread, since);
+    await tapUntilOneIsTaken(bread, onBread, since);
   });
 });
