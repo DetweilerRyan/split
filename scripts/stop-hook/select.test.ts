@@ -221,6 +221,14 @@ describe('plan', () => {
     );
   });
 
+  it('finds the test beside a file whose name holds a line break', () => {
+    const files = ['app/card/a.b\nCard.tsx', 'app/card/a.b\nCard.browser.test.tsx'];
+
+    expect(plan(['app/card/a.b\nCard.tsx'], repository(files)).beside).toStrictEqual([
+      'app/card/a.b\nCard.browser.test.tsx',
+    ]);
+  });
+
   it('takes a file whose name only contains a test’s, such as a snapshot, for no test or helper', () => {
     const files = [
       'src/card/Card.test.ts.snap',
