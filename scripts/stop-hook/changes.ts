@@ -123,8 +123,9 @@ const TREE = /^[0-9a-f]+$/;
 const HEAD = 'head ';
 const CHECKED_HEAD = 'checked-head ';
 /**
- * What the `checked-head` line names when `checked` predates the hook's recording of commits: no
- * commit, so the stop compares with `checked` alone.
+ * What the `checked-head` line names when `checked` predates the hook's recording of commits, so
+ * the stop compares with `checked` alone. It's read back as no commit, never given to git, where a
+ * branch or tag could have the name.
  */
 const UNKNOWN = 'none';
 
@@ -150,8 +151,14 @@ function recordedTrees(root: string, record: string | undefined): Recorded | und
     gated: flags.has('gated'),
     started: flags.has('started'),
     head,
-    checkedHead: valueOf(lines, CHECKED_HEAD) ?? head,
+    checkedHead: checkedHeadOf(lines, head),
   };
+}
+
+/** The commit `checked` was taken at: nothing when its line says unknown, or `head` without one. */
+function checkedHeadOf(lines: readonly string[], head: string | undefined) {
+  const named = valueOf(lines, CHECKED_HEAD);
+  return named === UNKNOWN ? undefined : (named ?? head);
 }
 
 /** What the line of `lines` starting `prefix` names, or nothing without one. */
