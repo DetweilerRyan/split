@@ -2,49 +2,59 @@
 
 ## What mutation testing is
 
-Mutation testing makes small changes to code, such as flipping `<` to `<=` or deleting a statement, and runs the tests against each one. A change no test fails on is a _surviving mutant_. It marks code the tests run but don't check. Here, [Stryker](https://stryker-mutator.io/docs/stryker-js/introduction/) runs it for oxCrap (`scripts/oxcrap/`) only, apart from `npm run test:mutation:property-only`, in [Without the property tests](#without-the-property-tests). Stryker runs only locally: it's in neither CI nor the Stop hook.
+Mutation testing makes small changes to code, such as flipping `<` to `<=` or deleting a statement, and runs the tests against each one. A change no test fails on is a _surviving mutant_. It marks code the tests run but don't check. Here, [Stryker](https://stryker-mutator.io/docs/stryker-js/introduction/) runs it for the scopes [below](#what-it-runs) only, apart from `npm run test:mutation:property-only`, in [Without the property tests](#without-the-property-tests). Stryker runs only locally: it's in neither CI nor the Stop hook.
 
 ## What it runs
 
-- **The code:** oxCrap's, as [`stryker.config.json`](../../../stryker.config.json)'s `mutate` sets.
-- **The tests:** the tooling unit and property tests, from [`vitest.tooling.config.ts`](../../../vitest.tooling.config.ts); per mutant, Stryker runs only those that reach it. A mutant in module-level code, which runs when its module loads, runs every test. No `.real.test.ts`, no `.real.property.test.ts` and no feature contract runs, so code only those reach shows as "no coverage", not as surviving.
+Each **scope** has its own Stryker config, threshold, report and results:
+
+| Scope         | Code and threshold: the config's `mutate` and `thresholds.break`                      | Tests it runs                                                                                                               | Report, in `reports/mutation/` | Results, in git's folder |
+| :------------ | :------------------------------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------- | :----------------------------- | :----------------------- |
+| oxCrap        | [`stryker.config.json`](../../../stryker.config.json)                                 | The tooling unit and property tests, from [`vitest.tooling.config.ts`](../../../vitest.tooling.config.ts)                   | `mutation.html`                | `stryker/`               |
+| The Stop hook | [`scripts/stop-hook/stryker.config.ts`](../../../scripts/stop-hook/stryker.config.ts) | Its unit and real tests, from [`vitest.mutation.config.ts`](../../../scripts/stop-hook/vitest.mutation.config.ts) beside it | `stop-hook/mutation.html`      | `stryker/stop-hook/`     |
+
+- **Per mutant, Stryker runs only the tests that reach it.** A mutant in module-level code, which runs when its module loads, runs every test.
+- **Code only other tests reach shows as "no coverage",** not as surviving. For oxCrap, those are its `.real.test.ts` and `.real.property.test.ts` files and its feature contract.
+- **A mutant is active only in the test's own process,** never in a program the test starts. A test that only starts a program reaches no mutant, so test a module by importing it. Never count a mutant only such a test could catch as killed, or as equivalent.
 
 ## Running it
 
-| Command                         | What it does                                                                                                                      |
-| :------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run test:mutation:changed` | Mutates only the lines of `scripts/oxcrap/` changed since the merge base with `origin/main`, and lists survivors.                 |
-| `npm run test:mutation`         | Mutates all of oxCrap again. When oxCrap hasn't changed on the branch, it also refreshes the baseline other worktrees start from. |
+| Command                           | What it does                                                                                                |
+| :-------------------------------- | :---------------------------------------------------------------------------------------------------------- |
+| `npm run test:mutation:changed`   | Mutates only the lines of every scope changed since the merge base with `origin/main`, and lists survivors. |
+| `npm run test:mutation`           | Mutates all of oxCrap again.                                                                                |
+| `npm run test:mutation:stop-hook` | Mutates all of the Stop hook again.                                                                         |
 
-- **Each worktree keeps an incremental results file,** in git's folder (`git rev-parse --git-path stryker/incremental.json`). It's never committed.
+- **Each worktree keeps an incremental results file for each scope,** `incremental.json` in [the scope's results folder](#what-it-runs), which `git rev-parse --git-path <folder>` names. It's never committed.
   - **A full run** starts from no results, tests every mutant, and writes the file.
   - **A changed-lines run** reuses its results for mutants whose code and tests haven't changed, and doesn't write it back.
-- **A worktree without one starts its changed-lines runs from the baseline:** `stryker/baseline.json` in the folder `git rev-parse --git-common-dir` names, which every worktree shares. A full run writes it when oxCrap hasn't changed on the branch, so it describes `main`'s oxCrap.
-- **Run a full run on a branch that hasn't changed oxCrap** at any of these times:
-  - after a pull request that changed oxCrap merges;
+- **A worktree without one starts its changed-lines runs from the baseline:** `baseline.json` in the same folder under the one `git rev-parse --git-common-dir` names, which every worktree shares. A full run writes it when the scope hasn't changed on the branch, so it describes `main`'s code.
+- **Run a scope's full run on a branch that hasn't changed the scope** at any of these times:
+  - after a pull request that changed the scope merges;
   - after `npm install`;
   - when a change to a shared helper or a dependency should be retested.
 
   Incremental mode only notices changes to mutated files and test files.
 
-- **A run scoring below `thresholds.break`** in [`stryker.config.json`](../../../stryker.config.json) exits non-zero.
-  - **When a full run on `main`'s oxCrap scores higher,** raise `break` to that score rounded down, in the pull request that raised it.
+- **A run scoring below the scope's `thresholds.break`** exits non-zero.
+  - **When a full run on `main`'s code scores higher,** raise `break` to that score rounded down, in the pull request that raised it.
   - **Raise it no higher than 99,** even when a run scores 100.
   - **Lower it only with the owner's approval.**
-- **The report** is in `reports/mutation/mutation.html`, and Stryker's working copy is in `.stryker-tmp/`. Both are gitignored. Leave `.stryker-tmp/` out of any Vitest config.
+- **Run a mutant of the Stop hook, even one made by hand, only through the commands in this document.** The hook deletes old folders from the system's temporary folder, and runs git, so a mutant could delete anything there, or change the checkout's index. These commands run its tests with a setup file that keeps both in a temporary folder of each test file's own.
+- **The reports** and Stryker's working copy, `.stryker-tmp/`, are gitignored. Leave `.stryker-tmp/` out of any Vitest config.
 
 ### Without the property tests
 
 To find the mutants [property testing's rule on property-only mutants](property-testing.md#writing-one) asks about:
 
 1. **Run `npm run test:mutation:property-only -- <module path>`.** It runs Stryker on the module with and without its property tests, and lists the mutants only the first run killed.
-2. **Check each listed mutant by hand,** since Stryker leaves out `.real.test.ts` files:
+2. **Check each listed mutant by hand,** since the script leaves out `.real.test.ts` files:
    - **Make its change in the source.**
    - **Run `npm run test:examples -- <module path>`.**
    - **Put the code back.**
 3. **If that check exits 1, add no [example test](testing-conventions.md#which-project-a-test-belongs-in) for the mutant.** Otherwise, apply [property testing's rule on property-only mutants](property-testing.md#writing-one).
 
-## When oxCrap's code changes
+## When a scope's code changes
 
 1. **Run it once, after the [definition of done](../../../AGENTS.md#definition-of-done) passes.** It's expensive. Don't run it in the middle of a change, or to probe. The runs of `npm run test:mutation:property-only` that step 4 can call for are the one exception.
 2. **Take each survivor in turn:**

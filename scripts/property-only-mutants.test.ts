@@ -160,4 +160,11 @@ describe('vitestConfig', () => {
       ].join('\n'),
     );
   });
+
+  it("builds a Stop hook module's config on the one that keeps its mutants out of the system's temporary folder", () => {
+    const config = vitestConfig('scripts/stop-hook/grade.ts', ['scripts/stop-hook/grade.test.ts']);
+
+    expect(config).toContain("import base from '../scripts/stop-hook/vitest.mutation.config.ts';");
+    expect(config).toContain('...base.test, include: ["scripts/stop-hook/grade.test.ts"]');
+  });
 });

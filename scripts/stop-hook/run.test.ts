@@ -335,6 +335,35 @@ describe('run, as a session stops', () => {
     ]);
   });
 
+  it('doesn’t run failing unit tests again with the browser tests', () => {
+    const { tools, calls } = fakes(changed('app/card/Card.tsx'), {
+      files: ['app/card/Card.tsx', 'app/card/Card.browser.test.tsx'],
+      vitestFails: 'related --run --project unit',
+      reports: { '/work/unit.json': { testResults: [{ name: '/repo/app/card/useCard.test.ts' }] } },
+    });
+
+    run(stop, '/repo', tools);
+
+    expect(calls).toContain(`${BESIDE} app/card/Card.browser.test.tsx`);
+  });
+
+  it('runs no browser tests when the change has none beside it, though its unit tests ran', () => {
+    const { tools, calls } = fakes(changed('src/grade.ts'), {
+      reports: {
+        '/work/unit.json': { testResults: [{ name: '/repo/src/grade.test.ts' }] },
+        '/work/unit/coverage-final.json': coverageOf('src/grade.ts'),
+      },
+    });
+
+    run(stop, '/repo', tools);
+
+    expect(calls.filter((call) => /^(vitest|oxcrap)/.test(call))).toStrictEqual([
+      `${UNIT} src/grade.ts`,
+      `${REAL} src/grade.ts`,
+      'oxcrap scripts/oxcrap/oxcrap.ts --coverage /work/unit/coverage-final.json src/grade.ts',
+    ]);
+  });
+
   it('doesn’t run the unit tests again when nothing beside the change is scored', () => {
     const { tools, calls } = fakes(changed('app/card/Card.testing.ts'), {
       files: ['app/card/Card.testing.ts', 'app/card/Card.browser.test.tsx'],
@@ -345,6 +374,19 @@ describe('run, as a session stops', () => {
 
     expect(calls).toContain(`${BESIDE} app/card/Card.browser.test.tsx`);
     expect(calls.filter((call) => call.startsWith('oxcrap'))).toStrictEqual([]);
+  });
+
+  it('reads no coverage report when oxCrap scores none of the changed files', () => {
+    const { tools, calls } = fakes(changed('src/grade.test.ts'));
+    const unreadable: Tools = {
+      ...tools,
+      readJson: (path) => {
+        throw new Error(`${path} isn't JSON`);
+      },
+    };
+
+    expect(run(stop, '/repo', unreadable)).toStrictEqual({});
+    expect(calls).toContain(`${UNIT} src/grade.test.ts`);
   });
 
   it('gives the tests’ failures, then why oxCrap didn’t score, and doesn’t record the stop as passed', () => {

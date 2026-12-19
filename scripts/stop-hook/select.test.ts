@@ -202,4 +202,55 @@ describe('plan', () => {
       expect(plan([file], repository([file]))).toStrictEqual(only({}));
     },
   );
+
+  it('runs neither a module nor a test’s importer for a changed helper, and stops at a helper’s tests', () => {
+    const files = [
+      'src/list/list.testing.ts',
+      'src/list/report.ts',
+      'src/table/Table.test.ts',
+      'src/table/Other.test.ts',
+    ];
+    const imports = {
+      'src/list/report.ts': ['src/list/list.testing.ts'],
+      'src/table/Table.test.ts': ['src/list/list.testing.ts'],
+      'src/table/Other.test.ts': ['src/table/Table.test.ts'],
+    };
+
+    expect(plan(['src/list/list.testing.ts'], repository(files, imports))).toStrictEqual(
+      only({ unit: ['src/list/list.testing.ts', 'src/table/Table.test.ts'] }),
+    );
+  });
+
+  it('finds the test beside a file whose name holds a line break', () => {
+    const files = ['app/card/a.b\nCard.tsx', 'app/card/a.b\nCard.browser.test.tsx'];
+
+    expect(plan(['app/card/a.b\nCard.tsx'], repository(files)).beside).toStrictEqual([
+      'app/card/a.b\nCard.browser.test.tsx',
+    ]);
+  });
+
+  it('takes a file whose name only contains a test’s, such as a snapshot, for no test or helper', () => {
+    const files = [
+      'src/card/Card.test.ts.snap',
+      'src/card/Card.browser.test.tsx.snap',
+      'src/card/Card.testing.ts.snap',
+      'src/card/Card.tsx',
+      'src/table/Table.test.ts',
+    ];
+    const imports = { 'src/table/Table.test.ts': ['src/card/Card.testing.ts.snap'] };
+
+    expect(plan(['src/card/Card.tsx'], repository(files))).toStrictEqual(
+      only({ unit: ['src/card/Card.tsx'], scored: { app: ['src/card/Card.tsx'], tooling: [] } }),
+    );
+    const snapshots = files.filter((file) => file.endsWith('.snap'));
+    expect(plan(snapshots, repository(files, imports))).toStrictEqual(
+      only({ unit: snapshots.toSorted() }),
+    );
+  });
+
+  it('runs nothing for a browser test in scripts/, which no project runs', () => {
+    const file = 'scripts/tool.browser.test.ts';
+
+    expect(plan([file], repository([file]))).toStrictEqual(only({}));
+  });
 });

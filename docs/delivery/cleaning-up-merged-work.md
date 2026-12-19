@@ -48,10 +48,11 @@ Replace `<n>` with the pull request number, `<branch>` with its branch, and `<na
    git pull --ff-only origin main
    ```
 
-6. **Refresh the mutation baseline if the pull request changed oxCrap** (`scripts/oxcrap/`). Run a full run in the main checkout, as [mutation testing practices](../engineering/testing/mutation-testing-practices.md#running-it) says.
+6. **Refresh the mutation baseline of each scope the pull request changed,** oxCrap (`scripts/oxcrap/`) or the Stop hook (`scripts/stop-hook/`). Run its full run in the main checkout, as [mutation testing practices](../engineering/testing/mutation-testing-practices.md#running-it) says.
 
    ```bash
-   npm run test:mutation
+   npm run test:mutation             # oxCrap
+   npm run test:mutation:stop-hook   # the Stop hook
    ```
 
 7. **Check `main`'s CI run** for the merge, once it finishes. If it failed, fix it in a new pull request, or open an issue for it.

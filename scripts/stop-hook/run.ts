@@ -83,15 +83,14 @@ type Checked = {
 /** A stop's Vitest runs, in `root`, keeping what fails of each. */
 function runner(root: string, tools: Tools) {
   const failures: string[] = [];
-  /** Runs `test` on `files`, keeping what fails of it, and says whether it passed. None, it passes. */
-  function passes(test: VitestRun, files: readonly string[], coverage?: Coverage) {
-    if (files.length === 0) return true;
+  /** Runs `test` on `files`, when there are any, keeping what fails of it. */
+  function check(test: VitestRun, files: readonly string[], coverage?: Coverage) {
+    if (files.length === 0) return;
     const result = tools.vitest(root, argumentsOf(test, files, coverage));
     if (result.status !== 0)
       failures.push(testsFail(test.tests, shown(test, files), result.output));
-    return result.status === 0;
   }
-  return { failures, passes };
+  return { failures, check };
 }
 
 /**
@@ -117,15 +116,16 @@ function score(
  * scores, with those tests' coverage. Coverage reports go in `work`.
  */
 function testsAndCrap(root: string, planned: Plan, work: string, tools: Tools): Checked {
-  const { failures, passes } = runner(root, tools);
+  const { failures, check } = runner(root, tools);
   const { app, tooling } = planned.scored;
   // The app. Coverage comes from the unit, browser and motion projects in Chromium, as `npm test`
   // writes it, never from `real` tests or stories.
   const unit = join(work, 'unit');
   const unitList = join(work, 'unit.json');
   const json = ['--reporter=default', '--reporter=json', `--outputFile.json=${unitList}`];
-  const unitPassed = passes(RUNS.unit, planned.unit, { report: unit, extra: json });
-  passes(RUNS.real, planned.unit);
+  check(RUNS.unit, planned.unit, { report: unit, extra: json });
+  const unitPassed = failures.length === 0;
+  check(RUNS.real, planned.unit);
   // One report holds the unit tests' coverage and the browser tests', so when both ran, this run
   // runs the unit tests again: two reports don't merge into what one run writes.
   const again = unitPassed && app.length > 0 && planned.beside.length > 0;
@@ -134,15 +134,13 @@ function testsAndCrap(root: string, planned: Plan, work: string, tools: Tools): 
     ...planned.beside,
     ...(again ? testsIn(root, tools.readJson(unitList)) : []),
   ];
-  passes(RUNS.beside, planned.beside.length > 0 ? besideFiles : [], {
-    report: browser,
-  });
-  passes(RUNS.stories, planned.stories);
+  check(RUNS.beside, besideFiles, { report: browser });
+  check(RUNS.stories, planned.stories);
   // Tooling. oxCrap's own coverage comes from the tooling unit tests only.
   const toolingReport = join(work, 'tooling');
-  passes(RUNS.toolingUnit, planned.tooling, { report: toolingReport });
-  passes(RUNS.toolingReal, planned.tooling);
-  passes(RUNS.toolingBeside, planned.toolingBeside);
+  check(RUNS.toolingUnit, planned.tooling, { report: toolingReport });
+  check(RUNS.toolingReal, planned.tooling);
+  check(RUNS.toolingBeside, planned.toolingBeside);
 
   // oxCrap only once every test the stop ran passed, the real tests and stories too, as the owner
   // decided on #471.

@@ -124,21 +124,20 @@ function beside(file: string, lookup: Lookup): readonly string[] {
 }
 
 /**
- * The app's tests, stories and test helpers that import one of `helpers`, and those that import
- * such a helper in turn, leaving out those in `found`. `vitest related` follows imports only in the
- * Node projects, so without this a helper's browser and motion tests wouldn't run.
+ * `found`, with the app's tests, stories and test helpers that import one of `helpers`, and those
+ * that import such a helper in turn. `vitest related` follows imports only in the Node projects, so
+ * without this a helper's browser and motion tests wouldn't run.
  */
 function importersOf(
   helpers: readonly string[],
   lookup: Lookup,
   found: ReadonlySet<string>,
-): readonly string[] {
+): ReadonlySet<string> {
   const importers = [...new Set(helpers.flatMap((helper) => lookup.importersOf(helper)))].filter(
     (file) => !found.has(file) && mayImportHelper(file),
   );
-  if (importers.length === 0) return [];
-  const all = new Set([...found, ...importers]);
-  return [...importers, ...importersOf(importers.filter(isHelper), lookup, all)];
+  if (importers.length === 0) return found;
+  return importersOf(importers.filter(isHelper), lookup, new Set([...found, ...importers]));
 }
 
 /** What a stop runs for the changed files in `changed`, which `watched` gives. */

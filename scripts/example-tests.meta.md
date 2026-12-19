@@ -21,6 +21,7 @@ Each description of the script and the repository below is as [#261](https://git
 
 - **The app's tests run once, under `vitest.config.ts`,** which picks each file's projects: `unit` and `polyfill`, `browser` or `real`.
 - **A tooling module's tests run under `vitest.tooling.config.ts`, and its real tests under `vitest.tooling-real.config.ts`,** since each config excludes the other's files.
+- **The Stop hook's modules run under its mutation config, unit and real tests together,** from 2026-12-19, for the reason [property-only-mutants' sidecar](property-only-mutants.meta.md#the-configs-it-writes) gives.
 - **A config with no files isn't run.** Vitest exits 1 when it finds no test files, which a reader could take for a failing test. The sixth independent review of #261 found this, for the five of the eight tooling modules with properties that have no real test. The manual command added `--passWithNoTests`; skipping the run says the same with less output.
 - **Every run goes ahead after one fails,** so a failure under one config doesn't hide another's.
 

@@ -81,12 +81,22 @@ describe('exampleRuns', () => {
     ]);
   });
 
+  it("runs a Stop hook module's unit and real tests under the one config that keeps its mutants out of the system's temporary folder", () => {
+    expect(exampleRuns('scripts/stop-hook/grade.ts', tests)).toEqual([
+      {
+        config: 'scripts/stop-hook/vitest.mutation.config.ts',
+        files: ['x/grade.test.ts', 'x/grade.real.test.ts'],
+      },
+    ]);
+  });
+
   it('leaves out a run with no files, so Vitest never reports finding none', () => {
     const none = { examples: [], browserExamples: [], realExamples: [], properties: [] };
     expect(exampleRuns('scripts/grade.ts', { ...none, examples: ['x/grade.test.ts'] })).toEqual([
       { config: 'vitest.tooling.config.ts', files: ['x/grade.test.ts'] },
     ]);
     expect(exampleRuns('src/grade.ts', none)).toEqual([]);
+    expect(exampleRuns('scripts/stop-hook/grade.ts', none)).toEqual([]);
   });
 });
 
