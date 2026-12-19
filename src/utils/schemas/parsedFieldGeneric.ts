@@ -42,6 +42,23 @@ function rawText(input: unknown): string {
  * It only reads: its transform runs one way, so `encode` on it throws. Write a value through the
  * bare codec, with `codec.encode(value)`.
  */
+/**
+ * Reads a field that a shared document holds as what it is, such as a date or a URL, which `held`
+ * checks. Text is what somebody wrote that didn't read as one, kept as `invalid` so they can see
+ * and correct it: it's never read again here. Anything else `held` refuses is `empty`.
+ */
+export function heldFieldGenericSchema<T extends z.ZodType>(held: T) {
+  return z
+    .unknown()
+    .optional()
+    .transform((input): ParsedField<z.output<T>> => {
+      if (isBlank(input)) return { kind: 'empty' };
+      if (typeof input === 'string') return { kind: 'invalid', raw: input };
+      const read = held.safeParse(input);
+      return read.success ? { kind: 'valid', value: read.data } : { kind: 'empty' };
+    });
+}
+
 export function parsedFieldGenericSchema<T extends z.ZodType>(codec: T) {
   return z
     .unknown()

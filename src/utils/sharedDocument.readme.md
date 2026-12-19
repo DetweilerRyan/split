@@ -19,6 +19,7 @@ Choose one of these for each thing the data needs:
 - **Store values that only make sense together as one value.** For example, a currency and its rate are one object, so a merge never mixes two phones' halves.
 - **Store values that people change separately as separate values.** For example, each tip, and the bank charge.
 - **Use a link, not a list of ids,** so two people can claim one item at once.
+- **Write a date, a time or a URL as the object it is:** any `Temporal` type, or a `URL`, on its own or inside a list or an object. It reads back as one that equals it, on any phone. Never turn one to text first. Anything else must be what JSON can hold.
 
 ### When two phones write one value at once
 
@@ -38,7 +39,7 @@ if (phone !== null) {
 }
 ```
 
-- **Change a copy with `record`.** Its writes happen together, or not at all. It gives `null` when one can't be made, such as a write to a removed row, one that sets nothing, or one with a value JSON wouldn't keep exactly, such as `undefined`.
+- **Change a copy with `record`.** Its writes happen together, or not at all. It gives `null` when one can't be made, such as a write to a removed row, one that sets nothing, or one with a value JSON wouldn't keep exactly, such as `undefined`, a `Date` or a `Map`.
 - **Make a new random phone id each time a copy is loaded, and never store it.** Two changes with one id and number leave copies different for good.
 - **Make another when `versionOf` counts more changes under the id than this load made.** Someone else has used it. [`openRoomCopy`](../sync/roomCopyStore.ts) does both.
 - **Make each row's id once, at random, where the row is added.**
@@ -48,7 +49,9 @@ if (phone !== null) {
 - **Join two copies the same device made with `joinCopies`,** such as a tab's and the one another tab stored, or load the stored one with `loadCopy` alone. Never `receive` one as a message: a whole state forgets which changes were unsent, and the server takes none from a phone.
 - **Ask the person to update when `isReadable(message)` is false.** A newer app sent it. Nothing is lost: the updated app asks for it again.
 - **Parse every value `readCopy` gives, with a fallback.** Any phone may have written anything there.
-- **Store the whole copy.** `loadCopy` gives `null` for one this app can't read, so leave it stored.
+- **Store the whole copy, as `storable(copy)` gives it,** never the copy itself. JSON would write a date as bare text, and a device's storage refuses one. `loadCopy` reads it back, and gives `null` for one this app can't read, so leave it stored.
+- **Send what `messageFor` gives as it is.** It's ready for JSON, and `receive` reads it back.
+- **Never change a `URL` a copy holds.** Nothing can freeze one.
 - **Test what you build with `describeMerging`,** as [Merge testing](../../docs/engineering/testing/merge-testing.md) says. `npm run lint` fails without it.
 
 ## What it can't do
@@ -63,7 +66,7 @@ if (phone !== null) {
 
 Most needs don't change it. A new value, table, field or link is only a new name.
 
-- **Its parts are in `_shared-document/`:** `stamp.ts` orders writes, `cell.ts` says which writes of a value are kept and which one shows, `state.ts` merges, `listOrder.ts` orders rows, `version.ts` finds what's missing, and `write.ts` says what can be written.
+- **Its parts are in `_shared-document/`:** `stamp.ts` orders writes, `cell.ts` says which writes of a value are kept and which one shows, `state.ts` merges, `listOrder.ts` orders rows, `version.ts` finds what's missing, `write.ts` says what can be written, and `held.ts` says which values are held as objects and how each is stored.
 - **Run `npm run test:mutation:merge` after any change.** It plants about 740 bugs here, takes about 15 minutes, and fails when the tests miss too many.
 
 ### Add a kind of write
@@ -72,6 +75,19 @@ Most needs don't change it. A new value, table, field or link is only a new name
 2. Merge any new part of the state in `join` in `state.ts`, as a cell, the earliest add, or a flag that never clears. If it writes over cells, name them in `cellsUnder`.
 3. Add it to `plainDocument.testing.ts`, `races.testing.ts` and [`sharedDocument.merge.property.test.ts`](sharedDocument.merge.property.test.ts).
 4. Follow [Change how a document is stored](#change-how-a-document-is-stored), since the state gained a part.
+
+### Add a kind of value
+
+A copy holds a date, a time or a URL as the object it is, and stores it as `{ "$type": …, "$value": … }`. To add a kind:
+
+1. Add it to `KINDS` in `held.ts`: its tag, the text one writes as, and how to make one from that text.
+2. Check that its text reads back as a value that writes the same text. `decoded` reads no other.
+3. Add one to `HELD` in [`sharedDocument.test.ts`](sharedDocument.test.ts), and its stored form to `small` in [`sharedDocument.hostile.property.test.ts`](sharedDocument.hostile.property.test.ts).
+
+- **Never change what a tag means, or how its kind writes.** Every copy, on any version of the app, must read one the same way.
+- **An older app keeps a value of a kind it doesn't know** as the tagged object, and passes it on. What's built on it shows its fallback there until it's updated.
+- **Compare two values as `encoded` gives them,** never as JSON writes them. JSON writes a date as bare text, the same as that text written.
+- **Read a value only once its depth is checked,** as `valueSchema` does. `decoded` goes through every part of what it's given.
 
 ### Change which writes a value keeps
 

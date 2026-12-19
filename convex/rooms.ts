@@ -20,6 +20,7 @@ import {
   messageFor,
   missing,
   receive,
+  storable,
   versionOf,
 } from '@/utils/sharedDocument';
 
@@ -171,7 +172,7 @@ export const take = mutation({
     if (missing(versionOf(after), versionOf(before)).length === 0) return null;
     const stored = {
       roomId,
-      state: JSON.stringify(after.state),
+      state: JSON.stringify(storable(after.state)),
       compacted: JSON.stringify(after.compacted),
     };
     await Promise.all(
@@ -180,7 +181,7 @@ export const take = mutation({
           roomId,
           phone: change.at.phone,
           seq: change.at.seq,
-          change: JSON.stringify(change),
+          change: JSON.stringify(storable(change)),
           owner,
         }),
       ),

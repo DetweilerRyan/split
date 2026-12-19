@@ -8,7 +8,11 @@ import {
   defaultCurrencyCode,
 } from '@/domain/money/currency';
 import { rateDateSchema } from '@/domain/money/rateDate';
-import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
+import {
+  type ParsedField,
+  heldFieldGenericSchema,
+  parsedFieldGenericSchema,
+} from '@/utils/schemas/parsedFieldGeneric';
 import { storedTextSchema } from '@/utils/schemas/storedText';
 
 import { purchasedAtSchema } from './purchasedAt';
@@ -143,16 +147,28 @@ const storedCurrencySchema = currencyCodeSchema.catch(defaultCurrencyCode);
 /** The display currency, read from what a device stored: `null`, none, when it doesn't decode. */
 const storedDisplayCurrencySchema = currencyCodeSchema.nullable().catch(null);
 
-/** The exchange's fields, each read with its fallback. */
-const exchangeFieldsSchema = z
-  .object({
-    // The receipt's currency the rate is from: `null`, none, when it's missing or doesn't decode.
-    base: currencyCodeSchema.nullable().catch(null),
-    currency: storedDisplayCurrencySchema,
-    rate: rateSchema.nullable().catch(null),
-    date: parsedFieldGenericSchema(rateDateSchema),
-  })
-  .readonly();
+/**
+ * How a detail that's a date or a URL is read from what's stored, given its codec: from the text
+ * the Yjs room stores, or from the value itself, which a shared document holds.
+ */
+type FieldReader = <Out extends z.ZodType>(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- A zod schema has methods that change nothing, which this rule can't tell from ones that do.
+  codec: z.ZodCodec<z.ZodString, Out>,
+) => z.ZodType<ParsedField<z.output<Out>>>;
+
+function fromText<Out extends z.ZodType>(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- As on `FieldReader`.
+  codec: z.ZodCodec<z.ZodString, Out>,
+): z.ZodType<ParsedField<z.output<Out>>> {
+  return parsedFieldGenericSchema(codec);
+}
+
+function fromHeld<Out extends z.ZodType>(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- As on `FieldReader`.
+  codec: z.ZodCodec<z.ZodString, Out>,
+): z.ZodType<ParsedField<z.output<Out>>> {
+  return heldFieldGenericSchema(codec.out);
+}
 
 /**
  * The currency the receipt is shown in, the rate to it, the day of that rate and the receipt's
@@ -160,7 +176,19 @@ const exchangeFieldsSchema = z
  * `exchange`, so they're always written together and never mix two phones' writes. Each field reads
  * with its fallback, and a value that isn't an object reads as no exchange.
  */
-const storedExchangeSchema = exchangeFieldsSchema.catch(() => exchangeFieldsSchema.parse({}));
+function storedExchangeSchema(field: FieldReader) {
+  /** The exchange's fields, each read with its fallback. */
+  const fields = z
+    .object({
+      // The receipt's currency the rate is from: `null`, none, when it's missing or doesn't decode.
+      base: currencyCodeSchema.nullable().catch(null),
+      currency: storedDisplayCurrencySchema,
+      rate: rateSchema.nullable().catch(null),
+      date: field(rateDateSchema),
+    })
+    .readonly();
+  return fields.catch(() => fields.parse({}));
+}
 
 /**
  * Which tips the receipt recorded, which nobody changes, read from what the server stored as it made
@@ -178,7 +206,7 @@ export type TipsRecorded = z.output<typeof tipsRecordedSchema>;
  * The room's details besides its bank charge, in a room whose currency is `code`, as
  * `roomMetaSchema` reads them.
  */
-function roomMetaInSchema(code: CurrencyCode) {
+function roomMetaInSchema(code: CurrencyCode, field: FieldReader) {
   const amount = storedAmountSchema(code);
   // A negative tip, tax or service charge reads as `invalid`, as one past the limit does, so totals
   // count it as 0.
@@ -189,8 +217,8 @@ function roomMetaInSchema(code: CurrencyCode) {
       title: storedTextSchema('European Receipt'),
       address: storedTextSchema(''),
       phone: parsedFieldGenericSchema(phoneSchema),
-      website: parsedFieldGenericSchema(websiteSchema),
-      purchasedAt: parsedFieldGenericSchema(purchasedAtSchema),
+      website: field(websiteSchema),
+      purchasedAt: field(purchasedAtSchema),
       mealType: storedTextSchema(''),
       // The printed total before tip. A room made before it was stored has none, read as `empty`.
       total: amount,
@@ -222,23 +250,35 @@ function roomMetaInSchema(code: CurrencyCode) {
  *   its date is then empty too.
  * - **Other text** falls back to its default.
  */
-export const roomMetaSchema = z
-  .looseObject({ currency: storedCurrencySchema, exchange: storedExchangeSchema })
-  .transform((stored) => {
-    const { base, currency: displayCurrency } = stored.exchange;
-    // A rate from another currency than the receipt's now is no rate for it.
-    const fromReceipt = base === stored.currency;
-    const rate = fromReceipt ? stored.exchange.rate : null;
-    const rateDate = fromReceipt ? stored.exchange.date : ({ kind: 'empty' } as const);
-    const charged = bankChargeCurrency({ currency: stored.currency, displayCurrency });
-    return Object.freeze({
-      ...roomMetaInSchema(stored.currency).parse(stored),
-      displayCurrency,
-      rate,
-      rateDate,
-      bankUsd: storedAmountSchema(charged).parse(stored.bankUsd),
+function roomMetaSchemaReading(field: FieldReader) {
+  return z
+    .looseObject({ currency: storedCurrencySchema, exchange: storedExchangeSchema(field) })
+    .transform((stored) => {
+      const { base, currency: displayCurrency } = stored.exchange;
+      // A rate from another currency than the receipt's now is no rate for it.
+      const fromReceipt = base === stored.currency;
+      const rate = fromReceipt ? stored.exchange.rate : null;
+      const rateDate = fromReceipt ? stored.exchange.date : ({ kind: 'empty' } as const);
+      const charged = bankChargeCurrency({ currency: stored.currency, displayCurrency });
+      return Object.freeze({
+        ...roomMetaInSchema(stored.currency, field).parse(stored),
+        displayCurrency,
+        rate,
+        rateDate,
+        bankUsd: storedAmountSchema(charged).parse(stored.bankUsd),
+      });
     });
-  });
+}
+
+/** The room's details, read from what the Yjs room stores, where a date or a URL is text. */
+export const roomMetaSchema = roomMetaSchemaReading(fromText);
+
+/**
+ * The room's details, read from what a shared document holds. As `roomMetaSchema` reads them, but
+ * for the website, the time of purchase and the rate's date: each is held as the value it is, and
+ * as text only when somebody wrote one that didn't read as it.
+ */
+export const heldRoomMetaSchema = roomMetaSchemaReading(fromHeld);
 
 /** The room's details, decoded. */
 export type RoomMeta = z.output<typeof roomMetaSchema>;

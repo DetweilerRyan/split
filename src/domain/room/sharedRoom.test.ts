@@ -12,8 +12,10 @@ import {
   loadCopy,
   messageFor,
   readCopy,
+  joinCopies,
   receive,
   record,
+  storable,
 } from '@/utils/sharedDocument';
 
 import { type RoomEdit, editRoom, roomReader, showRoom } from './sharedRoom';
@@ -299,12 +301,29 @@ describe('what phones have already stored', () => {
         Object.entries(values).map(([key, value]) => [key, [{ value, at }]]),
       );
     }
-    const exchange = { base: 'EUR', currency: 'GBP', rate: 0.85, date: '2026-12-01' };
+    const day = { $type: 'Temporal.PlainDate', $value: '2026-12-01' };
+    const exchange = { base: 'EUR', currency: 'GBP', rate: 0.85, date: day };
+    const website = {
+      text: 'daenzoal29.com',
+      url: { $type: 'URL', $value: 'https://daenzoal29.com/' },
+    };
+    const purchasedAt = {
+      kind: 'dateTime',
+      dateTime: { $type: 'Temporal.PlainDateTime', $value: '2026-12-01T20:15:00' },
+    };
     const storedRoom = {
       state: {
-        format: 3,
+        format: 4,
         version: { a: 1 },
-        values: cells({ title: 'Trattoria', currency: 'EUR', total: 12.5, tax: 1, exchange }),
+        values: cells({
+          title: 'Trattoria',
+          currency: 'EUR',
+          total: 12.5,
+          tax: 1,
+          exchange,
+          website,
+          purchasedAt,
+        }),
         tables: {
           people: {
             [`id:${ana}`]: {
@@ -336,6 +355,15 @@ describe('what phones have already stored', () => {
       tax: { kind: 'valid', value: 1 },
       displayCurrency: 'GBP',
       rate: 0.85,
+      rateDate: { kind: 'valid', value: Temporal.PlainDate.from('2026-12-01') },
+      website: {
+        kind: 'valid',
+        value: { text: 'daenzoal29.com', url: new URL('https://daenzoal29.com/') },
+      },
+      purchasedAt: {
+        kind: 'valid',
+        value: { kind: 'dateTime', dateTime: Temporal.PlainDateTime.from('2026-12-01T20:15') },
+      },
       participants: [{ id: ana, name: 'Ana', number: null, colorIdx: 3 }],
       items: [
         {
@@ -346,6 +374,163 @@ describe('what phones have already stored', () => {
           claims: { [ana]: true },
         },
       ],
+    });
+  });
+});
+
+describe('a date or a URL in the room', () => {
+  const seed = receiptSeedSchema.decode({
+    title: 'Trattoria',
+    items: [{ id: 'pain', name: 'Pain', en: 'Bread', eur: 3 }],
+    total: 3,
+    cardTipEur: 0,
+    cashTipEur: 0,
+    bankUsd: 0,
+    roster: ['Ana'],
+    website: 'daenzoal29.com',
+    purchasedAt: '2026-12-01T20:15',
+    currency: 'EUR',
+    displayCurrency: 'USD',
+    rate: 1.1,
+    rateDate: '2026-12-01',
+  });
+  const seeded = edited(emptyCopy(), [{ kind: 'seed', seed, people: [ana] }]);
+  const day = Temporal.PlainDate.from('2026-12-01');
+  const shown = {
+    website: {
+      kind: 'valid',
+      value: { text: 'daenzoal29.com', url: new URL('https://daenzoal29.com/') },
+    },
+    purchasedAt: {
+      kind: 'valid',
+      value: { kind: 'dateTime', dateTime: Temporal.PlainDateTime.from('2026-12-01T20:15') },
+    },
+    rateDate: { kind: 'valid', value: day },
+  };
+  /** `copy` as a device's storage gives it back. */
+  function reloaded(copy: SharedCopy): SharedCopy {
+    return loadCopy(structuredClone(storable(copy)))!;
+  }
+
+  it('holds each as what it is, and stores it as a tagged object', () => {
+    const held = readCopy(seeded).values;
+
+    expect(held.website).toStrictEqual({
+      text: 'daenzoal29.com',
+      url: new URL('https://daenzoal29.com/'),
+    });
+    expect(held.purchasedAt).toStrictEqual(shown.purchasedAt.value);
+    expect(held.exchange).toMatchObject({ date: day });
+    expect(JSON.stringify(storable(seeded))).toContain(
+      '{"$type":"Temporal.PlainDateTime","$value":"2026-12-01T20:15:00"}',
+    );
+    expect(JSON.stringify(storable(seeded))).toContain(
+      '{"$type":"URL","$value":"https://daenzoal29.com/"}',
+    );
+    expect(JSON.stringify(storable(seeded))).toContain(
+      '{"$type":"Temporal.PlainDate","$value":"2026-12-01"}',
+    );
+  });
+
+  it('shows them where they’re written, on another phone, and after a reload', () => {
+    const sent: unknown = JSON.parse(JSON.stringify(messageFor(seeded, {})));
+    const whole: unknown = JSON.parse(JSON.stringify(messageFor(compact(seeded), {})));
+
+    for (const copy of [
+      seeded,
+      receive(emptyCopy(), sent),
+      receive(emptyCopy(), whole),
+      reloaded(seeded),
+    ]) {
+      expect(showRoom(copy)).toMatchObject(shown);
+    }
+  });
+
+  it('keeps each the same object after a change to something else, however the copy was made', () => {
+    const read = roomReader();
+    const before = read(seeded);
+    const renamed = edited(seeded, [{ kind: 'renamePerson', person: ana, name: 'Anna' }]);
+    const copies = [
+      renamed,
+      reloaded(renamed),
+      joinCopies(renamed, reloaded(renamed)),
+      receive(emptyCopy(), JSON.parse(JSON.stringify(messageFor(compact(renamed), {})))),
+    ];
+
+    for (const copy of copies) {
+      const after = read(copy);
+      expect(after.participants[0]?.name).toBe('Anna');
+      expect(after.website).toBe(before.website);
+      expect(after.purchasedAt).toBe(before.purchasedAt);
+      expect(after.rateDate).toBe(before.rateDate);
+    }
+  });
+
+  it('gives the rate’s date anew when it changes, and none when it’s cleared', () => {
+    const read = roomReader();
+    const before = read(seeded);
+    const [eur, usd] = [currencyCodeSchema.decode('EUR'), currencyCodeSchema.decode('USD')];
+    const later = Temporal.PlainDate.from('2026-12-02');
+    const { rate } = before;
+    const moved = edited(seeded, [
+      { kind: 'setExchange', base: eur, to: { currency: usd, rate: rate!, date: later } },
+    ]);
+    const cleared = edited(seeded, [
+      { kind: 'setExchange', base: eur, to: { currency: usd, rate: rate!, date: null } },
+    ]);
+
+    expect(read(moved).rateDate).toStrictEqual({ kind: 'valid', value: later });
+    expect(read(moved).website).toBe(before.website);
+    expect(read(reloaded(cleared)).rateDate).toStrictEqual({ kind: 'empty' });
+  });
+
+  it('shows text somebody wrote as theirs to correct, and nothing for what isn’t one', () => {
+    const typed = record(seeded, 'phone-b', [
+      { kind: 'setValues', values: { website: 'n/a', purchasedAt: '2026-12-01' } },
+    ])!;
+    const other = record(seeded, 'phone-b', [
+      {
+        kind: 'setValues',
+        values: {
+          website: { text: 'a.example', url: new URL('https://b.example/') },
+          purchasedAt: { $type: 'Later.Kind', $value: 'x' },
+        },
+      },
+    ])!;
+
+    expect(showRoom(typed)).toMatchObject({
+      website: { kind: 'invalid', raw: 'n/a' },
+      purchasedAt: { kind: 'invalid', raw: '2026-12-01' },
+    });
+    expect(showRoom(other)).toMatchObject({
+      website: { kind: 'empty' },
+      purchasedAt: { kind: 'empty' },
+    });
+    expect(storable(other).state.values.purchasedAt?.at(-1)?.value).toStrictEqual({
+      $type: 'Later.Kind',
+      $value: 'x',
+    });
+  });
+
+  it('leaves out what a receipt doesn’t print', () => {
+    const {
+      website: _w,
+      purchasedAt: _p,
+      rateDate: _r,
+      displayCurrency: _d,
+      rate: _rate,
+      ...plain
+    } = receiptSeedSchema.encode(seed);
+    const bare = edited(emptyCopy(), [
+      { kind: 'seed', seed: receiptSeedSchema.decode(plain), people: [ana] },
+    ]);
+
+    expect(Object.keys(readCopy(bare).values)).not.toContain('website');
+    expect(storable(bare)).toBe(bare);
+    expect(showRoom(bare)).toMatchObject({
+      website: { kind: 'empty' },
+      purchasedAt: { kind: 'empty' },
+      rateDate: { kind: 'empty' },
     });
   });
 });
