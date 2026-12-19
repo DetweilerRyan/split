@@ -537,9 +537,9 @@ describe('what stays over the names', () => {
       await expect.poll(sliding).toBe(true);
       // Holds every animation still playing where it is, so the screenshot sees the rows mid-slide.
       const playing = document.getAnimations().filter(({ playState }) => playState !== 'finished');
+      onTestFinished(() => playing.forEach((animation) => animation.play()));
       playing.forEach((animation) => animation.pause());
       const during = await pixelsAt(points);
-      playing.forEach((animation) => animation.play());
 
       expect(during).toStrictEqual(before);
     },
