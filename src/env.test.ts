@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkDeployedEnv, mcpServerUrl, parsePublicEnv, serverEnv, throwawayDistDir } from './env';
+import {
+  checkDeployedEnv,
+  mcpServerUrl,
+  parsePublicEnv,
+  roomPassKey,
+  serverEnv,
+  throwawayDistDir,
+} from './env';
 
 const BASE_URL = 'NEXT_PUBLIC_LIVEBLOCKS_BASE_URL';
 const SECRET = 'LIVEBLOCKS_SECRET_KEY';
@@ -101,6 +108,30 @@ describe('serverEnv', () => {
         'Some environment variables are malformed:\n' +
           `- ${SECRET} must be a Liveblocks secret key, such as sk_prod_…, from the Liveblocks project's API keys page.\n` +
           `- ${BASE_URL} must be an http:// or https:// URL, such as http://localhost:1153, or be left unset for Liveblocks' own servers.`,
+      ),
+    );
+  });
+});
+
+describe('roomPassKey', () => {
+  const key = { kty: 'EC', crv: 'P-256', kid: 'k', x: 'x', y: 'y', d: 'd' };
+
+  it('reads the key, with or without spaces around it', () => {
+    const text = `  ${JSON.stringify(key)}\n`;
+    expect(roomPassKey({ ROOM_PASS_PRIVATE_KEY: text })).toStrictEqual(key);
+  });
+
+  it.each([
+    undefined,
+    '',
+    'sk_prod_abc123',
+    JSON.stringify({ ...key, d: undefined }),
+    JSON.stringify({ ...key, crv: 'P-384' }),
+  ])("refuses %j, which isn't a key, naming the variable and not its value", (text) => {
+    expect(() => roomPassKey({ ROOM_PASS_PRIVATE_KEY: text })).toThrow(
+      new Error(
+        'Some environment variables are malformed:\n' +
+          '- ROOM_PASS_PRIVATE_KEY must be the private key `node scripts/room-pass-keys.ts` prints.',
       ),
     );
   });

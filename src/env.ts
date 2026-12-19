@@ -8,6 +8,9 @@
 
 import { z } from 'zod';
 
+import { parseJson } from './utils/parseJson.ts';
+import { type Es256PrivateKey, es256PrivateKeySchema } from './utils/signJwt.ts';
+
 /** The environment's variables, by name, as `process.env` holds them. */
 export type EnvVariables = Readonly<Record<string, string | undefined>>;
 
@@ -182,6 +185,33 @@ export function parsePublicEnv(variables: EnvVariables): PublicEnv {
 export function serverEnv(variables: EnvVariables): ServerEnv {
   const result = serverEnvSchema.safeParse(variables);
   if (result.success) return result.data;
+  throw malformed(result.error.issues);
+}
+
+/**
+ * The private key room passes are signed with, from `ROOM_PASS_PRIVATE_KEY`, as the JSON
+ * scripts/room-pass-keys.ts prints. The error never shows the value, which is a secret.
+ */
+const roomPassEnvSchema = z.object({
+  ROOM_PASS_PRIVATE_KEY: settingText.transform((text, context) => {
+    const key = es256PrivateKeySchema.safeParse(parseJson(text));
+    if (key.success) return key.data;
+    context.addIssue({
+      code: 'custom',
+      message: 'must be the private key `node scripts/room-pass-keys.ts` prints',
+    });
+    return z.NEVER;
+  }),
+});
+
+/**
+ * `variables` checked for the key room passes are signed with, or an error naming the variable.
+ * It's a parser of its own, not a field of `serverEnv`'s, since no screen uses room passes yet, so
+ * a deploy works without one.
+ */
+export function roomPassKey(variables: EnvVariables): Es256PrivateKey {
+  const result = roomPassEnvSchema.safeParse(variables);
+  if (result.success) return result.data.ROOM_PASS_PRIVATE_KEY;
   throw malformed(result.error.issues);
 }
 

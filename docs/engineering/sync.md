@@ -37,7 +37,7 @@ Each business rule, and how the document keeps it:
 | An id in an order with no row, or a claim on someone or something gone, is skipped | Only the ids in an order with a row are listed, and only their claims read                                                                                                                                                                           |
 | A row with no place in its order isn't listed                                      | Knowingly: a phone adds a row and its id together, in one transaction                                                                                                                                                                                |
 
-Test each rule the document's shape keeps with a property test that merges copies of a room changed on several phones at once.
+Test each rule the document's shape keeps with a property test that merges copies of a room changed on several phones at once. [Merge design](merge-design.md) says how the spike to replace this document merges.
 
 ## Reading the document
 

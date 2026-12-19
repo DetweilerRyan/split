@@ -1,13 +1,9 @@
 import * as Y from 'yjs';
 
-import { type Rate, encodeAmount, rateSchema } from '@/domain/money/amount';
-import {
-  type CurrencyCode,
-  currencyCodeSchema,
-  defaultCurrencyCode,
-} from '@/domain/money/currency';
-import { type RateDate, rateDateSchema } from '@/domain/money/rateDate';
-import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSeed';
+import type { Rate } from '@/domain/money/amount';
+import type { CurrencyCode } from '@/domain/money/currency';
+import type { RateDate } from '@/domain/money/rateDate';
+import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 import {
   type ItemFields,
   type ItemId,
@@ -16,7 +12,6 @@ import {
   type ReceiptItem,
   type RoomMetaFields,
   PARTICIPANT_COLOURS,
-  findParticipant,
   nameKey,
   parseItemId,
   parseParticipantId,
@@ -24,6 +19,13 @@ import {
 } from '@/domain/receipt/roomSnapshot';
 
 import { shownNumbers } from './shownNames';
+import {
+  storedDetail,
+  storedExchange,
+  storedItem,
+  storedItemField,
+  storedSeed,
+} from './storedRoom';
 
 // The room's document is a small star schema, each table a top-level shared type. Its layout, and
 // each business rule its shape keeps, are in docs/engineering/sync.md's "The room document". Any
@@ -183,60 +185,13 @@ export function readItems(
 
 // Changing
 
-/**
- * How each detail is stored: through its codec, or as written, for plain text. A printed total of
- * none is stored as `''`, since 0 is a total.
- */
-const META_ENCODERS: {
-  readonly [K in keyof RoomMetaFields]: (value: RoomMetaFields[K]) => string | number;
-} = {
-  title: (title) => title,
-  total: (amount) => (amount === null ? '' : encodeAmount(amount)),
-  tax: (amount) => encodeAmount(amount),
-  serviceCharge: (amount) => encodeAmount(amount),
-  cardTipEur: (amount) => encodeAmount(amount),
-  cashTipEur: (amount) => encodeAmount(amount),
-  bankUsd: (amount) => encodeAmount(amount),
-  currency: (code) => currencyCodeSchema.encode(code),
-};
-
-/** How each of an item's fields is stored. */
-const ITEM_ENCODERS: {
-  readonly [K in keyof ItemFields]: (value: ItemFields[K]) => string | number;
-} = {
-  name: (name) => name,
-  en: (en) => en,
-  eur: (amount) => encodeAmount(amount),
-};
-
 /** Writes one of the room's details, encoded through its codec. */
 export function setMeta<K extends keyof RoomMetaFields>(
   doc: Y.Doc,
   key: K,
   value: RoomMetaFields[K],
 ): void {
-  const encode: (value: RoomMetaFields[K]) => string | number = META_ENCODERS[key];
-  metaOf(doc).set(key, encode(value));
-}
-
-/**
- * The exchange as the room stores it: one plain object, with the receipt's currency the rate is
- * from, `base`, and none written as `''`, 0 and `''`.
- */
-type StoredExchange = {
-  readonly base: string;
-  readonly currency: string;
-  readonly rate: number | string;
-  readonly date: string;
-};
-
-function storedExchange(
-  base: string,
-  currency: string | null,
-  rate: number | string | null,
-  date: string | null,
-): StoredExchange {
-  return { base, currency: currency ?? '', rate: rate ?? 0, date: date ?? '' };
+  metaOf(doc).set(key, storedDetail(key, value));
 }
 
 /**
@@ -253,15 +208,7 @@ export function setExchange(
   rate: Rate | null,
   rateDate: RateDate | null,
 ): void {
-  metaOf(doc).set(
-    'exchange',
-    storedExchange(
-      currencyCodeSchema.encode(base),
-      displayCurrency === null ? null : currencyCodeSchema.encode(displayCurrency),
-      rate === null ? null : rateSchema.encode(rate),
-      rateDate === null ? null : rateDateSchema.encode(rateDate),
-    ),
-  );
+  metaOf(doc).set('exchange', storedExchange(base, displayCurrency, rate, rateDate));
 }
 
 /**
@@ -338,25 +285,16 @@ export function updateItem<K extends keyof ItemFields>(
   field: K,
   value: ItemFields[K],
 ): void {
-  const encode: (value: ItemFields[K]) => string | number = ITEM_ENCODERS[field];
   const item = itemsOf(doc).get(id);
-  if (item instanceof Y.Map) item.set(field, encode(value));
+  if (item instanceof Y.Map) item.set(field, storedItemField(field, value));
 }
 
 /** Adds an item with the id `id` at the end of the receipt. */
 export function addItem(doc: Y.Doc, id: ItemId, fields: ItemFields): void {
   doc.transact(() => {
-    itemsOf(doc).set(id, itemRow(fields.name, fields.en, encodeAmount(fields.eur)));
+    itemsOf(doc).set(id, new Y.Map<unknown>(Object.entries(storedItem(fields))));
     itemOrderOf(doc).push([id]);
   });
-}
-
-function itemRow(name: string, en: string, eur: unknown): Y.Map<unknown> {
-  return new Y.Map<unknown>([
-    ['name', name],
-    ['en', en],
-    ['eur', eur],
-  ]);
 }
 
 /**
@@ -383,80 +321,19 @@ export function deleteItem(doc: Y.Doc, id: ItemId): void {
   });
 }
 
-/** A seed in its stored form, as the room's document holds it. */
-type StoredSeed = ReturnType<typeof receiptSeedSchema.encode>;
-
 /**
  * Fills a new room's document with `seed`: its details, its items in the seed's order, and a person
- * for each roster name, in the roster's order, each with an id `newPersonId` makes. A roster name
- * with no letter or digit adds nobody, and a name an earlier one already gave adds nobody more. The
- * seed is already decoded, so nothing here checks it again.
+ * for each roster name that names someone new, in the roster's order, each with an id `newPersonId`
+ * makes. `storedSeed` says how each is stored.
  */
 export function seedRoom(doc: Y.Doc, seed: ReceiptSeed, newPersonId: () => ParticipantId): void {
-  const stored = receiptSeedSchema.encode(seed);
+  const { details, items, people } = storedSeed(seed);
   doc.transact(() => {
-    seedDetails(doc, stored);
-    seedItems(doc, stored.items);
-    seedRoster(doc, stored.roster, newPersonId);
-  });
-}
-
-/**
- * Stores the seed's details of the room in its `meta` map: its title, address and the rest, total,
- * tax, service charge, tips and currencies. A tax or service charge the seed leaves out is left
- * out, which the room reads as none. A blank address, phone, website, time or meal type is left
- * out. A missing currency is stored as USD. The exchange is stored only when the seed has a display
- * currency, from the receipt's currency, with a missing rate as 0 and a missing date as `''`.
- */
-function seedDetails(doc: Y.Doc, seed: StoredSeed): void {
-  const meta = metaOf(doc);
-  const base = seed.currency ?? currencyCodeSchema.encode(defaultCurrencyCode);
-  for (const [key, value] of Object.entries({
-    title: seed.title,
-    ...Object.fromEntries(
-      (['address', 'phone', 'website', 'purchasedAt', 'mealType'] as const)
-        .map((key) => [key, seed[key]?.trim() ?? ''] as const)
-        .filter(([, value]) => value !== ''),
-    ),
-    total: seed.total,
-    ...(seed.tax !== undefined ? { tax: seed.tax } : {}),
-    ...(seed.serviceCharge !== undefined ? { serviceCharge: seed.serviceCharge } : {}),
-    cardTipEur: seed.cardTipEur,
-    cashTipEur: seed.cashTipEur,
-    bankUsd: seed.bankUsd,
-    currency: base,
-    ...(seed.displayCurrency !== undefined
-      ? {
-          exchange: storedExchange(
-            base,
-            seed.displayCurrency,
-            seed.rate ?? null,
-            seed.rateDate ?? null,
-          ),
-        }
-      : {}),
-  })) {
-    meta.set(key, value);
-  }
-}
-
-/**
- * Stores each of the seed's items under its id, which decoding filled in when it was empty, in the
- * seed's order. An item the receipt printed no name for is named "Receipt Item".
- */
-function seedItems(doc: Y.Doc, items: StoredSeed['items']): void {
-  items.forEach((item) => {
-    itemsOf(doc).set(
-      item.id,
-      itemRow(item.name !== '' ? item.name : 'Receipt Item', item.en, item.eur),
-    );
-  });
-  itemOrderOf(doc).push(items.map((item) => item.id));
-}
-
-function seedRoster(doc: Y.Doc, roster: readonly string[], newPersonId: () => ParticipantId): void {
-  roster.forEach((name) => {
-    if (findParticipant(readPeople(doc), name) !== undefined) return;
-    addPerson(doc, name, newPersonId());
+    Object.entries(details).forEach(([key, value]) => metaOf(doc).set(key, value));
+    items.forEach(({ id, values }) => {
+      itemsOf(doc).set(id, new Y.Map<unknown>(Object.entries(values)));
+    });
+    itemOrderOf(doc).push(items.map(({ id }) => id));
+    people.forEach((name) => addPerson(doc, name, newPersonId()));
   });
 }

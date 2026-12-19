@@ -20,14 +20,14 @@ import { storedTextSchema } from '@/utils/schemas/storedText';
 import { purchasedAtSchema } from './purchasedAt';
 import { phoneSchema, websiteSchema } from './restaurantLinks';
 
-// A person's id, `urn:split:person:<uuid>`, made once, when the person is added, in the session
-// id's format. It's random rather than made from the name, so two people may share a name, and
-// someone joining with the name of a person removed is someone new. The owner chose "Own random id
-// per person" on #401.
+// A person's id, made once, when the person is added: `urn:split:person:<uuid>` in the room's Yjs
+// document, and 12 letters and digits in a shared room, from sharedRoomIds.ts. It's random rather
+// than made from the name, so two people may share a name, and someone joining with the name of a
+// person removed is someone new. The owner chose "Own random id per person" on #401.
 const participantIdPattern =
-  /^urn:split:person:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  /^(?:urn:split:person:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|[a-z0-9]{12})$/i;
 
-/** What every person's id starts with, before its UUID. */
+/** What a person's id that holds a UUID starts with. */
 export const PARTICIPANT_ID_PREFIX = 'urn:split:person:';
 
 export const participantIdSchema = z
