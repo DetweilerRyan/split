@@ -41,6 +41,17 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
 - **No new kind of test:** the owner chose a tooling test over a new kind of end-to-end file. Classing it with root tooling config, and then naming the end-to-end setup as tooling's third scope, was the session's reading, not the owner's words.
 - **Its reasons and measurements** live with the blocks it checks, in [end-to-end testing's sidecar](end-to-end-testing.meta.md).
 
+## Inherited `GIT_*` variables
+
+[#490](https://github.com/DetweilerRyan/split/issues/490), from the review of [#488](https://github.com/DetweilerRyan/split/pull/488), which had fixed it for the Stop hook's mutation runs only. Everything below is as of 2026-12-19.
+
+- **What went wrong:** git takes `GIT_DIR` and `GIT_INDEX_FILE` over the folder it runs in. In a throwaway clone with `GIT_DIR` set, the real tests switched the clone to a new branch, moved its own branch, created an `origin/main`, replaced its index and left the Stop hook's records there. With `GIT_INDEX_FILE` alone, they replaced the index. #488's last round also saw the config change.
+- **Which tests run git,** from a run with a `git` on the `PATH` that logged each command: the Stop hook's, `prepare-dependencies.real.test.ts`, `test-flaky.real.test.ts`, and `check-entry-imports.real.test.ts`, whose `next analyze` starts it. The unit tests and oxCrap's features started none, so the features' Playwright config has no such setup.
+- **A setup file, not each test's own `env`:** it reaches every test, and each program a test starts, without the test's author knowing the rule.
+- **Every `GIT_*` variable, not a list:** #488's rule, moved here. A list would have to follow git's.
+- **The mutation config runs its setup files in order,** since `mutation.setup.ts` sets `GIT_CEILING_DIRECTORIES`, which the clearing would delete. Vitest runs setup files side by side by default. rev-dep refuses one setup file importing another.
+- **The unit config has it too,** though no unit test starts git, so the first that does is covered.
+
 ## Other kinds' documents
 
 - **A tooling test follows every other kind's document that applies to it,** such as real testing's or property testing's. The owner asked for it in a Claude Code session on 2026-12-01: "can you make sure that the tool testing doc does not exclude the reading of the other test documentation".

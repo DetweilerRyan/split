@@ -67,6 +67,9 @@ These apply to tooling tests:
   - **It fails** when an actor's browser reaches a server other than the app and the dev server. It also fails when a way it tries stops reaching that server from an unblocked browser.
   - **When a page gains a way to reach a server, or a block changes,** add a probe for it there.
 - **Tooling tests in Vitest get no React Compiler and no `@` alias,** so they can't import app code. The `offline` project runs in Playwright, which reads `tsconfig.json`'s `paths`, and drives the end-to-end actors.
+- **List [`git-environment.setup.ts`](../../../scripts/git-environment.setup.ts) in `setupFiles` in every Vitest config that runs tooling tests.** It keeps a git hook's `GIT_DIR` from sending a test's git commands to the real checkout.
+  - Wrong: a new config whose tests run git, with only `property-soak.setup.ts`.
+  - **Set a `GIT_*` variable a test needs inside the test.** One set outside it never arrives.
 - **Only `tooling-unit` collects coverage,** of oxCrap's code, into `coverage-tooling/`, for [its CRAP score](crap-testing-practices.md). `tooling-real` collects none.
 
 ### A deep module that's a program

@@ -238,6 +238,14 @@ The owner decided ([comment](https://github.com/DetweilerRyan/split/pull/464#iss
 
 The owner decided ([comment](https://github.com/DetweilerRyan/split/pull/464#issuecomment-7831142745)): "Not now". A stop doesn't run the browser and motion tests that import a changed module from another folder, only those beside it by name. `vitest related` doesn't narrow a browser project, so finding them would need rev-dep followed through every module, and running them would make many stops slow until [#467](https://github.com/DetweilerRyan/split/issues/467), which runs browser tests on simulated time, is done. Revisit after it.
 
+### Not now: dropping the `GIT_*` variables it inherits
+
+[#490](https://github.com/DetweilerRyan/split/issues/490) asked what the hook does with an inherited `GIT_DIR` or `GIT_INDEX_FILE`.
+
+- **Checked on 2026-12-19,** with git 2.47.3, on two throwaway repositories, one named by the variables and the session in the other. A session's start and a stop left the named one's `HEAD`, index, refs and config as they were, with either variable and with both. `GIT_DIR` put the record and six objects in it. With `GIT_DIR` naming the session's own repository and the session in `src/`, a stop after an edit there printed nothing.
+- **Left as it is,** the session's choice, since the hook's own git damages nothing.
+- **What a change would have to settle:** `command` starts every program the hook runs, so dropping the variables there also drops them for the checks. Some are settings rather than a repository: on that day the sandbox set `GIT_CONFIG_COUNT` to include a config file. Dropping only those that `git rev-parse --local-env-vars` lists wouldn't spare it, since `GIT_CONFIG_COUNT` is one of them.
+
 ## Measurements
 
 Measured on 2026-12-18 in the sandbox (16 cores), one stop each, with one line added to the file named. "Before" is the hook on `main`, comparing with the merge base. "Without oxCrap" is this hook before the owner kept oxCrap at a stop. "With oxCrap" is the hook once it ran oxCrap, with coverage and the motion tests beside the change, with the load average at 4 to 13. "After the review" is the hook after the independent review's fixes, with the load average at 13 to 30, since other agents shared the machine. "After the split" is the hook as it is, split into modules, measured on 2026-12-18 with the machine nearly idle, the load average at 0.05 to 1.5, two runs each. A stop follows a recorded start, and a range is two or three runs.

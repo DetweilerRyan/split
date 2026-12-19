@@ -13,6 +13,9 @@ export default defineConfig({
     ...real.test,
     name: 'stop-hook-mutation',
     include: ['scripts/stop-hook/*.test.ts'],
-    setupFiles: ['scripts/stop-hook/mutation.setup.ts'],
+    // In this order, one after the other: the second sets a `GIT_*` variable, which the first, run
+    // after it or beside it, could delete.
+    sequence: { setupFiles: 'list' },
+    setupFiles: ['scripts/git-environment.setup.ts', 'scripts/stop-hook/mutation.setup.ts'],
   },
 });

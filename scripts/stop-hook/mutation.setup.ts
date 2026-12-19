@@ -14,11 +14,7 @@ const root = process.cwd();
 // Named as the hook's own folders are, so a later hook deletes one a killed run left.
 const folder = mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-mutation-'));
 for (const name of ['TMPDIR', 'TMP', 'TEMP']) process.env[name] = folder;
-// A git hook gives what it starts its own repository in these, such as `GIT_DIR`, which git takes
-// over the folder it runs in.
-for (const name of Object.keys(process.env)) {
-  if (name.startsWith('GIT_')) Reflect.deleteProperty(process.env, name);
-}
+// The config runs git-environment.setup.ts first, which deletes every inherited `GIT_*` variable.
 // Git run anywhere inside these folders finds no repository around it. Only a mutant that names the
 // root itself as git's folder still reaches the checkout, whose `.git` no ceiling hides.
 process.env.GIT_CEILING_DIRECTORIES = [dirname(root), root, dirname(folder)].join(delimiter);

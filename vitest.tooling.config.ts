@@ -25,10 +25,14 @@ export default defineConfig({
     environment: 'node',
     include: ['scripts/**/*.test.ts', 'e2e/thisMachine.test.ts'],
     exclude: [...ignored, '**/*.real.test.ts', '**/*.real.property.test.ts'],
-    // Soaks property tests when PROPERTY_SOAK_SECONDS is set, and replays an input when
-    // PROPERTY_SEED is; otherwise does nothing.
+    // git-environment.setup.ts keeps inherited `GIT_*` variables from the tests.
+    // property-soak.setup.ts soaks property tests when PROPERTY_SOAK_SECONDS is set, and replays an
+    // input when PROPERTY_SEED is; otherwise does nothing.
     // docs/engineering/testing/property-testing.md says when to soak; scripts/property-soak/README.md, how.
-    setupFiles: ['scripts/property-soak/property-soak.setup.ts'],
+    setupFiles: [
+      'scripts/git-environment.setup.ts',
+      'scripts/property-soak/property-soak.setup.ts',
+    ],
     coverage: {
       enabled: true,
       provider: 'v8',
