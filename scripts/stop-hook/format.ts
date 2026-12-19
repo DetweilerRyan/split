@@ -69,12 +69,18 @@ function textOf(path: string) {
 
 /**
  * Formats `files`, from `root`, in place, on the Node running the hook: those that are files, not
- * symlinks or deleted.
+ * symlinks or deleted. With none, it never calls `find`, which looks for the formatters, so one
+ * that isn't installed stops no stop that has nothing to format.
  */
-export function format(root: string, changed: readonly string[]): Formatted {
+export function format(
+  root: string,
+  changed: readonly string[],
+  find: () => Formatters = formatters,
+): Formatted {
   const files = changed.filter((file) => isFile(join(root, file)));
+  if (files.length === 0) return { reformatted: [], failures: [] };
   const before = files.map((file) => textOf(join(root, file)));
-  const failures = formatRuns(files, formatters())
+  const failures = formatRuns(files, find())
     .map((args) => command(process.execPath, args, root))
     .filter((result) => result.status !== 0)
     .map((result) => result.output);

@@ -94,9 +94,11 @@ describe('scores', () => {
     expect(() => scores(CONFIGS.tooling, '{ "files": "**/*.ts" }')).toThrow(
       `scripts/oxcrap/.oxcraprc.json's "files" isn't a list of strings.`,
     );
-    expect(() => scores(CONFIGS.app, '{ "ignorePatterns": ["*.md", 1] }')).toThrow(
-      `.oxcraprc.json's "ignorePatterns" isn't a list of strings.`,
-    );
+    for (const patterns of ['[1]', '["*.md", 1]']) {
+      expect(() => scores(CONFIGS.app, `{ "ignorePatterns": ${patterns} }`)).toThrow(
+        `.oxcraprc.json's "ignorePatterns" isn't a list of strings.`,
+      );
+    }
   });
 });
 

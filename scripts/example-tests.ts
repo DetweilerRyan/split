@@ -40,6 +40,18 @@ export function isTooling(path: string): boolean {
 }
 
 /**
+ * The Vitest config that runs the Stop hook's tests, unit and real, with a temporary folder of
+ * their own. The hook deletes old folders from the system's, so a mutant of it could delete
+ * anything there.
+ */
+export const STOP_HOOK_CONFIG = 'scripts/stop-hook/vitest.mutation.config.ts';
+
+/** Whether `path` is a module of the Stop hook, whose mutants run only under `STOP_HOOK_CONFIG`. */
+export function isStopHook(path: string): boolean {
+  return path.startsWith('scripts/stop-hook/');
+}
+
+/**
  * The test files of `module`, a path from the root such as `src/domain/room/roomId.ts`, among
  * `names`, the names of the files in its folder.
  */
@@ -68,9 +80,13 @@ export function moduleTests(module: string, names: readonly string[]): ModuleTes
 
 /**
  * The Vitest runs that cover a module's example tests: one for the app, whose root config holds
- * every project, and one per tooling config for a module under `scripts/`.
+ * every project, one per tooling config for a module under `scripts/`, and one for the Stop hook.
  */
 export function exampleRuns(module: string, tests: ModuleTests): readonly VitestRun[] {
+  if (isStopHook(module)) {
+    const files = [...tests.examples, ...tests.realExamples];
+    return files.length > 0 ? [{ config: STOP_HOOK_CONFIG, files }] : [];
+  }
   const runs: readonly VitestRun[] = isTooling(module)
     ? [
         {

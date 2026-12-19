@@ -40,7 +40,7 @@ Each **scope** has its own Stryker config, threshold, report and results:
   - **When a full run on `main`'s code scores higher,** raise `break` to that score rounded down, in the pull request that raised it.
   - **Raise it no higher than 99,** even when a run scores 100.
   - **Lower it only with the owner's approval.**
-- **Start Stryker on the Stop hook only through its config.** The hook deletes old folders from the system's temporary folder, so a mutant could delete anything there. The config's setup file gives each test file a temporary folder of its own.
+- **Run a mutant of the Stop hook, even one made by hand, only through the commands in this document.** The hook deletes old folders from the system's temporary folder, so a mutant could delete anything there. These commands run its tests with a setup file that gives each test file a temporary folder of its own.
 - **The reports** and Stryker's working copy, `.stryker-tmp/`, are gitignored. Leave `.stryker-tmp/` out of any Vitest config.
 
 ### Without the property tests

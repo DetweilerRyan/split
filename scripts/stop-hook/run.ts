@@ -105,7 +105,7 @@ function score(
   files: readonly string[],
   passed: boolean,
 ): readonly string[] {
-  if (!passed) return [];
+  if (!passed || files.length === 0) return [];
   const report = join(folder, 'coverage-final.json');
   const loaded = loadedIn(tools.readJson(report), (file) => tools.realpath(join(root, file)));
   return crap((args) => tools.oxcrap(root, args), config, report, files, loaded);

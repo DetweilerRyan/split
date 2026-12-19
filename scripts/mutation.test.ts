@@ -1,9 +1,6 @@
-import { matchesGlob } from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
 import { changedRanges, diffArgs, mutated, SCOPES } from './mutation.ts';
-import stopHookConfig from './stop-hook/stryker.config.ts';
 
 function diff(file: string, hunks: readonly string[]) {
   return [`diff --git a/${file} b/${file}`, `--- a/${file}`, `+++ b/${file}`, ...hunks].join('\n');
@@ -76,26 +73,28 @@ describe('changedRanges', () => {
 });
 
 describe('mutated', () => {
-  // `--mutate` replaces the config's own list, so a changed-lines run has to leave out the same files.
   it.each([
     ['scripts/stop-hook/run.ts', true],
+    ['scripts/stop-hook/tools.ts', true],
     ['scripts/stop-hook/run.test.ts', false],
     ['scripts/stop-hook/changes.real.test.ts', false],
     ['scripts/stop-hook/select.testing.ts', false],
     ['scripts/stop-hook/mutation.setup.ts', false],
     ['scripts/stop-hook/vitest.mutation.config.ts', false],
     ['scripts/stop-hook/stop-hook.ts', false],
-    ['scripts/stop-hook/tools.ts', true],
     ['scripts/stop-hook/README.md', false],
     ['scripts/spawned.ts', false],
-  ])('mutates the files of the hook its Stryker config does: %s, %s', (file, expected) => {
-    const kept = stopHookConfig.mutate.filter((glob) => !glob.startsWith('!'));
-    const left = stopHookConfig.mutate.filter((glob) => glob.startsWith('!'));
+  ])('mutates the Stop hook’s modules only: %s, %s', (file, expected) => {
     expect(mutated(SCOPES.stopHook, file)).toBe(expected);
-    expect(
-      kept.some((glob) => matchesGlob(file, glob)) &&
-        !left.some((glob) => matchesGlob(file, glob.slice(1))),
-    ).toBe(expected);
+  });
+
+  it.each([
+    ['scripts/oxcrap/check.ts', true],
+    ['scripts/oxcrap/check.property.test.ts', false],
+    ['scripts/oxcrap/features/steps/oxcrap.steps.ts', false],
+    ['scripts/oxcrap/oxcrap.ts', false],
+  ])('mutates oxCrap’s modules only: %s, %s', (file, expected) => {
+    expect(mutated(SCOPES.oxcrap, file)).toBe(expected);
   });
 });
 
