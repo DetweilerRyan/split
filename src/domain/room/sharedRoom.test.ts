@@ -208,6 +208,21 @@ describe('what stays the same object', () => {
     expect(without.participants[1]).toBe(before.participants[2]);
   });
 
+  it('gives a room nobody can change: the room, each list, each person, each item and its claims', () => {
+    const read = roomReader();
+    const first = read(full);
+    const after = read(edited(full, [{ kind: 'renamePerson', person: bob, name: 'Robert' }]));
+
+    for (const room of [first, after, showRoom(full)]) {
+      const parts = [room, room.participants, room.items, ...room.participants, ...room.items];
+      expect(parts.map((part) => Object.isFrozen(part))).not.toContain(false);
+      expect(room.items.map(({ claims }) => Object.isFrozen(claims))).not.toContain(false);
+    }
+    expect(() => {
+      Object.assign(after.participants[0] ?? {}, { name: 'x' });
+    }).toThrow(TypeError);
+  });
+
   it('keeps one room’s reader apart from another’s', () => {
     const [one, other] = [roomReader(), roomReader()];
     const before = one(full);

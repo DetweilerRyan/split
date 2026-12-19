@@ -450,17 +450,42 @@ function rowsReader(shownRow: ReturnType<typeof rowReader>) {
 }
 
 /**
+ * What freezes all of a value: each plain list and plain object in it, at any depth, so nothing
+ * a reader gives can be changed. Readers share what they give, and a change to it would show to
+ * them all. It remembers what it froze, so a part given again isn't gone through again. A value
+ * that isn't plain, such as a date, is left as it is.
+ */
+function freezer(): <T>(value: T) => T {
+  const done = new WeakSet<object>();
+
+  function freeze(value: unknown): void {
+    if (typeof value !== 'object' || value === null || done.has(value)) return;
+    if (!isList(value) && !isPlain(value)) return;
+    // Before its parts, so a value that holds itself ends.
+    done.add(value);
+    for (const part of Object.values(value)) freeze(part);
+    Object.freeze(value);
+  }
+
+  return (value) => {
+    freeze(value);
+    return value;
+  };
+}
+
+/**
  * What reads one room's copies as `seen` shows them, from `stored`, which reads their stored
  * parts. It gives each part of what `seen` gives that holds the same as before as the same object.
  */
 function seenBy<Document, Seen>(
   stored: (copy: SharedCopy) => Document,
   seen: (stored: Document) => Seen,
+  frozen: <T>(value: T) => T,
 ): (copy: SharedCopy) => Seen {
   let last: { readonly of: Document; readonly seen: Seen } | undefined;
   return (copy) => {
     const of = stored(copy);
-    if (last?.of !== of) last = { of, seen: kept(last?.seen, seen(of)) };
+    if (last?.of !== of) last = { of, seen: frozen(kept(last?.seen, seen(of))) };
     return last.seen;
   };
 }
@@ -491,6 +516,7 @@ export function document<
   // shares them, and one that a change left alone is read once.
   const read = valueReader();
   const shownRow = rowReader(read);
+  const frozen = freezer();
 
   /**
    * What reads the copies of one room. Give it each copy the room comes to, and it gives what
@@ -524,7 +550,7 @@ export function document<
         return read(linkDef, storedLink(copy, name, ...ends));
       });
       const parts = { values, tables, links };
-      const shown = mapped<typeof parts, Document>(parts, (part) => part);
+      const shown = frozen(mapped<typeof parts, Document>(parts, (part) => part));
       Object.assign(last, { values, tables, shown, of: copy.state });
       return shown;
     };
@@ -587,7 +613,7 @@ export function document<
     show<Seen>(seen: (stored: Document) => Seen) {
       return {
         ...acts,
-        reader: () => seenBy(reader(), seen),
+        reader: () => seenBy(reader(), seen, frozen),
       };
     },
   };
