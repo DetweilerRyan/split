@@ -132,6 +132,25 @@ The session offered to teach a reader these two kinds: a `Temporal` value by its
 
 It changes the engine and the stored format, so it isn't built here. [#492](https://github.com/DetweilerRyan/split/issues/492) has it, with what the session found about EJSON, Yjs and each edge. Until then these three are new on every change, as the readme says.
 
+### Everything a reader gives is frozen
+
+Each list and plain object in what a reader gives, at any depth, always. It was frozen by chance before: a part `show` gave was frozen if a schema's `.readonly()` had frozen it, and a part a reader rebuilt never was.
+
+The owner chose this on 2026-12-19: "go with A". The session had offered it against two others:
+
+- **Freeze a rebuilt part only when `show`'s was,** so a reader's result matched a fresh read in this too. It's the least change that makes the promise exact.
+- **Leave it, and say it may or may not be frozen.** TanStack Query doesn't freeze.
+
+Why all of it. Readers share what they give: a stored row shows as one object to every reader of a description. A change to it in place would show to them all, and whether it threw or went through hung on chance. Immer freezes all that `produce` gives, in production too since its version 8, and Redux Toolkit with it. The types already say readonly, and this makes the value agree.
+
+What it costs: one pass through what a reader hasn't frozen before. It remembers what it froze, so a part given again isn't gone through again. It isn't measured.
+
+What it reaches beyond a reader's own objects:
+
+- **What `show` gave is frozen,** though the caller made it. Immer does the same to what a producer returns.
+- **A value described with `z.unknown()` is frozen in the copy,** since zod gives the stored object itself. The engine builds a changed copy and never changes one in place, and its tests pass with this on.
+- **A value that isn't plain can't be frozen** to any effect: freezing a `URL` doesn't stop its setters.
+
 ## What a review found
 
 An independent review on 2026-12-19 rebuilt the old receipt room from the diff and compared it with the new one over 5,000 generated runs of three phones, with hostile writes, every kind of sync, reloads and compaction. It found no stale read and no two copies that showed differently.
@@ -168,7 +187,7 @@ Fixed, each with a test that fails without it. None could be reached from the re
 Not fixed, and for the owner:
 
 - **A list's items were matched by place.** Delete the first item and every item after it was a new, equal object, in what `show` gives. Since fixed: [How a list's items are matched](#how-a-lists-items-are-matched).
-- **What a reader gives may not be frozen** where `show` gave something frozen. A part is frozen when it's `show`'s own, and not when a reader rebuilt it. The receipt room's `purchasedAt` and `website` are frozen on the read after they're set, and not after the next change.
+- **What a reader gave wasn't always frozen** where `show` gave something frozen. A part was frozen when it was `show`'s own, and not when a reader rebuilt it. Since fixed: [Everything a reader gives is frozen](#everything-a-reader-gives-is-frozen).
 - **A value that isn't plain, which a `show` step makes, is new on every change.** In the receipt room that's `purchasedAt` and `rateDate`, which hold `Temporal` dates, and `website`, which holds a `URL`, each once it's set. Not fixed here: [A date or a URL](#a-date-or-a-url).
 - **Only the details a person writes are checked as described.** `address`, `phone`, `website`, `purchasedAt`, `mealType` and `exchange` aren't in `RoomMetaFields`, so leaving one out of the description compiles. The comparison with the Yjs room fails on it, until that room goes.
 - **A value that refers to itself** overflows the stack in the comparison. Nothing read from JSON can.

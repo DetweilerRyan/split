@@ -91,7 +91,8 @@ const shown = read(copy); // shown.values.title, shown.tables.people, shown.link
 - **That holds however the copy was made:** by an edit, a change from another phone, a whole state, or a copy loaded from storage. A reader compares what a new stored row shows with what it gave before.
 - **A value that isn't a plain list or a plain object,** such as a `Temporal` date or a `URL`, is compared by identity alone. One a schema makes is new after a merge, and one a `show` step makes is new on every change. Where that matters, show it as text. Plain means made by a literal, JSON or a schema: no class, no getter, and nothing but its items or its own listed keys.
 - **A link is read when it's asked for,** so `links` is new for each copy. A link's value is still checked and resolved once.
-- **Don't change what a reader gives.** Every reader of a description shares what a stored row shows.
+- **What a reader gives can't be changed.** Every list and plain object in it is frozen, at any depth, since every reader of a description shares what a stored row shows. A change throws. Only a value that isn't plain, such as a `URL`, is left as it is: don't change one.
+- **A value described with `z.unknown()` is frozen where the copy holds it,** since it's given as it's stored. A copy is never changed in place, so nothing notices.
 
 ## What's worked out from more than one value
 
@@ -112,7 +113,7 @@ const read = seen.reader(); // seen.rows and seen.act are the description's
 - **Write it as a plain function of the stored parts.** Build the whole result each time, and keep nothing between calls. It runs once for each copy a reader is given, unless that's the copy it was given last.
 - **A reader keeps what shows the same.** It compares the result with the one before, and gives each part that holds the same as the same object: the whole, a list, or a plain object inside. So nobody lists what a part is made from.
 - **Give each item of a list an `id` of its own,** text or a number, that no other item in the list has. A reader then matches each item with the one that had its id before, so the items after one that was removed, or added before the end, stay the same objects. A list without them is matched place by place, and those items come back new.
-- **What a reader gives may or may not be frozen,** whatever `show` gave. Don't rely on either.
+- **Everything a reader gives is frozen:** each list and plain object in it, at any depth. So is what `show` gave, once a reader has it.
 - **Give a tree: no object in two places.** One that's only partly new comes back as two objects that hold the same.
 - **Read nothing but the stored parts.** A clock or a random number would show differently on two phones.
 - **Where a schema needs another value,** such as the room's currency, describe the value with `z.unknown()` and check it here.

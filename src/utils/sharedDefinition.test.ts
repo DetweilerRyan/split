@@ -525,6 +525,114 @@ describe('what stays the same object', () => {
   });
 });
 
+describe('what a reader gives is frozen', () => {
+  /** Each plain list and plain object in `value`, at any depth, that isn't frozen: by its path. */
+  function unfrozenIn(value: unknown, path = '$'): readonly string[] {
+    if (typeof value !== 'object' || value === null) return [];
+    const proto: unknown = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== Array.prototype) return [];
+    const inside = Object.entries(value).flatMap(([key, part]) =>
+      unfrozenIn(part, `${path}.${key}`),
+    );
+    return Object.isFrozen(value) ? inside : [path, ...inside];
+  }
+
+  const settings = z.object({ open: z.boolean(), hours: z.array(z.number()) });
+  const place = shared.document({
+    values: {
+      settings: shared.value(settings, {
+        resolve: shared.either,
+        fallback: { open: false, hours: [] },
+      }),
+      raw: shared.value(z.unknown(), { resolve: shared.either, fallback: undefined }),
+    },
+    tables: {
+      books: shared.row({
+        id: bookId,
+        given: { by: shared.value(z.string(), { resolve: shared.either, fallback: 'Anon' }) },
+        values: { title: shared.value(z.string(), { resolve: shared.either, fallback: '' }) },
+      }),
+    },
+    links: {},
+  });
+  const filled = written(shelf, 'a', [
+    {
+      kind: 'setValues',
+      values: { settings: { open: true, hours: [9, 17] }, raw: { deep: [{ er: 1 }] } },
+    },
+  ]);
+
+  it('freezes the document, its values, each list, each row and what’s inside each', () => {
+    const shown = place.reader()(filled);
+
+    expect(unfrozenIn(shown)).toStrictEqual([]);
+    expect(Object.isFrozen(shown.tables.books)).toBe(true);
+    expect(Object.isFrozen(shown.tables.books[0]?.values)).toBe(true);
+    expect(Object.isFrozen(shown.values.settings.hours)).toBe(true);
+    expect(() => {
+      Object.assign(shown.values.settings, { open: false });
+    }).toThrow(TypeError);
+  });
+
+  it('freezes a fallback, and a document nobody has written to', () => {
+    const shown = place.reader()(emptyCopy());
+
+    expect(unfrozenIn(shown)).toStrictEqual([]);
+    expect(Object.isFrozen(shown.values.settings.hours)).toBe(true);
+  });
+
+  it('freezes what a change or a merge made anew, and what it kept', () => {
+    const see = place.reader();
+    see(filled);
+    const changed = see(written(filled, 'a', [setTitle('dune', 'Dune II')]));
+    const stored = loadCopy(structuredClone<unknown>(filled));
+    assert(stored !== null);
+
+    expect(unfrozenIn(changed)).toStrictEqual([]);
+    expect(unfrozenIn(see(joinCopies(filled, stored)))).toStrictEqual([]);
+  });
+
+  it('freezes all a `show` step gives, on a first read and when part of it is rebuilt', () => {
+    const seen = place.show(({ values, tables }) => ({
+      open: values.settings.open,
+      note: { hours: values.settings.hours, list: [{ a: 1 }] },
+      titles: tables.books.map(({ id, values: { title } }) => ({ id, title, tags: [title] })),
+    }));
+    const see = seen.reader();
+    const first = see(filled);
+    const rebuilt = see(written(filled, 'a', [setTitle('dune', 'Dune II')]));
+
+    expect(unfrozenIn(first)).toStrictEqual([]);
+    expect(unfrozenIn(rebuilt)).toStrictEqual([]);
+    expect(rebuilt.titles[0]).toBe(first.titles[0]);
+    expect(() => {
+      Object.assign(rebuilt.titles[1] ?? {}, { title: 'x' });
+    }).toThrow(TypeError);
+  });
+
+  it('leaves a value that isn’t plain as it is, and freezes what’s beside it', () => {
+    const seen = place.show(() => ({ link: new URL('https://a.example/'), beside: { a: 1 } }));
+    const shown = seen.reader()(filled);
+
+    expect(Object.isFrozen(shown.link)).toBe(false);
+    expect(Object.isFrozen(shown.beside)).toBe(true);
+    expect(Object.isFrozen(shown)).toBe(true);
+  });
+
+  it('freezes a value that holds itself', () => {
+    const seen = place.show(() => {
+      const loop: { self?: unknown; list: unknown[] } = { list: [] };
+      loop.self = loop;
+      loop.list.push(loop);
+      return loop;
+    });
+    const shown = seen.reader()(filled);
+
+    expect(Object.isFrozen(shown)).toBe(true);
+    expect(Object.isFrozen(shown.list)).toBe(true);
+  });
+});
+
 describe('a list whose items have ids', () => {
   type Card = { readonly id: string | number; readonly face: string };
   /** A reader of a document that shows the cards `deal` makes of its one number. */
