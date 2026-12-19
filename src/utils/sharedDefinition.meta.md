@@ -124,6 +124,14 @@ The owner chose this on 2026-12-19: "go with your recommendation". The session h
 
 What a copy stores can't hold one object in two places, since it's been through JSON. Only a `show` step can make one.
 
+### A date or a URL
+
+A shared document holds what JSON can, so the receipt room stores a date and a URL as text, and its `show` step makes each anew on every change. A reader can't look inside one to compare it, so each is a new object every time.
+
+The session offered to teach a reader these two kinds: a `Temporal` value by its `equals`, a `URL` by its `href`. The owner chose to change what's stored instead, on 2026-12-19: "i'd like for us to actually store Temporal and URL values. look into ejson and consider a yjs like provider for serialization support for sharedDocuments." Of two ways to do that, the owner chose the one the session didn't recommend: "go with option 1", the copy in memory holding the values themselves, with an EJSON-style encoder wherever a copy leaves. The other was a codec on each value in a description, with the engine still storing JSON.
+
+It changes the engine and the stored format, so it isn't built here. [#492](https://github.com/DetweilerRyan/split/issues/492) has it, with what the session found about EJSON, Yjs and each edge. Until then these three are new on every change, as the readme says.
+
 ## What a review found
 
 An independent review on 2026-12-19 rebuilt the old receipt room from the diff and compared it with the new one over 5,000 generated runs of three phones, with hostile writes, every kind of sync, reloads and compaction. It found no stale read and no two copies that showed differently.
@@ -161,7 +169,7 @@ Not fixed, and for the owner:
 
 - **A list's items were matched by place.** Delete the first item and every item after it was a new, equal object, in what `show` gives. Since fixed: [How a list's items are matched](#how-a-lists-items-are-matched).
 - **What a reader gives may not be frozen** where `show` gave something frozen. A part is frozen when it's `show`'s own, and not when a reader rebuilt it. The receipt room's `purchasedAt` and `website` are frozen on the read after they're set, and not after the next change.
-- **A value that isn't plain, which a `show` step makes, is new on every change.** In the receipt room that's `purchasedAt` and `rateDate`, which hold `Temporal` dates, and `website`, which holds a `URL`, each once it's set. The readme now says so.
+- **A value that isn't plain, which a `show` step makes, is new on every change.** In the receipt room that's `purchasedAt` and `rateDate`, which hold `Temporal` dates, and `website`, which holds a `URL`, each once it's set. Not fixed here: [A date or a URL](#a-date-or-a-url).
 - **Only the details a person writes are checked as described.** `address`, `phone`, `website`, `purchasedAt`, `mealType` and `exchange` aren't in `RoomMetaFields`, so leaving one out of the description compiles. The comparison with the Yjs room fails on it, until that room goes.
 - **A value that refers to itself** overflows the stack in the comparison. Nothing read from JSON can.
 
