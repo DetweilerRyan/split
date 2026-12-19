@@ -247,6 +247,7 @@ npm run test:flaky -- src/vouchers/VoucherList.motion.browser.test.tsx
 
 - **Measure a file with it before you call a test in it flaky, fixed or robust under load.** Wrong: hand-written loops of busy processes, whose load differs each time and which can outlive the run.
 - **To show a fix works, measure the file before and after it, with the same options.** Use `--compare-main` when `origin/main` still has the flake, after `git fetch origin main`.
+- **Make loaded runs in the sandbox,** the only place stress-ng is installed. `--loaded 0` measures without load anywhere.
 - **Run no other tests on the machine while it measures.** When sessions share the machine, run every test command under one lock, such as `flock <lock file> npm run test:flaky -- <file>`.
 - **Report its table, with the counts.** Wrong: "passes under load", or a percentage with no number of runs.
 - **Read no failures as "fails no more often than", not "never fails".** The summary gives the rate its runs leave open. Make more loaded runs when that rate is too high to settle the question.
