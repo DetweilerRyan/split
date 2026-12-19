@@ -222,7 +222,7 @@ function byId(list: readonly unknown[]): ReadonlyMap<string | number | undefined
 
 /** Whether every item of `list` has an id, and no two share one. */
 function hasIds(list: readonly unknown[]): boolean {
-  return list.length > 0 && byId(list) !== null;
+  return byId(list) !== null;
 }
 
 /**
@@ -547,7 +547,8 @@ export function document<
           { table: linkDef.from, id: from },
           { table: linkDef.to, id: to },
         ] as const;
-        return read(linkDef, storedLink(copy, name, ...ends));
+        // Frozen here, since a link's value is in nothing else a reader freezes.
+        return frozen(read(linkDef, storedLink(copy, name, ...ends)));
       });
       const parts = { values, tables, links };
       const shown = frozen(mapped<typeof parts, Document>(parts, (part) => part));

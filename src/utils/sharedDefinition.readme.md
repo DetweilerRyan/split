@@ -90,9 +90,10 @@ const shown = read(copy); // shown.values.title, shown.tables.people, shown.link
 - **Compare by identity to tell what changed.** Read the same copy twice and the result is the same object. After a change, each of these is the same object as before unless what it shows differs: `values`, `tables`, each table's list, each row, and each list or plain object inside a value.
 - **That holds however the copy was made:** by an edit, a change from another phone, a whole state, or a copy loaded from storage. A reader compares what a new stored row shows with what it gave before.
 - **A value that isn't a plain list or a plain object,** such as a `Temporal` date or a `URL`, is compared by identity alone. One a schema makes is new after a merge, and one a `show` step makes is new on every change. Where that matters, show it as text. Plain means made by a literal, JSON or a schema: no class, no getter, and nothing but its items or its own listed keys.
-- **A link is read when it's asked for,** so `links` is new for each copy. A link's value is still checked and resolved once.
+- **A link is read when it's asked for,** so `links` is new for each copy. A link's value is checked and resolved once for each stored copy of it, so one that's a list or an object is a new one after a merge or a load.
 - **What a reader gives can't be changed.** Every list and plain object in it is frozen, at any depth, since every reader of a description shares what a stored row shows. A change throws. Only a value that isn't plain, such as a `URL`, is left as it is: don't change one.
-- **A value described with `z.unknown()` is frozen where the copy holds it,** since it's given as it's stored. A copy is never changed in place, so nothing notices.
+- **A value a schema passes through as it is, is frozen where the copy holds it:** one described with `z.unknown()` or `z.any()`, or inside such a part. A copy is never changed in place, so the engine doesn't notice. Whoever gave `loadCopy` that object finds it frozen.
+- **A fallback that's a list or an object is frozen too,** and so is a constant a `show` step gives, and a list or object a schema's `.catch()` gives, which every user of that schema shares. Give none you mean to change.
 
 ## What's worked out from more than one value
 
@@ -115,6 +116,8 @@ const read = seen.reader(); // seen.rows and seen.act are the description's
 - **Give each item of a list an `id` of its own,** text or a number, that no other item in the list has. A reader then matches each item with the one that had its id before, so the items after one that was removed, or added before the end, stay the same objects. A list without them is matched place by place, and those items come back new.
 - **Everything a reader gives is frozen:** each list and plain object in it, at any depth. So is what `show` gave, once a reader has it.
 - **Give a tree: no object in two places.** One that's only partly new comes back as two objects that hold the same.
+- **Give nothing that holds itself.** A second read of it runs out of stack.
+- **Every item of a list needs an id for any to be matched by one.** One item with none, or two that share one, and the whole list is matched by place. An item under a new id is all new, and so is one that moved to another list.
 - **Read nothing but the stored parts.** A clock or a random number would show differently on two phones.
 - **Where a schema needs another value,** such as the room's currency, describe the value with `z.unknown()` and check it here.
 
