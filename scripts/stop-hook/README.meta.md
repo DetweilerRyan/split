@@ -242,8 +242,8 @@ The owner decided ([comment](https://github.com/DetweilerRyan/split/pull/464#iss
 
 [#490](https://github.com/DetweilerRyan/split/issues/490) asked what the hook does with an inherited `GIT_DIR` or `GIT_INDEX_FILE`.
 
-- **Checked on 2026-12-19,** with git 2.47.3, on two throwaway repositories, one named by the variables and the session in the other. A session's start and a stop left the named one's `HEAD`, index, refs and config as they were, with either variable and with both. `GIT_DIR` put the record and six objects in it. With `GIT_DIR` naming the session's own repository and the session in `src/`, a stop after an edit there printed nothing.
-- **Left as it is,** the session's choice, since the hook's own git damages nothing.
+- **Checked on 2026-12-19,** with git 2.47.3, on two throwaway repositories, one named by the variables and the session in the other. A session's start and a stop left the named one's `HEAD`, index, refs and config as they were, with either variable and with both. `GIT_DIR` put the record and six objects in it. With `GIT_DIR` naming the session's own repository and the session in `src/`, a stop after an edit there printed nothing. With `GIT_DIR=.git` in `src/`, a start and a stop recorded and printed nothing.
+- **Left as it is,** the session's choice, since the hook's own git damages nothing. [#496](https://github.com/DetweilerRyan/split/issues/496) tracks the checks it silently skips.
 - **What a change would have to settle:** `command` starts every program the hook runs, so dropping the variables there also drops them for the checks. Some are settings rather than a repository: on that day the sandbox set `GIT_CONFIG_COUNT` to include a config file. Dropping only those that `git rev-parse --local-env-vars` lists wouldn't spare it, since `GIT_CONFIG_COUNT` is one of them.
 
 ## Measurements

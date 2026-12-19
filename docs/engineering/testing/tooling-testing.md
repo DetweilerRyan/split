@@ -69,6 +69,7 @@ These apply to tooling tests:
 - **Tooling tests in Vitest get no React Compiler and no `@` alias,** so they can't import app code. The `offline` project runs in Playwright, which reads `tsconfig.json`'s `paths`, and drives the end-to-end actors.
 - **List [`git-environment.setup.ts`](../../../scripts/git-environment.setup.ts) in `setupFiles` in every Vitest config that runs tooling tests.** It keeps a git hook's `GIT_DIR` from sending a test's git commands to the real checkout.
   - Wrong: a new config whose tests run git, with only `property-soak.setup.ts`.
+  - **Clear the variables in the test itself when Playwright runs it and it starts git.** Playwright reads no Vitest setup file, so a tool's features don't get this one.
   - **Set a `GIT_*` variable a test needs inside the test.** One set outside it never arrives.
 - **Only `tooling-unit` collects coverage,** of oxCrap's code, into `coverage-tooling/`, for [its CRAP score](crap-testing-practices.md). `tooling-real` collects none.
 

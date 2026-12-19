@@ -85,9 +85,10 @@ Which files count as the app and which as tooling is `APP` and `TOOLING` in [`se
 The hook passes on the `GIT_*` variables it inherits, to its own git commands and to every check it runs. It inherits them when Claude Code itself started from a git hook, for example. Its own git commands never change the `HEAD`, index, refs or config of the repository they name.
 
 - **`GIT_INDEX_FILE` changes nothing it does:** it builds each tree in an index of its own.
-- **`GIT_DIR` names the repository it uses, whatever folder the session is in:**
+- **An absolute `GIT_DIR` names the repository it uses, whatever folder the session is in:**
   - **In another repository or worktree,** it compares the session's files with the named one's commits. It keeps the session's record, and the objects of the trees it builds, in the named one too.
   - **In a subfolder of the same one,** it takes the subfolder for the root. So it checks nothing, and says nothing, when no path from there looks like the app or tooling.
+- **A relative `GIT_DIR`, such as `.git`, is read from the session's folder.** In a subfolder git finds no repository there, so the hook records and prints nothing.
 
 ## What Claude sees
 
