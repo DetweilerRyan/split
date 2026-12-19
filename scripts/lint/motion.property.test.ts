@@ -400,14 +400,17 @@ const matcher = fc.constantFrom(
   { code: '.toStrictEqual([])', threshold: false, saysLittle: false },
 );
 
-/** A value, whether it's a time on the page's clock, and whether it's a moment the page gives. */
+/** A value, whether it's a time on the page's clock, and which moment the page gives, if it's one. */
 const source = fc.oneof(
   fc
     .constantFrom('performance.now()', 'window.performance.now()', 'document.timeline.currentTime')
-    .map((code) => ({ code, time: true, moment: false })),
+    .map((code) => ({ code, time: true, moment: undefined })),
   fc
-    .constantFrom('event.timeStamp', 'slide.startTime', 'began', 'sentAt')
-    .map((code) => ({ code, time: true, moment: true })),
+    .constantFrom('event.timeStamp', 'sentAt')
+    .map((code) => ({ code, time: true, moment: 'timeStamp' })),
+  fc
+    .constantFrom('slide.startTime', 'began')
+    .map((code) => ({ code, time: true, moment: 'startTime' })),
   fc
     .constantFrom(
       'clock.now()',
@@ -417,39 +420,51 @@ const source = fc.oneof(
       'drawnBy(performance.now())',
       "'performance.now()'",
     )
-    .map((code) => ({ code, time: false, moment: false })),
+    .map((code) => ({ code, time: false, moment: undefined })),
 );
 
-/** What a value may go through on its way to the assertion, and stay a time, if no longer a moment. */
+/** What a value may go through on its way to the assertion, and stay a time, if not the moment as it came. */
 const through = fc.array(
   fc.constantFrom(
-    { wrap: (code: string) => `(${code} - since)`, sum: true },
-    { wrap: (code: string) => `Number(${code})`, sum: false },
-    { wrap: (code: string) => `Math.round(${code})`, sum: false },
-    { wrap: (code: string) => `(${code} ?? 0)`, sum: false },
-    { wrap: (code: string) => `(late ? 0 : ${code})`, sum: false },
-    { wrap: (code: string) => `(${code} as number)`, sum: false },
+    { wrap: (code: string) => `(${code} - since)`, changes: true },
+    { wrap: (code: string) => `Number(${code})`, changes: false },
+    { wrap: (code: string) => `Math.round(${code})`, changes: false },
+    { wrap: (code: string) => `(${code} ?? 0)`, changes: false },
+    { wrap: (code: string) => `(late ? 0 : ${code})`, changes: true },
+    { wrap: (code: string) => `(${code} as number)`, changes: false },
   ),
   { maxLength: 3 },
 );
 
 /** How the value reaches the assertion: written there, or through names of its own. */
 const route = fc.constantFrom(
-  (code: string) => ({ set: '', read: code }),
-  (code: string, i: number) => ({ set: `const held${i} = ${code}; `, read: `held${i}` }),
+  (code: string) => ({ set: '', read: code, sure: true }),
+  (code: string, i: number) => ({
+    set: `const held${i} = ${code}; `,
+    read: `held${i}`,
+    sure: true,
+  }),
   (code: string, i: number) => ({
     set: `let at${i} = 0; at${i} = ${code}; const held${i} = at${i}; `,
     read: `held${i}`,
+    sure: true,
+  }),
+  // A name that may have been given something else since, and may not.
+  (code: string, i: number) => ({
+    set: `let held${i} = ${code}; if (late) { held${i} = rows; } `,
+    read: `held${i}`,
+    sure: false,
   }),
   // A name that held a time, and has been given the value since.
   (code: string, i: number) => ({
     set: `let held${i} = performance.now(); held${i} = ${code}; `,
     read: `held${i}`,
+    sure: true,
   }),
 );
 
 /** What a value is checked against: a limit, the start of the clock, or a moment the page gives. */
-const limit = fc.constantFrom('500', '500', '500', '0', 'lift.timeStamp');
+const limit = fc.constantFrom('500', '500', '0', 'lift.timeStamp', 'rise.startTime');
 
 /** The message a check is given, if any, and whether it says anything. */
 const message = fc.constantFrom(
@@ -485,9 +500,10 @@ const check = fc
       // Only a threshold can be turned round, so its value is what the matcher is given.
       const turned = !polled && to.threshold && side === 'matcher';
       const compared = !polled && side === 'compared';
-      // The order of two moments doesn't hang on the machine, and neither does a check against 0.
-      const ordered = moment && !wraps.some(({ sum }) => sum) && against === 'lift.timeStamp';
-      const timed = (time || against === 'lift.timeStamp') && against !== '0' && !ordered;
+      // Which of two events, or animations, came first is no time limit, nor is having one at all.
+      const asItCame = by('', 0).sure && !wraps.some(({ changes }) => changes) ? moment : undefined;
+      const limited = against.endsWith(`.${asItCame}`) || against === '0';
+      const timed = (time || against.includes('.')) && !(asItCame !== undefined && limited);
       const reported = !says && (polled ? to.saysLittle : timed && (to.threshold || compared));
       return {
         write: (index: number) => {

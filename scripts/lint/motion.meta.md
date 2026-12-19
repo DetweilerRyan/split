@@ -99,11 +99,12 @@ The reasons for `motion/no-raw-touch`, `motion/no-tight-window` and `motion/name
   - Fifteen compared with a value, as `.toBe(bensTop)`. There, the failure and the test's name already said what never happened, so a message would only have said it again. #475's own failing check, `expect.poll(gapsLeft).toBe(0)`, was one of this kind. A message there couldn't have named its cause, a touch the page hadn't handled yet, which `motion/no-raw-touch` refuses.
   - Nine had a threshold or a yes or no, whose failure doesn't show what the test was waiting to see: "expected false to be true", or two numbers. Four of them watched for movement a busy machine can miss. These nine got messages.
 - **Times on the page's clock, followed through variables.** It reported three checks, all in `tapGuard.motion.browser.test.tsx`'s closing-sheet test, each on a variable or a difference of two. They got messages. None needed a disable comment.
-- **Not the order of two moments, nor a check against 0,** from #487's review on 2026-12-19, which found both reported. How busy the machine is doesn't change either, so a message would have nothing to name.
-- **A variable's last value above the check,** from the same review: a variable that had held a time was reported once it held a count. Only a write in the check's own function replaces an earlier one, since another function's may run at any time, as a scroll listener's does.
+- **Not which of two events, or of two animations, came first, nor whether one has a time at all,** from #487's review on 2026-12-19, which found both reported. They check an order, or that a time is there, not how long something took.
+  - **Only two `timeStamp`s, or two `startTime`s, and only `0` against one as it came,** from its re-check the same day. The first version skipped any two moments, and any check against `0`, for the reason that a busy machine changes neither. It can: an event's time can shift against an animation's start, and `until - performance.now()` above `0` is a deadline.
+- **Only an assignment that certainly runs before the check replaces a variable's earlier values,** from the same review and re-check. A variable that had held a time was reported once it held a count. The first fix took the last value written above the check, so one in a branch, as `if (late) at = 0`, hid a time. The rule errs towards reporting: anything less certain leaves the time counted.
 - **Not through a function's result or an object's property,** which would take a guess at what the function gives back. A count of what was drawn since a time isn't a time.
 - **Option not taken: every threshold in a motion test.** It would report checks of places and counts, as `expect(slides.length).toBeGreaterThan(0)`, which no clock decides.
 
 ### Checked
 
-On 2026-12-19, each of 77 breaks made in the three rules by hand, such as a command or a matcher left out, a window's end ignored or variables not followed, failed `motion.test.ts`.
+On 2026-12-19, each of 92 breaks made in the three rules by hand, such as a command or a matcher left out, a window's end ignored or variables not followed, failed `motion.test.ts`.
