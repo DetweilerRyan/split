@@ -432,11 +432,11 @@ tester.run('named-timing', namedTiming, {
     // A time that's only checked to be there, or handed to what gives back something else.
     'const at = performance.now();\nexpect(at).not.toBeNaN();\nexpect(at).toBe(500);\nexpect(slidesSince(at)).toBeGreaterThan(3);',
     // The order of two moments the page gives, however each is read, and a check against 0.
-    'expect(fade.startTime).toBeLessThan(slide.startTime);\nexpect(Number(fade.startTime)).toBeLessThanOrEqual(Number(slide.startTime));\nexpect(press.timeStamp < lift.timeStamp).toBe(true);',
+    'expect(fade.startTime).toBeLessThan(slide.startTime);\nexpect(Number(fade.startTime)).toBeLessThanOrEqual(Number(slide.startTime));\nexpect(press.timeStamp < lift.timeStamp).toBe(true);\nexpect(Number(fade.startTime ?? 0)).toBeLessThan(Math.max(Number(slide.startTime), Number(rise.startTime)));',
     'const { startTime: first } = fade;\nconst last = slide.startTime;\nexpect(last).toBeGreaterThan(first);',
-    'expect(slide.startTime).toBeGreaterThan(0);\nexpect(0).toBeLessThan(performance.now());\nexpect(lift.timeStamp - press.timeStamp > 0).toBe(true);',
+    'expect(slide.startTime as number).toBeGreaterThan(0);\nexpect(0).toBeLessThan(lift.timeStamp);\nexpect(lift.timeStamp > 0).toBe(true);',
     // A variable given something else since.
-    'let count = performance.now();\ncount = rows.length;\nexpect(count).toBeLessThan(500);',
+    'let count = performance.now();\ncount = rows.length;\nexpect(count).toBeLessThan(500);\nif (count > 3) { expect(count).toBeLessThan(500); }',
     // A name of its own, shadowing one that holds a time.
     'const held = performance.now() - since;\nfunction check(held) { expect(held).toBeLessThan(500); }',
     // Names that are worked out from each other.
@@ -497,6 +497,32 @@ tester.run('named-timing', namedTiming, {
     {
       code: 'expect(lift.timeStamp - press.timeStamp).toBeLessThan(500);\nexpect(lift.timeStamp).toBeLessThan(press.timeStamp + 500);\nexpect(lift.timeStamp).toBeLessThan(performance.now());\nexpect(slide.startTime).toBeLessThan(document.timeline.currentTime);',
       errors: [1, 2, 3, 4].map((line) => ({ messageId: 'clock', line })),
+    },
+    // An event against an animation, and a limit written as what's left of it, or around a choice.
+    {
+      code: 'expect(lift.timeStamp).toBeLessThan(slide.startTime);\nexpect(until - performance.now()).toBeGreaterThan(0);\nexpect(lift.timeStamp - press.timeStamp > 0).toBe(true);\nexpect(late ? fade.startTime : 5).toBeLessThan(slide.startTime);\nexpect(late ? performance.now() : fade.startTime).toBeLessThan(slide.startTime);\nlet until2 = fade.startTime;\nuntil2 += 500;\nexpect(slide.startTime).toBeLessThan(until2);\nlet first = fade.startTime;\nif (late) first = performance.now();\nexpect(first).toBeLessThan(slide.startTime);\nlet last = last;\nexpect(slide.startTime).toBeLessThan(last);',
+      errors: [1, 2, 3, 4, 5, 8, 11, 13].map((line) => ({ messageId: 'clock', line })),
+    },
+    // Given something else since, but only where it may not have run.
+    ...[
+      'if (late) at = 0;',
+      'if (late) { at = 0; } else { wait(); }',
+      'late && (at = 0);',
+      'try { at = 0; } catch {}',
+      'for (const row of rows) { at = row; }',
+      'for (at = 0; at < 5; ) {}',
+      'const reset = () => { at = 0; };',
+      'const tick = () => { at = performance.now(); }; at = 0; tick();',
+      'at ??= 0;',
+    ].map((since) => ({
+      name: `a time, then ${since}`,
+      code: `let at = performance.now();\n${since}\nexpect(at).toBeLessThan(500);`,
+      errors: [{ messageId: 'clock', line: 3 }],
+    })),
+    // Given 0 only in the other branch, or only after the check, or 0 standing for something else.
+    {
+      code: 'let at = performance.now();\nif (late) at = 0;\nelse expect(at).toBeLessThan(500);\nlet sent = performance.now();\nexpect(sent).toBeLessThan(500);\nsent = 0;\nexpect(slide.startTime && performance.now()).toBeGreaterThan(0);',
+      errors: [3, 5, 7].map((line) => ({ messageId: 'clock', line })),
     },
     // Given a time since, worked on since, or given one in a function that may have run.
     {

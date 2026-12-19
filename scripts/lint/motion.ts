@@ -793,6 +793,7 @@ const CARRIERS: ReadonlySet<string> = new Set([
   'ConditionalExpression',
   'UnaryExpression',
   'AwaitExpression',
+  'AssignmentExpression',
 ]);
 
 /** The expressions `node`'s value is worked out from, as both sides of `at - since`. */
@@ -805,39 +806,50 @@ function partsOf(node: Walked): readonly Walked[] {
   );
 }
 
-/**
- * The values `variable` may hold where `read` reads it: all that are written to it, but those an
- * assignment between them and `read`, in the same function, has replaced. Another function's may run
- * at any time, so it neither replaces one nor is replaced.
- */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's scope analysis is mutable.
-function heldAt(variable: Variable, read: Walked): readonly Walked[] {
-  const within = functionOf(read);
-  const writes = variable.references.flatMap((reference) =>
-    !reference.isWrite() || reference.writeExpr === null
-      ? []
-      : [
-          {
-            value: reference.writeExpr,
-            before:
-              functionOf(reference.identifier) === within &&
-              reference.writeExpr.end <= Number(read.start),
-            // Not `held -= since`, which works on what was there.
-            replaces: !reference.isRead(),
-          },
-        ],
+/** Whether the assignment to the name `write` certainly runs before `read`, whenever that's reached. */
+function runsBefore(write: Walked, read: Walked): boolean {
+  // The assignment or the declaration, then its statement, then the block that holds it.
+  const statement = write.parent?.parent;
+  const block = statement?.parent;
+  return (
+    (statement?.type === 'ExpressionStatement' || statement?.type === 'VariableDeclaration') &&
+    (block?.type === 'BlockStatement' || block?.type === 'Program') &&
+    Number(statement.end) <= Number(read.start) &&
+    (block.type === 'Program' || enclosing(read, (at) => at === block) !== undefined)
   );
-  const last = Math.max(
-    ...writes.filter(({ before, replaces }) => before && replaces).map(({ value }) => value.start),
-  );
-  return writes
-    .filter(({ before, value }) => !before || value.start >= last)
-    .map(({ value }) => value);
 }
 
 /**
+ * The values `variable` may hold where `read` reads it: all that are written to it, but those
+ * before an assignment that certainly runs first, and replaces them. One in a branch or a loop may
+ * not have run, so it replaces nothing. One in another function may run at any time, so it neither
+ * replaces one nor is replaced.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- oxlint's scope analysis is mutable.
+function heldAt(variable: Variable, read: Walked): readonly Walked[] {
+  const writes = variable.references.flatMap((reference) => {
+    const { identifier, writeExpr } = reference;
+    if (!reference.isWrite() || writeExpr === null) return [];
+    // Taken out of an object, or worked on what was there, as in `held -= since`, or given as it is.
+    const value: Walked =
+      identifier.parent.type === 'Property' || reference.isRead() ? identifier.parent : writeExpr;
+    const replaces = runsBefore(identifier, read);
+    const elsewhere = functionOf(identifier) !== functionOf(read);
+    return [{ value, start: identifier.start, replaces, elsewhere }];
+  });
+  const last = Math.max(...writes.filter(({ replaces }) => replaces).map(({ start }) => start));
+  return writes
+    .filter(({ start, elsewhere }) => elsewhere || start >= last)
+    .map(({ value }) => value);
+}
+
+/** What gives the values a name may hold where it's read. */
+type Given = (identifier: Walked) => readonly Walked[];
+
+/**
  * What says what a name in the file was given, by where it's read: each value its variable may hold
- * there, and what it's declared in, as the `{ startTime }` that takes it out of an object.
+ * there, or for a parameter, what it's declared in, as the `{ startTime }` that takes it out of an
+ * object.
  */
 function givenTo(context: Context): Given {
   const variables = new Map<Walked, Variable | null>(
@@ -848,42 +860,56 @@ function givenTo(context: Context): Given {
   return (identifier) => {
     const variable = variables.get(identifier);
     if (variable === undefined || variable === null) return [];
-    return [...heldAt(variable, identifier), ...variable.defs.map(({ name }) => name.parent)];
+    const parameters = variable.defs.filter(({ type }) => type === 'Parameter');
+    return [...heldAt(variable, identifier), ...parameters.map(({ name }) => name.parent)];
   };
 }
 
-/** What gives the values a name may hold where it's read, as `givenTo` says. */
-type Given = (identifier: Walked) => readonly Walked[];
-
-/** Everything `node` is worked out from, itself included, through the names in between. */
-function sourcesOf(node: Walked, given: Given): readonly Walked[] {
+/** Whether `node` is worked out from a time on the page's clock, through the names in between. */
+function fromClock(node: Walked, given: Given): boolean {
   const reached = new Set([node]);
   // A set's own loop goes on to what's added to it on the way.
   for (const at of reached) {
+    if (readsMoment(at) || readsNow(at)) return true;
     for (const part of [...partsOf(at), ...given(at)]) reached.add(part);
   }
-  return [...reached];
+  return false;
 }
 
 /**
- * Whether `sources` are of a moment the page gives, an event's time or an animation's start, as it
- * came, not a sum of one.
+ * The values `node` gives on as they came: what it wraps, or what its name may hold, or `[]` for
+ * anything else, such as a sum or a choice. In `at ?? 0`, the 0 only stands in for no value.
  */
-function isMoment(sources: readonly Walked[]): boolean {
-  return sources.some(readsMoment) && !sources.some(({ type }) => type === 'BinaryExpression');
+function givenOn(node: Walked, given: Given): readonly Walked[] {
+  if (node.type === 'Identifier') return given(node);
+  if (node.type === 'LogicalExpression' && node.operator === '??') return partsOf(node).slice(0, 1);
+  return WRAPPERS.has(node.type) || node.type === 'CallExpression' ? partsOf(node) : [];
 }
 
 /**
- * Whether comparing `one` with `other` times something on the page's clock. Not the order of two
- * moments the page gives, nor a check against 0, which a busy machine doesn't change.
+ * Which moment the page gives `node` certainly is, as it came: `timeStamp` for an event's time,
+ * `startTime` for an animation's start, or `undefined` for anything else, such as a sum of one.
+ */
+function momentOf(node: Walked, given: Given, through: readonly Walked[] = []): unknown {
+  if (readsMoment(node)) return readName(node.type === 'Property' ? node.key : node);
+  if (through.includes(node)) return undefined;
+  const [first, ...rest] = givenOn(node, given).map((value) =>
+    momentOf(value, given, [...through, node]),
+  );
+  return rest.every((moment) => moment === first) ? first : undefined;
+}
+
+/**
+ * Whether comparing `one` with `other` times something on the page's clock. Not which of two events
+ * came first, or of two animations, nor whether either has a time at all, as checked against 0.
  */
 function timesSomething(one: Walked, other: Walked, given: Given): boolean {
-  if ([one, other].some(({ type, value }) => type === 'Literal' && value === 0)) return false;
-  const sides = [sourcesOf(one, given), sourcesOf(other, given)];
-  return (
-    sides.some((sources) => sources.some((at) => readsMoment(at) || readsNow(at))) &&
-    !sides.every(isMoment)
+  if (!fromClock(one, given) && !fromClock(other, given)) return false;
+  const [first, second] = [one, other].map((side) =>
+    side.type === 'Literal' && side.value === 0 ? 0 : momentOf(side, given),
   );
+  if (first === undefined || second === undefined) return true;
+  return first !== second && first !== 0 && second !== 0;
 }
 
 /** Whether `expect(value)`, ending in `matcher`, checks a time on the page's clock against a limit. */
