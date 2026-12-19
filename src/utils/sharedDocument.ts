@@ -134,7 +134,7 @@ export function writtenIn(cell: Cell): readonly unknown[] {
  * A table's rows as `copy` stores them, in list order, less those removed. For
  * sharedDefinition.ts, which reads each value's writes that none has replaced. After `record`,
  * or `receive` of single changes, a row that didn't change is the same object as before. After a
- * merge of whole states, every row both held is new.
+ * merge of whole states, every row both held is new, which a description's reader allows for.
  */
 export function storedRows(
   { state }: SharedCopy,
