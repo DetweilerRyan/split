@@ -8,6 +8,7 @@ import {
   isReadable,
   joinCopies,
   loadCopy,
+  storable,
   messageFor,
   missing,
   readVersion,
@@ -178,7 +179,8 @@ export async function openRoomCopy(
       copy = merged ?? copy;
       // Before anything else runs, so no edit is made under an id another phone has used.
       keepOwnId();
-      return merged;
+      // As storage can hold it: a device's storage would make something else of a date.
+      return storable(merged);
     });
     show();
   }

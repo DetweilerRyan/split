@@ -14,8 +14,7 @@ import {
   nameKey,
   participantIdSchema,
   receiptItemFieldsSchema,
-  roomMetaSchema,
-  tipsRecordedSchema,
+  heldRoomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';
 import { storedTextSchema } from '@/utils/schemas/storedText';
 import { type DocumentHandle, document, either, link, row, value } from '@/utils/sharedDefinition';
@@ -167,6 +166,37 @@ function addPeople(
   return writes;
 }
 
+/** Each of `fields` that's set, as `store` stores it. */
+function storedFields<T extends object>(
+  fields: Readonly<Partial<T>>,
+  store: <K extends keyof T>(key: K, value: T[K]) => unknown,
+): { readonly [K in keyof T]?: unknown } {
+  const kept: { [K in keyof T]?: unknown } = {};
+  for (const key in fields) {
+    const each = fields[key];
+    if (each !== undefined) kept[key] = store(key, each);
+  }
+  return kept;
+}
+
+/**
+ * The seed's website, time of purchase and rate's date, each as the value it is, where `details`
+ * has it as text: the room holds a date or a URL as what it is.
+ */
+function heldDetails(
+  seed: ReceiptSeed,
+  details: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
+  const { exchange } = details;
+  const held = { website: seed.website, purchasedAt: seed.purchasedAt };
+  return {
+    ...Object.fromEntries(Object.entries(held).filter(([key]) => key in details)),
+    ...(typeof exchange === 'object' && exchange !== null
+      ? { exchange: { ...exchange, date: seed.rateDate ?? '' } }
+      : {}),
+  };
+}
+
 /** The writes that fill a new room from a receipt, or null when it lacks an id for a name. */
 function seedWrites(
   room: Room,
@@ -181,7 +211,7 @@ function seedWrites(
   const added = addPeople(room, named);
   if (added === null || named.length < filled.people.length) return null;
   return [
-    room.set(filled.details),
+    room.set({ ...filled.details, ...heldDetails(seed, filled.details) }),
     ...filled.items.map(({ id, values }) => room.tables.items.add(id, {}, values)),
     ...added,
   ];
@@ -209,7 +239,9 @@ const described = document({
     /** Sets the currency to show amounts in, or none. `base` is the receipt's. */
     setExchange: (base: CurrencyCode, to: Exchange) => {
       const { currency, rate, date } = to ?? { currency: null, rate: null, date: null };
-      return [room.set({ exchange: storedExchange(base, currency, rate, date) })];
+      // The rate's date is held as the date it is, and none as `''`.
+      const exchange = { ...storedExchange(base, currency, rate, null), date: date ?? '' };
+      return [room.set({ exchange })];
     },
     /** Fills a new room from a receipt. `people` has an id for each name on its roster. */
     seed: (seed: ReceiptSeed, people: readonly ParticipantId[]) => seedWrites(room, seed, people),
@@ -239,7 +271,7 @@ function claimsOf(
  * item's claims.
  */
 const room = described.show((held): ShownRoom => {
-  const meta = roomMetaSchema.parse(held.values);
+  const meta = heldRoomMetaSchema.parse(held.values);
   const numbers = shownNumbers(held.tables.people.map(({ values }) => values.name));
   const participants = held.tables.people.map((each, index) => {
     const number = numbers[index] ?? null;

@@ -5,6 +5,7 @@ import { type Row, entryAt } from './_shared-document/state';
 import {
   type SharedCopy,
   type Write,
+  heldText,
   record,
   storedLink,
   storedRows,
@@ -226,6 +227,28 @@ function hasIds(list: readonly unknown[]): boolean {
 }
 
 /**
+ * Whether two values are one date, time or URL. The earlier is then kept, though it's another
+ * object: a copy read from storage, or sent whole, makes each anew.
+ */
+function isSameHeld(before: unknown, next: unknown): boolean {
+  const held = heldText(next);
+  return held !== null && held === heldText(before);
+}
+
+/** `next`, a list, built from as much of `before` as holds the same. */
+function sharingItems(before: readonly unknown[], next: readonly unknown[]): unknown {
+  // Items that each have an id are matched by it, so one that moved is still found: when an
+  // item is removed, or added before the end, those after it are matched with themselves.
+  const known = hasIds(next) ? byId(before) : null;
+  const items = next.map((each, index) => {
+    return sharing(known === null ? before[index] : known.get(idOf(each)), each);
+  });
+  const list = keptList(before, items);
+  // With nothing of `before` in it, `next` itself is given, and not a copy of it.
+  return list === before ? before : keptList(next, items);
+}
+
+/**
  * `next`, built from as much of `before` as holds the same: `before` itself when all of it does,
  * and otherwise each list or plain object inside that does. Two values hold the same when they're
  * identical, or are lists or plain objects whose parts hold the same. So what shows the same stays
@@ -233,18 +256,9 @@ function hasIds(list: readonly unknown[]): boolean {
  */
 function sharing(before: unknown, next: unknown): unknown {
   if (Object.is(before, next)) return before;
-  if (isList(before) && isList(next)) {
-    // Items that each have an id are matched by it, so one that moved is still found: when an
-    // item is removed, or added before the end, those after it are matched with themselves.
-    const known = hasIds(next) ? byId(before) : null;
-    const items = next.map((each, index) => {
-      return sharing(known === null ? before[index] : known.get(idOf(each)), each);
-    });
-    const list = keptList(before, items);
-    // With nothing of `before` in it, `next` itself is given, and not a copy of it.
-    return list === before ? before : keptList(next, items);
-  }
-  return isPlain(before) && isPlain(next) ? sharingParts(before, next) : next;
+  if (isList(before) && isList(next)) return sharingItems(before, next);
+  if (isPlain(before) && isPlain(next)) return sharingParts(before, next);
+  return isSameHeld(before, next) ? before : next;
 }
 
 /** `next`, a plain object, built from as much of `before` as holds the same. */

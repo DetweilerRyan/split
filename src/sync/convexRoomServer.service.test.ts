@@ -6,6 +6,7 @@ import { makeFunctionReference } from 'convex/server';
 import { describe, expect, inject, it as test, vi } from 'vitest';
 import { z } from 'zod';
 
+import { zeroAmount } from '@/domain/money/amount';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { itemIdSchema } from '@/domain/receipt/roomSnapshot';
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
@@ -283,6 +284,46 @@ describe.concurrent('connectToConvex', () => {
         expect(states[2]).toEqual(states[0]);
       },
       { timeout: 5_000 },
+    );
+  });
+
+  it('carries a date and a URL as what they are, and stores each as a tagged object', async () => {
+    const roomId = newRoomId();
+    const first = await openPhone(roomId);
+    const seed = receiptSeedSchema.decode({
+      title: 'Trattoria',
+      items: [{ id: 'pain', name: 'Pain', en: 'Bread', eur: 3 }],
+      total: 3,
+      cardTipEur: 0,
+      cashTipEur: 0,
+      bankUsd: 0,
+      roster: [],
+      website: 'daenzoal29.com',
+      purchasedAt: '2026-12-01T20:15',
+      currency: 'EUR',
+      displayCurrency: 'USD',
+      rate: 1.1,
+      rateDate: '2026-12-01',
+    });
+    const shown = {
+      website: {
+        kind: 'valid',
+        value: { text: 'daenzoal29.com', url: new URL('https://daenzoal29.com/') },
+      },
+      purchasedAt: {
+        kind: 'valid',
+        value: { kind: 'dateTime', dateTime: Temporal.PlainDateTime.from('2026-12-01T20:15') },
+      },
+      rateDate: { kind: 'valid', value: Temporal.PlainDate.from('2026-12-01') },
+    };
+    first.edit({ kind: 'seed', seed, people: [] });
+    await vi.waitFor(() => expect(first.state().synced).toBe(true), { timeout: 5_000 });
+    const later = await openPhone(roomId);
+    await vi.waitFor(() => expect(later.state().room).toMatchObject(shown), { timeout: 5_000 });
+
+    expect(first.state().room).toMatchObject(shown);
+    expect(JSON.stringify(await sent(connect(roomId)))).toContain(
+      '{"$type":"Temporal.PlainDateTime","$value":"2026-12-01T20:15:00"}',
     );
   });
 

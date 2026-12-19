@@ -1,3 +1,4 @@
+import { encoded } from './held';
 import type { Recorded, World } from './phones.testing';
 import type { PlacedWrite } from './write';
 
@@ -28,7 +29,8 @@ function sharesName(a: object, b: object): boolean {
 }
 
 function sameJson(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  // As stored: JSON alone would write a date as bare text, the same as that text.
+  return JSON.stringify(encoded(a)) === JSON.stringify(encoded(b));
 }
 
 function racesOfSetRow(a: WriteOf<'setRow'>, b: PlacedWrite): readonly string[] {
