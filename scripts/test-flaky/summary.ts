@@ -70,6 +70,22 @@ export function tally(tries: readonly TryReport[], project: string, test: string
   return { failed: failed.length, ran: counted.length };
 }
 
+/**
+ * How many of one test's `tries` failed in `project`, of those that ran it there or failed as a
+ * whole. Whatever failed in a try of one test is that test's failure, such as an error it threw
+ * outside itself, or a Vitest that died.
+ */
+function tallyTries(tries: readonly TryReport[], project: string): Tally {
+  const counted = tries.filter(
+    ({ results, errors }) => errors.length > 0 || results.some((each) => each.project === project),
+  );
+  const failed = counted.filter(
+    ({ results, errors }) =>
+      errors.length > 0 || results.some((each) => each.project === project && each.failed),
+  );
+  return { failed: failed.length, ran: counted.length };
+}
+
 /** How many of `tries` had an error of their own, which belongs to no project. */
 function tallyWhole(tries: readonly TryReport[]): Tally {
   return { failed: tries.filter(({ errors }) => errors.length > 0).length, ran: tries.length };
@@ -140,12 +156,17 @@ function inOrder(names: readonly string[]): readonly string[] {
 /**
  * The summary's lines: a Markdown table with a row for each project and one for each test that
  * failed in it, then what the counts of no failures don't rule out. When the runs were `ofOneTest`,
- * it counts tries, and gives the test a row though it never failed.
+ * it counts tries, gives the test a row though it never failed, and counts every failed try on it.
+ * It then says what no failure rules out only for a column with no failure at all.
  */
 export function summarize(groups: readonly Group[], ofOneTest: boolean): readonly string[] {
   const results = groups.flatMap(({ runs }) => runs.flat().flatMap((each) => each.results));
   function countsFor(project: string, test: string) {
-    return groups.map(({ runs }) => countsOf(runs, (tries) => tally(tries, project, test)));
+    function count(tries: readonly TryReport[]) {
+      if (ofOneTest && test !== OUTSIDE_ANY_TEST) return tallyTries(tries, project);
+      return tally(tries, project, test);
+    }
+    return groups.map(({ runs }) => countsOf(runs, count));
   }
   const rows = inOrder(results.map(({ project }) => project)).flatMap((project) => {
     const shown = results.filter(
@@ -158,13 +179,16 @@ export function summarize(groups: readonly Group[], ofOneTest: boolean): readonl
   const all = whole.some(({ tries }) => tries.failed > 0)
     ? [...rows, { project: '(the whole run)', test: OUTSIDE_ANY_TEST, counts: whole }]
     : rows;
+  const failedIn = groups.map((_, index) =>
+    all.some(({ counts }) => counts[index] !== undefined && counts[index].tries.failed > 0),
+  );
   const clean = all
-    .flatMap(({ counts }) => counts)
+    .flatMap(({ counts }) => counts.filter((_, index) => !ofOneTest || failedIn[index] !== true))
     .filter(({ tries }) => tries.failed === 0 && tries.ran > 0)
     .toSorted((a, b) => a.tries.ran - b.tries.ran);
-  const failedIn = ofOneTest ? 'Tries failed' : 'Failed';
+  const heading = ofOneTest ? 'Tries failed' : 'Failed';
   return [
-    row(['Project', 'Test', ...groups.map(({ name }) => `${failedIn}, ${name}`)]),
+    row(['Project', 'Test', ...groups.map(({ name }) => `${heading}, ${name}`)]),
     row([':--', ':--', ...groups.map(() => '--:')]),
     ...all.map(({ project, test, counts }) =>
       row([project, test, ...counts.map((each) => cell(each, ofOneTest))]),

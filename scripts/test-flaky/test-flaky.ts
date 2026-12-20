@@ -26,9 +26,11 @@
 //
 // It can't measure a test under scripts/, which the root vitest.config.ts leaves out, or a file whose
 // path another test file's holds, such as X.test.ts beside X.test.tsx. It stops when its first run
-// runs no test, whether no project takes the file, it has no such test or the browser crashed. It
-// also stops when the name fits several tests that run in a project. With --compare-main, when
-// origin/main has no such test, it says so and measures this checkout's alone.
+// runs no test, whether no project takes the file, it has no such test, every try failed before its
+// test could run or the browser crashed. It also stops when the name fits several tests that run in
+// a project. Whatever fails in a try of a named test is the test's failure, as a try that ran no test
+// is, so the summary counts it on the test's row. With --compare-main, when origin/main has no such
+// test, it says so and measures this checkout's alone.
 //
 // It exits 0 when no run failed, 1 when one did, 2 when it couldn't measure or clean up, and 128 plus
 // the signal's number when interrupted. It ends only the processes it started, by PID.
@@ -243,9 +245,9 @@ function ranNothing({ results, errors }: TryReport): boolean {
 }
 
 /**
- * The tries of a run that has ended, with what it printed as the error of each that can't count as
- * a pass: one that ran nothing, the one it ended in before it had made all `expected`, and the last
- * one when it failed with no failure to show for it.
+ * The tries of a run that has ended, with an error for each that can't count as a pass: one that ran
+ * nothing, the one it ended in before it had made all `expected`, and the last one when it failed
+ * with no failure to show for it. Only those last two hold what the run printed, so it shows once.
  */
 function accountFor(
   tries: readonly TryReport[],
@@ -255,16 +257,18 @@ function accountFor(
 ): readonly TryReport[] {
   const ended = `Vitest ended with status ${status}`;
   const printed = `:\n${output.trim()}`;
+  const said = tries.map((each) =>
+    ranNothing(each) ? { ...each, errors: ['The try ran no test.'] } : each,
+  );
   if (tries.length < expected) {
     const when =
       expected === 1 ? ', reporting no failed test' : ` after ${tries.length} of ${expected} tries`;
-    return [...tries, { results: [], errors: [`${ended}${when}${printed}`] }];
+    return [...said, { results: [], errors: [`${ended}${when}${printed}`] }];
   }
-  const unexplained = status !== 0 && !tries.some(hasFailure);
-  return tries.map((each, index) =>
-    ranNothing(each) || (unexplained && index === tries.length - 1)
-      ? { ...each, errors: [`${ended}, reporting no failed test${printed}`] }
-      : each,
+  if (status === 0 || tries.some(hasFailure)) return said;
+  const last = tries.length - 1;
+  return said.map((each, index) =>
+    index === last ? { ...each, errors: [`${ended}, reporting no failed test${printed}`] } : each,
   );
 }
 
@@ -301,10 +305,30 @@ function requireRunnable(options: Options, root: string): void {
   );
 }
 
-/** Says that origin/main has no such test, or throws when this checkout hasn't. */
-function withoutTest(source: Source, file: string, { name }: NamedTest): undefined {
+/** The messages of what failed outside any test in `tries`, each once. */
+function outsideAnyTest(tries: readonly TryReport[]): readonly string[] {
+  const messages = tries.flatMap(({ results, errors }) => [
+    ...results.filter(({ test }) => test === OUTSIDE_ANY_TEST).flatMap((each) => each.messages),
+    ...errors,
+  ]);
+  return [...new Set(messages.map(withoutStack))];
+}
+
+/**
+ * Says that origin/main has no such test, or throws when this checkout hasn't, with what failed in
+ * its tries.
+ */
+function withoutTest(
+  source: Source,
+  file: string,
+  { name }: NamedTest,
+  failures: readonly string[] = [],
+): undefined {
   const none = `runs no test named "${name}" in "${file}"`;
-  if (source === 'here') throw new Error(`This checkout ${none}.`);
+  if (source === 'here') {
+    const why = failures.length === 0 ? '' : ` Its tries failed:\n${failures.join('\n')}`;
+    throw new Error(`This checkout ${none}.${why}`);
+  }
   console.log(`origin/main ${none}, so only this checkout's is measured.`);
 }
 
@@ -338,6 +362,7 @@ async function runTests(
   folders: Folders,
   reportFile: string,
   signal: Readonly<AbortSignal>,
+  ranTest: { readonly has: (source: Source) => boolean; readonly add: (source: Source) => void },
 ): Promise<readonly TryReport[] | undefined> {
   const { file, test } = options;
   const testFile = join(folders.tested, file);
@@ -358,6 +383,12 @@ async function runTests(
   if (tries.length > 0 && tries.every(ranNothing)) {
     return withoutTest(source, file, test);
   }
+  // A first run in which every try failed before any test ran can't say the name fits one.
+  if (tries.some(({ results }) => results.some((each) => each.test !== OUTSIDE_ANY_TEST))) {
+    ranTest.add(source);
+  } else if (tries.length > 0 && !ranTest.has(source)) {
+    return withoutTest(source, file, test, outsideAnyTest(tries));
+  }
   requireOneTest(test.name, tries);
   return accountFor(tries, test.tries, status, vitest.output());
 }
@@ -373,6 +404,8 @@ async function main(args: readonly string[], root: string): Promise<number> {
   }
   const runs: MadeRun[] = [];
   let ofOneTest = false;
+  // The sources a named test has run in, which the first run of each must show.
+  const ranTest = new Set<Source>();
   let status: number;
   const scratch = mkdtempSync(join(tmpdir(), 'test-flaky-'));
   // Inside this checkout, so the packages it imports are this checkout's.
@@ -397,6 +430,7 @@ async function main(args: readonly string[], root: string): Promise<number> {
           { root, tested: source === 'main' ? mainFolder : root },
           join(scratch, 'reports.jsonl'),
           signal,
+          ranTest,
         ),
       throwIfInterrupted() {
         signal.throwIfAborted();
