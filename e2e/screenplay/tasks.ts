@@ -79,6 +79,7 @@ export const receiptDetails = [
   'total',
   'tax',
   'service charge',
+  'card tip',
   'website',
   'address',
   'meal',
@@ -91,6 +92,7 @@ const writing: Readonly<Record<ReceiptDetail, (printed: string) => Partial<Notes
   total: (printed) => ({ total: Number(printed) }),
   tax: (printed) => ({ tax: Number(printed) }),
   'service charge': (printed) => ({ serviceCharge: Number(printed) }),
+  'card tip': (printed) => ({ cardTipEur: Number(printed) }),
   website: (printed) => ({ website: printed }),
   address: (printed) => ({ address: printed }),
   meal: (printed) => ({ mealType: printed }),
@@ -601,11 +603,18 @@ export async function MoveToLastItem(actor: Actor): Promise<void> {
     .scrollIntoViewIfNeeded();
 }
 
-/** Edits the receipt, and deletes the item called `item` from it. */
-export function RemoveItem(item: string): Task {
+/** Opens the tips and the exchange rate from the ⋮ menu in the room's bar. */
+export async function OpenTipAndRate(actor: Actor): Promise<void> {
+  await chooseFromMenu(actor, 'Tip and exchange rate');
+}
+
+/** Adds a card tip of `amount`, which the receipt didn't record. */
+export function AddCardTip(amount: string): Task {
   return async (actor) => {
-    await chooseFromMenu(actor, 'Edit receipt');
-    await actor.page.getByRole('button', { name: `Delete ${item}`, exact: true }).click();
+    await OpenTipAndRate(actor);
+    const field = actor.page.getByRole('textbox', { name: /^Card tip/ });
+    await field.fill(amount);
+    await field.blur();
   };
 }
 

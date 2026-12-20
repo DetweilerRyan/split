@@ -33,7 +33,7 @@ const ryan = participantNamed('Ryan', 0);
 const sam = participantNamed('Sam', 1);
 const jo = participantNamed('Jo', 2);
 
-/** 2026-03-07 at 19:45 UTC, the time the editor's clock stands at. */
+/** 2026-03-07 at 19:45 UTC, the time the panel's clock stands at. */
 function now() {
   return 1_772_912_700_000;
 }
@@ -58,7 +58,7 @@ type RoomProps = {
   readonly room: StoredRoom;
   /** The identity this device saved for the room, or `null` when it saved none. */
   readonly saved: Participant | null;
-  /** Where the editor gets exchange rates. */
+  /** Where the tip and rate panel gets exchange rates. */
   readonly rateFetcher: RateFetcher;
   /** The page of the room the tab opens at: the room's own path by default. */
   readonly path?: string;
@@ -68,7 +68,7 @@ type RoomProps = {
  * The room as its root binds it, over a store holding `room` and fakes of what the root binds to
  * the browser: the clipboard, the scheduler that times the toast and the bar's status, which stands
  * still, the device's storage, which holds `saved`, and the tab's history, which starts at `path`. Its slots are the root's own `roomSlots`,
- * with the editor's rates from `rateFetcher`. Each story starts from a room of its own, so a play
+ * with the panel's rates from `rateFetcher`. Each story starts from a room of its own, so a play
  * starts afresh.
  */
 function BoundRoom({ room, saved, rateFetcher, path = roomPath(roomId) }: RoomProps) {
@@ -218,7 +218,7 @@ const longReceipt: readonly StoredItem[] = portions.flatMap((portion, round) =>
   })),
 );
 
-// The editing fields keep what's typed when the page hides, so they need the page's hiding,
+// The panel's fields keep what's typed when the page hides, so they need the page's hiding,
 // which the room's root provides. The story provides a fake in its place.
 const { wrapper: PageHide } = fakePageHide();
 
@@ -317,7 +317,7 @@ export const Converted: Story = {
 /** The same on a 320px phone, where the rate's date stays on one line. */
 export const ConvertedSmallPhone: Story = { ...Converted, globals: smallPhone };
 
-/** Refreshing the rate fails, as offline: the editor keeps the day-old rate, and says so. */
+/** Refreshing the rate fails, as offline: the panel keeps the day-old rate, and says so. */
 export const RateRefreshFailed: Story = {
   args: {
     room: dinnerOf(partlyClaimed, inDollars),
@@ -325,10 +325,10 @@ export const RateRefreshFailed: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'More actions' }));
-    // The menu, and then the editor, have just appeared: each takes a tap once it has settled.
-    const edit = await canvas.findByRole('menuitem', { name: 'Edit receipt' });
-    await whenTakesTaps(edit);
-    await userEvent.click(edit);
+    // The menu, and then the panel, have just appeared: each takes a tap once it has settled.
+    const open = await canvas.findByRole('menuitem', { name: 'Tip and exchange rate' });
+    await whenTakesTaps(open);
+    await userEvent.click(open);
     const refresh = await canvas.findByRole('button', { name: 'Refresh' });
     await whenTakesTaps(refresh);
     await userEvent.click(refresh);
@@ -396,22 +396,22 @@ export const LongReceipt: Story = {
 /** The same long receipt on a 320px phone. */
 export const LongReceiptSmallPhone: Story = { ...LongReceipt, globals: smallPhone };
 
-/** Editing: the editor above the items, which show their fields. */
-export const Editing: Story = {
+/** The tip and rate panel above the items, which can still be claimed. */
+export const TipAndRateOpen: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'More actions' }));
     // The menu has just appeared, so it takes a tap once it has settled.
-    const edit = await canvas.findByRole('menuitem', { name: 'Edit receipt' });
-    await whenTakesTaps(edit);
-    await userEvent.click(edit);
+    const open = await canvas.findByRole('menuitem', { name: 'Tip and exchange rate' });
+    await whenTakesTaps(open);
+    await userEvent.click(open);
     await expect(
-      await canvas.findByRole('heading', { name: 'Edit receipt and bank reconciliation' }),
+      await canvas.findByRole('heading', { name: 'Tip and exchange rate' }),
     ).toBeVisible();
   },
 };
 
-/** Editing on a 320px phone. */
-export const EditingSmallPhone: Story = { ...Editing, globals: smallPhone };
+/** The same on a 320px phone. */
+export const TipAndRateOpenSmallPhone: Story = { ...TipAndRateOpen, globals: smallPhone };
 
 /**
  * Who had the meal, under the heading, leads to the People page, which shows in place of the room;

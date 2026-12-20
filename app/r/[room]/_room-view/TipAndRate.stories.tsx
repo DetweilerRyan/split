@@ -8,7 +8,7 @@ import { storeHolding } from '@/sync/receiptStore.testing';
 import type { RateFetcher } from './exchangeRateState';
 import { fakeRateFetcher } from './exchangeRateState.testing';
 import { fakePageHide } from './pageHide.testing';
-import { ReceiptEditor } from './ReceiptEditor';
+import { TipAndRate } from './TipAndRate';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
 /** 2026-03-07 at 19:45 UTC, the time a story's clock stands at, when a rate is checked. */
@@ -26,7 +26,7 @@ const converting = {
   cardTipEur: 3,
 };
 
-type EditorProps = {
+type BoundProps = {
   /** The receipt's details, as the room stores them. */
   readonly meta: Readonly<Record<string, unknown>>;
   readonly rateFetcher: RateFetcher;
@@ -34,19 +34,19 @@ type EditorProps = {
 };
 
 /**
- * The editor as the room's root binds it, over a store holding a receipt with `meta`, and a clock
+ * The panel as the room's root binds it, over a store holding a receipt with `meta`, and a clock
  * that stands still. Each story starts from a store of its own, so a play starts afresh.
  */
-function BoundEditor({ meta, rateFetcher, notify }: EditorProps) {
+function BoundTipAndRate({ meta, rateFetcher, notify }: BoundProps) {
   const [deps] = useState(() => ({
     store: storeHolding({ meta: storedDetails(meta) }),
     rateFetcher,
     now,
   }));
-  return <ReceiptEditor deps={deps} notify={notify} />;
+  return <TipAndRate deps={deps} notify={notify} />;
 }
 
-// The editing fields keep what's typed when the page hides, so they need the page's hiding,
+// The panel's fields keep what's typed when the page hides, so they need the page's hiding,
 // which the room's root provides. The story provides a fake in its place.
 const { wrapper: PageHide } = fakePageHide();
 
@@ -55,7 +55,7 @@ const { wrapper: PageHide } = fakePageHide();
 const { wrapper: ViewerLocale } = fakeViewerLocale();
 
 const meta = {
-  component: BoundEditor,
+  component: BoundTipAndRate,
   decorators: [
     (Story) => (
       <PageHide>
@@ -73,7 +73,7 @@ const meta = {
     }),
     notify: fn(),
   },
-} satisfies Meta<typeof BoundEditor>;
+} satisfies Meta<typeof BoundTipAndRate>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -91,7 +91,7 @@ export const RateRefreshed: Story = {
   },
 };
 
-/** Refreshing the rate fails, as offline, so the editor keeps the day-old rate and says so. */
+/** Refreshing the rate fails, as offline, so the panel keeps the day-old rate and says so. */
 export const RefreshFailed: Story = {
   args: {
     rateFetcher: fakeRateFetcher({ cached: { rate: 1.0842, date: '2026-03-06' }, fresh: null }),

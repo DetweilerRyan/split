@@ -31,11 +31,11 @@ export type CreateReceiptRoomDeps = {
  * pass on the link it gives back.
  */
 export const receiptRoomToolDescription =
-  "Create a live SplitSmart room holding an extracted restaurant receipt, and return its shareable link. Follow the field descriptions strictly: unroll multi-quantity lines into 1x items, enter discounts as items, give tax and service charges in tax and serviceCharge rather than as items, never negative (a refund or reversal is a negative item), so the items, tax and serviceCharge add up to the printed total, never add subtotal lines or VAT already in the prices as items, and apply defaults (0 tips and bankUsd, [] roster) instead of asking for optional metadata. Anyone with the link can open and edit the room. Give the user the link exactly as returned in structuredContent.roomUrl, copied character for character: never retype, shorten or rebuild it, since a link with one character changed doesn't open this room.";
+  "Create a live SplitSmart room holding an extracted restaurant receipt, and return its shareable link. Follow the field descriptions strictly: unroll multi-quantity lines into 1x items, enter discounts as items, give tax and service charges in tax and serviceCharge rather than as items, never negative (a refund or reversal is a negative item), so the items, tax and serviceCharge add up to the printed total, never add subtotal lines or VAT already in the prices as items, and apply defaults (0 tips and bankUsd, [] roster) instead of asking for optional metadata. Anyone with the link can open the room, claim items, change the currency it's shown in, and add a tip you gave as 0. Nobody can change its items, prices, tax, service charge, total, or a tip you gave above 0, so check them before you call. Give the user the link exactly as returned in structuredContent.roomUrl, copied character for character: never retype, shorten or rebuild it, since a link with one character changed doesn't open this room.";
 
 /** What the `create_receipt_room` tool gives back besides its text: the new room's link. */
 export const receiptRoomOutputSchema = z.object({
-  roomUrl: z.url().describe('The new room. Anyone with this link can open and edit it.'),
+  roomUrl: z.url().describe('The new room. Anyone with this link can open it and claim items.'),
 });
 
 const LINK_INTRO = 'Receipt room link (anyone with it can open it): ';

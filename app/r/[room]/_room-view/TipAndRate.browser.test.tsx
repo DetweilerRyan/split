@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 
-import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import {
   type CachedRate,
@@ -10,14 +9,14 @@ import {
   getExchangeRate,
   refreshExchangeRate,
 } from '@/services/exchangeRates';
-import { storeOver } from '@/sync/receiptStore.testing';
+import { storeHolding } from '@/sync/receiptStore.testing';
 
 import type { RateFetcher } from './exchangeRateState';
 import { fakePageHide } from './pageHide.testing';
-import { ReceiptEditor } from './ReceiptEditor';
+import { TipAndRate } from './TipAndRate';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
-// 14:00 UTC on 30 November 2026, when the editor opens: 15:00 in Rome, the person's time zone.
+// 14:00 UTC on 30 November 2026, when the panel opens: 15:00 in Rome, the person's time zone.
 const openedAt = Temporal.Instant.from('2026-11-30T14:00Z').epochMilliseconds;
 
 /** How long a cached rate is used without asking the provider again: 12 hours, as the root sets. */
@@ -34,13 +33,11 @@ function fakeClock(start: number) {
   };
 }
 
-// The editor runs for real over a real store and the real exchange-rate service, which runs over a
+// The panel runs for real over a real store and the real exchange-rate service, which runs over a
 // fake network, an in-memory cache and a fake clock.
-async function renderEditor() {
+async function renderPanel() {
   const clock = fakeClock(openedAt);
-  const store = storeOver();
-  store.setMeta('title', 'Trattoria Da Enzo');
-  store.setMeta('currency', currencyCodeSchema.decode('EUR'));
+  const store = storeHolding({ meta: { title: 'Trattoria Da Enzo', currency: 'EUR' } });
   const rates = new Map<string, CachedRate>();
   const network = vi.fn<ExchangeRateDeps['fetch']>((url) => {
     const quote = new URL(url).searchParams.get('symbols') ?? '';
@@ -63,7 +60,7 @@ async function renderEditor() {
   };
   const notify = vi.fn<(message: string) => void>();
   const screen = await render(
-    <ReceiptEditor deps={{ store, rateFetcher, now: clock.now }} notify={notify} />,
+    <TipAndRate deps={{ store, rateFetcher, now: clock.now }} notify={notify} />,
     // A person in Rome, whose day a typed rate is dated with, and the time one was checked shown in.
     {
       wrapper: fakeViewerLocale({ timeZone: 'Europe/Rome', within: fakePageHide().wrapper })
@@ -73,25 +70,16 @@ async function renderEditor() {
   return { screen, store, network, notify, clock };
 }
 
-describe('ReceiptEditor', () => {
-  it("shows the room's receipt, and saves the title you type to it", async () => {
-    const { screen, store } = await renderEditor();
-    const title = screen.getByRole('textbox', { name: 'Receipt title' });
-    await expect.element(title).toHaveValue('Trattoria Da Enzo');
-    await userEvent.fill(title, 'Da Enzo');
-    expect(store.getSnapshot().title).toBe('Da Enzo');
-  });
-
-  it('adds the item you describe to the room', async () => {
-    const { screen, store } = await renderEditor();
-    await userEvent.fill(screen.getByRole('textbox', { name: 'New item name' }), 'Bread');
-    await userEvent.fill(screen.getByRole('textbox', { name: 'New item price' }), '3');
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
-    expect(store.getSnapshot().items.map((item) => item.name)).toStrictEqual(['Bread']);
+describe('TipAndRate', () => {
+  it('saves the tip you type to the room', async () => {
+    const { screen, store } = await renderPanel();
+    await userEvent.fill(screen.getByRole('textbox', { name: 'Cash tip (EUR)' }), '3');
+    await userEvent.tab();
+    expect(store.getSnapshot().cashTipEur).toStrictEqual({ kind: 'valid', value: 3 });
   });
 
   it('fetches the rate to the currency you convert to, and shows it', async () => {
-    const { screen, network } = await renderEditor();
+    const { screen, network } = await renderPanel();
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
       'USD',
@@ -105,7 +93,7 @@ describe('ReceiptEditor', () => {
   });
 
   it("tells you when the rate can't be fetched", async () => {
-    const { screen, network, notify } = await renderEditor();
+    const { screen, network, notify } = await renderPanel();
     network.mockResolvedValue({ ok: false, status: 503, json: () => Promise.resolve({}) });
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
@@ -116,24 +104,8 @@ describe('ReceiptEditor', () => {
       .toStrictEqual([["Couldn't get a rate. Type one, or refresh when you're online."]]);
   });
 
-  it('fetches the rate again for a new receipt currency, while converting', async () => {
-    const { screen, network } = await renderEditor();
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
-      'USD',
-    );
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Receipt currency' }),
-      'GBP',
-    );
-    await expect.poll(() => network.mock.calls.at(-1)?.[0]).toContain('?base=GBP&symbols=USD');
-    await expect
-      .element(screen.getByRole('textbox', { name: /^Rate \(1 GBP = \? USD\)/ }))
-      .toHaveValue('1.08');
-  });
-
   it('fetches the rate again, past the cache, when you press refresh', async () => {
-    const { screen, network } = await renderEditor();
+    const { screen, network } = await renderPanel();
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
       'USD',
@@ -156,8 +128,8 @@ describe('ReceiptEditor', () => {
 
     /** Converts to dollars, then presses refresh, which the provider answers with `rate` when told. */
     async function refreshOut(rate: number) {
-      const editor = await renderEditor();
-      const { screen, network, clock } = editor;
+      const panel = await renderPanel();
+      const { screen, network, clock } = panel;
       await userEvent.selectOptions(
         screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
         'USD',
@@ -175,7 +147,7 @@ describe('ReceiptEditor', () => {
           json: () => Promise.resolve({ date: '2026-11-20', rates: { USD: rate } }),
         });
       }
-      return { ...editor, rateField, answer };
+      return { ...panel, rateField, answer };
     }
 
     it('says it is refreshing, and sends no second request when pressed again', async () => {
@@ -235,7 +207,7 @@ describe('ReceiptEditor', () => {
   });
 
   it('keeps the rate you type, dated today', async () => {
-    const { screen, store } = await renderEditor();
+    const { screen, store } = await renderPanel();
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Show what everyone owes in (optional)' }),
       'USD',

@@ -2,7 +2,6 @@ import { type ReactNode, useState } from 'react';
 
 import { computeReceiptMath } from '@/domain/receipt/math';
 import type {
-  ItemFields,
   ItemId,
   ParticipantId,
   Participant,
@@ -25,30 +24,19 @@ export type ItemsStore = {
     participantIds: readonly ParticipantId[],
     selected: boolean,
   ) => void;
-  readonly updateItem: <K extends keyof ItemFields>(
-    itemId: ItemId,
-    field: K,
-    value: ItemFields[K],
-  ) => void;
-  readonly deleteItem: (id: ItemId) => void;
 };
-
-/** Whether the items are being claimed or edited; only editing has an editor to show. */
-type ItemsMode =
-  | { readonly kind: 'claiming' }
-  | { readonly kind: 'editing'; readonly editor: ReactNode };
 
 type RoomItemsProps = {
   /** The room's receipt. Pass the same one on every render. */
   readonly store: ItemsStore;
   /** Who you are in the room, whose claims a tap makes. */
   readonly you: Participant;
-  /** Claiming the items, or editing them with the editor shown between the progress and the list. */
-  readonly mode: ItemsMode;
+  /** What shows between the progress and the list, such as the tip and rate panel, or `null`. */
+  readonly panel: ReactNode;
 };
 
-/** The room's items: how much is still unclaimed, the filter, and the items to claim or edit. */
-export function RoomItems({ store, you, mode }: RoomItemsProps) {
+/** The room's items: how much is still unclaimed, the filter, and the items to claim. */
+export function RoomItems({ store, you, panel }: RoomItemsProps) {
   const [filter, setFilter] = useState<ItemFilter>('all');
   const snapshot = useReceiptStore(store);
   const math = computeReceiptMath(snapshot);
@@ -63,12 +51,11 @@ export function RoomItems({ store, you, mode }: RoomItemsProps) {
         onFilter={setFilter}
       />
       <div className="space-y-4">
-        {mode.kind === 'editing' && mode.editor}
+        {panel}
         <ItemList
           items={snapshot.items}
           participants={snapshot.participants}
           activeId={you.id}
-          editing={mode.kind === 'editing'}
           currency={math.currency}
           total={math.itemsSubtotal}
           filter={filter}
@@ -80,8 +67,6 @@ export function RoomItems({ store, you, mode }: RoomItemsProps) {
               claimed,
             )
           }
-          onUpdate={(itemId, field, value) => store.updateItem(itemId, field, value)}
-          onDelete={(itemId) => store.deleteItem(itemId)}
         />
       </div>
     </div>

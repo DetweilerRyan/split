@@ -12,8 +12,8 @@ import {
 
 import { fakeRateFetcher } from './exchangeRateState.testing';
 import { fakePageHide } from './pageHide.testing';
-import { ReceiptEditor } from './ReceiptEditor';
 import { RoomItems } from './RoomItems';
+import { TipAndRate } from './TipAndRate';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
 const ryan = participantNamed('Ryan', 0);
@@ -43,38 +43,37 @@ type ItemsProps = {
   readonly room: StoredRoom;
   /** Who you are, or `null` before you choose. */
   readonly you: Participant;
-  /** Whether the receipt is being edited, with the editor above the items. */
-  readonly editing: boolean;
-  /** What the editor tells the person, such as that a rate is unavailable. */
+  /** Whether the tip and rate panel is open, above the items. */
+  readonly tipAndRateOpen: boolean;
+  /** What the panel tells the person, such as that a rate is unavailable. */
   readonly notify: (message: string) => void;
 };
 
-/** 2026-03-07 at 19:45 UTC, the time the editor's clock stands at. */
+/** 2026-03-07 at 19:45 UTC, the time the panel's clock stands at. */
 function now() {
   return 1_772_912_700_000;
 }
 
-/** The editor's exchange rates, which never come, as offline: these stories don't convert. */
+/** The panel's exchange rates, which never come, as offline: these stories don't convert. */
 const noRates = fakeRateFetcher({ cached: null, fresh: null });
 
 /**
- * The items as the room's root binds them, over a store holding `room`, with the editor bound to the
- * same store while editing. Each story starts from a store of its own, so a play starts afresh.
+ * The items as the room's root binds them, over a store holding `room`, with the tip and rate panel bound
+ * to the same store while it's open. Each story starts from a store of its own, so a play starts afresh.
  */
-function BoundItems({ room, you, editing, notify }: ItemsProps) {
+function BoundItems({ room, you, tipAndRateOpen, notify }: ItemsProps) {
   const [store] = useState(() => storeHolding(room));
-  const [editorDeps] = useState(() => ({ store, rateFetcher: noRates, now }));
-  const editor = <ReceiptEditor deps={editorDeps} notify={notify} />;
+  const [panelDeps] = useState(() => ({ store, rateFetcher: noRates, now }));
   return (
     <RoomItems
       store={store}
       you={you}
-      mode={editing ? { kind: 'editing', editor } : { kind: 'claiming' }}
+      panel={tipAndRateOpen ? <TipAndRate deps={panelDeps} notify={notify} /> : null}
     />
   );
 }
 
-// The editing fields keep what's typed when the page hides, so they need the page's hiding,
+// The panel's fields keep what's typed when the page hides, so they need the page's hiding,
 // which the room's root provides. The story provides a fake in its place.
 const { wrapper: PageHide } = fakePageHide();
 
@@ -93,7 +92,7 @@ const meta = {
       </PageHide>
     ),
   ],
-  args: { room: partlyClaimed, you: sam, editing: false, notify: fn() },
+  args: { room: partlyClaimed, you: sam, tipAndRateOpen: false, notify: fn() },
 } satisfies Meta<typeof BoundItems>;
 
 export default meta;
@@ -145,13 +144,13 @@ export const OnlyMine: Story = {
   },
 };
 
-/** Editing: the editor above the items, which show their fields. */
-export const Editing: Story = {
-  args: { editing: true },
+/** The tip and rate panel above the items, which can still be claimed. */
+export const TipAndRateOpen: Story = {
+  args: { tipAndRateOpen: true },
 };
 
-/** Editing on a 320px phone, where the editor's fields stack. */
-export const EditingSmallPhone: Story = {
-  ...Editing,
+/** The panel on a 320px phone, where its fields stack. */
+export const TipAndRateOpenSmallPhone: Story = {
+  ...TipAndRateOpen,
   globals: { viewport: { value: 'smallPhone', isRotated: false } },
 };

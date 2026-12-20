@@ -3,42 +3,45 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 
-import { amountSchema } from '@/domain/money/amount';
-import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
-import type { Participant } from '@/domain/receipt/roomSnapshot';
-import { storeOver } from '@/sync/receiptStore.testing';
+import {
+  type StoredItem,
+  type StoredRoom,
+  participantNamed,
+  storeHolding,
+} from '@/sync/receiptStore.testing';
 
-import { fakePageHide } from './pageHide.testing';
 import { RoomItems } from './RoomItems';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
-/** Adds `name` to the bill in `store`, and the participant it added. */
-function added(
-  store: { readonly addParticipant: (name: string) => Participant | null },
-  name: string,
-) {
-  const participant = store.addParticipant(name);
-  if (participant === null) throw new Error(`"${name}" added nobody.`);
-  return participant;
+const alex = participantNamed('Alex', 0);
+const sam = participantNamed('Sam', 1);
+
+/** An item as the room stores it, which nobody has claimed. */
+function unclaimed(name: string, eur: number): StoredItem {
+  return { name, eur, claimedBy: [] };
 }
+
+/** A euro receipt for Alex and Sam. */
+const lunch: StoredRoom = {
+  meta: { currency: 'EUR' },
+  participants: [alex, sam],
+  items: [unclaimed('Pizza', 10), unclaimed('Bread', 3)],
+};
 
 // RoomItems renders its real banner and list over a real store, so these tests check what a
 // person sees and does with the room's items. The banner and the list have tests of their own.
-async function renderItems({ editing = false, editor = null as ReactNode, locale = 'en-US' } = {}) {
-  const store = storeOver();
-  store.setMeta('currency', currencyCodeSchema.decode('EUR'));
-  store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
-  store.addItem('Bread', '', amountSchema(defaultCurrencyCode).decode(3));
-  const alex = added(store, 'Alex');
-  store.addParticipant('Sam');
-  const screen = await render(
-    <RoomItems
-      store={store}
-      you={alex}
-      mode={editing ? { kind: 'editing', editor } : { kind: 'claiming' }}
-    />,
-    { wrapper: fakeViewerLocale({ locale, within: fakePageHide().wrapper }).wrapper },
-  );
+async function renderItems({
+  room = lunch,
+  panel = null as ReactNode,
+  locale = 'en-US',
+}: {
+  readonly room?: StoredRoom;
+  readonly panel?: ReactNode;
+  readonly locale?: string;
+} = {}) {
+  const screen = await render(<RoomItems store={storeHolding(room)} you={alex} panel={panel} />, {
+    wrapper: fakeViewerLocale({ locale }).wrapper,
+  });
   function item(name: string) {
     return screen.getByRole('article').filter({ hasText: name });
   }
@@ -59,25 +62,14 @@ describe('RoomItems', () => {
     await expect.element(item('Pizza').getByText('10,00\u00a0€', { exact: true })).toBeVisible();
   });
 
-  it("gives the fields the viewer's locale while editing", async () => {
-    const { screen } = await renderItems({ editing: true, locale: 'de-DE' });
-    await expect
-      .element(screen.getByRole('textbox', { name: 'Price in EUR' }).first())
-      .toHaveValue('10,00');
-  });
-
   it('shows the tips as unclaimed until someone claims an item, then no longer shows them', async () => {
-    const store = storeOver();
-    store.setMeta('currency', currencyCodeSchema.decode('EUR'));
-    store.setMeta('cardTipEur', amountSchema(defaultCurrencyCode).decode(2));
-    store.setMeta('cashTipEur', amountSchema(defaultCurrencyCode).decode(1));
-    store.addItem('Coupon', '', amountSchema(defaultCurrencyCode).decode(-5));
-    store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
-    const alex = added(store, 'Alex');
-    const screen = await render(
-      <RoomItems store={store} you={alex} mode={{ kind: 'claiming' }} />,
-      { wrapper: fakeViewerLocale({ within: fakePageHide().wrapper }).wrapper },
-    );
+    const { screen } = await renderItems({
+      room: {
+        ...lunch,
+        meta: { currency: 'EUR', cardTipEur: 2, cashTipEur: 1 },
+        items: [unclaimed('Coupon', -5), unclaimed('Pizza', 10)],
+      },
+    });
     await expect.element(screen.getByText('€10.00 + €3.00 tip unclaimed')).toBeVisible();
     // A discount is something claimed, so the tips go evenly to whoever claims it.
     await userEvent.click(screen.getByRole('button', { name: 'Coupon', exact: true }));
@@ -86,15 +78,13 @@ describe('RoomItems', () => {
 
   it('totals the list and the unclaimed amount as the receipt rounds each item', async () => {
     // Each item rounds to ¥2, so the receipt's items come to ¥4, not the ¥3 their prices add up to.
-    const store = storeOver();
-    store.setMeta('currency', currencyCodeSchema.decode('JPY'));
-    store.addItem('Gum', '', amountSchema(defaultCurrencyCode).decode(1.5));
-    store.addItem('Mint', '', amountSchema(defaultCurrencyCode).decode(1.5));
-    const alex = added(store, 'Alex');
-    const screen = await render(
-      <RoomItems store={store} you={alex} mode={{ kind: 'claiming' }} />,
-      { wrapper: fakeViewerLocale({ within: fakePageHide().wrapper }).wrapper },
-    );
+    const { screen } = await renderItems({
+      room: {
+        ...lunch,
+        meta: { currency: 'JPY' },
+        items: [unclaimed('Gum', 1.5), unclaimed('Mint', 1.5)],
+      },
+    });
     const list = screen.getByRole('region', { name: 'Receipt items' });
     await expect.element(list.getByText('¥4', { exact: true })).toBeVisible();
     await expect.element(screen.getByText('¥4 unclaimed')).toBeVisible();
@@ -123,20 +113,14 @@ describe('RoomItems', () => {
     await expect.element(screen.getByRole('button', { name: 'Bread', exact: true })).toBeVisible();
   });
 
-  it("saves the items' edits and deletions to the room while editing", async () => {
-    const { screen } = await renderItems({ editing: true });
-    await userEvent.fill(screen.getByRole('textbox', { name: 'Item name' }).first(), 'Calzone');
-    await userEvent.tab();
-    await userEvent.click(screen.getByRole('button', { name: 'Delete Calzone' }));
-    await expect.element(screen.getByText('€3.00 unclaimed')).toBeVisible();
-  });
-
-  it('shows the editor it is given between the banner and the list while editing', async () => {
-    const { screen } = await renderItems({ editing: true, editor: <p>The editor</p> });
+  it('shows the panel it is given between the banner and the list, whose items can still be claimed', async () => {
+    const { screen, item } = await renderItems({ panel: <p>The panel</p> });
     const banner = screen.getByText('€13.00 unclaimed').element();
-    const editor = screen.getByText('The editor').element();
+    const panel = screen.getByText('The panel').element();
     const list = screen.getByRole('region', { name: 'Receipt items' }).element();
-    expect(banner.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(editor.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(banner.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(panel.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Pizza', exact: true }));
+    await expect.element(item('Pizza').getByText('Solo')).toBeVisible();
   });
 });

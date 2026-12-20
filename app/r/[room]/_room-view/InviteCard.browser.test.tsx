@@ -28,9 +28,9 @@ function roomTop(count: number, card: ReactNode) {
       <RoomBar
         you={participantNamed('Alexandria', 0)}
         whoIsHere={{ status: 'online', here: others.slice(0, count) }}
-        editing={false}
+        tipAndRateOpen={false}
         onIdentity={vi.fn()}
-        onEdit={vi.fn()}
+        onTipAndRate={vi.fn()}
         onShare={vi.fn()}
         onDetails={vi.fn()}
         scheduler={fakeScheduler()}

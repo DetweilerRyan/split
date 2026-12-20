@@ -4,8 +4,8 @@ import { expect, fn } from 'storybook/test';
 import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { roomSnapshotOf } from '@/sync/receiptStore.testing';
 
-import { EditReceiptDrawer } from './EditReceiptDrawer';
 import { fakePageHide } from './pageHide.testing';
+import { TipAndRatePanel } from './TipAndRatePanel';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
 /** 2026-03-06 at 19:45 UTC, when a story's rate was last checked. */
@@ -27,7 +27,7 @@ function receiptWith(meta: Readonly<Record<string, unknown>>) {
   });
 }
 
-// The editing fields keep what's typed when the page hides, so they need the page's hiding,
+// The panel's fields keep what's typed when the page hides, so they need the page's hiding,
 // which the room's root provides. The story provides a fake in its place.
 const { wrapper: PageHide } = fakePageHide();
 
@@ -36,7 +36,7 @@ const { wrapper: PageHide } = fakePageHide();
 const { wrapper: ViewerLocale } = fakeViewerLocale();
 
 const meta = {
-  component: EditReceiptDrawer,
+  component: TipAndRatePanel,
   decorators: [
     (Story) => (
       <PageHide>
@@ -50,13 +50,11 @@ const meta = {
     snapshot: receiptWith({}),
     refresh: { status: 'idle', checkedAt: null },
     onMeta: fn(),
-    onCurrency: fn(),
     onDisplayCurrency: fn(),
     onRefreshRate: fn(),
     onRate: fn(),
-    onAddItem: fn(),
   },
-} satisfies Meta<typeof EditReceiptDrawer>;
+} satisfies Meta<typeof TipAndRatePanel>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -103,21 +101,25 @@ export const UnreadableValues: Story = {
   },
 };
 
-/** The receipt adds tax and a service charge, which the room splits by what each person claimed. */
-export const TaxAndServiceCharge: Story = {
-  args: { snapshot: receiptWith({ tax: 13.7, serviceCharge: 6.85 }) },
-};
-
-/** A tax and a service charge a peer stored that don't decode: blank fields, each with a note. */
-export const UnreadableTaxAndServiceCharge: Story = {
-  args: { snapshot: receiptWith({ tax: '13,70', serviceCharge: 'about seven euros' }) },
-};
-
-/** A long title in its field. */
-export const LongTitle: Story = {
+/** The receipt recorded the card tip, which nobody changes, and no cash tip, which anyone can add. */
+export const CardTipRecorded: Story = {
   args: {
-    snapshot: receiptWith({
-      title: 'Ristorante Pizzeria Al Vecchio Mulino di San Giovanni in Persiceto',
-    }),
+    snapshot: receiptWith({ cashTipEur: 0, tipsRecorded: { cardTipEur: true, cashTipEur: false } }),
   },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Already on the receipt')).toBeVisible();
+    await expect(canvas.queryByRole('textbox', { name: 'Card tip (EUR)' })).toBeNull();
+    await expect(canvas.getByRole('textbox', { name: 'Cash tip (EUR)' })).toBeVisible();
+  },
+};
+
+/** The receipt recorded both tips. */
+export const BothTipsRecorded: Story = {
+  args: { snapshot: receiptWith({ tipsRecorded: { cardTipEur: true, cashTipEur: true } }) },
+};
+
+/** The same on a 320px phone. */
+export const BothTipsRecordedSmallPhone: Story = {
+  ...BothTipsRecorded,
+  globals: { viewport: { value: 'smallPhone', isRotated: false } },
 };

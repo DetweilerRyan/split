@@ -4,7 +4,6 @@ import { expect, fn } from 'storybook/test';
 import { computeReceiptMath } from '@/domain/receipt/math';
 import { type StoredItem, participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
 
-import { fakePageHide } from '../pageHide.testing';
 import { fakeViewerLocale } from '../viewerLocale.testing';
 import { ItemList } from './ItemList';
 
@@ -35,10 +34,6 @@ const dinner: readonly StoredItem[] = [
   { name: 'Espresso', eur: 2.8, claimedBy: [] },
 ];
 
-// The editing fields keep what's typed when the page hides, so they need the page's hiding,
-// which the room's root provides. The story provides a fake in its place.
-const { wrapper: PageHide } = fakePageHide();
-
 // Amounts and times are written in the viewer's locale and time zone, which the room's root
 // provides. The story provides fixed ones, en-US and UTC, in their place.
 const { wrapper: ViewerLocale } = fakeViewerLocale();
@@ -47,29 +42,24 @@ const meta = {
   component: ItemList,
   decorators: [
     (Story) => (
-      <PageHide>
-        <ViewerLocale>
-          <Story />
-        </ViewerLocale>
-      </PageHide>
+      <ViewerLocale>
+        <Story />
+      </ViewerLocale>
     ),
   ],
   args: {
     ...listFor(dinner),
     activeId: ryan.id,
-    editing: false,
     filter: 'all',
     onClaim: fn(),
     onClaimAll: fn(),
-    onUpdate: fn(),
-    onDelete: fn(),
   },
 } satisfies Meta<typeof ItemList>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Claiming: one item each, one shared evenly, one shared unevenly, and one unclaimed. */
+/** One item each, one shared evenly, one shared unevenly, and one unclaimed. */
 export const Claiming: Story = {
   play: async ({ canvas, userEvent, args }) => {
     await expect(canvas.getByText('Unclaimed')).toBeVisible();
@@ -77,14 +67,6 @@ export const Claiming: Story = {
     await expect(canvas.getAllByRole('button', { name: 'All', pressed: true })).toHaveLength(1);
     await userEvent.click(canvas.getByRole('button', { name: 'Espresso' }));
     await expect(args.onClaim).toHaveBeenCalledWith('item-3', ryan.id);
-  },
-};
-
-/** Editing: each item's fields, and its delete button. */
-export const Editing: Story = {
-  args: { editing: true },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Delete Margherita' })).toBeVisible();
   },
 };
 
@@ -108,14 +90,6 @@ export const LongTextAndUnreadablePrice: Story = {
 export const LongTextAndUnreadablePriceSmallPhone: Story = {
   ...LongTextAndUnreadablePrice,
   globals: { viewport: { value: 'smallPhone', isRotated: false } },
-};
-
-/** The same price that doesn't read, while editing: the field is blank, with a note. */
-export const EditingUnreadablePrice: Story = {
-  args: {
-    ...listFor([{ name: 'Coperto', eur: 'two euros fifty', claimedBy: [] }]),
-    editing: true,
-  },
 };
 
 /** The "mine" filter before the person has claimed anything. */

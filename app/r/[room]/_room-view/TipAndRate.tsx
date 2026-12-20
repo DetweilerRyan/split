@@ -1,9 +1,9 @@
 import type { Amount, Rate } from '@/domain/money/amount';
 import type { CurrencyCode } from '@/domain/money/currency';
 import type { RateDate } from '@/domain/money/rateDate';
-import type { RoomMetaFields, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import type { ChangeableAmount, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 
-import { EditReceiptDrawer } from './EditReceiptDrawer';
+import { TipAndRatePanel } from './TipAndRatePanel';
 import { useExchangeRate } from './useExchangeRate';
 import { useReceiptStore } from './useReceiptStore';
 import { useViewerLocale } from './viewerLocale';
@@ -17,20 +17,19 @@ type GetRate = (
   quote: CurrencyCode,
 ) => Promise<{ readonly rate: Rate; readonly date: RateDate | null } | null>;
 
-/** What the editor reaches outside itself for. Pass the same ones on every render. */
-export type ReceiptEditorDeps = {
+/** What the tip and rate panel reaches outside itself for. Pass the same ones on every render. */
+export type TipAndRateDeps = {
   /** The room's receipt, which it shows and changes. */
   readonly store: {
     readonly subscribe: (listener: () => void) => () => void;
     readonly getSnapshot: () => RoomSnapshot;
-    readonly setMeta: <K extends keyof RoomMetaFields>(key: K, value: RoomMetaFields[K]) => void;
+    readonly setMeta: (key: ChangeableAmount, value: Amount) => void;
     readonly setExchangeRate: (
       base: CurrencyCode,
       displayCurrency: CurrencyCode | null,
       rate: Rate | null,
       rateDate: RateDate | null,
     ) => void;
-    readonly addItem: (name: string, en: string, eur: Amount) => void;
   };
   /** Gets the rate to the currency the receipt is shown in. */
   readonly rateFetcher: {
@@ -46,29 +45,27 @@ export type ReceiptEditorDeps = {
   readonly now: () => number;
 };
 
-type ReceiptEditorProps = {
-  readonly deps: ReceiptEditorDeps;
+type TipAndRateProps = {
+  readonly deps: TipAndRateDeps;
   /** Tells the person something, such as that a rate is unavailable offline. */
   readonly notify: (message: string) => void;
 };
 
-/** Editing the receipt: its details, currencies, exchange rate and new items. */
-export function ReceiptEditor({ deps, notify }: ReceiptEditorProps) {
+/** The tips the receipt didn't record, and the currency, rate and bank charge it's converted by. */
+export function TipAndRate({ deps, notify }: TipAndRateProps) {
   const { store } = deps;
-  // The viewer's time zone dates a rate they type, as the drawer shows the time one was checked in.
+  // The viewer's time zone dates a rate they type, as the panel shows the time one was checked in.
   const { timeZone } = useViewerLocale();
   const snapshot = useReceiptStore(store);
   const exchange = useExchangeRate(deps, snapshot, notify, timeZone);
   return (
-    <EditReceiptDrawer
+    <TipAndRatePanel
       snapshot={snapshot}
       onMeta={(key, value) => store.setMeta(key, value)}
-      onCurrency={exchange.changeCurrency}
       onDisplayCurrency={(code) => void exchange.changeDisplayCurrency(code)}
       onRefreshRate={() => void exchange.refreshRate()}
       refresh={exchange.refresh}
       onRate={exchange.setRate}
-      onAddItem={(name, en, eur) => store.addItem(name, en, eur)}
     />
   );
 }

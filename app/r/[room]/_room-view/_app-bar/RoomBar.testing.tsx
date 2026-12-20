@@ -34,7 +34,7 @@ export type Props = Parameters<typeof RoomBar>[0];
 
 /** A fake for each of the bar's callbacks. */
 export function handlers() {
-  return { onIdentity: vi.fn(), onEdit: vi.fn(), onShare: vi.fn(), onDetails: vi.fn() };
+  return { onIdentity: vi.fn(), onTipAndRate: vi.fn(), onShare: vi.fn(), onDetails: vi.fn() };
 }
 
 /**
@@ -47,7 +47,7 @@ export async function renderBar(props: Partial<Props> & Pick<Props, 'scheduler'>
   const all: Props = {
     you: alexandria,
     whoIsHere: online(2),
-    editing: false,
+    tipAndRateOpen: false,
     ...actions,
     statusSettlesMs: STATUS_SETTLES_MS,
     ...props,

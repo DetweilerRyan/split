@@ -1,5 +1,4 @@
-import { Plus } from 'lucide-react';
-import { useId, useState, type SubmitEvent } from 'react';
+import { useId } from 'react';
 
 import type { Locale, TimeZone } from '@/domain/locale/locale';
 import {
@@ -16,36 +15,28 @@ import {
   convertsTo,
   currencyCodeSchema,
   currencyLabel,
+  formatMoney,
   listCurrencies,
 } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import { bankChargeCurrency } from '@/domain/receipt/roomSnapshot';
-import type { RoomMetaFields, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import type { ChangeableAmount, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { ParsedField } from '@/utils/schemas/parsedFieldGeneric';
 
-import { UnreadableAmount } from './AmountText';
-import {
-  DecimalInput,
-  type FieldRefusal,
-  type ChargeTerm,
-  commitTyped,
-  refusalMessage,
-} from './DecimalInput';
+import { AmountText, UnreadableAmount } from './AmountText';
+import { DecimalInput, type FieldRefusal, commitTyped } from './DecimalInput';
 import { NO_RATE_MESSAGE, type RefreshStatus } from './exchangeRateState';
 import { UnreadableNote } from './UnreadableNote';
 import { useViewerLocale } from './viewerLocale';
 
 /**
- * What committing a field's text did, in the drawer's own terms: accepted it, whether or not that
+ * What committing a field's text did, in the panel's own terms: accepted it, whether or not that
  * wrote anything, or refused it, and why.
  */
 type CommitOutcome = 'accepted' | FieldRefusal;
 
-/**
- * A tip, tax or service charge as its field shows it: its value, 0 when there's none, and blank
- * when it didn't decode.
- */
-function amountValue(amount: ParsedField<Amount>): number | '' {
+/** A tip as its field shows it: its value, 0 when there's none, and blank when it didn't decode. */
+function tipValue(amount: ParsedField<Amount>): number | '' {
   if (amount.kind === 'invalid') return '';
   return amountOrZero(amount);
 }
@@ -66,35 +57,18 @@ function commitAmount(
 }
 
 /**
- * Writes the tip, or the `charge`, a tax or service charge, in `currency` a person typed, through
- * `write`: 0 for a blank field, the amount for a number. Writes nothing, and says why, when the
- * text isn't a number, is negative, or is past the currency's limit.
+ * Writes the tip in `currency` a person typed, through `write`: 0 for a blank field, the amount for a
+ * number. Writes nothing, and says why, when the text isn't a number, is negative, or is past the
+ * currency's limit.
  */
 function commitTip(
   text: string,
   currency: CurrencyCode,
   write: (tip: Amount) => void,
-  charge?: ChargeTerm,
 ): CommitOutcome {
   const typed = tipFromField(text, currency);
-  if (typed.kind === 'negative')
-    return charge === undefined ? 'negativeTip' : { negativeCharge: charge };
-  return commitTyped(typed, charge === undefined ? 'tip' : 'charge', (tip) =>
-    write(tip ?? zeroAmount),
-  );
-}
-
-/**
- * Writes the amount in `currency` a person typed, through `write`: none for a blank field, the
- * amount for a number. Writes nothing, and says why, when the text isn't a number or is past the
- * currency's limit.
- */
-function commitOptionalAmount(
-  text: string,
-  currency: CurrencyCode,
-  write: (amount: Amount | null) => void,
-): CommitOutcome {
-  return commitTyped(amountFromField(text, currency), 'amount', write);
+  if (typed.kind === 'negative') return 'negativeTip';
+  return commitTyped(typed, 'tip', (tip) => write(tip ?? zeroAmount));
 }
 
 /**
@@ -150,12 +124,12 @@ type AmountFieldProps = {
   readonly value: number | '';
   /** The amount's currency, whose decimals the field shows at least. */
   readonly currency: CurrencyCode;
-  /** Writes what the person typed, as `commitAmount` or `commitOptionalAmount` does. */
+  /** Writes what the person typed, as `commitAmount` or `commitTip` does. */
   readonly onCommit: (text: string) => CommitOutcome;
 };
 
 /**
- * A field that edits one of the receipt's amounts, with the text it holds when that didn't decode.
+ * A field that edits an amount, with the text it holds when that didn't decode.
  * Text that isn't a number writes nothing.
  */
 function AmountField({ label, amount, value, currency, onCommit }: AmountFieldProps) {
@@ -175,6 +149,43 @@ function AmountField({ label, amount, value, currency, onCommit }: AmountFieldPr
       />
       <UnreadableAmount amount={amount} id={noteId} />
     </div>
+  );
+}
+
+type TipFieldProps = {
+  /** Which tip it is, such as "Card tip". */
+  readonly label: string;
+  readonly tip: ParsedField<Amount>;
+  /** Whether the receipt recorded the tip, so nobody changes it. */
+  readonly recorded: boolean;
+  readonly currency: CurrencyCode;
+  readonly onTip: (tip: Amount) => void;
+};
+
+/** A tip: a field to type it in, or only its amount, saying why, when the receipt recorded it. */
+function TipField({ label, tip, recorded, currency, onTip }: TipFieldProps) {
+  const { locale } = useViewerLocale();
+  if (recorded) {
+    return (
+      <dl className="space-y-1">
+        <dt className="field-label">{label}</dt>
+        <dd className="text-sm wrap-anywhere">
+          <span className="font-mono font-bold">
+            <AmountText amount={tip} format={(amount) => formatMoney(amount, currency, locale)} />
+          </span>
+          <span className="block text-xs text-slate-600">Already on the receipt</span>
+        </dd>
+      </dl>
+    );
+  }
+  return (
+    <AmountField
+      label={`${label} (${currency})`}
+      amount={tip}
+      value={tipValue(tip)}
+      currency={currency}
+      onCommit={(text) => commitTip(text, currency, onTip)}
+    />
   );
 }
 
@@ -300,128 +311,41 @@ function RateField({ snapshot, refresh, onRefreshRate, onRate }: RateFieldProps)
   );
 }
 
-type AddItemFormProps = {
-  readonly currency: CurrencyCode;
-  readonly onAddItem: (name: string, en: string, eur: Amount) => void;
-};
-
-/**
- * The form that adds an item: its name, an English translation and its price. A blank price adds
- * the item at 0; a price that isn't a number, or is past the limit, adds nothing, and says why.
- */
-function AddItemForm({ currency, onAddItem }: AddItemFormProps) {
-  const { locale } = useViewerLocale();
-  const [name, setName] = useState('');
-  const [english, setEnglish] = useState('');
-  const [price, setPrice] = useState('');
-  const [priceRefusal, setPriceRefusal] = useState<FieldRefusal | null>(null);
-  const priceErrorId = useId();
-
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (name.trim() === '') return;
-    const added = commitAmount(price, currency, (amount) =>
-      onAddItem(name.trim(), english.trim(), amount),
-    );
-    setPriceRefusal(added === 'accepted' ? null : added);
-    if (added !== 'accepted') return;
-    setName('');
-    setEnglish('');
-    setPrice('');
-  }
-
-  return (
-    <form className="grid gap-2 sm:grid-cols-[1fr_1fr_8rem_auto]" onSubmit={submit}>
-      <input
-        aria-label="New item name"
-        className="input"
-        placeholder="Item name"
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-      />
-      <input
-        aria-label="English translation"
-        className="input"
-        placeholder="English translation"
-        value={english}
-        onChange={(event) => setEnglish(event.target.value)}
-      />
-      <span>
-        <input
-          aria-label="New item price"
-          className="input"
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder={currency}
-          value={price}
-          aria-invalid={priceRefusal !== null ? true : undefined}
-          aria-describedby={priceRefusal !== null ? priceErrorId : undefined}
-          onChange={(event) => {
-            setPrice(event.target.value);
-            setPriceRefusal(null);
-          }}
-        />
-        {priceRefusal !== null && (
-          <span id={priceErrorId} className="block text-xs font-semibold text-rose-700">
-            {refusalMessage(priceRefusal, locale)}
-          </span>
-        )}
-      </span>
-      <button className="button-primary justify-center" type="submit">
-        <Plus size={15} /> Add
-      </button>
-    </form>
-  );
-}
-
-type EditReceiptDrawerProps = {
+type TipAndRatePanelProps = {
   readonly snapshot: RoomSnapshot;
-  /** Writes one of the room's details, as a person edits it. */
-  readonly onMeta: <K extends keyof RoomMetaFields>(key: K, value: RoomMetaFields[K]) => void;
-  readonly onCurrency: (code: CurrencyCode) => void;
+  /** Writes a tip or the bank charge, as a person types it. */
+  readonly onMeta: (key: ChangeableAmount, value: Amount) => void;
   readonly onDisplayCurrency: (code: CurrencyCode | null) => void;
   readonly onRefreshRate: () => void;
   /** The last refresh the person asked for, still out or how it ended, and when it last worked. */
   readonly refresh: RefreshStatus;
   readonly onRate: (rate: Rate | null) => void;
-  readonly onAddItem: (name: string, en: string, eur: Amount) => void;
 };
 
-export function EditReceiptDrawer({
+/**
+ * The currency the room shows what everyone owes in, its rate, the bank charge, and the tips the
+ * receipt didn't record, which are all that can change once the room is made (#499).
+ */
+export function TipAndRatePanel({
   snapshot,
   onMeta,
-  onCurrency,
   onDisplayCurrency,
   onRefreshRate,
   refresh,
   onRate,
-  onAddItem,
-}: EditReceiptDrawerProps) {
+}: TipAndRatePanelProps) {
+  const headingId = useId();
   const currencies = listCurrencies();
 
   return (
-    <section className="space-y-4 card border-amber-300 bg-amber-50/70 p-4">
-      <h2 className="font-extrabold text-amber-950">Edit receipt and bank reconciliation</h2>
+    <section
+      aria-labelledby={headingId}
+      className="space-y-4 card border-amber-300 bg-amber-50/70 p-4"
+    >
+      <h2 id={headingId} className="font-extrabold text-amber-950">
+        Tip and exchange rate
+      </h2>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="field-label">
-          Receipt title
-          <input
-            className="input"
-            value={snapshot.title}
-            onChange={(event) => onMeta('title', event.target.value)}
-          />
-        </label>
-        <label className="field-label">
-          Receipt currency
-          <select
-            className="input"
-            value={snapshot.currency}
-            onChange={(event) => chooseCurrency(event.target.value, onCurrency)}
-          >
-            <CurrencyOptions codes={withChosen(currencies, snapshot.currency)} />
-          </select>
-        </label>
         <label className="field-label">
           Show what everyone owes in (optional)
           <select
@@ -431,7 +355,7 @@ export function EditReceiptDrawer({
           >
             <option value="">None</option>
             {/* Drops the receipt currency before adding the stored display currency, so a display
-                currency equal to the receipt currency, which two peers' edits can store, still
+                currency equal to the receipt currency, which a peer can store, still
                 shows, once, and "None" clears it. The owner chose this on #257. Everything else
                 reads that state as no conversion, as the owner decided on #262. */}
             <CurrencyOptions
@@ -464,58 +388,21 @@ export function EditReceiptDrawer({
             commitAmount(text, bankChargeCurrency(snapshot), (amount) => onMeta('bankUsd', amount))
           }
         />
-        <AmountField
-          label={`Receipt total before tip (${snapshot.currency})`}
-          amount={snapshot.total}
-          value={snapshot.total.kind === 'valid' ? snapshot.total.value : ''}
+        <TipField
+          label="Card tip"
+          tip={snapshot.cardTipEur}
+          recorded={snapshot.tipsRecorded.cardTipEur}
           currency={snapshot.currency}
-          onCommit={(text) =>
-            commitOptionalAmount(text, snapshot.currency, (amount) => onMeta('total', amount))
-          }
+          onTip={(tip) => onMeta('cardTipEur', tip)}
         />
-        <AmountField
-          label={`Tax (${snapshot.currency})`}
-          amount={snapshot.tax}
-          value={amountValue(snapshot.tax)}
+        <TipField
+          label="Cash tip"
+          tip={snapshot.cashTipEur}
+          recorded={snapshot.tipsRecorded.cashTipEur}
           currency={snapshot.currency}
-          onCommit={(text) =>
-            commitTip(text, snapshot.currency, (amount) => onMeta('tax', amount), 'Tax')
-          }
-        />
-        <AmountField
-          label={`Service charge (${snapshot.currency})`}
-          amount={snapshot.serviceCharge}
-          value={amountValue(snapshot.serviceCharge)}
-          currency={snapshot.currency}
-          onCommit={(text) =>
-            commitTip(
-              text,
-              snapshot.currency,
-              (amount) => onMeta('serviceCharge', amount),
-              'Service charge',
-            )
-          }
-        />
-        <AmountField
-          label={`Card tip (${snapshot.currency})`}
-          amount={snapshot.cardTipEur}
-          value={amountValue(snapshot.cardTipEur)}
-          currency={snapshot.currency}
-          onCommit={(text) =>
-            commitTip(text, snapshot.currency, (tip) => onMeta('cardTipEur', tip))
-          }
-        />
-        <AmountField
-          label={`Cash tip (${snapshot.currency})`}
-          amount={snapshot.cashTipEur}
-          value={amountValue(snapshot.cashTipEur)}
-          currency={snapshot.currency}
-          onCommit={(text) =>
-            commitTip(text, snapshot.currency, (tip) => onMeta('cashTipEur', tip))
-          }
+          onTip={(tip) => onMeta('cashTipEur', tip)}
         />
       </div>
-      <AddItemForm currency={snapshot.currency} onAddItem={onAddItem} />
     </section>
   );
 }

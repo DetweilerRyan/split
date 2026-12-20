@@ -40,7 +40,7 @@ const dinner = {
 };
 
 /** What the room's parts do when tapped, which the preview only records. */
-const actions = { onIdentity: fn(), onEdit: fn(), onShare: fn(), onDetails: fn() };
+const actions = { onIdentity: fn(), onTipAndRate: fn(), onShare: fn(), onDetails: fn() };
 
 type RoomTopProps = {
   /** Who's in the room as the story opens. */
@@ -69,7 +69,7 @@ function RoomTop({ start }: RoomTopProps) {
         className="sticky top-0 z-20"
         you={alexandria}
         whoIsHere={whoIsHere}
-        editing={false}
+        tipAndRateOpen={false}
         {...actions}
         scheduler={scheduler}
         statusSettlesMs={2000}
@@ -90,7 +90,7 @@ function RoomTop({ start }: RoomTopProps) {
           />
         </div>
         <main className="page-column">
-          <RoomItems store={store} you={alexandria} mode={{ kind: 'claiming' }} />
+          <RoomItems store={store} you={alexandria} panel={null} />
         </main>
       </RoomBackground>
       <section

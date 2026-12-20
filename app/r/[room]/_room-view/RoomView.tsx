@@ -42,18 +42,18 @@ type DialogProps = {
  */
 export type RoomSlots = {
   /**
-   * The slim bar that stays in reach as the page scrolls: who you are, Done while editing, Share
-   * with who's here, and the menu of the room's actions.
+   * The slim bar that stays in reach as the page scrolls: who you are, Done while the tip and rate
+   * panel is open, Share with who's here, and the menu of the room's actions.
    */
   readonly bar: (props: {
     /** Where the bar sits: it sticks to the top of the page. */
     readonly className: string;
     readonly whoIsHere: WhoIsHereLetIn;
     readonly you: Participant;
-    readonly editing: boolean;
+    readonly tipAndRateOpen: boolean;
     readonly onDetails: () => void;
     readonly onIdentity: () => void;
-    readonly onEdit: () => void;
+    readonly onTipAndRate: () => void;
     readonly onShare: () => void;
   }) => ReactNode;
   /** The page behind everything under the bar, which shows when the room is offline. */
@@ -82,16 +82,14 @@ export type RoomSlots = {
   }) => ReactNode;
   /** The card that invites the table in with the room's code and link. */
   readonly invite: (props: { readonly url: string; readonly onShare: () => void }) => ReactNode;
-  /** The receipt's items: how much is unclaimed, and the items to claim, or to edit while editing. */
+  /** The receipt's items: how much is unclaimed, and the items to claim. */
   readonly items: (props: {
     readonly you: Participant;
-    /** Claiming, or editing with the editor shown between the items' progress and their list. */
-    readonly mode:
-      | { readonly kind: 'claiming' }
-      | { readonly kind: 'editing'; readonly editor: ReactNode };
+    /** What shows between the items' progress and their list: the tip and rate panel, or `null`. */
+    readonly panel: ReactNode;
   }) => ReactNode;
-  /** Editing the receipt's details, currencies and new items, shown while editing. */
-  readonly editor: (props: { readonly notify: (message: string) => void }) => ReactNode;
+  /** The tips the receipt didn't record, and the currency it's shown in, its rate and bank charge. */
+  readonly tipAndRate: (props: { readonly notify: (message: string) => void }) => ReactNode;
   /** The receipt's totals. */
   readonly summary: (props: {
     readonly snapshot: RoomSnapshot;
@@ -271,7 +269,7 @@ type RoomViewProps = {
 /**
  * A receipt room: its bar, then on its background the receipt's heading, who had the meal, the
  * invite card, the items and totals, and the dialogs they open. It lays its slots out, and holds
- * what crosses them: who you are, whether you're editing, which dialog is open, and the toast. Once
+ * what crosses them: who you are, whether the tip and rate panel is open, which dialog is open, and the toast. Once
  * a full room has turned your phone away, it shows only that: your phone can't tell whether the
  * receipt it holds is the table's, or reach the table with a claim.
  *
@@ -280,7 +278,7 @@ type RoomViewProps = {
  * back as it was, scrolled where it was.
  */
 export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomViewProps) {
-  const [editing, setEditing] = useState(false);
+  const [tipAndRateOpen, setTipAndRateOpen] = useState(false);
   const { connection } = deps;
   const snapshot = useReceiptStore(connection.store);
   const toast = useToast(deps.scheduler, toastMs);
@@ -307,8 +305,8 @@ export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomVie
   if (whoIsHere.status === 'full') return slots.full;
   // Nobody is in the room until they've said who they are, so none of it renders until then.
   if (identity.you === null) {
-    // Editing goes with the room too.
-    if (editing) setEditing(false);
+    // The tip and rate panel goes with the room too.
+    if (tipAndRateOpen) setTipAndRateOpen(false);
     return slots.joining({
       room: joiningRoom({ ...snapshot, whoIsHere }),
       rememberedName: remembered.name,
@@ -349,10 +347,10 @@ export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomVie
         {slots.bar({
           whoIsHere,
           you,
-          editing,
+          tipAndRateOpen,
           onDetails: () => sheets.show('details'),
           onIdentity: () => sheets.show('identity'),
-          onEdit: () => setEditing((value) => !value),
+          onTipAndRate: () => setTipAndRateOpen((open) => !open),
           onShare: () => sheets.show('share'),
           // Named, so a list's view transition draws it above the rows, as app/index.css says.
           className: 'sticky top-0 z-20 [view-transition-name:room-bar]',
@@ -383,9 +381,7 @@ export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomVie
               <main className="page-column mt-3 grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,0.8fr)]">
                 {slots.items({
                   you,
-                  mode: editing
-                    ? { kind: 'editing', editor: slots.editor({ notify: toast.showToast }) }
-                    : { kind: 'claiming' },
+                  panel: tipAndRateOpen ? slots.tipAndRate({ notify: toast.showToast }) : null,
                 })}
                 <aside className="space-y-4">
                   {slots.summary({ snapshot, onCopySummary: sharing.copySummary })}

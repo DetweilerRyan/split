@@ -3,7 +3,6 @@ import { useId } from 'react';
 import { formatMoney, type CurrencyCode } from '@/domain/money/currency';
 import { shareItems } from '@/domain/receipt/math';
 import type {
-  ItemFields,
   ItemId,
   Participant,
   ParticipantId,
@@ -18,7 +17,6 @@ type ItemListProps = {
   readonly items: readonly ReceiptItem[];
   readonly participants: readonly Participant[];
   readonly activeId: ParticipantId;
-  readonly editing: boolean;
   readonly currency: CurrencyCode;
   /** The items' total, in major units of the currency, as the receipt rounds it. */
   readonly total: number;
@@ -29,13 +27,6 @@ type ItemListProps = {
     participants: readonly Participant[],
     claimed: boolean,
   ) => void;
-  /** Writes one of the item's fields, as a person edits it. */
-  readonly onUpdate: <K extends keyof ItemFields>(
-    itemId: ItemId,
-    field: K,
-    value: ItemFields[K],
-  ) => void;
-  readonly onDelete: (itemId: ItemId) => void;
 };
 
 export function ItemList(props: ItemListProps) {
@@ -72,12 +63,9 @@ export function ItemList(props: ItemListProps) {
             shares={shares}
             participants={props.participants}
             activeId={props.activeId}
-            editing={props.editing}
             currency={props.currency}
             onClaim={props.onClaim}
             onClaimAll={props.onClaimAll}
-            onUpdate={props.onUpdate}
-            onDelete={props.onDelete}
           />
         ))
       ) : (

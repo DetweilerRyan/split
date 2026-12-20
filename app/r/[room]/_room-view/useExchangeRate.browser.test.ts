@@ -74,7 +74,7 @@ type Exchange = ReturnType<typeof useExchangeRate>;
 async function setup(rateFetcher: RateFetcher, timeZone = 'UTC') {
   const doc = new Y.Doc();
   const store = storeOver(doc);
-  store.setMeta('currency', eur);
+  doc.getMap('meta').set('currency', currencyCodeSchema.encode(eur));
   const showToast = vi.fn();
   const clock = fakeClock(openedAt);
   const deps = { store, rateFetcher, now: clock.now };
@@ -232,7 +232,6 @@ describe('useExchangeRate', () => {
 
   it.each([
     ['the display currency changes', (exchange: Exchange) => exchange.changeDisplayCurrency(gbp)],
-    ['the receipt currency changes', (exchange: Exchange) => exchange.changeCurrency(gbp)],
     ['a rate is typed', (exchange: Exchange) => exchange.setRate(rateSchema.decode(1.1))],
   ])('clears a failed refresh when %s', async (_case, change) => {
     const hook = await setup(getsOnly(fetchesRate(0.86, '2026-11-21')));
@@ -242,7 +241,7 @@ describe('useExchangeRate', () => {
   });
 
   describe('when the room changes while a refresh is out', () => {
-    it('ignores a refresh that fails after the receipt currency changed', async () => {
+    it('ignores a refresh that fails after the display currency changed', async () => {
       const { refresh, answer } = refreshAnsweredLater();
       const hook = await setup({ get: fetchesRate(1.27, '2026-11-21'), refresh });
       await hook.act(() =>
@@ -252,7 +251,7 @@ describe('useExchangeRate', () => {
       await hook.act(() => {
         refreshing = hook.current().refreshRate();
       });
-      await hook.act(() => hook.current().changeCurrency(gbp));
+      await hook.act(() => hook.current().changeDisplayCurrency(gbp));
       await expect.poll(() => hook.rate().rate).toBe(1.27);
       await hook.act(async () => {
         answer.resolve(null);
@@ -261,7 +260,7 @@ describe('useExchangeRate', () => {
       expect(hook.current().refresh).toEqual(idle);
     });
 
-    it('ignores a refresh that succeeds after the receipt currency changed', async () => {
+    it('ignores a refresh that succeeds after the display currency changed', async () => {
       const { refresh, answer } = refreshAnsweredLater();
       const hook = await setup({ get: fetchesRate(1.27, '2026-11-21'), refresh });
       await hook.act(() =>
@@ -271,15 +270,15 @@ describe('useExchangeRate', () => {
       await hook.act(() => {
         refreshing = hook.current().refreshRate();
       });
-      await hook.act(() => hook.current().changeCurrency(gbp));
+      await hook.act(() => hook.current().changeDisplayCurrency(gbp));
       await expect.poll(() => hook.rate().rate).toBe(1.27);
       await hook.act(async () => {
         answer.resolve(rateReply(1.09, '2026-11-22'));
         await refreshing;
       });
       expect(hook.rate()).toEqual({
-        currency: 'GBP',
-        displayCurrency: 'USD',
+        currency: 'EUR',
+        displayCurrency: 'GBP',
         rate: 1.27,
         rateDate: '2026-11-21',
       });
@@ -416,7 +415,7 @@ describe('useExchangeRate', () => {
       expect(hook.current().refresh).toEqual(idle);
     });
 
-    it('writes the answer to the room after the editor has gone', async () => {
+    it('writes the answer to the room after the panel has gone', async () => {
       const hook = await refreshOut();
       await hook.unmount();
       await hook.answerWith(rateReply(1.09, '2026-11-21'));
@@ -428,7 +427,7 @@ describe('useExchangeRate', () => {
       });
     });
 
-    it('writes no answer after the editor has gone when the room has changed its rate', async () => {
+    it('writes no answer after the panel has gone when the room has changed its rate', async () => {
       const hook = await refreshOut();
       await hook.unmount();
       hook.peerSetsRate('USD', 1.1, '2026-11-21');
@@ -518,30 +517,6 @@ describe('useExchangeRate', () => {
     );
     await hook.act(() => hook.current().changeDisplayCurrency(null));
     expect(hook.rate()).toEqual({ currency: 'EUR', displayCurrency: '', rate: 0, rateDate: '' });
-    expect(fetchRate).not.toHaveBeenCalled();
-  });
-
-  it('fetches the rate from the new receipt currency when the receipt currency changes', async () => {
-    const fetchRate = fetchesRate(1.27, '2026-11-21');
-    const hook = await setup(getsOnly(fetchRate));
-    await hook.act(() =>
-      hook.store.setExchangeRate(...exchangeRate(hook.store, 'USD', 1.08, '2026-11-20')),
-    );
-    await hook.act(() => hook.current().changeCurrency(gbp));
-    expect(fetchRate).toHaveBeenCalledExactlyOnceWith('GBP', 'USD');
-    await expect.poll(hook.rate).toEqual({
-      currency: 'GBP',
-      displayCurrency: 'USD',
-      rate: 1.27,
-      rateDate: '2026-11-21',
-    });
-  });
-
-  it('fetches no rate when the receipt currency changes while it is shown in its own currency', async () => {
-    const fetchRate = fetchesRate(1.27, '2026-11-21');
-    const hook = await setup(getsOnly(fetchRate));
-    await hook.act(() => hook.current().changeCurrency(gbp));
-    expect(hook.rate()).toEqual({ currency: 'GBP', displayCurrency: '', rate: 0, rateDate: '' });
     expect(fetchRate).not.toHaveBeenCalled();
   });
 

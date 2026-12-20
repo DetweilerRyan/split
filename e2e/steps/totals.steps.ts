@@ -1,14 +1,15 @@
 import { expect } from '@playwright/test';
 import type { DataTable } from 'playwright-bdd';
 
-import { Then } from '../screenplay/fixtures';
+import { Then, When } from '../screenplay/fixtures';
 import {
   ClaimedProgress,
   EveryonesTotals,
+  FixedCardTip,
   OwedLines,
-  TotalMismatchNotice,
   TotalsFor,
 } from '../screenplay/questions';
+import { AddCardTip, OpenTipAndRate } from '../screenplay/tasks';
 
 Then(
   '{word} sees that {word} owes {string}',
@@ -17,12 +18,16 @@ Then(
   },
 );
 
+When('{word} adds a card tip of {string}', async ({ actorCalled }, person: string, tip: string) => {
+  await actorCalled(person).attemptsTo(AddCardTip(tip));
+});
+
 Then(
-  '{word} sees the items add up to {string}, not the receipt total of {string}',
-  async ({ actorCalled }, person: string, items: string, total: string) => {
-    await expect(actorCalled(person).answer(TotalMismatchNotice)).toHaveText(
-      `Items add up to ${items}; receipt total is ${total}.`,
-    );
+  '{word} sees on opening the tip and exchange rate that the card tip is fixed at {string}',
+  async ({ actorCalled }, person: string, tip: string) => {
+    const actor = actorCalled(person);
+    await actor.attemptsTo(OpenTipAndRate);
+    await expect(actor.answer(FixedCardTip)).toHaveText(`Card tip${tip}Already on the receipt`);
   },
 );
 

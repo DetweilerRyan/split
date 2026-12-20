@@ -8,13 +8,18 @@ import { ShownName } from '../ShownName';
 import { MoreMenu } from './MoreMenu';
 import { ShareButton } from './ShareButton';
 
+/** What the bar calls closing the tip and rate panel, on its button and in its menu. */
+const DONE = 'Done with tip and exchange rate';
+
 type RoomBarProps = {
   /** Who you are in the room. */
   readonly you: Participant;
   readonly whoIsHere: WhoIsHereLetIn;
-  readonly editing: boolean;
+  /** Whether the tip and rate panel is open. */
+  readonly tipAndRateOpen: boolean;
   readonly onIdentity: () => void;
-  readonly onEdit: () => void;
+  /** Opens the tip and rate panel, or closes it. */
+  readonly onTipAndRate: () => void;
   readonly onShare: () => void;
   readonly onDetails: () => void;
   /** What times the wait before the room's status is announced. Pass the same one every render. */
@@ -32,8 +37,8 @@ type RoomBarProps = {
 };
 
 /**
- * The room's slim bar, which stays in reach as the page scrolls: your name, Done while editing,
- * Share with the others' faces, and the ⋮ menu of every action. Under it, while the room is
+ * The room's slim bar, which stays in reach as the page scrolls: your name, Done while the tip
+ * and rate panel is open, Share with the others' faces, and the ⋮ menu of every action. Under it, while the room is
  * offline, a message says changes will sync later. A screen reader hears the room's status, such as
  * how many people are here, once it has settled after a change. It has no backdrop filter, which
  * would make it the containing block of the menu's tap-catcher, so a tap below the bar wouldn't
@@ -42,9 +47,9 @@ type RoomBarProps = {
 export function RoomBar({
   you,
   whoIsHere,
-  editing,
+  tipAndRateOpen,
   onIdentity,
-  onEdit,
+  onTipAndRate,
   onShare,
   onDetails,
   scheduler,
@@ -53,10 +58,10 @@ export function RoomBar({
 }: RoomBarProps) {
   const actions = [
     {
-      key: 'edit',
-      label: editing ? 'Done editing receipt' : 'Edit receipt',
+      key: 'tipAndRate',
+      label: tipAndRateOpen ? DONE : 'Tip and exchange rate',
       icon: <Pencil size={16} aria-hidden="true" />,
-      onSelect: onEdit,
+      onSelect: onTipAndRate,
     },
     {
       key: 'details',
@@ -91,12 +96,12 @@ export function RoomBar({
         >
           <ShownName person={you} truncate />
         </button>
-        {editing && (
+        {tipAndRateOpen && (
           <button
             type="button"
-            aria-label="Done editing receipt"
+            aria-label={DONE}
             className="min-h-10 shrink-0 rounded-xl bg-slate-900 px-3.5 text-xs font-extrabold text-white transition-colors hover:bg-slate-700"
-            onClick={onEdit}
+            onClick={onTipAndRate}
           >
             Done
           </button>
