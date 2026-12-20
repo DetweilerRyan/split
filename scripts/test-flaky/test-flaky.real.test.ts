@@ -20,12 +20,13 @@ import { z } from 'zod';
 const script = fileURLToPath(new URL('./test-flaky.ts', import.meta.url));
 const file = 'app/Card.motion.browser.test.tsx';
 
-// Vitest: notes where and with what it ran, then hangs while `hang` exists, or reports one test,
+// Vitest: notes where and with what it ran, and the repository its variables name, then hangs while `hang` exists, or reports one test,
 // which fails when the test file says `broken`. A file that says `crashes` makes it fail once its
 // test has passed, and one that says `silent` makes every run but the first report nothing. One that
 // says `stuck` leaves its worktree one git can't remove.
 const vitest = `#!/bin/sh
 echo "$PWD $*" >> "$FIXTURE/vitest.calls"
+echo "$GIT_DIR $GIT_INDEX_FILE" >> "$FIXTURE/vitest.repositories"
 if [ -f "$FIXTURE/hang" ]; then echo $$ > "$FIXTURE/vitest.pid"; exec sleep 60; fi
 if grep -q silent "$2" && [ "$(wc -l < "$FIXTURE/vitest.calls")" -gt 1 ]; then echo "lost the browser"; exit 1; fi
 if grep -q stuck "$2"; then rm -f .git; fi
@@ -67,9 +68,14 @@ function fixture({ withStressNg = true } = {}) {
   function read(name: string) {
     return readFileSync(join(root, name), 'utf8');
   }
+  /** Runs the program to its end, with `extra` over its environment. */
+  function runWith(extra: Readonly<Record<string, string>>, ...args: readonly string[]) {
+    const options = { cwd: root, env: { ...env, ...extra }, encoding: 'utf8' } as const;
+    return spawnSync('node', [script, ...args], options);
+  }
   /** Runs the program to its end. */
   function run(...args: readonly string[]) {
-    return spawnSync('node', [script, ...args], { cwd: root, env, encoding: 'utf8' });
+    return runWith({}, ...args);
   }
   function launch(command: string, args: readonly string[]) {
     const child = spawn(command, args, { cwd: root, env, stdio: 'ignore' });
@@ -101,7 +107,7 @@ function fixture({ withStressNg = true } = {}) {
       .toMatch(/^\d+\n$/);
     return Number(read(noted));
   }
-  return { root, read, run, begin, beginNpm, pidOf };
+  return { root, read, run, runWith, begin, beginNpm, pidOf };
 }
 
 /** A repository holding `files` and the real Vitest, in a project named `notes` that leaves out `out/`. */
@@ -344,6 +350,49 @@ In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. Anywhere else
     );
     expect(git('worktree', 'list').split('\n')).toHaveLength(1);
   });
+
+  // Each names a repository the test makes, so a program that followed it would still never reach the
+  // real checkout.
+  it.each([
+    ['GIT_DIR', ['GIT_DIR']],
+    ['GIT_INDEX_FILE', ['GIT_INDEX_FILE']],
+    ['GIT_DIR and GIT_INDEX_FILE', ['GIT_DIR', 'GIT_INDEX_FILE']],
+  ] as const)(
+    'compares in the repository it runs in, and leaves alone the one %s from a git hook names',
+    (_, names) => {
+      const { root, runWith, read } = fixture();
+      const git = committed(root);
+      const named = fixture().root;
+      const gitNamed = committed(named);
+      // A commit of its own, and a change only its index holds.
+      gitNamed('commit', '--quiet', '--allow-empty', '-m', 'Add a commit of its own');
+      writeFileSync(join(named, file), 'staged');
+      gitNamed('add', 'app');
+      writeFileSync(join(named, file), 'fine');
+      function state() {
+        return [
+          readFileSync(join(named, '.git/HEAD'), 'utf8'),
+          readFileSync(join(named, '.git/config'), 'utf8'),
+          gitNamed('ls-files', '--stage'),
+          gitNamed('for-each-ref'),
+          gitNamed('worktree', 'list'),
+        ];
+      }
+      const before = state();
+      const paths = { GIT_DIR: join(named, '.git'), GIT_INDEX_FILE: join(named, '.git/index') };
+      const inherited = Object.fromEntries(names.map((name) => [name, paths[name]]));
+
+      const compared = ['--quiet=1', '--loaded=0', '--compare-main'];
+      const { status, stdout, stderr } = runWith(inherited, file, ...compared);
+
+      expect(state()).toStrictEqual(before);
+      expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
+      expect(stdout).toContain(
+        `origin/main is ${git('rev-parse', '--short', 'HEAD')} Add the card\n`,
+      );
+      expect(read('vitest.repositories')).toBe(' \n \n');
+    },
+  );
 
   it("exits 2, naming the folder, when it can't remove one it made", () => {
     const { root, run } = fixture();

@@ -8,6 +8,7 @@ import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { withoutRepository } from '../repository-variables.ts';
 import { requireStarted } from '../spawned.ts';
 
 /** What a program that ran gave back: its exit status, its standard output, and both streams. */
@@ -38,7 +39,10 @@ export function spawned(program: string, args: readonly string[], platform: stri
   return { file: [program, ...args].map(quoted).join(' '), args: [], shell: true };
 }
 
-/** Runs `program` with `args` in `cwd`, with `env` over the hook's own environment. */
+/**
+ * Runs `program` with `args` in `cwd`, with `env` over the hook's own environment. A repository that
+ * environment names is left out, so git, run here or by a check, uses the one `cwd` is in.
+ */
 export function command(
   program: string,
   args: readonly string[],
@@ -51,7 +55,7 @@ export function command(
     shell,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', ...env },
+    env: { ...withoutRepository(process.env), FORCE_COLOR: '0', NO_COLOR: '1', ...env },
   });
   requireStarted(program, result.error);
   return {

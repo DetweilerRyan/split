@@ -238,13 +238,17 @@ The owner decided ([comment](https://github.com/DetweilerRyan/split/pull/464#iss
 
 The owner decided ([comment](https://github.com/DetweilerRyan/split/pull/464#issuecomment-7831142745)): "Not now". A stop doesn't run the browser and motion tests that import a changed module from another folder, only those beside it by name. `vitest related` doesn't narrow a browser project, so finding them would need rev-dep followed through every module, and running them would make many stops slow until [#467](https://github.com/DetweilerRyan/split/issues/467), which runs browser tests on simulated time, is done. Revisit after it.
 
-### Not now: dropping the `GIT_*` variables it inherits
+### It drops the `GIT_*` variables that name a repository
 
-[#490](https://github.com/DetweilerRyan/split/issues/490) asked what the hook does with an inherited `GIT_DIR` or `GIT_INDEX_FILE`.
+Since [#496](https://github.com/DetweilerRyan/split/issues/496), on 2026-12-19. [#490](https://github.com/DetweilerRyan/split/issues/490) had first asked what the hook does with an inherited `GIT_DIR` or `GIT_INDEX_FILE`, and left it alone.
 
-- **Checked on 2026-12-19,** with git 2.47.3, on two throwaway repositories, one named by the variables and the session in the other. A session's start and a stop left the named one's `HEAD`, index, refs and config as they were, with either variable and with both. `GIT_DIR` put the record and six objects in it. With `GIT_DIR` naming the session's own repository and the session in `src/`, a stop after an edit there printed nothing. With `GIT_DIR=.git` in `src/`, a start and a stop recorded and printed nothing.
-- **Left as it is,** the session's choice, since the hook's own git damages nothing. [#496](https://github.com/DetweilerRyan/split/issues/496) tracks the checks it silently skips.
-- **What a change would have to settle:** `command` starts every program the hook runs, so dropping the variables there also drops them for the checks. Some are settings rather than a repository: on that day the sandbox set `GIT_CONFIG_COUNT` to include a config file. Dropping only those that `git rev-parse --local-env-vars` lists wouldn't spare it, since `GIT_CONFIG_COUNT` is one of them.
+- **What it did before,** checked that day with git 2.47.3 in throwaway repositories:
+  - With `GIT_DIR` naming the session's own repository and the session in `src/`, a stop after an edit that fails lint printed nothing. So did one with a relative `GIT_DIR`, and one in a linked worktree's `src/` given that worktree's own `GIT_DIR`, as git gives hooks there.
+  - With `GIT_DIR` naming another repository, the record and six objects went into that one. Its `HEAD`, index, refs and config stayed as they were.
+- **The checks lose the variables too,** the session's choice. `command` starts every program, so one line covers them all, and a check that runs git then looks at the session's repository. Not taken: dropping them only for git, which leaves such a check on the other repository.
+- **It keeps settings.** On that day the sandbox set `GIT_CONFIG_COUNT` to include a config file. `git rev-parse --local-env-vars` lists that one and `GIT_CONFIG_PARAMETERS` beside those that name a repository, so the list leaves both out.
+- **The list is written out,** not read from git at each run, which would add a git command to every stop. A test compares it with what git lists.
+- **The hook's own `GIT_INDEX_FILE` still reaches git,** since `command` puts it over what's left of the environment.
 
 ## Measurements
 
