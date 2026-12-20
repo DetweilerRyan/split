@@ -484,32 +484,40 @@ describe('a date or a URL in the room', () => {
     expect(read(reloaded(cleared)).rateDate).toStrictEqual({ kind: 'empty' });
   });
 
-  it('shows text somebody wrote as theirs to correct, and nothing for what isn’t one', () => {
+  it('shows whatever is there that isn’t one as unreadable, and keeps it stored', () => {
     const typed = record(seeded, 'phone-b', [
       { kind: 'setValues', values: { website: 'n/a', purchasedAt: '2026-12-01' } },
     ])!;
+    const later = { $type: 'Later.Kind', $value: 'x' };
     const other = record(seeded, 'phone-b', [
       {
         kind: 'setValues',
         values: {
           website: { text: 'a.example', url: new URL('https://b.example/') },
-          purchasedAt: { $type: 'Later.Kind', $value: 'x' },
+          purchasedAt: later,
+          exchange: { base: 'EUR', currency: 'USD', rate: 1.1, date: 7 },
         },
       },
     ])!;
+    const cleared = record(seeded, 'phone-b', [
+      { kind: 'setValues', values: { website: '  ', purchasedAt: null } },
+    ])!;
 
+    // Text is never read as a date here, though it would read as one.
     expect(showRoom(typed)).toMatchObject({
       website: { kind: 'invalid', raw: 'n/a' },
       purchasedAt: { kind: 'invalid', raw: '2026-12-01' },
     });
     expect(showRoom(other)).toMatchObject({
+      website: { kind: 'invalid', raw: '{"text":"a.example","url":"https://b.example/"}' },
+      purchasedAt: { kind: 'invalid', raw: JSON.stringify(later) },
+      rateDate: { kind: 'invalid', raw: '7' },
+    });
+    expect(showRoom(cleared)).toMatchObject({
       website: { kind: 'empty' },
       purchasedAt: { kind: 'empty' },
     });
-    expect(storable(other).state.values.purchasedAt?.at(-1)?.value).toStrictEqual({
-      $type: 'Later.Kind',
-      $value: 'x',
-    });
+    expect(storable(other).state.values.purchasedAt?.at(-1)?.value).toStrictEqual(later);
   });
 
   it('leaves out what a receipt doesn’t print', () => {

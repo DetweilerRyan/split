@@ -44,8 +44,8 @@ function rawText(input: unknown): string {
  */
 /**
  * Reads a field that a shared document holds as what it is, such as a date or a URL, which `held`
- * checks. Text is what somebody wrote that didn't read as one, kept as `invalid` so they can see
- * and correct it: it's never read again here. Anything else `held` refuses is `empty`.
+ * checks. Anything else there is `invalid`, so a screen can say that something is there which this
+ * app can't read: text, which is never read as one here, or a kind of value a newer app stores.
  */
 export function heldFieldGenericSchema<T extends z.ZodType>(held: T) {
   return z
@@ -53,9 +53,10 @@ export function heldFieldGenericSchema<T extends z.ZodType>(held: T) {
     .optional()
     .transform((input): ParsedField<z.output<T>> => {
       if (isBlank(input)) return { kind: 'empty' };
-      if (typeof input === 'string') return { kind: 'invalid', raw: input };
       const read = held.safeParse(input);
-      return read.success ? { kind: 'valid', value: read.data } : { kind: 'empty' };
+      return read.success
+        ? { kind: 'valid', value: read.data }
+        : { kind: 'invalid', raw: rawText(input) };
     });
 }
 
