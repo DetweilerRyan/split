@@ -152,5 +152,32 @@ describe('summarize', () => {
           "doesn't rule out one that fails in up to 26% of runs.",
       ]);
     });
+
+    it('leaves nothing open in a column with a failure, in another project as in the run', () => {
+      const both = run(passed(chromium, 'slides'), passed(webkit, 'slides'));
+      const runs = [
+        Array.from({ length: 19 }, () => both),
+        [run(passed(chromium, 'slides'), failed(webkit, 'slides'))],
+      ];
+      const crashed = { results: [], errors: ['Vitest ended with status null after 1 of 2 tries'] };
+      expect(
+        summarize(
+          [
+            { name: 'quiet', runs },
+            { name: 'loaded', runs: [[run(passed(chromium, 'slides')), crashed]] },
+          ],
+          true,
+        ),
+      ).toEqual([
+        '| Project | Test | Tries failed, quiet | Tries failed, loaded |',
+        '| :-- | :-- | --: | --: |',
+        '| motion (chromium) | (any test) | 0 of 20 (0.0%) | 1 of 2 (50.0%), in 1 of 1 runs |',
+        '| motion (chromium) | slides | 0 of 20 (0.0%) | 1 of 2 (50.0%), in 1 of 1 runs |',
+        '| motion (webkit) | (any test) | 1 of 20 (5.0%), in 1 of 2 runs | 1 of 1 (100.0%), in 1 of 1 runs |',
+        '| motion (webkit) | slides | 1 of 20 (5.0%), in 1 of 2 runs | 1 of 1 (100.0%), in 1 of 1 runs |',
+        '| (the whole run) | (outside any test) | 0 of 20 (0.0%) | 1 of 2 (50.0%), in 1 of 1 runs |',
+        '',
+      ]);
+    });
   });
 });

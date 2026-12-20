@@ -1,6 +1,6 @@
 // The program test-flaky.ts starts for a run of one test: it makes several tries of it in one Vitest,
-// since starting a Vitest takes far longer than a try. Vitest's own `repeats` makes its tries in one
-// document, and reports their errors as one test's, without saying which try each is from.
+// since starting a Vitest takes far longer than a try. Vitest's own `repeats` makes all its tries in
+// one document, so one try's leftovers, such as a scroll, can fail the next.
 //
 // Usage: node scripts/test-flaky/tries.ts <tries> <what `vitest` would take, from `run` on>
 //

@@ -494,7 +494,7 @@ it('opens', { retry: 1 }, ({ task }) => { if (made === 4 && task.result.retryCou
       );
       expect(stdout).toContain(`| notes | (any test) | 3 of 5 (60.0%), in 1 of 1 runs |
 | notes | (outside any test) | 2 of 5 (40.0%), in 1 of 1 runs |
-| notes | opens | 1 of 3 (33.3%), in 1 of 1 runs |`);
+| notes | opens | 3 of 5 (60.0%), in 1 of 1 runs |`);
     });
 
     it('counts the try Vitest died in as failed, and not those it never made', () => {
@@ -512,8 +512,71 @@ it('opens', async () => {
       const { status, stdout } = run(note, '--test=opens', '--tries=5', ...once);
       expect(status).toBe(1);
       expect(stdout).toContain('\n  try 3: Vitest ended with status null after 2 of 5 tries:\n');
-      expect(stdout).toContain(`| notes | opens | 0 of 2 (0.0%) |
-| (the whole run) | (outside any test) | 1 of 3 (33.3%), in 1 of 1 runs |`);
+      expect(stdout).toContain(`| notes | (any test) | 1 of 3 (33.3%), in 1 of 1 runs |
+| notes | opens | 1 of 3 (33.3%), in 1 of 1 runs |
+| (the whole run) | (outside any test) | 1 of 3 (33.3%), in 1 of 1 runs |
+`);
+      expect(stdout).not.toContain('rule out');
+    });
+
+    it('counts a try whose test threw outside itself as a failure of the test, leaving nothing open', () => {
+      const { run } = withRealVitest({
+        [note]: `import { appendFileSync, readFileSync } from 'node:fs';
+const tries = process.env.FIXTURE + '/tries';
+it('opens', async () => {
+  appendFileSync(tries, 'x');
+  if (readFileSync(tries, 'utf8').length === 2) {
+    setTimeout(() => { throw new Error('thrown late'); });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 50));
+});
+`,
+      });
+      const { status, stdout } = run(note, '--test=opens', '--tries=3', ...once);
+      expect(status).toBe(1);
+      expect(stdout).toContain('\n  try 2: thrown late\n');
+      expect(stdout).toContain(`| notes | (any test) | 1 of 3 (33.3%), in 1 of 1 runs |
+| notes | opens | 1 of 3 (33.3%), in 1 of 1 runs |
+| (the whole run) | (outside any test) | 1 of 3 (33.3%), in 1 of 1 runs |
+`);
+      expect(stdout).not.toContain('rule out');
+    });
+
+    it('counts a try in which the test skipped itself as a failure, saying it ran no test', () => {
+      const { run } = withRealVitest({
+        [note]: `import { appendFileSync, readFileSync } from 'node:fs';
+const tries = process.env.FIXTURE + '/tries';
+it('opens', (context) => {
+  appendFileSync(tries, 'x');
+  if (readFileSync(tries, 'utf8').length === 2) context.skip();
+});
+`,
+      });
+      const { status, stdout } = run(note, '--test=opens', '--tries=3', ...once);
+      expect(status).toBe(1);
+      expect(stdout).toContain('\n  try 2: The try ran no test.\n');
+      expect(stdout).toContain(`| notes | (any test) | 1 of 3 (33.3%), in 1 of 1 runs |
+| notes | opens | 1 of 3 (33.3%), in 1 of 1 runs |
+`);
+      expect(stdout).not.toContain('rule out');
+    });
+
+    it('prints what Vitest printed once in a run, however many of its tries it explains', () => {
+      const { run } = withRealVitest({
+        [note]: `import { appendFileSync, readFileSync } from 'node:fs';
+const tries = process.env.FIXTURE + '/tries';
+it('opens', (context) => {
+  appendFileSync(tries, 'x');
+  const made = readFileSync(tries, 'utf8').length;
+  if (made === 2) context.skip();
+  if (made === 4) process.kill(process.ppid, 'SIGKILL');
+  return new Promise((resolve) => setTimeout(resolve, made === 4 ? 60_000 : 0));
+});
+`,
+      });
+      const { stdout } = run(note, '--test=opens', '--tries=5', ...once);
+      expect(stdout).toContain('\n  try 2: The try ran no test.\n');
+      expect(stdout.split('Vitest ended with status')).toHaveLength(2);
     });
 
     it.each([
@@ -527,6 +590,22 @@ it('opens', async () => {
         stdout: '',
         stderr: `This checkout runs no test named "${name}" in "${note}".\n`,
       });
+    });
+
+    it('stops at a name that fits no test in a file that fails to import', () => {
+      const { run, read } = withRealVitest({
+        [note]: `import { appendFileSync } from 'node:fs';
+appendFileSync(process.env.FIXTURE + '/tries', 'x');
+throw new Error('no paper');
+`,
+      });
+      const { status, stdout, stderr } = run(note, '--test=closes', '--tries=3', ...once);
+      expect({ status, stdout }).toEqual({ status: 2, stdout: '' });
+      expect(stderr).toMatch(
+        new RegExp(`^This checkout runs no test named "closes" in "${note}". Its tries failed:\\n`),
+      );
+      expect(stderr).toContain('no paper');
+      expect(read('tries')).toBe('xxx');
     });
 
     it('stops after one try of a name that fits several tests, naming them', () => {
@@ -608,7 +687,8 @@ it('opens', async () => {
       child.kill('SIGTERM');
       expect(await ended).toBe(143);
       expect(pids.slice(0, 2).map(isRunning)).toEqual([false, false]);
-      await expect.poll(() => isRunning(pids[2] ?? 0)).toBe(false);
+      // Vitest ends without stopping its workers, so one can see its test out, as with `vitest` itself.
+      await expect.poll(() => isRunning(pids[2] ?? 0), { timeout: 3000 }).toBe(false);
       expect(read('tries')).toBe('x');
       expect(readdirSync(join(root, 'tmp'))).toEqual([]);
     });
