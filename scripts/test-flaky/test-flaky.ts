@@ -33,6 +33,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
+import { withoutRepository } from '../repository-variables.ts';
 import { requireStarted } from '../spawned.ts';
 import { type MadeRun, measure, plan } from './measure.ts';
 import { type Running, start, startLoad, whyNoLoad } from './processes.ts';
@@ -120,9 +121,10 @@ export function summaryOf(runs: readonly MadeRun[]): readonly string[] {
   );
 }
 
-/** Runs git in `cwd`, and gives what it printed. Throws when it fails. */
+/** Runs git in the repository `cwd` is in, and gives what it printed. Throws when it fails. */
 function git(cwd: string, ...args: readonly string[]): string {
-  const { status, stdout, stderr, error } = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const env = withoutRepository(process.env);
+  const { status, stdout, stderr, error } = spawnSync('git', args, { cwd, env, encoding: 'utf8' });
   requireStarted('git', error);
   if (status !== 0) throw new Error(`"git ${args.join(' ')}" failed: ${stderr.trim()}`);
   return stdout.trim();
@@ -144,7 +146,7 @@ function startTests({ file, projects }: Options, folders: Folders, reportFile: s
       `--reporter=${fileURLToPath(new URL('./reporter.ts', import.meta.url))}`,
       ...projects.map((project) => `--project=${project}`),
     ],
-    { ...process.env, [REPORT_VARIABLE]: reportFile },
+    { ...withoutRepository(process.env), [REPORT_VARIABLE]: reportFile },
     folders.tested,
   );
 }

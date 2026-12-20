@@ -174,6 +174,16 @@ function repository() {
   return cwd;
 }
 
+/** A folder holding a copy of the hook and the modules it shares, with no packages. */
+function copyOfHook() {
+  const copy = mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-test-'));
+  onTestFinished(() => rmSync(copy, { recursive: true }));
+  for (const path of ['stop-hook', 'repository-variables.ts', 'spawned.ts']) {
+    cpSync(join(repositoryRoot, 'scripts', path), join(copy, 'scripts', path), { recursive: true });
+  }
+  return copy;
+}
+
 /** Runs the hook, the repository's own or the copy at `path`, on `input`. */
 function hook(
   cwd: string,
@@ -504,10 +514,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
   it('records a session’s start without the packages, and says at a stop to run `npm ci`, exiting 0', () => {
     const cwd = repository();
     // A copy of the hook with no node_modules beside it or above it.
-    const copy = mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-test-'));
-    onTestFinished(() => rmSync(copy, { recursive: true }));
-    cpSync(dirname(script), join(copy, 'scripts/stop-hook'), { recursive: true });
-    cpSync(join(repositoryRoot, 'scripts/spawned.ts'), join(copy, 'scripts/spawned.ts'));
+    const copy = copyOfHook();
     const copied = join(copy, 'scripts/stop-hook/stop-hook.ts');
     function run(input: object) {
       return spawnSync(process.execPath, [copied], {
@@ -535,10 +542,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
   it('still reports what lint finds when the session only deleted a file and oxfmt isn’t installed', () => {
     const cwd = repository();
     // A copy of the hook beside every package but oxfmt.
-    const copy = mkdtempSync(join(tmpdir(), 'splitsmart-stop-hook-test-'));
-    onTestFinished(() => rmSync(copy, { recursive: true }));
-    cpSync(dirname(script), join(copy, 'scripts/stop-hook'), { recursive: true });
-    cpSync(join(repositoryRoot, 'scripts/spawned.ts'), join(copy, 'scripts/spawned.ts'));
+    const copy = copyOfHook();
     mkdirSync(join(copy, 'node_modules'));
     const packages = join(repositoryRoot, 'node_modules');
     for (const name of readdirSync(packages).filter((entry) => entry !== 'oxfmt')) {
@@ -807,5 +811,57 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     expect(readFileSync(join(cwd, 'docs/guide.md'), 'utf8')).toBe('# Guide\n');
     expect(runs(cwd, 'npm-runs')).toStrictEqual([]);
     expect(runs(cwd, 'vitest-runs')).toStrictEqual([]);
+  });
+
+  // The variables name only repositories these tests make, so a hook that followed them would still
+  // never reach the real checkout.
+  it.each([
+    ['the session’s own', (cwd: string) => join(cwd, '.git')],
+    ['the session’s own by a relative path', () => '.git'],
+    ['another', () => join(repository(), '.git')],
+  ])(
+    'checks the repository a session in a subfolder is in when a git hook’s variables name %s',
+    (_, folderNamed) => {
+      const cwd = repository();
+      const gitDir = folderNamed(cwd);
+      const inherited = {
+        GIT_DIR: gitDir,
+        GIT_INDEX_FILE: join(gitDir, 'index'),
+        GIT_PREFIX: 'src/',
+        LINT_FAILS: '1',
+      };
+      const session = { cwd: join(cwd, 'src'), session_id: 'session-1' };
+      hook(cwd, { hook_event_name: 'SessionStart', ...session }, inherited);
+      write(cwd, { 'src/grade.ts': 'export const grade = 1;\n' });
+
+      expect(hook(cwd, { stop_hook_active: false, ...session }, inherited).context).toBe(
+        '`npm run lint` fails. Fix it first:\nlint: 1 problem\n\n' +
+          "The tests and oxCrap didn't run, since lint or the type check fails. Once you've fixed it, the hook runs them all when you stop.\n\n" +
+          "The hook checked only what changed since this session's last stop, or its start; the definition of done runs every check.\n" +
+          'This is advice; the definition of done fails on each of these.',
+      );
+    },
+  );
+
+  it('keeps a git hook’s repository from the checks it starts, and passes on git’s settings', () => {
+    const cwd = repository();
+    const lint = `node -e "console.log('given', Object.keys(process.env).filter((name) => /^GIT_(DIR|INDEX_FILE|PREFIX|CONFIG_COUNT)$/.test(name)).join()); process.exit(1)"`;
+    write(cwd, {
+      'package.json': JSON.stringify({ scripts: { ...scripts, lint } }),
+      'src/grade.ts': 'export const grade = 1;\n',
+    });
+
+    const { context } = hook(
+      cwd,
+      { stop_hook_active: false },
+      {
+        GIT_CONFIG_COUNT: '0',
+        GIT_DIR: join(cwd, '.git'),
+        GIT_INDEX_FILE: join(cwd, '.git/index'),
+        GIT_PREFIX: '',
+      },
+    );
+
+    expect(context).toContain('`npm run lint` fails. Fix it first:\ngiven GIT_CONFIG_COUNT\n');
   });
 });
