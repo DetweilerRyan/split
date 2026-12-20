@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, matchesGlob, resolve } from 'node:path';
 
 import oxcrapConfig from '../stryker.config.json' with { type: 'json' };
+import { withoutRepository } from './repository-variables.ts';
 import { requireStarted } from './spawned.ts';
 import stopHookConfig from './stop-hook/stryker.config.ts';
 
@@ -108,8 +109,13 @@ export function diffArgs(scope: Scope, base: string) {
   ];
 }
 
+/** Runs git in the repository `cwd` is in, whatever repository inherited variables name. */
+function runGit(args: readonly string[], cwd: string) {
+  return spawnSync('git', args, { cwd, env: withoutRepository(process.env), encoding: 'utf8' });
+}
+
 function git(args: readonly string[], cwd: string) {
-  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const result = runGit(args, cwd);
   if (result.status !== 0) {
     throw new Error(`"git ${args.join(' ')}" failed: ${result.stderr.trim()}`);
   }
@@ -119,9 +125,7 @@ function git(args: readonly string[], cwd: string) {
 /** The mutate arguments for `scope`'s lines changed since the merge base, new files whole. */
 function changedMutate(root: string, scope: Scope) {
   const base = ['origin/main', 'main'].find(
-    (ref) =>
-      spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: root })
-        .status === 0,
+    (ref) => runGit(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], root).status === 0,
   );
   if (base === undefined) throw new Error("Couldn't find origin/main or main to compare with.");
   const mergeBase = git(['merge-base', base, 'HEAD'], root);

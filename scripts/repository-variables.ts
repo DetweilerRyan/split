@@ -4,8 +4,8 @@
 // that erases: no enums, namespaces or parameter properties.
 
 /**
- * What `git rev-parse --local-env-vars` lists, as git 2.47.3 does, but for `GIT_CONFIG_COUNT` and
- * `GIT_CONFIG_PARAMETERS`: those hold settings, such as a sandbox's, and name no repository.
+ * What `git rev-parse --local-env-vars` lists, in git 2.39.5 and 2.47.3, but for `GIT_CONFIG_COUNT`
+ * and `GIT_CONFIG_PARAMETERS`: those hold settings, such as a sandbox's, and name no repository.
  */
 const REPOSITORY_VARIABLES = [
   'GIT_ALTERNATE_OBJECT_DIRECTORIES',
@@ -15,6 +15,8 @@ const REPOSITORY_VARIABLES = [
   'GIT_GRAFT_FILE',
   'GIT_IMPLICIT_WORK_TREE',
   'GIT_INDEX_FILE',
+  // Only git before 2.40 lists it.
+  'GIT_INTERNAL_SUPER_PREFIX',
   'GIT_NO_REPLACE_OBJECTS',
   'GIT_OBJECT_DIRECTORY',
   'GIT_PREFIX',
