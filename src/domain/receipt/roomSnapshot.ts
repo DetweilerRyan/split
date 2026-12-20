@@ -1,12 +1,6 @@
 import { z } from 'zod';
 
-import {
-  type Amount,
-  amountSchema,
-  chargeSchema,
-  rateSchema,
-  tipSchema,
-} from '@/domain/money/amount';
+import { amountSchema, chargeSchema, rateSchema, tipSchema } from '@/domain/money/amount';
 import {
   type CurrencyCode,
   convertsTo,
@@ -70,20 +64,10 @@ export function parseItemId(value: unknown): ItemId | null {
 }
 
 /**
- * A new item's id, `item-<now>-<suffix>`, from `now` in epoch milliseconds and a `random` number
- * from 0 up to 1, such as `Math.random()` in the shell. The suffix is up to five base-36 digits of
- * `random`, so two items added in the same millisecond almost never share an id.
- */
-export function createItemId(now: number, random: number): ItemId {
-  return itemIdSchema.parse(`item-${now}-${random.toString(36).slice(2, 7)}`);
-}
-
-/**
  * An item's fields besides its id and claims, in a room whose currency is `code`, read from what a
  * device stored, each with its fallback, so reading never fails. Its price reads as `invalid` when it's
- * past `code`'s limit, as when the room's currency changes to one with more decimals. Where it's
- * listed isn't one of its fields: the room's `itemOrder` says. Each call builds the schema afresh,
- * so reading a room's items builds it once and reuses it.
+ * past `code`'s limit. Where it's listed isn't one of its fields: the room's `itemOrder` says. Each
+ * call builds the schema afresh, so reading a room's items builds it once and reuses it.
  */
 export function receiptItemFieldsSchema(code: CurrencyCode) {
   return z
@@ -99,13 +83,6 @@ export function receiptItemFieldsSchema(code: CurrencyCode) {
 export type ReceiptItem = z.output<ReturnType<typeof receiptItemFieldsSchema>> & {
   readonly id: ItemId;
   readonly claims: Readonly<Record<ParticipantId, boolean>>;
-};
-
-/** What a person writes to each of an item's fields, by its name: its decoded value. */
-export type ItemFields = {
-  readonly name: string;
-  readonly en: string;
-  readonly eur: Amount;
 };
 
 /**
@@ -186,6 +163,18 @@ const exchangeFieldsSchema = z
 const storedExchangeSchema = exchangeFieldsSchema.catch(() => exchangeFieldsSchema.parse({}));
 
 /**
+ * Which tips the receipt recorded, which nobody changes, read from what the server stored as it made
+ * the room. A room made before that was stored recorded none, so its tips can still be changed.
+ */
+export const tipsRecordedSchema = z
+  .object({ cardTipEur: z.boolean().catch(false), cashTipEur: z.boolean().catch(false) })
+  .readonly()
+  .catch({ cardTipEur: false, cashTipEur: false });
+
+/** Which tips the receipt recorded, by their names. */
+export type TipsRecorded = z.output<typeof tipsRecordedSchema>;
+
+/**
  * The room's details besides its bank charge, in a room whose currency is `code`, as
  * `roomMetaSchema` reads them.
  */
@@ -210,6 +199,7 @@ function roomMetaInSchema(code: CurrencyCode) {
       serviceCharge: charge,
       cardTipEur: tip,
       cashTipEur: tip,
+      tipsRecorded: tipsRecordedSchema,
       currency: storedCurrencySchema,
     })
     .readonly();
@@ -220,15 +210,15 @@ function roomMetaInSchema(code: CurrencyCode) {
  * keys the app doesn't know are left out:
  *
  * - **Free text with rules,** such as the website or an amount, reads as a `ParsedField`, which
- *   keeps text that doesn't decode, so the person can see and correct it.
+ *   keeps text that doesn't decode, so the person can see it.
  * - **An amount** is read against its currency, read first: the bank charge's is
  *   `bankChargeCurrency`, and the others' the receipt's, the tax and service charge included. One
- *   past that currency's limit reads as `invalid`, as when the currency changes to one with more
- *   decimals. A negative tip, tax or service charge reads as `invalid` too.
+ *   past that currency's limit reads as `invalid`. A negative tip, tax or service charge reads as
+ *   `invalid` too.
  * - **A currency** falls back: to USD for the receipt's, to `null`, none, for the display one.
  * - **The display currency, rate and rate date** are read from the one `exchange` object. The rate
  *   is `null` when there's none, when it doesn't decode, or when it's from another currency than
- *   the receipt's now, as when a phone changes the receipt's currency while another writes a rate;
+ *   the receipt's now, as a room whose currency was changed before #499 may hold;
  *   its date is then empty too.
  * - **Other text** falls back to its default.
  */
@@ -254,19 +244,10 @@ export const roomMetaSchema = z
 export type RoomMeta = z.output<typeof roomMetaSchema>;
 
 /**
- * What a person writes to each room detail the app sets on its own, by name: its decoded value. The
- * printed total may be none, since 0 is a total.
+ * The amounts anyone can change once the room is made, by name: a tip the receipt didn't record, and
+ * the bank charge. The rest of the receipt stays as the room was made with it (#499).
  */
-export type RoomMetaFields = {
-  readonly title: string;
-  readonly total: Amount | null;
-  readonly tax: Amount;
-  readonly serviceCharge: Amount;
-  readonly cardTipEur: Amount;
-  readonly cashTipEur: Amount;
-  readonly bankUsd: Amount;
-  readonly currency: CurrencyCode;
-};
+export type ChangeableAmount = keyof TipsRecorded | 'bankUsd';
 
 /**
  * Who the tax, service charge and tips go to when no participant claims an item priced above zero,

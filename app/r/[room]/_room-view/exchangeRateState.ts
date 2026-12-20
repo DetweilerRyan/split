@@ -8,7 +8,7 @@ import { type CurrencyCode, convertsTo } from '@/domain/money/currency';
 import { type RateDate, rateDateSchema, rateDateText } from '@/domain/money/rateDate';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 
-/** What the room says when it has no rate and couldn't get one: in the editor, and as a toast. */
+/** What the room says when it has no rate and couldn't get one: in the panel, and as a toast. */
 export const NO_RATE_MESSAGE = "Couldn't get a rate. Type one, or refresh when you're online.";
 
 /**
@@ -32,7 +32,7 @@ export type RateFetcher = {
 export type Clock = () => number;
 
 /**
- * What the drawer shows of refreshing: the last refresh the person asked for, still out or how it
+ * What the panel shows of refreshing: the last refresh the person asked for, still out or how it
  * ended, and when this device last got the rate the room has, in milliseconds since the epoch, or
  * null. The checked time lasts through later refreshes, and goes when the room's rate changes.
  */

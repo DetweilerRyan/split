@@ -2,12 +2,11 @@ import { assert, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { amountSchema } from '@/domain/money/amount';
-import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
+import { defaultCurrencyCode } from '@/domain/money/currency';
 import { computeReceiptMath } from '@/domain/receipt/math';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { itemIdSchema } from '@/domain/receipt/roomSnapshot';
 
-import { ReceiptStore } from './receiptStore';
 import { personIdNumbered, personIdsInTurn, storeOver } from './receiptStore.testing';
 import { seedUpdate } from './seedCodec';
 
@@ -90,7 +89,8 @@ describe("reading the room's details", () => {
     const store = storeOver(doc);
     store.setMeta('cardTipEur', amount(2));
     doc.getMap('meta').set('purchasedAt', '2026-11-30');
-    store.addItem('Soup', '', amount(4));
+    doc.getMap('items').set('soup', new Y.Map([['name', 'Soup']]));
+    doc.getArray('itemOrder').push(['soup']);
     return { doc, store };
   }
 
@@ -102,11 +102,11 @@ describe("reading the room's details", () => {
   });
 
   it('keeps the decoded details while only an item or a claim changes', () => {
-    const { store } = storeWithDetails();
+    const { doc, store } = storeWithDetails();
     const before = store.getSnapshot();
     const [soup] = before.items;
     assert(soup !== undefined, 'the room has an item');
-    store.updateItem(soup.id, 'name', 'Broth');
+    doc.getMap<Y.Map<unknown>>('items').get(soup.id)?.set('name', 'Broth');
     store.toggleClaim(soup.id, personIdNumbered(1));
     const after = store.getSnapshot();
     expect(after.items[0]?.name).toBe('Broth');
@@ -117,9 +117,9 @@ describe("reading the room's details", () => {
   it('decodes the details afresh once a stored detail changes', () => {
     const { store } = storeWithDetails();
     const before = store.getSnapshot();
-    store.setMeta('title', 'Lunch');
+    store.setMeta('cashTipEur', amount(1));
     const after = store.getSnapshot();
-    expect(after.title).toBe('Lunch');
+    expect(after.cashTipEur).toStrictEqual({ kind: 'valid', value: 1 });
     expect(after.cardTipEur).not.toBe(before.cardTipEur);
     expect(after.cardTipEur).toStrictEqual(before.cardTipEur);
   });
@@ -134,58 +134,7 @@ describe("reading the room's details", () => {
   });
 });
 
-describe("changing the receipt's currency", () => {
-  it('reads an amount past the new currency’s limit as unreadable, keeping it stored, and counts it as 0', () => {
-    const doc = new Y.Doc();
-    const store = storeOver(doc);
-    const jpy = currencyCodeSchema.decode('JPY');
-    const price = amountSchema(jpy).decode(20_000_000_000);
-    store.setMeta('currency', jpy);
-    store.setMeta('cardTipEur', price);
-    store.addItem('Banquet', '', price);
-    expect(store.getSnapshot().cardTipEur).toStrictEqual({ kind: 'valid', value: 20_000_000_000 });
-
-    // KWD's limit is 10^10: the amounts stay stored, but no longer decode.
-    store.setMeta('currency', currencyCodeSchema.decode('KWD'));
-    const unreadable = { kind: 'invalid', raw: '20000000000' };
-    const snapshot = store.getSnapshot();
-    expect(snapshot.cardTipEur).toStrictEqual(unreadable);
-    expect(snapshot.items.map(({ eur }) => eur)).toStrictEqual([unreadable]);
-    expect(doc.getMap('meta').get('cardTipEur')).toBe(20_000_000_000);
-    expect(computeReceiptMath(snapshot).grandTotal).toBe(0);
-
-    // Changing back reads them again.
-    store.setMeta('currency', jpy);
-    expect(store.getSnapshot().items.map(({ eur }) => eur)).toStrictEqual([
-      { kind: 'valid', value: 20_000_000_000 },
-    ]);
-  });
-});
-
 describe('the ids of what the store adds', () => {
-  it('gives each added item the next id its source makes, and keys it by that id', () => {
-    const doc = new Y.Doc();
-    const ids = ['item-1764000000000-di', 'item-1764000000000-00ms4'].map((id) =>
-      itemIdSchema.parse(id),
-    );
-    const store = new ReceiptStore(doc, {
-      newItemId: () => ids.shift() ?? itemIdSchema.parse('none-left'),
-      newPersonId: personIdsInTurn(),
-    });
-
-    store.addItem('Soup', '', amount(4));
-    store.addItem('Bread', '', amount(3));
-
-    expect(store.getSnapshot().items.map(({ id, name }) => [id, name])).toStrictEqual([
-      ['item-1764000000000-di', 'Soup'],
-      ['item-1764000000000-00ms4', 'Bread'],
-    ]);
-    expect([...doc.getMap('items').keys()].toSorted()).toStrictEqual([
-      'item-1764000000000-00ms4',
-      'item-1764000000000-di',
-    ]);
-  });
-
   it('gives each added person the next id its source makes, though two share a name', () => {
     const store = storeOver();
 

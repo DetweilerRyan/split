@@ -18,7 +18,6 @@ import type { AnimationFrames } from './animationFrames';
 import type { Clock, RateFetcher } from './exchangeRateState';
 import { InviteCard } from './InviteCard';
 import { ParticipantCards } from './ParticipantCards';
-import { type ReceiptEditorDeps, ReceiptEditor } from './ReceiptEditor';
 import { ReceiptHeading } from './ReceiptHeading';
 import { ReceiptSummary } from './ReceiptSummary';
 import { RestaurantModal } from './RestaurantModal';
@@ -27,6 +26,7 @@ import { RoomFull, type RoomFullConfig } from './RoomFull';
 import { type ItemsStore, RoomItems } from './RoomItems';
 import type { RoomSlots } from './RoomView';
 import { ShareModal } from './ShareModal';
+import { type TipAndRateDeps, TipAndRate } from './TipAndRate';
 import { Toast } from './Toast';
 
 /** The values the room's plan and design set for the slots' components. */
@@ -43,12 +43,12 @@ export type RoomSlotsConfig = {
 };
 
 /**
- * What the slots' components reach outside the room for: the store the items and the editor read
- * and change, the editor's rates and clock, and the scheduler that times the bar's status
+ * What the slots' components reach outside the room for: the store the items and the tip and
+ * rate panel read and change, the panel's rates and clock, and the scheduler that times the bar's status
  * announcement, the joining fields' refusals and the joining screen's wait before progress.
  */
 export type RoomSlotsDeps = {
-  readonly store: ItemsStore & ReceiptEditorDeps['store'];
+  readonly store: ItemsStore & TipAndRateDeps['store'];
   readonly rateFetcher: RateFetcher;
   readonly now: Clock;
   readonly scheduler: Scheduler;
@@ -65,7 +65,7 @@ export type RoomSlotsDeps = {
  */
 export function roomSlots(roomId: RoomId, deps: RoomSlotsDeps, config: RoomSlotsConfig): RoomSlots {
   const { store, scheduler, frames } = deps;
-  const editorDeps: ReceiptEditorDeps = { store, rateFetcher: deps.rateFetcher, now: deps.now };
+  const tipAndRateDeps: TipAndRateDeps = { store, rateFetcher: deps.rateFetcher, now: deps.now };
   /** The room's connection, as a people page's bar shows it, timed as the room's bar is. */
   function connectionOf(whoIsHere: WhoIsHereLetIn): PageConnection {
     return { whoIsHere, scheduler, statusSettlesMs: config.statusSettlesMs };
@@ -78,7 +78,7 @@ export function roomSlots(roomId: RoomId, deps: RoomSlotsDeps, config: RoomSlots
     heading: (props) => <ReceiptHeading {...props} />,
     invite: (props) => <InviteCard {...props} shortLinkKeeps={config.shortLinkKeeps} />,
     items: (props) => <RoomItems {...props} store={store} />,
-    editor: (props) => <ReceiptEditor {...props} deps={editorDeps} />,
+    tipAndRate: (props) => <TipAndRate {...props} deps={tipAndRateDeps} />,
     summary: (props) => <ReceiptSummary {...props} />,
     people: (props) => <ParticipantCards {...props} scheduler={scheduler} frames={frames} />,
     whoHadTheMeal: (props) => <WhoHadTheMeal {...props} />,

@@ -266,9 +266,12 @@ export function TotalsFor(person: string): Question<Locator> {
       .filter({ has: page.getByRole('heading', { name: person, exact: true }) });
 }
 
-/** The summary's notice that the receipt's items no longer add up to its printed total. */
-export function TotalMismatchNotice({ page }: Actor): Locator {
-  return page.getByRole('status').filter({ hasText: /^Items add up to / });
+/** The card tip the receipt recorded, which the tip and exchange rate show with no field. */
+export function FixedCardTip({ page }: Actor): Locator {
+  return page
+    .getByRole('region', { name: 'Tip and exchange rate' })
+    .locator('dl')
+    .filter({ hasText: /^Card tip/ });
 }
 
 /** The home page's steps for starting a room, one item each. */

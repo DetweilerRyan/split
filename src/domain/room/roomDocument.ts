@@ -1,26 +1,28 @@
 import * as Y from 'yjs';
 
-import { type Rate, encodeAmount, rateSchema } from '@/domain/money/amount';
+import { type Amount, type Rate, encodeAmount, rateSchema } from '@/domain/money/amount';
 import {
   type CurrencyCode,
   currencyCodeSchema,
   defaultCurrencyCode,
+  toMinor,
 } from '@/domain/money/currency';
 import { type RateDate, rateDateSchema } from '@/domain/money/rateDate';
 import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import {
-  type ItemFields,
+  type ChangeableAmount,
   type ItemId,
   type Participant,
   type ParticipantId,
   type ReceiptItem,
-  type RoomMetaFields,
+  type TipsRecorded,
   PARTICIPANT_COLOURS,
   findParticipant,
   nameKey,
   parseItemId,
   parseParticipantId,
   participantFieldsSchema,
+  tipsRecordedSchema,
 } from '@/domain/receipt/roomSnapshot';
 
 import { shownNumbers } from './shownNames';
@@ -184,39 +186,14 @@ export function readItems(
 // Changing
 
 /**
- * How each detail is stored: through its codec, or as written, for plain text. A printed total of
- * none is stored as `''`, since 0 is a total.
+ * Writes a tip or the bank charge, encoded through its codec. Writes nothing to a tip the receipt
+ * recorded, which nobody changes once the room is made (#499).
  */
-const META_ENCODERS: {
-  readonly [K in keyof RoomMetaFields]: (value: RoomMetaFields[K]) => string | number;
-} = {
-  title: (title) => title,
-  total: (amount) => (amount === null ? '' : encodeAmount(amount)),
-  tax: (amount) => encodeAmount(amount),
-  serviceCharge: (amount) => encodeAmount(amount),
-  cardTipEur: (amount) => encodeAmount(amount),
-  cashTipEur: (amount) => encodeAmount(amount),
-  bankUsd: (amount) => encodeAmount(amount),
-  currency: (code) => currencyCodeSchema.encode(code),
-};
-
-/** How each of an item's fields is stored. */
-const ITEM_ENCODERS: {
-  readonly [K in keyof ItemFields]: (value: ItemFields[K]) => string | number;
-} = {
-  name: (name) => name,
-  en: (en) => en,
-  eur: (amount) => encodeAmount(amount),
-};
-
-/** Writes one of the room's details, encoded through its codec. */
-export function setMeta<K extends keyof RoomMetaFields>(
-  doc: Y.Doc,
-  key: K,
-  value: RoomMetaFields[K],
-): void {
-  const encode: (value: RoomMetaFields[K]) => string | number = META_ENCODERS[key];
-  metaOf(doc).set(key, encode(value));
+export function setMeta(doc: Y.Doc, key: ChangeableAmount, value: Amount): void {
+  const meta = metaOf(doc);
+  const recorded = tipsRecordedSchema.parse(meta.get('tipsRecorded'));
+  if (key !== 'bankUsd' && recorded[key]) return;
+  meta.set(key, encodeAmount(value));
 }
 
 /**
@@ -331,56 +308,12 @@ export function setClaims(
   });
 }
 
-/** Writes one of an item's fields, encoded through its codec. */
-export function updateItem<K extends keyof ItemFields>(
-  doc: Y.Doc,
-  id: ItemId,
-  field: K,
-  value: ItemFields[K],
-): void {
-  const encode: (value: ItemFields[K]) => string | number = ITEM_ENCODERS[field];
-  const item = itemsOf(doc).get(id);
-  if (item instanceof Y.Map) item.set(field, encode(value));
-}
-
-/** Adds an item with the id `id` at the end of the receipt. */
-export function addItem(doc: Y.Doc, id: ItemId, fields: ItemFields): void {
-  doc.transact(() => {
-    itemsOf(doc).set(id, itemRow(fields.name, fields.en, encodeAmount(fields.eur)));
-    itemOrderOf(doc).push([id]);
-  });
-}
-
 function itemRow(name: string, en: string, eur: unknown): Y.Map<unknown> {
   return new Y.Map<unknown>([
     ['name', name],
     ['en', en],
     ['eur', eur],
   ]);
-}
-
-/**
- * Deletes the item `id` from the receipt, from its order, and with its claims. A claim made on it on
- * another phone at the same moment stays, but is never read, since its row is gone and no new item
- * gets its id.
- */
-export function deleteItem(doc: Y.Doc, id: ItemId): void {
-  const itemOrder = itemOrderOf(doc);
-  const claims = claimsOf(doc);
-  doc.transact(() => {
-    itemsOf(doc).delete(id);
-    // Only a person id may follow, since an item id may itself hold "::".
-    const prefix = `${id}::`;
-    claims.forEach((_value, key) => {
-      if (key.startsWith(prefix) && parseParticipantId(key.slice(prefix.length)) !== null) {
-        claims.delete(key);
-      }
-    });
-    // From the end, so each delete leaves the places still to check where they were.
-    for (let index = itemOrder.length - 1; index >= 0; index -= 1) {
-      if (itemOrder.get(index) === id) itemOrder.delete(index, 1);
-    }
-  });
 }
 
 /** A seed in its stored form, as the room's document holds it. */
@@ -396,9 +329,22 @@ export function seedRoom(doc: Y.Doc, seed: ReceiptSeed, newPersonId: () => Parti
   const stored = receiptSeedSchema.encode(seed);
   doc.transact(() => {
     seedDetails(doc, stored);
+    metaOf(doc).set('tipsRecorded', tipsRecordedIn(seed));
     seedItems(doc, stored.items);
     seedRoster(doc, stored.roster, newPersonId);
   });
+}
+
+/**
+ * Which of the seed's tips the receipt recorded: each that comes to a minor unit or more, since a
+ * seed gives 0 for a tip it doesn't know.
+ */
+function tipsRecordedIn(seed: ReceiptSeed): TipsRecorded {
+  const currency = seed.currency ?? defaultCurrencyCode;
+  return {
+    cardTipEur: toMinor(seed.cardTipEur, currency) > 0,
+    cashTipEur: toMinor(seed.cashTipEur, currency) > 0,
+  };
 }
 
 /**

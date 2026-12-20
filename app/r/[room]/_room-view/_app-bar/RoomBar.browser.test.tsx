@@ -137,10 +137,13 @@ describe('RoomBar', () => {
     });
   });
 
-  it('puts a Done button in the bar while editing, which finishes', async () => {
-    const { bar, onEdit } = await renderBar({ scheduler: fakeScheduler(), editing: true });
-    await userEvent.click(bar.getByRole('button', { name: 'Done editing receipt' }));
-    expect(onEdit).toHaveBeenCalledOnce();
+  it('puts a Done button in the bar while the tip and rate panel is open, which closes it', async () => {
+    const { bar, onTipAndRate } = await renderBar({
+      scheduler: fakeScheduler(),
+      tipAndRateOpen: true,
+    });
+    await userEvent.click(bar.getByRole('button', { name: 'Done with tip and exchange rate' }));
+    expect(onTipAndRate).toHaveBeenCalledOnce();
   });
 
   describe("the room's status", () => {
@@ -274,7 +277,7 @@ describe('RoomBar', () => {
       const { screen, bar } = await renderBar({
         scheduler: fakeScheduler(),
         you: { ...alexandria, name },
-        editing: true,
+        tipAndRateOpen: true,
         whoIsHere: { status: 'online', here: crowd(others) },
       });
       await vi.waitFor(() =>
@@ -282,7 +285,7 @@ describe('RoomBar', () => {
       );
       const targets = [
         bar.getByRole('button', { name, exact: true }),
-        bar.getByRole('button', { name: 'Done editing receipt' }),
+        bar.getByRole('button', { name: 'Done with tip and exchange rate' }),
         bar.getByRole('button', { name: 'Share', exact: true }),
         bar.getByRole('button', { name: 'More actions' }),
       ];
@@ -315,7 +318,7 @@ describe('RoomBar', () => {
           .elements()
           .map((item) => item.textContent),
       ).toStrictEqual([
-        'Edit receipt',
+        'Tip and exchange rate',
         'Restaurant detailsAddress, phone and website',
         'Share room link',
         'Change who you areYou’re Alexandria',
@@ -327,17 +330,17 @@ describe('RoomBar', () => {
       function item(label: string) {
         return menu.getByRole('menuitem', { name: new RegExp(`^${label}`) });
       }
-      await expect.element(item('Edit receipt')).toHaveFocus();
+      await expect.element(item('Tip and exchange rate')).toHaveFocus();
       await userEvent.keyboard('{ArrowDown}');
       await expect.element(item('Restaurant details')).toHaveFocus();
       await userEvent.keyboard('{End}');
       await expect.element(item('Change who you are')).toHaveFocus();
       await userEvent.keyboard('{ArrowDown}');
-      await expect.element(item('Edit receipt')).toHaveFocus();
+      await expect.element(item('Tip and exchange rate')).toHaveFocus();
       await userEvent.keyboard('{ArrowUp}');
       await expect.element(item('Change who you are')).toHaveFocus();
       await userEvent.keyboard('{Home}');
-      await expect.element(item('Edit receipt')).toHaveFocus();
+      await expect.element(item('Tip and exchange rate')).toHaveFocus();
     });
 
     it('opens at the last item from the up arrow on its button', async () => {
@@ -366,7 +369,7 @@ describe('RoomBar', () => {
     });
 
     it.each([
-      ['Edit receipt', 'onEdit'],
+      ['Tip and exchange rate', 'onTipAndRate'],
       ['Share room link', 'onShare'],
       ['Change who you are', 'onIdentity'],
     ] as const)('runs %s', async (label, handler) => {
@@ -382,7 +385,7 @@ describe('RoomBar', () => {
           <RoomBar
             you={alexandria}
             whoIsHere={online(0)}
-            editing={false}
+            tipAndRateOpen={false}
             {...actions}
             scheduler={fakeScheduler()}
             statusSettlesMs={STATUS_SETTLES_MS}
@@ -397,10 +400,10 @@ describe('RoomBar', () => {
       await expect.element(screen.getByRole('menu')).not.toBeInTheDocument();
     });
 
-    it('offers to finish editing while editing', async () => {
-      const { menu } = await openMenu({ editing: true });
+    it('offers to close the tip and rate panel while it is open', async () => {
+      const { menu } = await openMenu({ tipAndRateOpen: true });
       await expect
-        .element(menu.getByRole('menuitem', { name: 'Done editing receipt' }))
+        .element(menu.getByRole('menuitem', { name: 'Done with tip and exchange rate' }))
         .toBeVisible();
     });
 

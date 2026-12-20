@@ -1,7 +1,6 @@
 import * as Y from 'yjs';
 
 import {
-  type ItemId,
   type Participant,
   type ParticipantId,
   type RoomSnapshot,
@@ -13,15 +12,6 @@ import {
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 
 import { type NewIds, ReceiptStore, claimKey } from './receiptStore';
-
-/**
- * Item ids made in turn, `new-item-1`, `new-item-2` and so on, in place of the shell's clock and
- * randomness. The prefix keeps them apart from a seed's ids, such as `item-1`.
- */
-export function itemIdsInTurn(): () => ItemId {
-  let made = 0;
-  return () => itemIdSchema.parse(`new-item-${++made}`);
-}
 
 /**
  * Person ids made in turn, ending `…-000000000001`, `…-000000000002` and so on, in place of the
@@ -40,9 +30,9 @@ export function personIdNumbered(number: number, phone = 0): ParticipantId {
   return participantIdSchema.parse(`urn:split:person:00000000-0000-4000-8${from}-${digits}`);
 }
 
-/** Ids made in turn for the people and items a test store adds, on `phone`, as `personIdsInTurn`. */
+/** Ids made in turn for the people a test store adds, on `phone`, as `personIdsInTurn`. */
 export function idsInTurn(phone = 0): NewIds {
-  return { newItemId: itemIdsInTurn(), newPersonId: personIdsInTurn(phone) };
+  return { newPersonId: personIdsInTurn(phone) };
 }
 
 /**
@@ -57,7 +47,7 @@ export const EMPTY_SNAPSHOT: RoomSnapshot = {
   whoIsHere: { status: 'opening' },
 };
 
-/** A store over `doc`, whose new people and items get the ids `idsInTurn` makes for `phone`. */
+/** A store over `doc`, whose new people get the ids `idsInTurn` makes for `phone`. */
 export function storeOver(doc: Y.Doc = new Y.Doc(), phone = 0): ReceiptStore {
   return new ReceiptStore(doc, idsInTurn(phone));
 }
@@ -113,7 +103,7 @@ export function roomSnapshotOf(stored: StoredRoom): RoomSnapshot {
 /**
  * A real `ReceiptStore` over a room holding `stored`, for a container that reads and changes it. It
  * writes `stored` into an in-memory Yjs document in the shape peers store, so no network is
- * involved, and its new items get the ids `itemIdsInTurn` makes.
+ * involved.
  */
 export function storeHolding(stored: StoredRoom): ReceiptStore {
   const room = { ...emptyRoom, ...stored };

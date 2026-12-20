@@ -8,7 +8,6 @@ import type { RateDate } from '@/domain/money/rateDate';
 import {
   type CheckRecord,
   type Clock,
-  type FetchRate,
   NO_RATE_MESSAGE,
   type RateFetcher,
   type RateState,
@@ -27,7 +26,6 @@ export type UseExchangeRateDeps = {
   readonly store: {
     /** The room's rate now, which a refresh starts from, and checks a reply against. */
     readonly getSnapshot: () => RoomRate;
-    readonly setMeta: (key: 'currency', value: CurrencyCode) => void;
     /** Writes the exchange, with `base`, the receipt's currency its rate is from. */
     readonly setExchangeRate: (
       base: CurrencyCode,
@@ -41,8 +39,8 @@ export type UseExchangeRateDeps = {
 };
 
 /**
- * Changing the receipt's currency, the currency it's shown in, and the rate between them. A new
- * display currency's rate comes from `deps.rateFetcher`, and `deps.now` tells the time.
+ * Changing the currency the receipt is shown in, and the rate to it. A new display currency's rate
+ * comes from `deps.rateFetcher`, and `deps.now` tells the time.
  */
 export function useExchangeRate(
   deps: UseExchangeRateDeps,
@@ -61,25 +59,21 @@ export function useExchangeRate(
   const [out, setOut] = useState<readonly RateState[]>([]);
   const refresh = refreshStatus(ended, checked, out, rateState(snapshot));
 
-  // Shows the receipt in `code`, at the rate `fetchRate` gets from `base`.
-  async function showIn(code: CurrencyCode | null, base: CurrencyCode, fetchRate: FetchRate) {
+  async function changeDisplayCurrency(code: CurrencyCode | null) {
+    const base = snapshot.currency;
     if (!convertsTo(base, code)) {
       store.setExchangeRate(base, null, null, null);
       return;
     }
     store.setExchangeRate(base, code, null, null);
-    const result = await fetchRate(base, code);
+    const result = await rateFetcher.get(base, code);
     if (result !== null) store.setExchangeRate(base, code, result.rate, result.date);
     else showToast(NO_RATE_MESSAGE);
   }
 
-  function changeDisplayCurrency(code: CurrencyCode | null) {
-    return showIn(code, snapshot.currency, rateFetcher.get);
-  }
-
   // Asks the provider again for the rate to the display currency, unless a refresh of the same rate
   // is already out. The rate shown stays until a new one arrives, and stays if none does, or if the
-  // reply is for a rate the room no longer has. A reply that arrives after the editor has gone is
+  // reply is for a rate the room no longer has. A reply that arrives after the panel has gone is
   // still written to the room; React ignores the rest.
   async function refreshRate() {
     const room = store.getSnapshot();
@@ -106,13 +100,6 @@ export function useExchangeRate(
     setEnded(end);
   }
 
-  // A new receipt currency needs a new rate to the display currency.
-  function changeCurrency(code: CurrencyCode) {
-    store.setMeta('currency', code);
-    if (snapshot.displayCurrency !== null)
-      void showIn(snapshot.displayCurrency, code, rateFetcher.get);
-  }
-
   // A rate typed by hand is dated today in the person's time zone, as the owner chose on #183; no
   // rate has no date.
   function setRate(rate: Rate | null) {
@@ -124,5 +111,5 @@ export function useExchangeRate(
     );
   }
 
-  return { refresh, changeDisplayCurrency, refreshRate, changeCurrency, setRate } as const;
+  return { refresh, changeDisplayCurrency, refreshRate, setRate } as const;
 }

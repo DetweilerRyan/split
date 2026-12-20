@@ -34,21 +34,16 @@ export function unreadableNumberMessage(locale: Locale): string {
 const inWords = new Intl.NumberFormat('en', { notation: 'compact', compactDisplay: 'long' });
 
 /**
- * Why a field refuses what's typed: it isn't a number, it's a negative tip, tax or service charge,
- * or it's an amount, a tip, a tax or service charge, or a rate past its limit, which for all but a
- * rate depends on its currency.
+ * Why a field refuses what's typed: it isn't a number, it's a negative tip, or it's an amount, a
+ * tip or a rate past its limit, which for all but a rate depends on its currency.
  */
 export type FieldRefusal =
   | 'notANumber'
   | 'negativeTip'
-  | { readonly negativeCharge: ChargeTerm }
   | { readonly pastLimit: PastLimit; readonly limit: number };
 
-/** A charge the receipt adds on top of its items, as its field's message names it. */
-export type ChargeTerm = 'Tax' | 'Service charge';
-
-/** What a field past its limit holds: an amount, a tip, a tax or service charge, or a rate. */
-type PastLimit = 'amount' | 'tip' | 'charge' | 'rate';
+/** What a field past its limit holds: an amount, a tip or a rate. */
+type PastLimit = 'amount' | 'tip' | 'rate';
 
 /**
  * What committing a field's text did: accepted it, whether or not that wrote anything, or refused
@@ -61,16 +56,12 @@ export function refusalMessage(refusal: FieldRefusal, locale: Locale): string {
   if (refusal === 'notANumber') return unreadableNumberMessage(locale);
   if (refusal === 'negativeTip')
     return `Type a tip of ${MIN_TIP} or more; a tip can't be negative.`;
-  if ('negativeCharge' in refusal)
-    return `${refusal.negativeCharge} can't be negative. Type it as a discount, an item with a minus sign.`;
   const limit = inWords.format(refusal.limit);
   switch (refusal.pastLimit) {
     case 'amount':
       return `Type an amount between -${limit} and ${limit}.`;
     case 'tip':
       return `Type a tip between ${MIN_TIP} and ${limit}.`;
-    case 'charge':
-      return `Type an amount between ${MIN_TIP} and ${limit}.`;
     case 'rate':
       return `Type a rate of at most ${limit}.`;
     default: {
@@ -83,7 +74,7 @@ export function refusalMessage(refusal: FieldRefusal, locale: Locale): string {
 /**
  * Commits what a person typed, as `typed` reads it: writes a value, or `null` for a blank field,
  * through `write`. Refuses text that isn't a number, or is past the limit of the `pastLimit` it's
- * for, an amount, a tip, a tax or service charge, or a rate.
+ * for, an amount, a tip or a rate.
  */
 export function commitTyped<V>(
   typed: TypedField<V>,

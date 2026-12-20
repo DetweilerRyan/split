@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { installTapGuard } from '@/components/ui/tapGuard';
 import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
-import { createItemId, createParticipantId } from '@/domain/receipt/roomSnapshot';
+import { createParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { parsePublicEnv } from '@/env';
 import { getExchangeRate, rateSources, refreshExchangeRate } from '@/services/exchangeRates';
@@ -114,7 +114,7 @@ type RoomsCache = {
  * `ssr: false`, so it needs no guard.
  */
 function browserServices() {
-  /** The real clock, which the editor, its exchange rates and new items' ids tell the time by. */
+  /** The real clock, which the tip and rate panel and its exchange rates tell the time by. */
   function now() {
     return Temporal.Now.instant().epochMilliseconds;
   }
@@ -175,7 +175,6 @@ function browserServices() {
       storage: device.storage,
       randomUUID: () => crypto.randomUUID(),
     }),
-    newItemId: () => createItemId(now(), Math.random()),
     newPersonId: () => createParticipantId(() => crypto.randomUUID()),
   };
   const slotsDeps: Omit<RoomSlotsDeps, 'store'> = {

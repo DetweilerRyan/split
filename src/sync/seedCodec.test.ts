@@ -163,6 +163,7 @@ describe("a new room's details", () => {
       cardTipEur: 0,
       cashTipEur: 0,
       bankUsd: 0,
+      tipsRecorded: { cardTipEur: false, cashTipEur: false },
       currency: 'EUR',
       exchange: { base: 'EUR', currency: 'USD', rate: 1.08, date: '2026-11-30' },
     });

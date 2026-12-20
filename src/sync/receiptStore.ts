@@ -4,22 +4,19 @@ import type { Amount, Rate } from '@/domain/money/amount';
 import type { CurrencyCode } from '@/domain/money/currency';
 import type { RateDate } from '@/domain/money/rateDate';
 import {
-  type ItemFields,
+  type ChangeableAmount,
   type ItemId,
   type Participant,
   type ParticipantId,
   type ReceiptCopy,
   type RoomMeta,
-  type RoomMetaFields,
   type RoomSnapshot,
   type WhoIsHere,
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';
 import {
-  addItem,
   addPerson,
-  deleteItem,
   followRoom,
   readItems,
   readPeople,
@@ -30,15 +27,12 @@ import {
   setMeta,
   storedMeta,
   toggleClaim,
-  updateItem,
 } from '@/domain/room/roomDocument';
 
 export { type ClaimKey, claimKey } from '@/domain/room/roomDocument';
 
-/** What makes the ids of the people and items added on this phone. */
+/** What makes the ids of the people added on this phone. */
 export type NewIds = {
-  /** Makes a new item's id, such as from `createItemId` and the shell's clock and randomness. */
-  readonly newItemId: () => ItemId;
   /** Makes a new person's id, such as from `createParticipantId` and the shell's randomness. */
   readonly newPersonId: () => ParticipantId;
 };
@@ -72,7 +66,7 @@ export class ReceiptStore {
 
   /**
    * A store over the room's document `ydoc`, whose layout and changes are the domain's
-   * (`roomDocument`). `ids` makes the ids of the people and items added here.
+   * (`roomDocument`). `ids` makes the ids of the people added here.
    */
   constructor(
     private readonly ydoc: Y.Doc,
@@ -102,8 +96,8 @@ export class ReceiptStore {
     this.publish();
   }
 
-  /** Writes one of the room's details, as `setMeta` in the domain does. */
-  setMeta<K extends keyof RoomMetaFields>(key: K, value: RoomMetaFields[K]): void {
+  /** Writes a tip or the bank charge, as `setMeta` in the domain does. */
+  setMeta(key: ChangeableAmount, value: Amount): void {
     setMeta(this.ydoc, key, value);
   }
 
@@ -143,19 +137,6 @@ export class ReceiptStore {
 
   setClaims(itemId: ItemId, participantIds: readonly ParticipantId[], selected: boolean): void {
     setClaims(this.ydoc, itemId, participantIds, selected);
-  }
-
-  /** Writes one of an item's fields, as `updateItem` in the domain does. */
-  updateItem<K extends keyof ItemFields>(id: ItemId, field: K, value: ItemFields[K]): void {
-    updateItem(this.ydoc, id, field, value);
-  }
-
-  addItem(name: string, en: string, eur: Amount): void {
-    addItem(this.ydoc, this.ids.newItemId(), { name, en, eur });
-  }
-
-  deleteItem(id: ItemId): void {
-    deleteItem(this.ydoc, id);
   }
 
   private publish(): void {

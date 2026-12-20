@@ -8,8 +8,8 @@ Feature: Know which receipt you're splitting, on any phone
   so I can be sure it's the right receipt and remember what I had.
 
   When I'm far down a long receipt claiming my items,
-  I want who I am, editing and sharing to stay in reach,
-  so I can fix a mistake or invite someone without losing my place.
+  I want who I am, the tip and sharing to stay in reach,
+  so I can add a tip or invite someone without losing my place.
 
   Rule: The top of the room says which meal it was, and where and when
 
@@ -46,7 +46,7 @@ Feature: Know which receipt you're splitting, on any phone
       When Alice opens the restaurant details from the top of the room Claude created
       Then Alice reads that "Trattoria Luigi del Porto Vecchio" is at "12 Harbour Street, Porto Vecchio"
 
-  Rule: Who you are, editing and sharing stay in reach on a long receipt
+  Rule: Who you are, the tip and sharing stay in reach on a long receipt
 
     Background:
       Given Claude has read a receipt with 40 items for "Alice" and "Bob"
@@ -57,9 +57,9 @@ Feature: Know which receipt you're splitting, on any phone
       When Alice moves down to the last item
       Then Alice can still reach who they are, the room's menu and Share
 
-    Scenario: Editing stays in the room's menu at the end of a long receipt
+    Scenario: The tip and exchange rate stay in the room's menu at the end of a long receipt
       When Alice moves down to the last item
-      Then Alice can reach "Edit receipt" on opening the room's menu
+      Then Alice can reach "Tip and exchange rate" on opening the room's menu
 
   Rule: Alone in the room, the others at the table can be invited with a code
 

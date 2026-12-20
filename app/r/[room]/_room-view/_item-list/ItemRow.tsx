@@ -1,12 +1,10 @@
-import { Check, Trash2 } from 'lucide-react';
-import { Fragment, type ReactNode, useId } from 'react';
+import { Check } from 'lucide-react';
+import { Fragment, type ReactNode } from 'react';
 
 import type { Locale } from '@/domain/locale/locale';
-import { amountFromField, zeroAmount } from '@/domain/money/amount';
 import { formatMoney, fromMinor, type CurrencyCode } from '@/domain/money/currency';
 import type { ItemShare } from '@/domain/receipt/math';
 import type {
-  ItemFields,
   ItemId,
   Participant,
   ParticipantId,
@@ -14,8 +12,7 @@ import type {
 } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
 
-import { AmountText, UnreadableAmount } from '../AmountText';
-import { DecimalInput, commitTyped } from '../DecimalInput';
+import { AmountText } from '../AmountText';
 import { ShownName } from '../ShownName';
 import { useViewerLocale } from '../viewerLocale';
 
@@ -25,7 +22,6 @@ type ItemRowProps = {
   readonly shares: readonly ItemShare[];
   readonly participants: readonly Participant[];
   readonly activeId: ParticipantId;
-  readonly editing: boolean;
   readonly currency: CurrencyCode;
   readonly onClaim: (itemId: ItemId, participantId: ParticipantId) => void;
   readonly onClaimAll: (
@@ -33,104 +29,18 @@ type ItemRowProps = {
     participants: readonly Participant[],
     claimed: boolean,
   ) => void;
-  /** Writes one of the item's fields, as a person edits it. */
-  readonly onUpdate: <K extends keyof ItemFields>(
-    itemId: ItemId,
-    field: K,
-    value: ItemFields[K],
-  ) => void;
-  readonly onDelete: (itemId: ItemId) => void;
 };
 
-type EditorProps = Pick<ItemRowProps, 'item' | 'currency' | 'onUpdate' | 'onDelete'>;
-
-type ClaimerProps = Pick<
-  ItemRowProps,
-  'item' | 'shares' | 'participants' | 'activeId' | 'currency' | 'onClaim' | 'onClaimAll'
->;
-
-/** A receipt line: its fields while the receipt is being edited, and its claims otherwise. */
+/** A receipt line: the item, its price, and who claims it. */
 export function ItemRow({
   item,
   shares,
   participants,
   activeId,
-  editing,
   currency,
   onClaim,
   onClaimAll,
-  onUpdate,
-  onDelete,
 }: ItemRowProps) {
-  if (editing) {
-    return <ItemEditor item={item} currency={currency} onUpdate={onUpdate} onDelete={onDelete} />;
-  }
-  return (
-    <ItemClaimer
-      item={item}
-      shares={shares}
-      participants={participants}
-      activeId={activeId}
-      currency={currency}
-      onClaim={onClaim}
-      onClaimAll={onClaimAll}
-    />
-  );
-}
-
-function ItemEditor({ item, currency, onUpdate, onDelete }: EditorProps) {
-  const priceNoteId = useId();
-  return (
-    <div className="grid gap-2 p-4 sm:grid-cols-[1fr_1fr_7rem_auto]">
-      <input
-        aria-label="Item name"
-        className="input"
-        defaultValue={item.name}
-        onBlur={(event) => onUpdate(item.id, 'name', event.target.value)}
-      />
-      <input
-        aria-label="English name"
-        className="input"
-        defaultValue={item.en}
-        onBlur={(event) => onUpdate(item.id, 'en', event.target.value)}
-      />
-      <div>
-        <DecimalInput
-          aria-label={`Price in ${currency}`}
-          aria-describedby={item.eur.kind === 'invalid' ? priceNoteId : undefined}
-          value={item.eur.kind === 'valid' ? item.eur.value : ''}
-          currency={currency}
-          onCommit={(text) => {
-            const typed = amountFromField(text, currency);
-            // A price that didn't decode shows blank; leaving it blank keeps the text stored.
-            if (typed.kind === 'empty' && item.eur.kind === 'invalid') return 'accepted';
-            return commitTyped(typed, 'amount', (amount) =>
-              onUpdate(item.id, 'eur', amount ?? zeroAmount),
-            );
-          }}
-        />
-        <UnreadableAmount amount={item.eur} id={priceNoteId} />
-      </div>
-      <button
-        aria-label={`Delete ${item.name}`}
-        className="button-secondary justify-center text-rose-700"
-        onClick={() => onDelete(item.id)}
-      >
-        <Trash2 size={15} />
-      </button>
-    </div>
-  );
-}
-
-function ItemClaimer({
-  item,
-  shares,
-  participants,
-  activeId,
-  currency,
-  onClaim,
-  onClaimAll,
-}: ClaimerProps) {
   const { locale } = useViewerLocale();
   const claimants = new Set(shares.map(({ participant }) => participant.id));
   const allClaimed = participants.length > 0 && claimants.size === participants.length;

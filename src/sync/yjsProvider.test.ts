@@ -606,21 +606,6 @@ describe('room sync provider selection', () => {
     doc.destroy();
   });
 
-  it("gives the room's store the new item ids it's given", async () => {
-    mockLiveblocks();
-    const deps = roomDeps();
-    const { provider } = await openRoom(
-      roomIdSchema.parse('urn:split:room:5e1a0c2d-7b3f-4a19-8c6e-000000000023'),
-      roomConfig,
-      deps,
-    );
-
-    provider.store.addItem('Soup', '', amountSchema(defaultCurrencyCode).decode(4));
-
-    expect(provider.store.getSnapshot().items.map(({ id }) => id)).toStrictEqual(['new-item-1']);
-    provider.doc.destroy();
-  });
-
   it("rejects, leaving the room it entered without connecting, when IndexedDB can't be opened, and sets it up again on the next open", async () => {
     const room = mockLiveblocks();
     const leave = vi.fn();
@@ -938,7 +923,7 @@ describe('waiting for the room to sync', () => {
   it('disconnects and leaves a room whose edits never reach Liveblocks 2 minutes after it is left, with its edits still saved on the phone', async () => {
     const sync = fakeSyncStatus('synchronized');
     const { room, leave, saved, scheduler, shown, provider } = await cachedRoom(sync);
-    provider.store.setMeta('title', 'Dinner at Lupa');
+    provider.store.setMeta('cashTipEur', amountSchema(defaultCurrencyCode).decode(4));
     sync.set('synchronizing');
 
     shown.release();
@@ -952,7 +937,10 @@ describe('waiting for the room to sync', () => {
     expect(provider.doc.isDestroyed).toBe(true);
     const reopened = new Y.Doc();
     for (const update of saved) Y.applyUpdate(reopened, update);
-    expect(new ReceiptStore(reopened, idsInTurn()).getSnapshot().title).toBe('Dinner at Lupa');
+    expect(new ReceiptStore(reopened, idsInTurn()).getSnapshot().cashTipEur).toStrictEqual({
+      kind: 'valid',
+      value: 4,
+    });
     expect(scheduler.pending()).toBe(0);
   });
 });

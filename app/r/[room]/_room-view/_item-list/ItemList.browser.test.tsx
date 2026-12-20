@@ -8,7 +8,6 @@ import { type ReceiptItem, itemIdSchema } from '@/domain/receipt/roomSnapshot';
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 
-import { fakePageHide } from '../pageHide.testing';
 import { fakeViewerLocale } from '../viewerLocale.testing';
 import { ItemList } from './ItemList';
 
@@ -54,20 +53,19 @@ const water: ReceiptItem = {
 };
 
 async function renderList(props: Partial<Parameters<typeof ItemList>[0]> = {}) {
-  const handlers = { onClaim: vi.fn(), onClaimAll: vi.fn(), onUpdate: vi.fn(), onDelete: vi.fn() };
+  const handlers = { onClaim: vi.fn(), onClaimAll: vi.fn() };
   const screen = await render(
     <ItemList
       items={[tortilla, bread, water]}
       participants={[alex, sam]}
       activeId={alex.id}
-      editing={false}
       currency={euro}
       total={17}
       filter="all"
       {...handlers}
       {...props}
     />,
-    { wrapper: fakeViewerLocale({ within: fakePageHide().wrapper }).wrapper },
+    { wrapper: fakeViewerLocale().wrapper },
   );
   function row(name: string) {
     return screen.getByRole('button', { name, exact: true });
@@ -135,26 +133,6 @@ describe('ItemList', () => {
     const { screen, onClaimAll } = await renderList({ items: [water] });
     await userEvent.click(screen.getByRole('button', { name: 'All', exact: true }));
     expect(onClaimAll).toHaveBeenCalledExactlyOnceWith('item-2', [alex, sam], true);
-  });
-
-  it('offers its rows for editing while editing, and passes their edits on', async () => {
-    const { screen, onUpdate } = await renderList({ items: [water], editing: true });
-    await userEvent.fill(screen.getByRole('textbox', { name: 'Item name' }), 'Sparkling water');
-    await userEvent.tab();
-    expect(onUpdate).toHaveBeenCalledExactlyOnceWith('item-2', 'name', 'Sparkling water');
-  });
-
-  it("passes a row's deletion on while editing", async () => {
-    const { screen, onDelete } = await renderList({ items: [water], editing: true });
-    await userEvent.click(screen.getByRole('button', { name: 'Delete Water' }));
-    expect(onDelete).toHaveBeenCalledExactlyOnceWith('item-2');
-  });
-
-  it('offers no fields to edit while not editing', async () => {
-    const { screen } = await renderList({ items: [water] });
-    await expect
-      .element(screen.getByRole('textbox', { name: 'Item name' }))
-      .not.toBeInTheDocument();
   });
 
   it("passes a row's claim on, for you", async () => {

@@ -5,23 +5,22 @@ import * as Y from 'yjs';
 import { amountSchema, rateSchema } from '@/domain/money/amount';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { rateDateSchema } from '@/domain/money/rateDate';
+import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import {
-  type ItemId,
   type ParticipantId,
+  type TipsRecorded,
   createParticipantId,
-  itemIdSchema,
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';
 
 import {
-  addItem,
   addPerson,
-  deleteItem,
   readItems,
   readPeople,
   removePerson,
   renamePerson,
+  seedRoom,
   setExchange,
   setMeta,
   storedMeta,
@@ -36,9 +35,6 @@ const PHONES = 3;
 
 /** An exchange, as one phone writes it whole: a currency, a rate and its day, or none. */
 type Exchange = readonly [currency: string, rate: number, date: string] | null;
-
-/** An exchange as written, with the receipt's currency the writing phone had then. */
-type ExchangeWritten = { readonly base: string; readonly exchange: Exchange };
 
 /** What happens on the phones in a room, in turn. */
 type Happening =
@@ -58,9 +54,12 @@ type Happening =
     }
   | { readonly kind: 'exchange'; readonly phone: number; readonly exchange: Exchange }
   | { readonly kind: 'rate'; readonly phone: number; readonly rate: number }
-  | { readonly kind: 'currency'; readonly phone: number; readonly currency: string }
-  | { readonly kind: 'addItem'; readonly phone: number }
-  | { readonly kind: 'deleteItem'; readonly phone: number; readonly which: number }
+  | {
+      readonly kind: 'tip';
+      readonly phone: number;
+      readonly tip: keyof TipsRecorded;
+      readonly amount: number;
+    }
   | { readonly kind: 'hear'; readonly phone: number; readonly from: number };
 
 const phone = fc.nat({ max: PHONES - 1 });
@@ -79,8 +78,12 @@ const happening: fc.Arbitrary<Happening> = fc.oneof(
   fc.record({ kind: fc.constant('claim' as const), phone, which: fc.nat(), item: fc.nat() }),
   fc.record({ kind: fc.constant('exchange' as const), phone, exchange }),
   fc.record({ kind: fc.constant('rate' as const), phone, rate }),
-  fc.record({ kind: fc.constant('addItem' as const), phone }),
-  fc.record({ kind: fc.constant('deleteItem' as const), phone, which: fc.nat() }),
+  fc.record({
+    kind: fc.constant('tip' as const),
+    phone,
+    tip: fc.constantFrom('cardTipEur' as const, 'cashTipEur' as const),
+    amount: fc.constantFrom(0, 2.5, 10),
+  }),
   { arbitrary: fc.record({ kind: fc.constant('hear' as const), phone, from: phone }), weight: 3 },
 );
 const happenings = fc.array(happening, { maxLength: 40 });
@@ -95,23 +98,6 @@ const exchangeHappenings = fc.array(
   ),
   { maxLength: 20 },
 );
-// The same, with the receipt's currency changing too, so one phone often changes it while another
-// writes a rate fetched for the one before.
-const receiptCurrency = fc.constantFrom('EUR', 'GBP', 'USD');
-const currencyHappenings = fc.array(
-  fc.oneof(
-    fc.record({ kind: fc.constant('exchange' as const), phone: twoPhones, exchange }),
-    fc.record({ kind: fc.constant('rate' as const), phone: twoPhones, rate }),
-    fc.record({
-      kind: fc.constant('currency' as const),
-      phone: twoPhones,
-      currency: receiptCurrency,
-    }),
-    fc.record({ kind: fc.constant('hear' as const), phone: twoPhones, from: twoPhones }),
-  ),
-  { maxLength: 20 },
-);
-
 /** What the phones did, to check the room against. */
 type Log = {
   /** Each person's id, as each join made it, in no order. */
@@ -120,16 +106,34 @@ type Log = {
   readonly removed: readonly ParticipantId[];
   /** Each name each person was given, joining or renamed, on any phone. */
   readonly named: readonly { readonly id: ParticipantId; readonly name: string }[];
-  /** Each exchange written, as written, with the receipt's currency it was written from. */
-  readonly exchanges: readonly ExchangeWritten[];
-  /** Each item's id, as each phone added it. */
-  readonly items: readonly ItemId[];
+  /** Each exchange written, as written. */
+  readonly exchanges: readonly Exchange[];
+  /** Each cash tip written, which the receipt didn't record. */
+  readonly cashTips: readonly number[];
 };
 
-/** A room's phones: each its own copy of the room, which starts with one item. */
+/** The card tip the receipt recorded, which no phone changes. */
+const RECORDED_CARD_TIP = 3;
+
+/**
+ * A room's phones: each its own copy of the room, as the server makes it from a receipt with two
+ * items that recorded a card tip and no cash tip.
+ */
 function phonesOpening(): readonly Y.Doc[] {
   const server = new Y.Doc();
-  addItem(server, itemIdSchema.parse('fries'), { name: 'Fries', en: '', eur: amount(4) });
+  const seed = receiptSeedSchema.parse({
+    title: 'Lunch',
+    total: 7,
+    cardTipEur: RECORDED_CARD_TIP,
+    cashTipEur: 0,
+    bankUsd: 0,
+    roster: [],
+    items: [
+      { id: 'fries', name: 'Fries', en: 'Fries', eur: 4 },
+      { id: 'bread', name: 'Bread', en: 'Bread', eur: 3 },
+    ],
+  });
+  seedRoom(server, seed, () => personId(0));
   const opened = Y.encodeStateAsUpdate(server);
   return Array.from({ length: PHONES }, () => {
     const doc = new Y.Doc();
@@ -202,34 +206,11 @@ function happen(phones: readonly Y.Doc[], what: Happening, record: Log): Log {
       const changed: Exchange = [now[0], what.rate, now[2]];
       return { ...record, exchanges: [...record.exchanges, writeExchange(doc, changed)] };
     }
-    case 'currency': {
-      // As the app does: the receipt's currency changes, and the exchange is written again from it,
-      // its currency kept and its rate cleared until one is fetched for the new currency.
-      const code = currencyCodeSchema.decode(what.currency);
-      const shown = exchangeIn(doc);
-      doc.transact(() => {
-        setMeta(doc, 'currency', code);
-        setExchange(
-          doc,
-          code,
-          shown === null ? null : currencyCodeSchema.decode(shown[0]),
-          null,
-          null,
-        );
-      });
-      return record;
-    }
-    case 'addItem': {
-      // Random on a real phone, so never the same twice.
-      const id = itemIdSchema.parse(`item-${record.items.length + 1}`);
-      addItem(doc, id, { name: 'Bread', en: '', eur: amount(3) });
-      return { ...record, items: [...record.items, id] };
-    }
-    case 'deleteItem': {
-      const item = items[what.which % Math.max(items.length, 1)];
-      if (item !== undefined) deleteItem(doc, item.id);
-      return record;
-    }
+    case 'tip':
+      setMeta(doc, what.tip, amount(what.amount));
+      return what.tip === 'cashTipEur'
+        ? { ...record, cashTips: [...record.cashTips, what.amount] }
+        : record;
     case 'hear': {
       const from = phones[what.from];
       if (from !== undefined) hear(doc, from);
@@ -238,7 +219,7 @@ function happen(phones: readonly Y.Doc[], what: Happening, record: Log): Log {
   }
 }
 
-const noneYet: Log = { joined: [], removed: [], named: [], exchanges: [], items: [] };
+const noneYet: Log = { joined: [], removed: [], named: [], exchanges: [], cashTips: [] };
 
 /** Has every phone hear every other. */
 function settle(phones: readonly Y.Doc[]): void {
@@ -249,7 +230,7 @@ function settle(phones: readonly Y.Doc[]): void {
  * Writes `written` on `doc`, from the receipt's currency `doc` has now, as a phone writes a rate it
  * fetched for it, and returns what it wrote.
  */
-function writeExchange(doc: Y.Doc, written: Exchange): ExchangeWritten {
+function writeExchange(doc: Y.Doc, written: Exchange): Exchange {
   const base = roomMetaSchema.parse(storedMeta(doc)).currency;
   if (written === null) {
     setExchange(doc, base, null, null, null);
@@ -260,11 +241,10 @@ function writeExchange(doc: Y.Doc, written: Exchange): ExchangeWritten {
       base,
       currencyCodeSchema.decode(currency),
       rateSchema.decode(rate),
-      // A rate read as none, from another receipt currency, has no date.
-      date === '' ? null : rateDateSchema.decode(date),
+      rateDateSchema.decode(date),
     );
   }
-  return { base: currencyCodeSchema.encode(base), exchange: written };
+  return written;
 }
 
 /** The exchange `doc` reads, in the form it was written. */
@@ -403,43 +383,23 @@ describe('a room several phones change at once', () => {
         const { phones, record } = runAndSettle(what);
 
         const asRead = exchangeIn(phones[0] ?? new Y.Doc());
-        const written =
-          record.exchanges.length === 0 ? [null] : record.exchanges.map(({ exchange }) => exchange);
+        const written = record.exchanges.length === 0 ? [null] : record.exchanges;
         expect(written).toContainEqual(asRead);
       }),
     );
   });
 
-  // With the receipt's currency stored apart from the exchange, and no record of which currency the
-  // rate is from, as at a3154a6, one phone changing the receipt's currency while another wrote a
-  // rate fetched for the one before left that rate beside a currency it wasn't fetched for.
-  it("reads a rate only beside the receipt's currency it was written from", () => {
+  it('keeps a tip the receipt recorded, whatever any phone writes, and shows the other as one wrote it', () => {
     fc.assert(
-      fc.property(currencyHappenings, (what) => {
+      fc.property(happenings, (what) => {
         const { phones, record } = runAndSettle(what);
 
         phones.forEach((doc) => {
-          const { currency, rate: rateRead } = roomMetaSchema.parse(storedMeta(doc));
-          if (rateRead === null) return;
-          const writtenFromIt = record.exchanges.filter(
-            ({ base, exchange: written }) =>
-              base === currencyCodeSchema.encode(currency) &&
-              written?.[1] === rateSchema.encode(rateRead),
-          );
-          expect(writtenFromIt).not.toHaveLength(0);
+          const { cardTipEur, cashTipEur } = roomMetaSchema.parse(storedMeta(doc));
+          expect(cardTipEur).toStrictEqual({ kind: 'valid', value: RECORDED_CARD_TIP });
+          const written = record.cashTips.length === 0 ? [0] : record.cashTips;
+          expect(written.map((value) => ({ kind: 'valid', value }))).toContainEqual(cashTipEur);
         });
-      }),
-    );
-  });
-
-  it('lists each item once, in the same order on every phone', () => {
-    fc.assert(
-      fc.property(happenings, (what) => {
-        const { phones } = runAndSettle(what);
-
-        const [first, ...rest] = phones.map((doc) => itemsOf(doc).map(({ id }) => id));
-        expect(new Set(first).size).toBe(first?.length);
-        rest.forEach((ids) => expect(ids).toStrictEqual(first));
       }),
     );
   });

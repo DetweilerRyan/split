@@ -4,8 +4,6 @@ import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 import * as Y from 'yjs';
 
-import { amountSchema } from '@/domain/money/amount';
-import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { addPersonPath, peoplePath, personPath, roomPath } from '@/domain/room/roomPath';
 import { fakeDevice } from '@/sync/deviceStorage.testing';
@@ -44,9 +42,9 @@ function FakeBar(props: PropsOf<'bar'>) {
     <header className={props.className}>
       <p>Bar sees {props.whoIsHere.status}</p>
       <p>You are {props.you.id}</p>
-      <p>{props.editing ? 'Editing' : 'Not editing'}</p>
+      <p>{props.tipAndRateOpen ? 'Panel open' : 'Panel closed'}</p>
       <button onClick={props.onIdentity}>Who am I</button>
-      <button onClick={props.onEdit}>Edit</button>
+      <button onClick={props.onTipAndRate}>Tip and rate</button>
       <button onClick={props.onShare}>Share</button>
       <button onClick={props.onDetails}>Details</button>
     </header>
@@ -91,17 +89,15 @@ function FakeInvite(props: PropsOf<'invite'>) {
 function FakeItems(props: PropsOf<'items'>) {
   return (
     <section aria-label="Items">
-      <p>
-        Items for {props.you.id}, {props.mode.kind === 'editing' ? 'editing' : 'not editing'}
-      </p>
-      {props.mode.kind === 'editing' && props.mode.editor}
+      <p>Items for {props.you.id}</p>
+      {props.panel}
     </section>
   );
 }
 
-function FakeEditor(props: PropsOf<'editor'>) {
+function FakeTipAndRate(props: PropsOf<'tipAndRate'>) {
   return (
-    <section aria-label="Edit receipt">
+    <section aria-label="Tip and rate panel">
       <button onClick={() => props.notify('Rate unavailable')}>Notify</button>
     </section>
   );
@@ -289,7 +285,7 @@ const fakeSlots: RoomSlots = {
   heading: (props) => <FakeHeading {...props} />,
   invite: (props) => <FakeInvite {...props} />,
   items: (props) => <FakeItems {...props} />,
-  editor: (props) => <FakeEditor {...props} />,
+  tipAndRate: (props) => <FakeTipAndRate {...props} />,
   summary: (props) => <FakeSummary {...props} />,
   people: (props) => <FakePeople {...props} />,
   whoHadTheMeal: (props) => <FakeWhoHadTheMeal {...props} />,
@@ -333,17 +329,18 @@ async function renderRoom(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the fake history moves through its own entries, as the browser's does.
   history: ReturnType<typeof fakeHistory> = fakeHistory(path),
 ) {
-  // The heading's details have no setter, as only an assistant writes them, so they go straight
-  // into the room's document, as the assistant's room holds them.
+  // The receipt has no setters, as only an assistant writes it, so it goes straight into the room's
+  // document, as the assistant's room holds it.
   const doc = new Y.Doc();
   const meta = doc.getMap<unknown>('meta');
   meta.set('mealType', 'Late dinner');
   meta.set('address', '12 Harbour Street, Porto Vecchio');
   meta.set('purchasedAt', '2026-03-06T21:45');
+  meta.set('title', 'Trattoria Da Enzo');
+  meta.set('currency', 'EUR');
+  doc.getMap('items').set('pizza', new Y.Map<unknown>(Object.entries({ name: 'Pizza', eur: 10 })));
+  doc.getArray('itemOrder').push(['pizza']);
   const store = storeOver(doc);
-  store.setMeta('title', 'Trattoria Da Enzo');
-  store.setMeta('currency', currencyCodeSchema.decode('EUR'));
-  store.addItem('Pizza', '', amountSchema(defaultCurrencyCode).decode(10));
   names.forEach((name) => store.addParticipant(name));
   // The room has sent its receipt, so the joining screen has it to show.
   store.setCopy('current');
@@ -524,14 +521,14 @@ describe('RoomView', () => {
   it('shows the joining screen again once you remove who you are, and joining again brings back nothing that was open', async () => {
     const { screen, store, button, dialog } = await renderRoom(['Alex', 'Sam'], samId);
     store.setWhoIsHere({ status: 'online', here: [] });
-    await button('Edit');
+    await button('Tip and rate');
     await button('Who am I');
     store.removeParticipant(samId);
     await expect.element(screen.getByRole('main', { name: 'Joining' })).toBeVisible();
     await button('Join as Alex');
     await expect.element(screen.getByText(`You are ${alexId}`)).toBeVisible();
     await expect.element(dialog('Chooser')).not.toBeInTheDocument();
-    await expect.element(screen.getByText('Not editing', { exact: true })).toBeVisible();
+    await expect.element(screen.getByText('Panel closed', { exact: true })).toBeVisible();
   });
 
   it('shows the joining screen once someone else removes who you are, closing the sheet you had open for good', async () => {
@@ -569,7 +566,7 @@ describe('RoomView', () => {
   it('gives the bar and the items who you are', async () => {
     const { screen } = await renderRoom();
     await expect.element(screen.getByText(`You are ${alexId}`)).toBeVisible();
-    await expect.element(screen.getByText(`Items for ${alexId}, not editing`)).toBeVisible();
+    await expect.element(screen.getByText(`Items for ${alexId}`)).toBeVisible();
   });
 
   it('sticks the bar to the top of the page, above the content', async () => {
@@ -588,7 +585,7 @@ describe('RoomView', () => {
     await button('Pick Sam');
     await expect.element(dialog('Chooser')).not.toBeInTheDocument();
     await expect.element(screen.getByText(`You are ${samId}`)).toBeVisible();
-    await expect.element(screen.getByText(`Items for ${samId}, not editing`)).toBeVisible();
+    await expect.element(screen.getByText(`Items for ${samId}`)).toBeVisible();
   });
 
   it('leads from the chooser to the People page, closing it', async () => {
@@ -610,13 +607,13 @@ describe('RoomView', () => {
 
   it('shows the People page in place of the room, keeping the room mounted behind it', async () => {
     const { screen, link, button } = await renderRoom();
-    await button('Edit');
+    await button('Tip and rate');
     await link('People');
     await expect.element(screen.getByText('Bar sees opening')).not.toBeVisible();
     await expect.element(screen.getByRole('main', { name: 'People page' })).toBeVisible();
     await button('People back');
     await expect.element(screen.getByRole('banner')).toBeVisible();
-    await expect.element(screen.getByText('Editing', { exact: true })).toBeVisible();
+    await expect.element(screen.getByText('Panel open', { exact: true })).toBeVisible();
   });
 
   it('goes back through the history the way it came, from a person’s page to the room', async () => {
@@ -892,17 +889,18 @@ describe('RoomView', () => {
     expect(copied).not.toContain('/r/XhoMLXs_ShmMbgAAAAAAAwy');
   });
 
-  it('shows the editor, and gives the items editing, while editing from the bar', async () => {
+  it('gives the items the tip and rate panel while it is open from the bar', async () => {
     const { screen, button } = await renderRoom();
-    const editor = screen.getByRole('region', { name: 'Edit receipt' });
-    await expect.element(editor).not.toBeInTheDocument();
-    await button('Edit');
-    await expect.element(screen.getByText('Editing', { exact: true })).toBeVisible();
-    await expect.element(editor).toBeVisible();
-    await expect.element(screen.getByText(`Items for ${alexId}, editing`)).toBeVisible();
-    await button('Edit');
-    await expect.element(screen.getByText('Not editing', { exact: true })).toBeVisible();
-    await expect.element(editor).not.toBeInTheDocument();
+    const panel = screen
+      .getByRole('region', { name: 'Items' })
+      .getByRole('region', { name: 'Tip and rate panel' });
+    await expect.element(panel).not.toBeInTheDocument();
+    await button('Tip and rate');
+    await expect.element(screen.getByText('Panel open', { exact: true })).toBeVisible();
+    await expect.element(panel).toBeVisible();
+    await button('Tip and rate');
+    await expect.element(screen.getByText('Panel closed', { exact: true })).toBeVisible();
+    await expect.element(panel).not.toBeInTheDocument();
   });
 
   it('holds the toast up while its toast pauses it, and lets it clear once resumed', async () => {
@@ -917,9 +915,9 @@ describe('RoomView', () => {
     await expect.element(screen.getByRole('status')).not.toBeInTheDocument();
   });
 
-  it("shows the editor's notices as the room's toast", async () => {
+  it("shows the tip and rate panel's notices as the room's toast", async () => {
     const { screen, button } = await renderRoom();
-    await button('Edit');
+    await button('Tip and rate');
     await button('Notify');
     await expect.element(screen.getByRole('status')).toHaveTextContent('Rate unavailable');
   });

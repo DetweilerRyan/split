@@ -102,9 +102,9 @@ type TotalNoticeProps = {
 };
 
 /**
- * A live region, always there, so a screen reader announces the notice when an edit makes the
- * items, tax and service charge stop adding up to the printed total. It's empty while they add up,
- * or there's no total. It names tax and service charge only when the receipt has either.
+ * A live region, always there, that says when the items, tax and service charge don't add up to the
+ * printed total, as in a room whose receipt was edited before #499. It's empty while they add up, or
+ * there's no total. It names tax and service charge only when the receipt has either.
  */
 function TotalNotice({ snapshot, currency, locale }: TotalNoticeProps) {
   const { total } = snapshot;

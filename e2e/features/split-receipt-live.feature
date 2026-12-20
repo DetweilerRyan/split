@@ -26,10 +26,6 @@ Feature: Split a receipt live
       When Bob claims "Fries"
       Then Alice sees "Fries" split at "$2.00 each"
 
-    Scenario: Everyone is told when the items no longer add up to the receipt's total
-      When Alice removes "Fries" from the receipt
-      Then Bob sees the items add up to "$12.00", not the receipt total of "$16.00"
-
   Rule: Someone removed from the receipt never passes their claims on
 
     Scenario: Joining with the name of someone removed doesn't bring back their claims

@@ -3,7 +3,7 @@ import type { DataTable } from 'playwright-bdd';
 
 import { Then, When } from '../screenplay/fixtures';
 import { ItemRow, ItemRows, UnclaimedLines } from '../screenplay/questions';
-import { Claim, JoinAsThemselves, OpenRoomLinkFrom, RemoveItem } from '../screenplay/tasks';
+import { Claim, JoinAsThemselves, OpenRoomLinkFrom } from '../screenplay/tasks';
 
 When('{word} claims/claimed {string}', async ({ actorCalled }, person: string, item: string) => {
   await actorCalled(person).attemptsTo(Claim(item));
@@ -17,13 +17,6 @@ When(
       JoinAsThemselves,
       Claim(item),
     );
-  },
-);
-
-When(
-  '{word} removes {string} from the receipt',
-  async ({ actorCalled }, person: string, item: string) => {
-    await actorCalled(person).attemptsTo(RemoveItem(item));
   },
 );
 

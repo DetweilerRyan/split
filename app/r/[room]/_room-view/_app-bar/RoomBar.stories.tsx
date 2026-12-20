@@ -26,9 +26,9 @@ const meta = {
   args: {
     you: participantNamed('Alexandria', 0),
     whoIsHere: online(2),
-    editing: false,
+    tipAndRateOpen: false,
     onIdentity: fn(),
-    onEdit: fn(),
+    onTipAndRate: fn(),
     onShare: fn(),
     onDetails: fn(),
     // It stands still, so each story's status is the one it opens with.
@@ -99,20 +99,20 @@ export const MenuOpen: Story = {
   globals: smallPhone,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'More actions' }));
-    await expect(canvas.getByRole('menuitem', { name: 'Edit receipt' })).toHaveFocus();
+    await expect(canvas.getByRole('menuitem', { name: 'Tip and exchange rate' })).toHaveFocus();
     await expect(
       canvas.getByRole('menuitem', { name: 'Change who you are You’re Alexandria' }),
     ).toBeVisible();
   },
 };
 
-/** Editing the receipt: a dark Done button sits in the bar. */
-export const Editing: Story = {
-  args: { editing: true },
+/** The tip and rate panel is open: a dark Done button sits in the bar. */
+export const TipAndRateOpen: Story = {
+  args: { tipAndRateOpen: true },
   globals: smallPhone,
   play: async ({ canvas, userEvent, args }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Done editing receipt' }));
-    await expect(args.onEdit).toHaveBeenCalledOnce();
+    await userEvent.click(canvas.getByRole('button', { name: 'Done with tip and exchange rate' }));
+    await expect(args.onTipAndRate).toHaveBeenCalledOnce();
   },
 };
 
@@ -155,11 +155,11 @@ export const Reconnecting: Story = {
   },
 };
 
-/** A long name, which truncates in its chip, while editing with ten people here, on a 320px phone. */
+/** A long name, which truncates in its chip beside Done, with ten people here, on a 320px phone. */
 export const LongNameSmallPhone: Story = {
   args: {
     you: participantNamed('Maximiliana Konstantinopoulou', 1),
-    editing: true,
+    tipAndRateOpen: true,
     whoIsHere: online(9),
   },
   globals: smallPhone,
@@ -172,7 +172,7 @@ export const LongNameSmallPhone: Story = {
 export const LongNameWithANumberSmallPhone: Story = {
   args: {
     you: participantNamed('Maximiliana Konstantinopoulou', 1, 2),
-    editing: true,
+    tipAndRateOpen: true,
     whoIsHere: online(9),
   },
   globals: smallPhone,
@@ -187,7 +187,7 @@ export const LongNameWithANumberSmallPhone: Story = {
 };
 
 /** What the bar does when tapped, which the people story only records. */
-const barActions = { onIdentity: fn(), onEdit: fn(), onShare: fn(), onDetails: fn() };
+const barActions = { onIdentity: fn(), onTipAndRate: fn(), onShare: fn(), onDetails: fn() };
 
 /**
  * The bar with buttons, under it, that bring people in, send them away, and take the room offline
@@ -205,7 +205,7 @@ function PeopleComeAndGo() {
       <RoomBar
         you={participantNamed('Alexandria', 0)}
         whoIsHere={table.whoIsHere}
-        editing={false}
+        tipAndRateOpen={false}
         {...barActions}
         scheduler={scheduler}
         statusSettlesMs={STATUS_SETTLES_MS}
