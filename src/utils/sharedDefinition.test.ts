@@ -846,6 +846,24 @@ describe('what a reader never gives', () => {
     expect(after.list[0]).toBe(before.list[0]);
   });
 
+  it('keeps a date or a URL that’s the same one, though another object, and gives one that differs', () => {
+    const see = reading((n) => ({
+      n,
+      on: Temporal.PlainDate.from('2026-12-19'),
+      at: new URL('https://a.example/'),
+      moved: Temporal.PlainDate.from('2026-12-19').add({ days: n }),
+      text: n === 1 ? Temporal.PlainDate.from('2026-12-19') : '2026-12-19',
+    }));
+    const before = see(1);
+    const after = see(2);
+
+    expect(after.on).toBe(before.on);
+    expect(after.at).toBe(before.at);
+    expect(after.moved).not.toBe(before.moved);
+    expect(after.moved).toStrictEqual(Temporal.PlainDate.from('2026-12-21'));
+    expect(after.text).toBe('2026-12-19');
+  });
+
   it('gives 0 for minus 0, or the other way, in an object or a list', () => {
     const see = reading((n) => ({ rounded: Math.round(n), list: [Math.round(n)] }));
     see(0.4);

@@ -35,14 +35,6 @@ function rawText(input: unknown): string {
 }
 
 /**
- * A schema that reads any value through `codec` as a `ParsedField`, and never fails. A blank value
- * reads as `empty`, a value the codec decodes as `valid`, and anything else as `invalid`, keeping
- * its raw text. The key may be missing, so it fits in an object schema read from storage.
- *
- * It only reads: its transform runs one way, so `encode` on it throws. Write a value through the
- * bare codec, with `codec.encode(value)`.
- */
-/**
  * Reads a field that a shared document holds as what it is, such as a date or a URL, which `held`
  * checks. Anything else there is `invalid`, so a screen can say that something is there which this
  * app can't read: text, which is never read as one here, or a kind of value a newer app stores.
@@ -60,6 +52,14 @@ export function heldFieldGenericSchema<T extends z.ZodType>(held: T) {
     });
 }
 
+/**
+ * A schema that reads any value through `codec` as a `ParsedField`, and never fails. A blank value
+ * reads as `empty`, a value the codec decodes as `valid`, and anything else as `invalid`, keeping
+ * its raw text. The key may be missing, so it fits in an object schema read from storage.
+ *
+ * It only reads: its transform runs one way, so `encode` on it throws. Write a value through the
+ * bare codec, with `codec.encode(value)`.
+ */
 export function parsedFieldGenericSchema<T extends z.ZodType>(codec: T) {
   return z
     .unknown()
