@@ -52,7 +52,7 @@ Only the bank charge and a tip the receipt didn't record change once a room is m
 
 The website, the time of purchase and the rate's date are each held as the value it is: a `URL` beside its text, a `Temporal` date or date and time, and a `Temporal` date.
 
-- **Write one as the value, never as text.** Text there is what somebody wrote that didn't read as one. It shows as `invalid`, for them to correct, and is never read again.
+- **Write one as the value, never as text.** Anything else there shows as `invalid`, so a screen can say something is there that it can't read: text, which is never read as a date or a URL, or a kind of value a newer app stores.
 - **Read a new one with `fromHeld` in [`roomSnapshot.ts`](../receipt/roomSnapshot.ts),** which `heldRoomMetaSchema` uses. The Yjs room reads the same details from text.
 
 ### Change what a value means
