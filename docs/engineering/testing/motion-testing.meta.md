@@ -225,7 +225,7 @@ Why the rules in [motion testing](motion-testing.md) are as they are, where they
   - **Option not taken: a Vitest process for each try.** It shares nothing, and took 19 to 23 s a try beside stress-ng's load, against about 6 s.
   - **Option not taken: a new Vitest for each try, in one process.** It shares nothing either, and took 10 to 17 s.
   - **Option not taken: closing the browser's context between tries.** Vitest has no public way to wait for the page to have gone, and without that wait, the probe lost some tries' results.
-  - **On 874ce942, that day,** #475's failure came in 11 of 100 loaded tries in Chromium, in 5 runs of 20: 3, 2, 1, 3 and 2. They're spread as separate chances would be, so tries of that test didn't fail together. **(evidence)**
+  - **On 874ce942, that day,** #475's failure came in 11 of 100 loaded tries in Chromium, in 5 runs of 20: 3, 2, 1, 3 and 2. They're spread as separate chances would be, so tries of that test didn't fail together. Twenty loaded runs of its whole file gave 2 of 20, in 21 min 41 s. A run of 20 tries took about 2 minutes. **(evidence)**
 - **The summary gives two rates when a named test never fails:** one from its tries, which holds only if they're independent, and one from its runs, which doesn't need that. Tries in a run share its load, so a slow moment can fail several. **(house choice)**
 - **A name that fits several tests stops the measurement,** rather than measuring them all. They'd share each try's document, which one test's tries don't. **(house choice)**
 - **`--compare-main` measures this checkout alone when `origin/main` has no such test,** and says so, since a new test has nothing to compare with. **(house choice)**
