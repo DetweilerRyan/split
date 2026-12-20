@@ -218,8 +218,8 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - **Send a tap the guard should ignore at once, and first check it comes within the hold.** Press and click what the browser hit-tests at the control's middle. Time the hold from the kind of moment a "no sooner than" check uses, above. A busy machine then fails at that check, naming why, rather than letting the tap through by chance. `userEvent`'s round trip can outlast the 500 ms on a busy machine.
   - Wrong: `await userEvent.click(confirm)` 300 ms after a sheet rose, then expecting the guard to have ignored it.
   - **Check how long the guard holds by tapping until it takes a tap.** Start just before the hold ends, and tap every few milliseconds. Expect the first tap taken no sooner than 500 ms after the guard's own first reading of the clock, as above. Expect it no later than a ceiling that leaves room for a busy machine's lag.
-  - Wrong: timing the hold with `whenTakesTaps`, which also waits for two still frames, so a hold that much short passes.
   - **Before those taps, send one about 300 ms into the hold that the guard should ignore,** as above. A busy machine can start the last taps too late to see a hold that's far too short.
+  - Wrong: timing the hold with `whenTakesTaps`, which also waits for two still frames, so a hold that much short passes.
   - **Check the hold's exact length in an ordinary browser test,** as [component and hook testing](component-and-hook-testing.md#writing-one) says of the fake scheduler.
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
   - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.

@@ -34,11 +34,6 @@ function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Resolves once the page's clock reads `time`, or at once if it already has. */
-function waitUntil(time: number) {
-  return wait(Math.max(0, Math.round(time - performance.now())));
-}
-
 /** A page with a button that opens a sheet asking "Is that you?", and `onYes` for its answer. */
 function Opener({ onYes }: { readonly onYes: () => void }) {
   const [up, setUp] = useState(false);
@@ -92,9 +87,8 @@ function near(a: boolean | number | undefined, b: boolean | number | undefined) 
  * event's time would need a frame's slack, since the guard can see a scroll before its event comes.
  *
  * This relies on the guard reading its clock when, and only when, it looks at the page, which its
- * interface doesn't promise. The exceptions are the person's input, whose time it only notes: a
- * scroll, left out below, and a wheel, a pan or a key, which come before the changes timed here. If
- * that stops being true:
+ * interface doesn't promise. The exception is a scroll, left out below. The guard also notes the
+ * time of the person's input, which comes before the changes timed here. If that stops being true:
  * - If the guard looks without reading its clock, or looks at a scroll, its hold can start before
  *   this says, and a correct guard fails as too soon. Look at that moment here too.
  * - If it reads its clock anywhere else without looking, this can say a change stopped sooner than
@@ -201,9 +195,18 @@ function tapWithinTheHold(
 }
 
 /**
+ * Resolves `ms` after `since`, or at once if that has passed. First checks there's a time to count
+ * from: a guard that never read its clock after the change gives `NaN`.
+ */
+function waitInto(since: { readonly at: () => number; readonly what: string }, ms: number) {
+  expect(since.at(), `The guard never read its clock after ${since.what}.`).not.toBeNaN();
+  return wait(Math.max(0, Math.round(since.at() + ms - performance.now())));
+}
+
+/**
  * Taps `element` through `tapWithinTheHold`, about 300 ms after `since`, and expects `onTap` not to
  * hear it. It catches a hold far too short however late `tapUntilOneIsTaken` starts, since a tap too
- * late to show anything fails.
+ * late to show anything fails. `orIf` names another cause of a late tap, when the test has one.
  */
 async function tapTooSoon(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
@@ -211,9 +214,10 @@ async function tapTooSoon(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a Vitest mock, whose calls it checks.
   onTap: Mock,
   since: { readonly at: () => number; readonly what: string },
+  orIf?: string,
 ) {
-  await waitUntil(since.at() + TOO_SOON_MS);
-  tapWithinTheHold(element, { at: since.at(), what: since.what });
+  await waitInto(since, TOO_SOON_MS);
+  tapWithinTheHold(element, { at: since.at(), what: since.what }, orIf);
   expect(onTap).not.toHaveBeenCalled();
 }
 
@@ -227,7 +231,7 @@ async function tapTooSoon(
  * Tapping, rather than awaiting `whenTakesTaps`, leaves out the two still frames that waits for. It
  * also needs no tap to land at a set time, so lag alone never fails the "no sooner" half. But it
  * hides a short hold: when no tap lands in the hold's last 60 ms, that half passes whatever the hold.
- * So call `tapTooSoon` first.
+ * So each test also calls `tapTooSoon`.
  */
 async function tapUntilOneIsTaken(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
@@ -237,8 +241,7 @@ async function tapUntilOneIsTaken(
   since: { readonly at: () => number; readonly what: string },
   orIf?: string,
 ) {
-  expect(since.at(), `The guard never read its clock after ${since.what}.`).not.toBeNaN();
-  await waitUntil(since.at() + HOLD_MS - EARLY_MS);
+  await waitInto(since, HOLD_MS - EARLY_MS);
   let takenAt = Infinity;
   while (takenAt === Infinity && performance.now() < since.at() + HOLD_MS + SLACK_MS) {
     expect(tapAt(middleOf(element))).toBe(element);
@@ -249,8 +252,8 @@ async function tapUntilOneIsTaken(
   const held = takenAt - since.at();
   // On a quiet machine, a correct guard takes one 500 to 509 ms after it, in both browsers, as the
   // taps come about 4 ms apart. So there a hold up to about 10 ms short can pass, and one 20 ms short
-  // fails. On a busy machine a shorter one can pass. tapGuard.browser.test.tsx catches one 1 ms
-  // short whatever the machine, on a fake clock.
+  // fails. On a busy machine one up to about 200 ms short can pass, as `tapTooSoon` catches the
+  // rest. tapGuard.browser.test.tsx catches one 1 ms short whatever the machine, on a fake clock.
   expect(
     takenAt,
     `The guard took a tap ${held.toFixed(1)} ms after ${since.what}, sooner than its hold.`,
@@ -676,12 +679,14 @@ describe('the tap guard as a sheet slides away, control by control', () => {
     };
     await userEvent.keyboard('{Escape}');
     await expect
-      .poll(uncovered.bread, { message: 'The leaving sheet never uncovered the bread.' })
+      .poll(uncovered.bread, {
+        message:
+          'The leaving sheet never uncovered the bread, or the guard never read its clock after.',
+      })
       .not.toBeNaN();
 
-    // Once the receipt's name has taken a tap, the bread, uncovered later, is tapped in the same
-    // moment, within its own 500 ms, and takes none. A guard that held both alike fails here: no
-    // such moment is left.
+    // The bread, uncovered later, is tapped once the receipt's name has taken a tap, within its own
+    // 500 ms, and takes none. A guard that held both alike fails here: no such moment is left.
     await tapUntilOneIsTaken(
       rename,
       onRename,
@@ -689,15 +694,12 @@ describe('the tap guard as a sheet slides away, control by control', () => {
       'held it as long as a control uncovered later',
     );
     const since = { at: uncovered.bread, what: 'the bread was uncovered' };
-    tapWithinTheHold(
+    await tapTooSoon(
       bread,
-      { at: since.at(), what: since.what },
+      onBread,
+      since,
       'the guard held the receipt’s name as long as the bread',
     );
-    expect(onBread).not.toHaveBeenCalled();
-
-    // That tap can come too early in the bread's hold to show much, so tap once more.
-    await tapTooSoon(bread, onBread, since);
     await tapUntilOneIsTaken(bread, onBread, since);
   });
 });
