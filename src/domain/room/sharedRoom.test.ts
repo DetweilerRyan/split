@@ -482,6 +482,8 @@ describe('a date or a URL in the room', () => {
     expect(read(moved).rateDate).toStrictEqual({ kind: 'valid', value: later });
     expect(read(moved).website).toBe(before.website);
     expect(read(reloaded(cleared)).rateDate).toStrictEqual({ kind: 'empty' });
+    // None is stored as `''`, as the Yjs room stores it.
+    expect(readCopy(cleared).values.exchange).toMatchObject({ date: '' });
   });
 
   it('shows whatever is there that isn’t one as unreadable, and keeps it stored', () => {

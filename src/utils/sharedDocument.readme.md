@@ -19,7 +19,9 @@ Choose one of these for each thing the data needs:
 - **Store values that only make sense together as one value.** For example, a currency and its rate are one object, so a merge never mixes two phones' halves.
 - **Store values that people change separately as separate values.** For example, each tip, and the bank charge.
 - **Use a link, not a list of ids,** so two people can claim one item at once.
-- **Write a date, a time or a URL as the object it is:** any `Temporal` type, or a `URL`, on its own or inside a list or an object. It reads back as one that equals it, on any phone. Never turn one to text first. Anything else must be what JSON can hold.
+- **Write a date, a time or a URL as the object it is:** any `Temporal` type, or a `URL`, on its own or inside a list or an object. It reads back as one that equals it. Never turn one to text first. Anything else must be what JSON can hold.
+- **Keep to the ISO calendar, and to what every phone's browser reads.** A phone that can't read a value's text keeps it as a plain tagged object, and what's built on it shows its fallback there. The polyfill, which iPhones and the server use, lacks most other calendars.
+- **`record` refuses a value whose text doesn't read back as the same value,** such as a month and day made with a year of its own.
 
 ### When two phones write one value at once
 
@@ -49,8 +51,8 @@ if (phone !== null) {
 - **Join two copies the same device made with `joinCopies`,** such as a tab's and the one another tab stored, or load the stored one with `loadCopy` alone. Never `receive` one as a message: a whole state forgets which changes were unsent, and the server takes none from a phone.
 - **Ask the person to update when `isReadable(message)` is false.** A newer app sent it. Nothing is lost: the updated app asks for it again.
 - **Parse every value `readCopy` gives, with a fallback.** Any phone may have written anything there.
-- **Store the whole copy, as `storable(copy)` gives it,** never the copy itself. JSON would write a date as bare text, and a device's storage refuses one. `loadCopy` reads it back, and gives `null` for one this app can't read, so leave it stored.
-- **Take `Stored<…>` wherever a copy, or a part of one, leaves:** a storage's parameter, or a function that writes JSON. Only `storable` and `messageFor` give one, so handing over the copy itself fails the type check.
+- **Store the whole copy, as `storable(copy)` gives it,** never the copy itself. JSON would write a date as bare text, and a device's storage throws for a built-in one and stores the polyfill's as an empty object. `loadCopy` reads it back, and gives `null` for one this app can't read, so leave it stored.
+- **Take `Stored<…>` wherever a copy, or a part of one, leaves:** a storage's parameter, or a function that writes JSON. Only `storable` and `messageFor` give one, so handing over the copy itself fails the type check. It catches the plain mistake only: a stored copy spread with a part of a live one still passes.
 - **Send what `messageFor` gives as it is.** It's ready for JSON, and `receive` reads it back.
 - **Never change a `URL` a copy holds.** Nothing can freeze one.
 - **Test what you build with `describeMerging`,** as [Merge testing](../../docs/engineering/testing/merge-testing.md) says. `npm run lint` fails without it.

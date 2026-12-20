@@ -98,7 +98,10 @@ function oneAtATime(job: () => Promise<void>, onError: (error: unknown) => void)
   };
 }
 
-/** `copy` as storage takes it, or null for none: a device's storage refuses a date as it is. */
+/**
+ * `copy` as storage takes it, or null for none. A device's storage throws for a built-in date as
+ * it is, and stores the polyfill's as an empty object.
+ */
 function forStorage(copy: SharedCopy | null): Stored<SharedCopy> | null {
   return copy === null ? null : storable(copy);
 }
