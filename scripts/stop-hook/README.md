@@ -82,7 +82,7 @@ Which files count as the app and which as tooling is `APP` and `TOOLING` in [`se
 
 ### Which repository it uses
 
-- **The one the session's folder is in,** whatever repository the `GIT_*` variables it inherits name, as when a git hook started Claude Code. It drops those variables, which [`repository-variables.ts`](../repository-variables.ts) lists, for its own git commands and for every check it starts. Wrong: following an inherited `GIT_DIR`, which can check nothing and say nothing.
+- **The one the session's folder is in,** whatever repository the `GIT_*` variables it inherits name, as when a git hook started Claude Code. It drops those variables, which [`repository-variables.ts`](../repository-variables.ts) lists, for its own git commands and for every check it starts. So it doesn't find a checkout git finds only through an exported `GIT_DIR` and `GIT_WORK_TREE`, such as a bare repository with a separate work tree. Wrong: following an inherited `GIT_DIR`, which can check nothing and say nothing.
 - **It passes on git's settings,** such as `GIT_CONFIG_COUNT`.
 
 ## What Claude sees

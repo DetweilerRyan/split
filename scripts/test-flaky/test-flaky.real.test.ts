@@ -20,10 +20,10 @@ import { z } from 'zod';
 const script = fileURLToPath(new URL('./test-flaky.ts', import.meta.url));
 const file = 'app/Card.motion.browser.test.tsx';
 
-// Vitest: notes where and with what it ran, and the repository its variables name, then hangs while `hang` exists, or reports one test,
-// which fails when the test file says `broken`. A file that says `crashes` makes it fail once its
-// test has passed, and one that says `silent` makes every run but the first report nothing. One that
-// says `stuck` leaves its worktree one git can't remove.
+// Vitest: notes where and with what it ran, and the repository its variables name, then hangs while
+// `hang` exists, or reports one test, which fails when the test file says `broken`. A file that says
+// `crashes` makes it fail once its test has passed, and one that says `silent` makes every run but
+// the first report nothing. One that says `stuck` leaves its worktree one git can't remove.
 const vitest = `#!/bin/sh
 echo "$PWD $*" >> "$FIXTURE/vitest.calls"
 echo "$GIT_DIR $GIT_INDEX_FILE" >> "$FIXTURE/vitest.repositories"
