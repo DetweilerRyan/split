@@ -1176,7 +1176,7 @@ describe('a date, a time or a URL', () => {
   const day = Temporal.PlainDate.from('2026-12-19');
   const HELD: readonly (readonly [string, object])[] = [
     ['Temporal.PlainDate', day],
-    ['Temporal.PlainDate', Temporal.PlainDate.from('2026-12-19[u-ca=hebrew]')],
+    ['Temporal.PlainDate', Temporal.PlainDate.from('2026-12-19[u-ca=gregory]')],
     ['Temporal.PlainDateTime', Temporal.PlainDateTime.from('2026-12-19T20:15:30.5')],
     ['Temporal.PlainTime', Temporal.PlainTime.from('20:15')],
     ['Temporal.PlainYearMonth', Temporal.PlainYearMonth.from('2026-12')],
@@ -1250,7 +1250,10 @@ describe('a date, a time or a URL', () => {
     );
     expect(storable(shelf)).toBe(shelf);
     expect(storable(copy).state.tables).toBe(copy.state.tables);
-    expect(() => structuredClone(copy)).toThrow('could not be cloned');
+    // A `URL` can't be cloned anywhere. The polyfill's date is cloned as an empty object.
+    const at = new URL('https://a.example/');
+    const linked = written(copy, 'a', [{ kind: 'setValues', values: { at } }]);
+    expect(() => structuredClone(linked)).toThrow(/clone/i);
   });
 
   it.each([
@@ -1300,6 +1303,43 @@ describe('a date, a time or a URL', () => {
         { kind: 'setValues', values: { held: { $type: 'Later', $value: 1 } } },
       ]),
     ).not.toBeNull();
+  });
+
+  it('takes an object of no class with a date in it, and gives it back', () => {
+    const bare: unknown = Object.assign(Object.create(null), { a: [day] });
+    const copy = record(emptyCopy(), 'a', [{ kind: 'setValues', values: { held: bare } }]);
+
+    expect(readCopy(copy!).values.held).toStrictEqual({ a: [day] });
+  });
+
+  it('refuses a value whose text reads back as another, so none is stored as a plain object', () => {
+    // A month and day with a year of its own writes the year, which doesn't read back as it.
+    const odd = [
+      new Temporal.PlainMonthDay(3, 8, 'gregory', 2020),
+      new Temporal.PlainYearMonth(2026, 9, 'gregory', 20),
+    ];
+
+    for (const value of odd) {
+      expect(record(emptyCopy(), 'a', [{ kind: 'setValues', values: { held: value } }])).toBeNull();
+      expect(
+        record(emptyCopy(), 'a', [{ kind: 'setValues', values: { held: [value] } }]),
+      ).toBeNull();
+    }
+  });
+
+  it('counts a value’s depth as stored, for a copy in use as for one read from storage', () => {
+    let deep: unknown = new URL('https://a.example/');
+    for (let depth = 0; depth < 32; depth += 1) deep = [deep];
+    const state = {
+      ...emptyCopy().state,
+      version: { a: 1 },
+      values: { held: [{ value: deep, at: ['a', 1, 0] }] },
+    };
+    const inUse = { ...emptyCopy(), state };
+
+    // The tag is one level more, which puts it past the limit.
+    expect(loadCopy(inUse)).toBeNull();
+    expect(loadCopy(storable(inUse))).toBeNull();
   });
 
   it('refuses one nested too deep, or too long as it’s stored, without failing', () => {

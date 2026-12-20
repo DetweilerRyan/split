@@ -191,7 +191,8 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          // The domain's, sync's and services' tests again, with temporal-polyfill's `Temporal` in
+          // The domain's, sync's and services' tests again, and those of what a shared document
+          // holds, with temporal-polyfill's `Temporal` in
           // place of Node's, as on an iPhone. `npm test` runs it with `real`, since its coverage repeats `unit`'s.
           name: 'polyfill',
           environment: 'node',
@@ -199,6 +200,8 @@ export default defineConfig({
             'src/domain/**/*.test.ts',
             'src/sync/**/*.test.ts',
             'src/services/**/*.test.ts',
+            'src/utils/sharedDocument.test.ts',
+            'src/utils/sharedDefinition.test.ts',
           ],
           exclude: [...ignored, ...browserTests, ...realTests, ...serviceTests],
           setupFiles: [
