@@ -29,6 +29,9 @@
     // (scripts/lint/ambient.readme.md). The session's call on #377.
     "moduleDetection": "force",
     "jsx": "react-jsx",
+    // Only for `next build`, which adds it back when it's missing. `npm run typecheck` turns it off,
+    // since a check that reuses the cache can pass a type error. tsconfig.meta.md says why; read it
+    // only when changing or questioning this.
     "incremental": true,
     "plugins": [
       {
