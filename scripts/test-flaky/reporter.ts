@@ -1,14 +1,15 @@
-// The Vitest reporter test-flaky.ts gives each run: it writes the files that ran and what their tests
-// did, by project, as JSON to the file $TEST_FLAKY_REPORT names. Vitest's own JSON report leaves the
-// project out, so it can't tell Chromium's result from WebKit's.
+// The Vitest reporter test-flaky.ts gives each run: it adds a line of JSON to the file
+// $TEST_FLAKY_REPORT names each time Vitest has run its files, once for each try, with the files that
+// ran and what their tests did, by project. Vitest's own JSON report leaves the project out, so it
+// can't tell Chromium's result from WebKit's.
 
-import { writeFileSync } from 'node:fs';
+import { appendFileSync } from 'node:fs';
 
 import type { Reporter } from 'vitest/node';
 
-import { OUTSIDE_ANY_TEST, type RunReport, type TestResult } from './summary.ts';
+import { OUTSIDE_ANY_TEST, type TestResult, type TryReport } from './summary.ts';
 
-/** The variable that names the file the report is written to. */
+/** The variable that names the file the reports are added to. */
 export const REPORT_VARIABLE = 'TEST_FLAKY_REPORT';
 
 /** What the reporter reads of a test's result. */
@@ -65,11 +66,11 @@ function resultsOf(module: RanModule): readonly TestResult[] {
   return [...tests, { project, test: OUTSIDE_ANY_TEST, failed: true, messages: outside }];
 }
 
-/** A run's report, from its test files and the errors Vitest caught outside all of them. */
+/** A try's report, from its test files and the errors Vitest caught outside all of them. */
 export function reportOf(
   modules: readonly RanModule[],
   unhandled: readonly { readonly message: string }[],
-): RunReport {
+): TryReport {
   return { results: modules.flatMap(resultsOf), errors: messagesOf(unhandled) };
 }
 
@@ -80,7 +81,7 @@ export default function reporter(): Reporter {
       const file = process.env[REPORT_VARIABLE];
       if (file === undefined) throw new Error(`"${REPORT_VARIABLE}" names no file to report to.`);
       const files = modules.map(({ moduleId }) => moduleId);
-      writeFileSync(file, JSON.stringify({ files, report: reportOf(modules, unhandled) }));
+      appendFileSync(file, `${JSON.stringify({ files, report: reportOf(modules, unhandled) })}\n`);
     },
   };
 }

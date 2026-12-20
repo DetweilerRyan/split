@@ -275,12 +275,22 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 npm run test:flaky -- src/vouchers/VoucherList.motion.browser.test.tsx
 ```
 
+Given a test's name, it makes several tries of that test alone in each run, and counts the tries. A try takes a fraction of a run of the file, so it shows a rare failure far sooner.
+
+```bash
+npm run test:flaky -- src/vouchers/VoucherList.motion.browser.test.tsx --test "slides the vouchers below up"
+```
+
 - **Measure a file with it before you call a test in it flaky, fixed or robust under load.** Wrong: hand-written loops of busy processes, whose load differs each time and which can outlive the run.
 - **To show a fix works, measure the file before and after it, with the same options.** Use `--compare-main` when `origin/main` still has the flake, after `git fetch origin main`.
+- **Name the test with `--test` when only one test is in question,** such as to find why it fails, or to show a fix works.
+- **Measure the whole file when a failure may need the tests before it,** or when you don't know which test fails. A test alone starts in a fresh document, with nothing from its neighbours.
+- **Make sure the test clears what a try can leave for the next,** which the header comment lists, such as `localStorage`. Wrong: reading tries that fail only after a first one passed as flakes, without checking what the first left.
 - **Make loaded runs in the sandbox,** the only place stress-ng is installed. `--loaded 0` measures without load anywhere.
 - **Run no other tests on the machine while it measures.** When sessions share the machine, run every test command under one lock, such as `flock <lock file> npm run test:flaky -- <file>`.
 - **Report its table, with the counts.** Wrong: "passes under load", or a percentage with no number of runs.
 - **Read no failures as "fails no more often than", not "never fails".** The summary gives the rate its runs leave open. Make more loaded runs when that rate is too high to settle the question.
+- **Check which runs a named test's failed tries fell in.** Tries that fail together in one run are weaker evidence than as many spread over the runs. Make more runs, rather than more tries in each, when they do.
 - **Don't read a small difference between two counts as a change.** Wrong: calling a fix proven by 0 of 10 after 2 of 10.
 
 ### When one fails

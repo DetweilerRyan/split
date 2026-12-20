@@ -26,6 +26,12 @@ describe('parseOptions', () => {
     });
   });
 
+  it('makes 10 tries of a named test in each run, unless told otherwise', () => {
+    const name = 'Card > slides';
+    expect(parseOptions([file, '--test', name]).test).toEqual({ name, tries: 10 });
+    expect(parseOptions([file, `--test=${name}`, '--tries=3']).test).toEqual({ name, tries: 3 });
+  });
+
   it.each([
     [[], 'Give one test file.'],
     [[file, file], 'Give one test file.'],
@@ -33,6 +39,10 @@ describe('parseOptions', () => {
     [[file, '--loaded', 'ten'], '--loaded takes a whole number, not "ten".'],
     [[file, '--quiet=-1'], '--quiet takes a whole number, not "-1".'],
     [[file, '--quiet=0', '--loaded=0'], '--quiet 0 and --loaded 0 leave no runs to make.'],
+    [[file, '--tries=3'], '--tries needs the --test to make them of.'],
+    [[file, '--test='], '--test takes the name of a test.'],
+    [[file, '--test=slides', '--tries=few'], '--tries takes a whole number, not "few".'],
+    [[file, '--test=slides', '--tries=0'], '--tries 0 leaves no tries to make.'],
   ])('refuses %j', (args, message) => {
     expect(() => parseOptions(args)).toThrow(new Error(message));
   });
@@ -45,32 +55,46 @@ const failing = {
   of: 3,
   loadAverage: 41.26,
   seconds: 56.7,
-  report: {
-    results: [
-      { project: 'motion (chromium)', test: 'Card > fades', failed: false, messages: [] },
-      {
-        project: 'motion (webkit)',
-        test: 'Card > slides',
-        failed: true,
-        messages: ['expected 1 to be 2\nreceived 1\n    at Card.tsx:3:1\n    at run.ts:1:1'],
-      },
-    ],
-    errors: ['Browser closed'],
-  },
+  tries: [
+    {
+      results: [
+        { project: 'motion (chromium)', test: 'Card > fades', failed: false, messages: [] },
+        {
+          project: 'motion (webkit)',
+          test: 'Card > slides',
+          failed: true,
+          messages: ['expected 1 to be 2\nreceived 1\n    at Card.tsx:3:1\n    at run.ts:1:1'],
+        },
+      ],
+      errors: ['Browser closed'],
+    },
+  ],
 } as const;
 
 describe('describeRun', () => {
   it('says how the run went, then each failure and its message, without the stack', () => {
-    expect(describeRun(failing)).toEqual([
+    expect(describeRun(failing, false)).toEqual([
       'loaded, origin/main, 2 of 3: failed, 57 s, load average 41.3',
       '  motion (webkit) › Card > slides\n  expected 1 to be 2\n  received 1',
       '  Browser closed',
     ]);
   });
 
+  it("says how many of a named test's tries failed, and which each failure is from", () => {
+    const [both] = failing.tries;
+    const passed = { results: both.results.slice(0, 1), errors: [] };
+    const tries = [passed, both, { results: [], errors: ['Page closed'] }, passed];
+    expect(describeRun({ ...failing, tries }, true)).toEqual([
+      'loaded, origin/main, 2 of 3: 2 of 4 tries failed, 57 s, load average 41.3',
+      '  try 2: motion (webkit) › Card > slides\n  expected 1 to be 2\n  received 1',
+      '  try 2: Browser closed',
+      '  try 3: Page closed',
+    ]);
+  });
+
   it('says a run that failed nothing passed', () => {
-    const report = { results: [], errors: [] };
-    expect(describeRun({ ...failing, source: 'here', loaded: false, report })).toEqual([
+    const tries = [{ results: [], errors: [] }];
+    expect(describeRun({ ...failing, source: 'here', loaded: false, tries }, false)).toEqual([
       'quiet, 2 of 3: passed, 57 s, load average 41.3',
     ]);
   });
@@ -80,13 +104,13 @@ describe('summaryOf', () => {
   it('gives each condition a column of its own', () => {
     const passing = {
       ...failing,
-      report: { results: failing.report.results.slice(0, 1), errors: [] },
+      tries: [{ results: failing.tries[0].results.slice(0, 1), errors: [] }],
     };
     expect(
-      summaryOf([{ ...passing, source: 'here' }, passing, { ...passing, source: 'here' }]).slice(
-        0,
-        3,
-      ),
+      summaryOf(
+        [{ ...passing, source: 'here' }, passing, { ...passing, source: 'here' }],
+        false,
+      ).slice(0, 3),
     ).toEqual([
       '| Project | Test | Failed, loaded | Failed, loaded, origin/main |',
       '| :-- | :-- | --: | --: |',

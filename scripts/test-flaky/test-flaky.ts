@@ -1,8 +1,14 @@
 #!/usr/bin/env node
-// Measures how often a test file fails, on a quiet machine and beside stress-ng's load, and prints
-// the counts by test and project. docs/engineering/testing/motion-testing.md says when to use it.
+// Measures how often a test file, or one test in it, fails, on a quiet machine and beside stress-ng's
+// load, and prints the counts by test and project. docs/engineering/testing/motion-testing.md says
+// when to use it.
 //
-// Usage: npm run test:flaky -- <test file> [--quiet N] [--loaded N] [--project <name>]... [--compare-main]
+// Usage: npm run test:flaky -- <test file> [--test <name> [--tries N]] [--quiet N] [--loaded N]
+//                              [--project <name>]... [--compare-main]
+//   --test <name>   Measures this test alone, and counts its tries. The name is its whole title, with as
+//                   many of the titles it's inside as tell it from the file's other tests, as the
+//                   output prints them: "opens", or "Card > opens".
+//   --tries N       Tries of it in each run. 10 unless given.
 //   --quiet N       Runs with no load. 5 unless given.
 //   --loaded N      Runs beside the load, which need stress-ng, so the sandbox. 10 unless given. 0 runs
 //                   anywhere.
@@ -11,15 +17,25 @@
 //   --compare-main  Also runs the file as origin/main was last fetched, in turn with this checkout's,
 //                   from a temporary worktree that uses this checkout's node_modules.
 //
+// A named test's tries share less than two tests in a file do. Each has a new document, with its own
+// modules, timers and scroll. A run's tries share its load, its Vitest, and in a browser test, often
+// the page around the document and its context: localStorage and the like, where the pointer is, and
+// what a browser command set. So a try can fail by what the last one left there, if the test doesn't
+// clear it. And a slow moment can fail several in a row. The summary says how many runs the failed
+// tries fell in, and what no failure rules out if the tries of a run aren't independent.
+//
 // It can't measure a test under scripts/, which the root vitest.config.ts leaves out, or a file whose
 // path another test file's holds, such as X.test.ts beside X.test.tsx. It stops when its first run
-// runs no test, whether no project takes the file or the browser crashed.
+// runs no test, whether no project takes the file, it has no such test or the browser crashed. It
+// also stops when the name fits several tests that run in a project. With --compare-main, when
+// origin/main has no such test, it says so and measures this checkout's alone.
 //
 // It exits 0 when no run failed, 1 when one did, 2 when it couldn't measure or clean up, and 128 plus
 // the signal's number when interrupted. It ends only the processes it started, by PID.
 //
 // SIGKILL, which it can't handle, ends stress-ng too, but leaves:
-// - the run it was making, for a few seconds after any lock it ran under is free;
+// - the run it was making, or its try of a named test, until it ends, after any lock it ran under is
+//   free;
 // - /tmp/test-flaky-*, and --compare-main's worktree under .claude/worktrees/.
 // SIGKILL to npm doesn't reach it at all, so it goes on measuring: send signals it can handle. The npm
 // script starts it with `exec`, since npm passes a signal only to the shell it starts.
@@ -35,10 +51,17 @@ import { parseArgs } from 'node:util';
 
 import { withoutRepository } from '../repository-variables.ts';
 import { requireStarted } from '../spawned.ts';
-import { type MadeRun, measure, plan } from './measure.ts';
+import { type MadeRun, type Source, measure, plan } from './measure.ts';
 import { type Running, start, startLoad, whyNoLoad } from './processes.ts';
 import { REPORT_VARIABLE } from './reporter.ts';
-import { type RunReport, hasFailure, reportFileSchema, summarize } from './summary.ts';
+import {
+  OUTSIDE_ANY_TEST,
+  type TryReport,
+  hasFailure,
+  reportLineSchema,
+  summarize,
+} from './summary.ts';
+import { namePattern } from './test-name.ts';
 
 /** How long stress-ng gets to start its workers before a run starts. */
 const LOAD_SETTLES_MS = 5000;
@@ -46,9 +69,14 @@ const LOAD_SETTLES_MS = 5000;
 /** The signals that interrupt the program, such as Ctrl-C's SIGINT. */
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 
+/** The one test to measure, and how many tries of it each run makes. */
+type NamedTest = { readonly name: string; readonly tries: number };
+
 /** What the command line asks for. */
 export type Options = {
   readonly file: string;
+  /** Absent to measure the whole file. */
+  readonly test?: NamedTest;
   readonly quiet: number;
   readonly loaded: number;
   readonly projects: readonly string[];
@@ -60,6 +88,17 @@ function count(name: string, text: string): number {
   return Number(text);
 }
 
+function namedTest(name: string | undefined, tries: string | undefined): NamedTest | undefined {
+  if (name === undefined) {
+    if (tries !== undefined) throw new Error('--tries needs the --test to make them of.');
+    return undefined;
+  }
+  if (name === '') throw new Error('--test takes the name of a test.');
+  const named = { name, tries: count('tries', tries ?? '10') };
+  if (named.tries === 0) throw new Error('--tries 0 leaves no tries to make.');
+  return named;
+}
+
 /** Reads the command line, or throws an error that says what's wrong with it. */
 export function parseOptions(args: readonly string[]): Options {
   const { values, positionals } = parseArgs({
@@ -68,6 +107,8 @@ export function parseOptions(args: readonly string[]): Options {
     options: {
       quiet: { type: 'string', default: '5' },
       loaded: { type: 'string', default: '10' },
+      test: { type: 'string' },
+      tries: { type: 'string' },
       project: { type: 'string', multiple: true, default: [] },
       'compare-main': { type: 'boolean', default: false },
     },
@@ -78,8 +119,10 @@ export function parseOptions(args: readonly string[]): Options {
   const quiet = count('quiet', values.quiet);
   const loaded = count('loaded', values.loaded);
   if (quiet + loaded === 0) throw new Error('--quiet 0 and --loaded 0 leave no runs to make.');
+  const test = namedTest(values.test, values.tries);
   return {
     file,
+    ...(test === undefined ? {} : { test }),
     quiet,
     loaded,
     projects: values.project,
@@ -97,27 +140,37 @@ function withoutStack(message: string): string {
   return message.replace(/\n\s+at [\s\S]*$/, '');
 }
 
+/** How a run of the whole file, or of `ofOneTest`, went. */
+function outcome(tries: readonly TryReport[], ofOneTest: boolean): string {
+  const failed = tries.filter(hasFailure).length;
+  if (ofOneTest) return `${failed} of ${tries.length} tries failed`;
+  return failed > 0 ? 'failed' : 'passed';
+}
+
 /** The lines that say how a run went: each failure with its message, indented. */
-export function describeRun(run: MadeRun): readonly string[] {
-  const failures = run.report.results
-    .filter(({ failed }) => failed)
-    .map(({ project, test, messages }) => [`${project} › ${test}`, ...messages].join('\n'));
+export function describeRun(run: MadeRun, ofOneTest: boolean): readonly string[] {
+  const failures = run.tries.flatMap(({ results, errors }, index) => {
+    const where = ofOneTest ? `try ${index + 1}: ` : '';
+    const failed = results
+      .filter((result) => result.failed)
+      .map(({ project, test, messages }) => [`${project} › ${test}`, ...messages].join('\n'));
+    return [...failed, ...errors].map((text) => `${where}${text}`);
+  });
   return [
-    `${condition(run)}, ${run.number} of ${run.of}: ${hasFailure(run.report) ? 'failed' : 'passed'}, ` +
+    `${condition(run)}, ${run.number} of ${run.of}: ${outcome(run.tries, ofOneTest)}, ` +
       `${Math.round(run.seconds)} s, load average ${run.loadAverage.toFixed(1)}`,
-    ...[...failures, ...run.report.errors].map((text) =>
-      withoutStack(text).replaceAll(/^/gm, '  '),
-    ),
+    ...failures.map((text) => withoutStack(text).replaceAll(/^/gm, '  ')),
   ];
 }
 
 /** The summary of the runs made, a column for each condition. */
-export function summaryOf(runs: readonly MadeRun[]): readonly string[] {
+export function summaryOf(runs: readonly MadeRun[], ofOneTest: boolean): readonly string[] {
   return summarize(
     [...Map.groupBy(runs, condition)].map(([name, made]) => ({
       name,
-      runs: made.map(({ report }) => report),
+      runs: made.map(({ tries }) => tries),
     })),
+    ofOneTest,
   );
 }
 
@@ -133,45 +186,103 @@ function git(cwd: string, ...args: readonly string[]): string {
 /** Where a run happens: the checkout whose Vitest it uses, and the one whose code it tests. */
 type Folders = { readonly root: string; readonly tested: string };
 
-/** Starts one run of the test file, which reports to `reportFile`. */
-function startTests({ file, projects }: Options, folders: Folders, reportFile: string): Running {
-  return start(
-    join(folders.root, 'node_modules/.bin/vitest'),
-    [
-      'run',
-      file,
-      '--coverage.enabled=false',
-      // Beside ours, so the output says why a run ended when no test failed.
-      '--reporter=default',
-      `--reporter=${fileURLToPath(new URL('./reporter.ts', import.meta.url))}`,
-      ...projects.map((project) => `--project=${project}`),
-    ],
-    { ...withoutRepository(process.env), [REPORT_VARIABLE]: reportFile },
-    folders.tested,
+/** The path of a module beside this one. */
+function beside(module: string): string {
+  return fileURLToPath(new URL(module, import.meta.url));
+}
+
+/** Starts one run of the test file, or of the tries of the named test, which reports to `reportFile`. */
+function startTests(options: Options, folders: Folders, reportFile: string): Running {
+  const { file, test, projects } = options;
+  const args = [
+    'run',
+    file,
+    '--coverage.enabled=false',
+    // Beside ours, so the output says why a run ended when no test failed.
+    '--reporter=default',
+    `--reporter=${beside('./reporter.ts')}`,
+    ...projects.map((project) => `--project=${project}`),
+  ];
+  const env: NodeJS.ProcessEnv = {
+    ...withoutRepository(process.env),
+    [REPORT_VARIABLE]: reportFile,
+  };
+  if (test === undefined) {
+    return start(join(folders.root, 'node_modules/.bin/vitest'), args, env, folders.tested);
+  }
+  const tries = [beside('./tries.ts'), String(test.tries), ...args];
+  // What the `vitest` command sets before it reads the config, whose plugins read them.
+  const unlessSet = { NODE_ENV: 'test' } as const;
+  const asVitest = { ...unlessSet, ...env, TEST: 'true', VITEST: 'true' } as const;
+  const named = `--testNamePattern=${namePattern(test.name)}`;
+  return start(process.execPath, [...tries, named], asVitest, folders.tested);
+}
+
+/**
+ * What each try of a run of `testFile` reported to `reportFile`. Throws when Vitest ran another file
+ * too, since it takes a file as any part of a path, and its own `--exclude` doesn't reach a
+ * project's files.
+ */
+function readTries(testFile: string, reportFile: string): readonly TryReport[] {
+  if (!existsSync(reportFile)) return [];
+  const lines = readFileSync(reportFile, 'utf8').trimEnd().split('\n');
+  const read = lines.map((line) => reportLineSchema.parse(JSON.parse(line)));
+  const other = read
+    .flatMap(({ files }) => files)
+    .find((ran) => realpathSync(ran) !== realpathSync(testFile));
+  if (other !== undefined) {
+    throw new Error(`Vitest can't run "${testFile}" alone: it also ran "${other}".`);
+  }
+  // Vitest reports a run with no files when no project takes the one it was given.
+  return read.filter(({ files }) => files.length > 0).map(({ report }) => report);
+}
+
+/** Whether a try ran no test, and says nothing of why. */
+function ranNothing({ results, errors }: TryReport): boolean {
+  return results.length === 0 && errors.length === 0;
+}
+
+/**
+ * The tries of a run that has ended, with what it printed as the error of each that can't count as
+ * a pass: one that ran nothing, the one it ended in before it had made all `expected`, and the last
+ * one when it failed with no failure to show for it.
+ */
+function accountFor(
+  tries: readonly TryReport[],
+  expected: number,
+  status: number | null,
+  output: string,
+): readonly TryReport[] {
+  const ended = `Vitest ended with status ${status}`;
+  const printed = `:\n${output.trim()}`;
+  if (tries.length < expected) {
+    const when =
+      expected === 1 ? ', reporting no failed test' : ` after ${tries.length} of ${expected} tries`;
+    return [...tries, { results: [], errors: [`${ended}${when}${printed}`] }];
+  }
+  const unexplained = status !== 0 && !tries.some(hasFailure);
+  return tries.map((each, index) =>
+    ranNothing(each) || (unexplained && index === tries.length - 1)
+      ? { ...each, errors: [`${ended}, reporting no failed test${printed}`] }
+      : each,
   );
 }
 
 /**
- * What a run of `testFile` that has ended reported, or what it printed when it reported no failure of
- * a test. Throws when Vitest ran another file too, since it takes a file as any part of a path, and
- * its own `--exclude` doesn't reach a project's files.
+ * Throws when `name` fits several tests that ran in a project, since they'd share its tries'
+ * document, and be several tests' counts.
  */
-function readReport(
-  testFile: string,
-  reportFile: string,
-  status: number | null,
-  output: string,
-): RunReport {
-  const { files, report } = existsSync(reportFile)
-    ? reportFileSchema.parse(JSON.parse(readFileSync(reportFile, 'utf8')))
-    : { files: [], report: { results: [], errors: [] } };
-  const other = files.find((ran) => realpathSync(ran) !== realpathSync(testFile));
-  if (other !== undefined) {
-    throw new Error(`Vitest can't run "${testFile}" alone: it also ran "${other}".`);
+function requireOneTest(name: string, tries: readonly TryReport[]): void {
+  for (const { results } of tries) {
+    const tests = results.filter(({ test }) => test !== OUTSIDE_ANY_TEST);
+    for (const [project, ran] of Map.groupBy(tests, (result) => result.project)) {
+      if (ran.length === 1) continue;
+      const names = ran.map(({ test }) => `  ${test}`).join('\n');
+      throw new Error(
+        `"${name}" names ${ran.length} tests in ${project}. Give one's whole name:\n${names}`,
+      );
+    }
   }
-  if (hasFailure(report) || (status === 0 && report.results.length > 0)) return report;
-  const ending = `Vitest ended with status ${status}, reporting no failed test:`;
-  return { ...report, errors: [`${ending}\n${output.trim()}`] };
 }
 
 function requireTestFile({ file }: Options, folder: string): void {
@@ -188,6 +299,13 @@ function requireRunnable(options: Options, root: string): void {
       'In the sandbox, install it with `sh scripts/prepare-sandbox.sh`. Anywhere else, ' +
       'measure without load, with `--loaded 0`.',
   );
+}
+
+/** Says that origin/main has no such test, or throws when this checkout hasn't. */
+function withoutTest(source: Source, file: string, { name }: NamedTest): undefined {
+  const none = `runs no test named "${name}" in "${file}"`;
+  if (source === 'here') throw new Error(`This checkout ${none}.`);
+  console.log(`origin/main ${none}, so only this checkout's is measured.`);
 }
 
 function messageOf(error: unknown): string {
@@ -210,6 +328,40 @@ function cleanUp(root: string, scratch: string, mainFolder: string): readonly st
   });
 }
 
+/**
+ * Makes one run, and gives its tries, or `undefined` when origin/main has no such test. When
+ * interrupted, ends the run and rejects.
+ */
+async function runTests(
+  options: Options,
+  source: Source,
+  folders: Folders,
+  reportFile: string,
+  signal: Readonly<AbortSignal>,
+): Promise<readonly TryReport[] | undefined> {
+  const { file, test } = options;
+  const testFile = join(folders.tested, file);
+  // A whole file is known to be there, but origin/main may not have a named test's.
+  if (test !== undefined && !existsSync(testFile)) return withoutTest(source, file, test);
+  rmSync(reportFile, { force: true });
+  const vitest = startTests(options, folders, reportFile);
+  function stop() {
+    void vitest.stop();
+  }
+  signal.addEventListener('abort', stop);
+  const status = await vitest.ended;
+  signal.removeEventListener('abort', stop);
+  // An interrupted run won't count, and can have left half a report.
+  signal.throwIfAborted();
+  const tries = readTries(testFile, reportFile);
+  if (test === undefined) return accountFor(tries, 1, status, vitest.output());
+  if (tries.length > 0 && tries.every(ranNothing)) {
+    return withoutTest(source, file, test);
+  }
+  requireOneTest(test.name, tries);
+  return accountFor(tries, test.tries, status, vitest.output());
+}
+
 /** Measures what `args` asks for in `root`, and gives the exit status. */
 async function main(args: readonly string[], root: string): Promise<number> {
   const interruption = new AbortController();
@@ -220,6 +372,7 @@ async function main(args: readonly string[], root: string): Promise<number> {
     });
   }
   const runs: MadeRun[] = [];
+  let ofOneTest = false;
   let status: number;
   const scratch = mkdtempSync(join(tmpdir(), 'test-flaky-'));
   // Inside this checkout, so the packages it imports are this checkout's.
@@ -227,28 +380,24 @@ async function main(args: readonly string[], root: string): Promise<number> {
   try {
     const given = parseOptions(args);
     const options = { ...given, file: relative(root, resolve(root, given.file)) };
+    ofOneTest = options.test !== undefined;
     requireRunnable(options, root);
     if (options.compareMain) {
       git(root, 'worktree', 'add', '--quiet', '--detach', mainFolder, 'origin/main');
-      requireTestFile(options, mainFolder);
+      if (!ofOneTest) requireTestFile(options, mainFolder);
       console.log(`origin/main is ${git(mainFolder, 'log', '-1', '--format=%h %s')}`);
     }
     await measure(plan(options, options.compareMain ? ['here', 'main'] : ['here']), {
       startLoad: () => startLoad(process.env, scratch),
       loadSettles: () => wait(LOAD_SETTLES_MS, undefined, { signal }),
-      async runTests(source) {
-        const reportFile = join(scratch, 'report.json');
-        rmSync(reportFile, { force: true });
-        const tested = source === 'main' ? mainFolder : root;
-        const vitest = startTests(options, { root, tested }, reportFile);
-        function stop() {
-          void vitest.stop();
-        }
-        signal.addEventListener('abort', stop);
-        const ending = await vitest.ended;
-        signal.removeEventListener('abort', stop);
-        return readReport(join(tested, options.file), reportFile, ending, vitest.output());
-      },
+      runTests: (source) =>
+        runTests(
+          options,
+          source,
+          { root, tested: source === 'main' ? mainFolder : root },
+          join(scratch, 'reports.jsonl'),
+          signal,
+        ),
       throwIfInterrupted() {
         signal.throwIfAborted();
       },
@@ -256,16 +405,16 @@ async function main(args: readonly string[], root: string): Promise<number> {
       now: () => performance.now(),
       onRun(run) {
         runs.push(run);
-        console.log(describeRun(run).join('\n'));
+        console.log(describeRun(run, ofOneTest).join('\n'));
       },
     });
-    status = runs.some(({ report }) => hasFailure(report)) ? 1 : 0;
+    status = runs.some(({ tries }) => tries.some(hasFailure)) ? 1 : 0;
   } catch (error) {
     const name = SIGNALS.find((each) => each === signal.reason);
     console.error(name === undefined ? messageOf(error) : `Interrupted by ${name}.`);
     status = name === undefined ? 2 : 128 + constants.signals[name];
   }
-  if (runs.length > 0) console.log(`\n${summaryOf(runs).join('\n')}`);
+  if (runs.length > 0) console.log(`\n${summaryOf(runs, ofOneTest).join('\n')}`);
   const left = cleanUp(root, scratch, mainFolder);
   for (const problem of left) console.error(problem);
   return left.length > 0 ? 2 : status;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type MadeRun, type MeasureDeps, measure, plan } from './measure.ts';
-import type { RunReport } from './summary.ts';
+import type { TryReport } from './summary.ts';
 
 describe('plan', () => {
   it('makes the quiet runs first, then the loaded ones', () => {
@@ -25,22 +25,25 @@ describe('plan', () => {
   });
 });
 
-const passing: RunReport = {
+const passing: TryReport = {
   results: [{ project: 'motion (webkit)', test: 'slides', failed: false, messages: [] }],
   errors: [],
 };
-const nothingRan: RunReport = { results: [], errors: ['No test files found'] };
+const nothingRan: TryReport = { results: [], errors: ['No test files found'] };
 
 /**
- * Fake programs that note what happens, in order. The test file's runs give `reports` in turn. The
+ * Fake programs that note what happens, in order. The test file's runs give `reports` in turn, each
+ * as a run's only try, and those on `main` give none when the test is `missingOnMain`. The
  * load ends during a run when `loadEndsEarly`, and someone interrupts during `interruptedDuring`.
  */
 function fakes({
   reports = [],
+  missingOnMain = false,
   loadEndsEarly = false,
   interruptedDuring,
 }: {
-  readonly reports?: readonly RunReport[];
+  readonly reports?: readonly TryReport[];
+  readonly missingOnMain?: boolean;
   readonly loadEndsEarly?: boolean;
   readonly interruptedDuring?: 'settling' | 'running';
 }) {
@@ -76,7 +79,8 @@ function fakes({
       interrupted = interruptedDuring === 'running';
       time += 2500;
       running += 1;
-      return reports[running - 1] ?? passing;
+      if (missingOnMain && source === 'main') return undefined;
+      return [reports[running - 1] ?? passing];
     },
     throwIfInterrupted,
     loadAverage: () => 41.5,
@@ -106,7 +110,7 @@ describe('measure', () => {
       loaded: true,
       number: 2,
       of: 2,
-      report: passing,
+      tries: [passing],
       loadAverage: 41.5,
       seconds: 2.5,
     });
@@ -132,7 +136,26 @@ describe('measure', () => {
   it('keeps a later run that runs no test, as a browser that fails to start gives', async () => {
     const { deps, made } = fakes({ reports: [passing, nothingRan] });
     await measure(plan({ quiet: 3, loaded: 0 }, ['here']), deps);
-    expect(made.map(({ report }) => report)).toEqual([passing, nothingRan, passing]);
+    expect(made.map(({ tries }) => tries)).toEqual([[passing], [nothingRan], [passing]]);
+  });
+
+  it('makes no more runs of origin/main once it has no such test, and keeps none', async () => {
+    const { deps, events, made } = fakes({ missingOnMain: true });
+    await measure(plan({ quiet: 2, loaded: 1 }, ['here', 'main']), deps);
+    expect(events).toEqual([
+      'tests run here',
+      'tests run main',
+      'tests run here',
+      'load starts',
+      'load settles',
+      'tests run here',
+      'load stops',
+    ]);
+    expect(made.map(({ source, loaded }) => [source, loaded])).toEqual([
+      ['here', false],
+      ['here', false],
+      ['here', true],
+    ]);
   });
 
   it.each([

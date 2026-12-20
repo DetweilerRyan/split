@@ -1,6 +1,6 @@
 // The runs test-flaky.ts makes: which, in what order, and each one's load started and stopped.
 
-import type { RunReport } from './summary.ts';
+import type { TryReport } from './summary.ts';
 
 /** Where a run's code comes from: this checkout, or `origin/main`. */
 export type Source = 'here' | 'main';
@@ -15,7 +15,8 @@ export type PlannedRun = {
 
 /** A run that was made. */
 export type MadeRun = PlannedRun & {
-  readonly report: RunReport;
+  /** What each try did. Without a named test, the run is the only one. */
+  readonly tries: readonly TryReport[];
   /** The machine's load average over the last minute, as the run ended. */
   readonly loadAverage: number;
   readonly seconds: number;
@@ -53,8 +54,11 @@ export type MeasureDeps = {
   readonly startLoad: () => Load;
   /** Waits until the load has reached its full weight. Rejects when interrupted. */
   readonly loadSettles: () => Promise<void>;
-  /** Runs the test file once. When interrupted, ends the run and settles. */
-  readonly runTests: (source: Source) => Promise<RunReport>;
+  /**
+   * Makes one run, and gives its tries, or `undefined` when the source has no such test. When
+   * interrupted, ends the run and settles.
+   */
+  readonly runTests: (source: Source) => Promise<readonly TryReport[] | undefined>;
   /** Throws once someone has interrupted the program. */
   readonly throwIfInterrupted: () => void;
   readonly loadAverage: () => number;
@@ -66,17 +70,20 @@ export type MeasureDeps = {
 
 /**
  * Makes the planned runs, one at a time. However it ends, a run's load has stopped first. Rejects
- * when interrupted, when the load stops during a run, and when the first run runs no test.
+ * when interrupted, when the load stops during a run, and when the first run runs no test. Makes no
+ * more runs of a source that has no such test.
  */
 export async function measure(runs: readonly PlannedRun[], deps: MeasureDeps): Promise<void> {
   let ranTests = false;
+  const without = new Set<Source>();
   for (const run of runs) {
     deps.throwIfInterrupted();
+    if (without.has(run.source)) continue;
     const load = run.loaded ? deps.startLoad() : undefined;
     try {
       if (load !== undefined) await deps.loadSettles();
       const started = deps.now();
-      const report = await deps.runTests(run.source);
+      const tries = await deps.runTests(run.source);
       const seconds = (deps.now() - started) / 1000;
       deps.throwIfInterrupted();
       if (load?.hasEnded() === true) {
@@ -84,9 +91,16 @@ export async function measure(runs: readonly PlannedRun[], deps: MeasureDeps): P
           `stress-ng stopped before the run did, so the run doesn't count:\n${load.output()}`,
         );
       }
-      ranTests ||= report.results.length > 0;
-      if (!ranTests) throw new Error(`The run ran no test:\n${report.errors.join('\n')}`);
-      deps.onRun({ ...run, report, loadAverage: deps.loadAverage(), seconds });
+      if (tries === undefined) {
+        without.add(run.source);
+        continue;
+      }
+      ranTests ||= tries.some(({ results }) => results.length > 0);
+      if (!ranTests) {
+        const errors = tries.flatMap((each) => each.errors);
+        throw new Error(`The run ran no test:\n${errors.join('\n')}`);
+      }
+      deps.onRun({ ...run, tries, loadAverage: deps.loadAverage(), seconds });
     } finally {
       await load?.stop();
     }
