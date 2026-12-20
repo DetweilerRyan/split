@@ -26,11 +26,12 @@
 //
 // It can't measure a test under scripts/, which the root vitest.config.ts leaves out, or a file whose
 // path another test file's holds, such as X.test.ts beside X.test.tsx. It stops when its first run
-// runs no test, whether no project takes the file, it has no such test, every try failed before its
-// test could run or the browser crashed. It also stops when the name fits several tests that run in
-// a project. Whatever fails in a try of a named test is the test's failure, as a try that ran no test
-// is, so the summary counts it on the test's row. With --compare-main, when origin/main has no such
-// test, it says so and measures this checkout's alone.
+// runs no test, whether no project takes the file, it has no such test, every try failed before
+// Vitest could find its tests or the browser crashed. A test a failed hook skipped is still found.
+// It also stops when the name fits several tests that run in a project. Whatever fails in a try of a
+// named test is the test's failure, as a try that ran no test is, so the summary counts it on the
+// test's row. With --compare-main, when origin/main has no such test, it says so and measures this
+// checkout's alone.
 //
 // It exits 0 when no run failed, 1 when one did, 2 when it couldn't measure or clean up, and 128 plus
 // the signal's number when interrupted. It ends only the processes it started, by PID.
@@ -40,7 +41,9 @@
 //   free;
 // - /tmp/test-flaky-*, and --compare-main's worktree under .claude/worktrees/.
 // SIGKILL to npm doesn't reach it at all, so it goes on measuring: send signals it can handle. The npm
-// script starts it with `exec`, since npm passes a signal only to the shell it starts.
+// script starts it with `exec`, since npm passes a signal only to the shell it starts. A signal it
+// handles ends Vitest, but Vitest doesn't stop its workers, as with the `vitest` command: a test in a
+// Node project can go on until it ends or times out. A browser ends with Vitest.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases.
 
 import { spawnSync } from 'node:child_process';
@@ -61,6 +64,7 @@ import {
   type TryReport,
   hasFailure,
   reportLineSchema,
+  type SelectedTest,
   summarize,
 } from './summary.ts';
 import { namePattern } from './test-name.ts';
@@ -220,12 +224,15 @@ function startTests(options: Options, folders: Folders, reportFile: string): Run
   return start(process.execPath, [...tries, named], asVitest, folders.tested);
 }
 
+/** What a try reported, and the tests it set out to run. */
+type ReadTry = { readonly report: TryReport; readonly selected: readonly SelectedTest[] };
+
 /**
  * What each try of a run of `testFile` reported to `reportFile`. Throws when Vitest ran another file
  * too, since it takes a file as any part of a path, and its own `--exclude` doesn't reach a
  * project's files.
  */
-function readTries(testFile: string, reportFile: string): readonly TryReport[] {
+function readTries(testFile: string, reportFile: string): readonly ReadTry[] {
   if (!existsSync(reportFile)) return [];
   const lines = readFileSync(reportFile, 'utf8').trimEnd().split('\n');
   const read = lines.map((line) => reportLineSchema.parse(JSON.parse(line)));
@@ -236,7 +243,7 @@ function readTries(testFile: string, reportFile: string): readonly TryReport[] {
     throw new Error(`Vitest can't run "${testFile}" alone: it also ran "${other}".`);
   }
   // Vitest reports a run with no files when no project takes the one it was given.
-  return read.filter(({ files }) => files.length > 0).map(({ report }) => report);
+  return read.filter(({ files }) => files.length > 0);
 }
 
 /** Whether a try ran no test, and says nothing of why. */
@@ -247,19 +254,20 @@ function ranNothing({ results, errors }: TryReport): boolean {
 /**
  * The tries of a run that has ended, with an error for each that can't count as a pass: one that ran
  * nothing, the one it ended in before it had made all `expected`, and the last one when it failed
- * with no failure to show for it. Only those last two hold what the run printed, so it shows once.
+ * with no failure to show for it. What the run printed goes only with those last two, and with a
+ * whole file's one try, so it shows once.
  */
 function accountFor(
   tries: readonly TryReport[],
   expected: number,
   status: number | null,
-  output: string,
+  { output, ofOneTest }: { readonly output: string; readonly ofOneTest: boolean },
 ): readonly TryReport[] {
   const ended = `Vitest ended with status ${status}`;
   const printed = `:\n${output.trim()}`;
-  const said = tries.map((each) =>
-    ranNothing(each) ? { ...each, errors: ['The try ran no test.'] } : each,
-  );
+  const unexplained = `${ended}, reporting no failed test${printed}`;
+  const untested = ofOneTest ? 'The try ran no test.' : unexplained;
+  const said = tries.map((each) => (ranNothing(each) ? { ...each, errors: [untested] } : each));
   if (tries.length < expected) {
     const when =
       expected === 1 ? ', reporting no failed test' : ` after ${tries.length} of ${expected} tries`;
@@ -267,19 +275,16 @@ function accountFor(
   }
   if (status === 0 || tries.some(hasFailure)) return said;
   const last = tries.length - 1;
-  return said.map((each, index) =>
-    index === last ? { ...each, errors: [`${ended}, reporting no failed test${printed}`] } : each,
-  );
+  return said.map((each, index) => (index === last ? { ...each, errors: [unexplained] } : each));
 }
 
 /**
- * Throws when `name` fits several tests that ran in a project, since they'd share its tries'
- * document, and be several tests' counts.
+ * Throws when `name` fits several tests that a try set out to run in a project, since they'd share
+ * its document, and be several tests' counts.
  */
-function requireOneTest(name: string, tries: readonly TryReport[]): void {
-  for (const { results } of tries) {
-    const tests = results.filter(({ test }) => test !== OUTSIDE_ANY_TEST);
-    for (const [project, ran] of Map.groupBy(tests, (result) => result.project)) {
+function requireOneTest(name: string, tries: readonly ReadTry[]): void {
+  for (const { selected } of tries) {
+    for (const [project, ran] of Map.groupBy(selected, (each) => each.project)) {
       if (ran.length === 1) continue;
       const names = ran.map(({ test }) => `  ${test}`).join('\n');
       throw new Error(
@@ -314,21 +319,10 @@ function outsideAnyTest(tries: readonly TryReport[]): readonly string[] {
   return [...new Set(messages.map(withoutStack))];
 }
 
-/**
- * Says that origin/main has no such test, or throws when this checkout hasn't, with what failed in
- * its tries.
- */
-function withoutTest(
-  source: Source,
-  file: string,
-  { name }: NamedTest,
-  failures: readonly string[] = [],
-): undefined {
+/** Says that origin/main has no such test, or throws when this checkout hasn't. */
+function withoutTest(source: Source, file: string, { name }: NamedTest): undefined {
   const none = `runs no test named "${name}" in "${file}"`;
-  if (source === 'here') {
-    const why = failures.length === 0 ? '' : ` Its tries failed:\n${failures.join('\n')}`;
-    throw new Error(`This checkout ${none}.${why}`);
-  }
+  if (source === 'here') throw new Error(`This checkout ${none}.`);
   console.log(`origin/main ${none}, so only this checkout's is measured.`);
 }
 
@@ -378,19 +372,25 @@ async function runTests(
   signal.removeEventListener('abort', stop);
   // An interrupted run won't count, and can have left half a report.
   signal.throwIfAborted();
-  const tries = readTries(testFile, reportFile);
-  if (test === undefined) return accountFor(tries, 1, status, vitest.output());
-  if (tries.length > 0 && tries.every(ranNothing)) {
-    return withoutTest(source, file, test);
-  }
-  // A first run in which every try failed before any test ran can't say the name fits one.
-  if (tries.some(({ results }) => results.some((each) => each.test !== OUTSIDE_ANY_TEST))) {
+  const read = readTries(testFile, reportFile);
+  const tries = read.map(({ report }) => report);
+  const output = vitest.output();
+  if (test === undefined) return accountFor(tries, 1, status, { output, ofOneTest: false });
+  requireOneTest(test.name, read);
+  // A test a failed hook skipped is still one the name fits, whose tries failed.
+  if (read.some(({ selected }) => selected.length > 0)) {
     ranTest.add(source);
   } else if (tries.length > 0 && !ranTest.has(source)) {
-    return withoutTest(source, file, test, outsideAnyTest(tries));
+    const failures = outsideAnyTest(tries);
+    if (failures.length === 0) return withoutTest(source, file, test);
+    // Such as a failed import, which leaves Vitest no tests to find the name among.
+    const checkout = source === 'here' ? 'This checkout' : 'origin/main';
+    throw new Error(
+      `${checkout} can't tell whether "${file}" has a test named "${test.name}", since its tries ` +
+        `failed before any test was set to run:\n${failures.join('\n')}`,
+    );
   }
-  requireOneTest(test.name, tries);
-  return accountFor(tries, test.tries, status, vitest.output());
+  return accountFor(tries, test.tries, status, { output, ofOneTest: true });
 }
 
 /** Measures what `args` asks for in `root`, and gives the exit status. */

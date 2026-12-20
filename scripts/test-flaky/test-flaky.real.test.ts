@@ -33,7 +33,7 @@ if grep -q stuck "$2"; then rm -f .git; fi
 failed=false
 messages=
 if grep -q broken "$2"; then failed=true; messages='"too late"'; fi
-echo "{\\"files\\":[\\"$(realpath "$2")\\"],\\"report\\":{\\"results\\":[{\\"project\\":\\"motion (webkit)\\",\\"test\\":\\"slides\\",\\"failed\\":$failed,\\"messages\\":[$messages]}],\\"errors\\":[]}}" > "$TEST_FLAKY_REPORT"
+echo "{\\"files\\":[\\"$(realpath "$2")\\"],\\"selected\\":[{\\"project\\":\\"motion (webkit)\\",\\"test\\":\\"slides\\"}],\\"report\\":{\\"results\\":[{\\"project\\":\\"motion (webkit)\\",\\"test\\":\\"slides\\",\\"failed\\":$failed,\\"messages\\":[$messages]}],\\"errors\\":[]}}" > "$TEST_FLAKY_REPORT"
 if grep -q crashes "$2"; then echo "closing timed out"; exit 1; fi
 [ "$failed" = false ]
 `;
@@ -427,6 +427,16 @@ In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. Anywhere else
     expect(readdirSync(join(root, 'tmp'))).toEqual([]);
   });
 
+  it('stops at a whole file that runs no test, with what Vitest printed', () => {
+    const { run } = withRealVitest({ 'app/Note.test.ts': "it.skip('opens', () => {});\n" });
+    const { status, stdout, stderr } = run('app/Note.test.ts', '--quiet=1', '--loaded=0');
+    expect({ status, stdout }).toEqual({ status: 2, stdout: '' });
+    expect(stderr).toMatch(
+      /^The run ran no test:\nVitest ended with status 0, reporting no failed test:\n/,
+    );
+    expect(stderr).toContain('Tests  1 skipped (1)');
+  });
+
   describe('measures one test, which', () => {
     const note = 'app/Note.test.ts';
     const once = ['--quiet=1', '--loaded=0'];
@@ -602,7 +612,10 @@ throw new Error('no paper');
       const { status, stdout, stderr } = run(note, '--test=closes', '--tries=3', ...once);
       expect({ status, stdout }).toEqual({ status: 2, stdout: '' });
       expect(stderr).toMatch(
-        new RegExp(`^This checkout runs no test named "closes" in "${note}". Its tries failed:\\n`),
+        new RegExp(
+          `^This checkout can't tell whether "${note}" has a test named "closes", since its tries ` +
+            'failed before any test was set to run:\\n',
+        ),
       );
       expect(stderr).toContain('no paper');
       expect(read('tries')).toBe('xxx');
@@ -646,6 +659,48 @@ throw new Error('no paper');
         .toContain(`| Project | Test | Tries failed, quiet | Tries failed, quiet, origin/main |
 | :-- | :-- | --: | --: |
 | notes | (any test) | 0 of 3 (0.0%) | 3 of 3 (100.0%), in 1 of 1 runs |`);
+      expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+    });
+
+    it('counts the failures of a test a hook always skips on origin/main, with --compare-main', () => {
+      const { root, run } = withRealVitest({
+        [note]: `describe('Card', () => {
+  beforeAll(() => { throw new Error('no card'); });
+  it('opens', () => {});
+});
+`,
+      });
+      const git = committed(root);
+      writeFileSync(join(root, note), "describe('Card', () => { it('opens', () => {}); });\n");
+      const args = ['--test=opens', '--tries=3', '--compare-main', '--quiet=2', '--loaded=0'];
+      const { status, stdout, stderr } = run(note, ...args);
+      expect({ status, stderr }).toEqual({ status: 1, stderr: '' });
+      expect(stdout).not.toContain('runs no test named');
+      expect(stdout)
+        .toContain(`| Project | Test | Tries failed, quiet | Tries failed, quiet, origin/main |
+| :-- | :-- | --: | --: |
+| notes | (any test) | 0 of 6 (0.0%) | 6 of 6 (100.0%), in 2 of 2 runs |
+| notes | (outside any test) | 0 of 6 (0.0%) | 6 of 6 (100.0%), in 2 of 2 runs |
+| notes | Card > opens | 0 of 6 (0.0%) | 6 of 6 (100.0%), in 2 of 2 runs |
+`);
+      expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+    });
+
+    it("stops when origin/main's file fails to import, rather than say it has no such test", () => {
+      const { root, run } = withRealVitest({ [note]: "throw new Error('no paper');\n" });
+      const git = committed(root);
+      writeFileSync(join(root, note), "it('opens', () => {});\n");
+      const args = ['--test=opens', '--tries=2', '--compare-main', '--quiet=2', '--loaded=0'];
+      const { status, stdout, stderr } = run(note, ...args);
+      expect(status).toBe(2);
+      expect(stdout).not.toContain('runs no test named');
+      expect(stderr).toMatch(
+        new RegExp(
+          `^origin/main can't tell whether "${note}" has a test named "opens", since its tries ` +
+            'failed before any test was set to run:\\n',
+        ),
+      );
+      expect(stderr).toContain('no paper');
       expect(git('worktree', 'list').split('\n')).toHaveLength(1);
     });
 

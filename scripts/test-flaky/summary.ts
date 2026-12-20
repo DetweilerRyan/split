@@ -34,9 +34,18 @@ const tryReportSchema = z
 /** What one try did: one run of the test file, or of the named test in it. */
 export type TryReport = z.infer<typeof tryReportSchema>;
 
-/** Reads a line reporter.ts writes: a try's report, and the path of each test file it ran. */
+const selectedTestSchema = z.object({ project: z.string(), test: z.string() }).readonly();
+
+/** A test a try set out to run, whether or not it did: a hook that failed before it skips it. */
+export type SelectedTest = z.infer<typeof selectedTestSchema>;
+
+/**
+ * Reads a line reporter.ts writes: a try's report, the path of each test file it ran, and the tests
+ * it set out to run.
+ */
 export const reportLineSchema = z.object({
   files: z.array(z.string()).readonly(),
+  selected: z.array(selectedTestSchema).readonly(),
   report: tryReportSchema,
 });
 

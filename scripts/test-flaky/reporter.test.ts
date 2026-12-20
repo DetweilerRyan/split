@@ -22,6 +22,7 @@ function ranIn(
       allTests: () =>
         Object.entries(tests).map(([fullName, result]) => ({
           fullName,
+          options: { mode: result.state === 'skipped' ? 'skip' : 'run' },
           result: () => result,
           diagnostic: () => ({ flaky: retried.includes(fullName) }),
         })),

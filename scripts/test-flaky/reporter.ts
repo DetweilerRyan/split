@@ -1,13 +1,13 @@
 // The Vitest reporter test-flaky.ts gives each run: it adds a line of JSON to the file
 // $TEST_FLAKY_REPORT names each time Vitest has run its files, once for each try, with the files that
-// ran and what their tests did, by project. Vitest's own JSON report leaves the project out, so it
+// ran, the tests it set out to run and what they did, by project. Vitest's own JSON report leaves the project out, so it
 // can't tell Chromium's result from WebKit's.
 
 import { appendFileSync } from 'node:fs';
 
 import type { Reporter } from 'vitest/node';
 
-import { OUTSIDE_ANY_TEST, type TestResult, type TryReport } from './summary.ts';
+import { OUTSIDE_ANY_TEST, type SelectedTest, type TestResult, type TryReport } from './summary.ts';
 
 /** The variable that names the file the reports are added to. */
 export const REPORT_VARIABLE = 'TEST_FLAKY_REPORT';
@@ -27,6 +27,8 @@ export type RanModule = RanGroup & {
   readonly children: {
     readonly allTests: () => Iterable<{
       readonly fullName: string;
+      /** `skip` or `todo` when a name pattern or the file leaves it out. */
+      readonly options: { readonly mode: string };
       readonly result: () => RanResult;
       /** Says whether it passed only on a retry. */
       readonly diagnostic: () => { readonly flaky: boolean } | undefined;
@@ -66,6 +68,17 @@ function resultsOf(module: RanModule): readonly TestResult[] {
   return [...tests, { project, test: OUTSIDE_ANY_TEST, failed: true, messages: outside }];
 }
 
+/**
+ * The tests of `module` Vitest set out to run, whatever came of them. A test that a failed
+ * `beforeAll` or its own `skip()` stopped is one, and one a name pattern or `.skip` left out isn't.
+ */
+export function selectedTests(module: RanModule): readonly SelectedTest[] {
+  const project = module.project.name;
+  return [...module.children.allTests()]
+    .filter(({ options }) => options.mode !== 'skip' && options.mode !== 'todo')
+    .map(({ fullName }) => ({ project, test: fullName }));
+}
+
 /** A try's report, from its test files and the errors Vitest caught outside all of them. */
 export function reportOf(
   modules: readonly RanModule[],
@@ -81,7 +94,9 @@ export default function reporter(): Reporter {
       const file = process.env[REPORT_VARIABLE];
       if (file === undefined) throw new Error(`"${REPORT_VARIABLE}" names no file to report to.`);
       const files = modules.map(({ moduleId }) => moduleId);
-      appendFileSync(file, `${JSON.stringify({ files, report: reportOf(modules, unhandled) })}\n`);
+      const selected = modules.flatMap(selectedTests);
+      const line = { files, selected, report: reportOf(modules, unhandled) };
+      appendFileSync(file, `${JSON.stringify(line)}\n`);
     },
   };
 }
