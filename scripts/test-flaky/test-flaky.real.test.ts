@@ -100,7 +100,7 @@ function fixture({ withStressNg = true } = {}) {
     return launch('npm', ['run', 'test:flaky', '--', ...args]);
   }
   /** The PID a fake program noted, once it has. */
-  async function pidOf(program: 'vitest' | 'stress-ng') {
+  async function pidOf(program: 'vitest' | 'worker' | 'stress-ng') {
     const noted = `${program}.pid`;
     await expect
       .poll(() => (existsSync(join(root, noted)) ? read(noted) : ''), { timeout: 12_000 })
@@ -110,23 +110,46 @@ function fixture({ withStressNg = true } = {}) {
   return { root, read, run, runWith, begin, beginNpm, pidOf };
 }
 
-/** A repository holding `files` and the real Vitest, in a project named `notes` that leaves out `out/`. */
+/** A repository holding `files` and the real Vitest, in a project named `notes` that leaves out `out/`
+ * and, as the repository's do, its worktrees. */
 function withRealVitest(files: Readonly<Record<string, string>>) {
-  const { root, run } = fixture();
+  const { root, run, begin, read, pidOf } = fixture();
   const link = join(root, 'node_modules/.bin/vitest');
   rmSync(link);
   symlinkSync(fileURLToPath(new URL('../../node_modules/.bin/vitest', import.meta.url)), link);
-  const config = `const test = { name: 'notes', globals: true, exclude: ['out/**'] };
+  // Listens for SIGTERM, as Playwright does in a browser test, so that alone doesn't end Vitest.
+  const config = `process.on('SIGTERM', () => {});
+const test = { name: 'notes', globals: true, exclude: ['out/**', '.claude/worktrees/**'] };
 export default { test: { projects: [{ test }] } };
 `;
   for (const [path, content] of Object.entries({ ...files, 'vitest.config.mjs': config })) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), content);
   }
-  return { root, run };
+  return { root, run, begin, read, pidOf };
 }
 
-/** Commits the repository's test file as origin/main, and gives what runs git there. */
+/**
+ * A test file whose test `opens` fails in the tries `failing` names, counted in the file `tries` from
+ * the first, with two errors each time, beside tests it mustn't run.
+ */
+function opensBut(...failing: readonly number[]) {
+  return `import { appendFileSync, readFileSync } from 'node:fs';
+const tries = process.env.FIXTURE + '/tries';
+describe('Note', () => {
+  it('opens', () => {
+    appendFileSync(tries, 'x');
+    if (!${JSON.stringify(failing)}.includes(readFileSync(tries, 'utf8').length)) return;
+    expect.soft('late').toBe('early');
+    throw new Error('too late');
+  });
+  it('opens twice', () => { throw new Error('not this one'); });
+  it.skip('prints', () => {});
+});
+`;
+}
+
+/** Commits the repository's test files, and any Vitest config, as origin/main, and gives what runs git there. */
 function committed(root: string) {
   function git(...args: readonly string[]) {
     const identity = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com'];
@@ -135,7 +158,8 @@ function committed(root: string) {
     return result.stdout.trim();
   }
   git('init', '--quiet');
-  git('add', 'app');
+  const config = 'vitest.config.mjs';
+  git('add', 'app', ...(existsSync(join(root, config)) ? [config] : []));
   git('commit', '--quiet', '-m', 'Add the card');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
   return git;
@@ -403,5 +427,202 @@ In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. Anywhere else
     expect(status).toBe(2);
     expect(stderr).toMatch(/^Couldn't remove ".*\/\.claude\/worktrees\/test-flaky-main-\d+": /);
     expect(readdirSync(join(root, 'tmp'))).toEqual([]);
+  });
+
+  describe('measures one test, which', () => {
+    const note = 'app/Note.test.ts';
+    const once = ['--quiet=1', '--loaded=0'];
+
+    it('counts each try that failed once, however many errors it had, and goes on after one', () => {
+      const { run, read } = withRealVitest({ [note]: opensBut(2, 5, 8) });
+      const args = ['--test=Note > opens', '--tries=4', '--quiet=3', '--loaded=0'];
+      const { status, stdout, stderr } = run(note, ...args);
+      expect({ status, stderr }).toEqual({ status: 1, stderr: '' });
+      expect(read('tries')).toHaveLength(12);
+      expect(stdout.replaceAll(/\d+ s, load average [\d.]+/g, '<time and load>')).toBe(
+        `quiet, 1 of 3: 1 of 4 tries failed, <time and load>
+  try 2: notes › Note > opens
+  expected 'late' to be 'early' // Object.is equality
+  too late
+quiet, 2 of 3: 2 of 4 tries failed, <time and load>
+  try 1: notes › Note > opens
+  expected 'late' to be 'early' // Object.is equality
+  too late
+  try 4: notes › Note > opens
+  expected 'late' to be 'early' // Object.is equality
+  too late
+quiet, 3 of 3: 0 of 4 tries failed, <time and load>
+
+| Project | Test | Tries failed, quiet |
+| :-- | :-- | --: |
+| notes | (any test) | 3 of 12 (25.0%), in 2 of 3 runs |
+| notes | Note > opens | 3 of 12 (25.0%), in 2 of 3 runs |
+
+`,
+      );
+    });
+
+    it("gives each try new modules and globals, so one's leftovers can't fail the next", () => {
+      const { run } = withRealVitest({
+        'app/count.ts': 'export const made: string[] = [];\n',
+        [note]: `import { made } from './count';
+it('opens', () => {
+  made.push('try');
+  globalThis.left = (globalThis.left ?? 0) + 1;
+  expect([made.length, globalThis.left]).toEqual([1, 1]);
+});
+`,
+      });
+      const { status, stdout } = run(note, '--test=opens', '--tries=3', ...once);
+      expect(status).toBe(0);
+      expect(stdout).toContain('| notes | opens | 0 of 3 (0.0%) |');
+    });
+
+    it('counts a try whose file or hooks fail as failed outside the test, and makes the rest', () => {
+      const { run } = withRealVitest({
+        [note]: `import { appendFileSync, readFileSync } from 'node:fs';
+const tries = process.env.FIXTURE + '/tries';
+appendFileSync(tries, 'x');
+const made = readFileSync(tries, 'utf8').length;
+if (made === 1) throw new Error('no paper');
+beforeAll(() => { if (made === 3) throw new Error('no ink'); });
+it('opens', { retry: 1 }, ({ task }) => { if (made === 4 && task.result.retryCount === 0) throw new Error('too late'); });
+`,
+      });
+      const { status, stdout } = run(note, '--test=opens', '--tries=5', ...once);
+      expect(status).toBe(1);
+      expect(stdout).toContain(
+        '  try 4: notes › opens\n  It passed only on a retry.\n  too late\n',
+      );
+      expect(stdout).toContain(`| notes | (any test) | 3 of 5 (60.0%), in 1 of 1 runs |
+| notes | (outside any test) | 2 of 5 (40.0%), in 1 of 1 runs |
+| notes | opens | 1 of 3 (33.3%), in 1 of 1 runs |`);
+    });
+
+    it('counts the try Vitest died in as failed, and not those it never made', () => {
+      const { run } = withRealVitest({
+        [note]: `import { appendFileSync, readFileSync } from 'node:fs';
+const tries = process.env.FIXTURE + '/tries';
+it('opens', async () => {
+  appendFileSync(tries, 'x');
+  if (readFileSync(tries, 'utf8').length < 3) return;
+  process.kill(process.ppid, 'SIGKILL');
+  await new Promise(() => {});
+});
+`,
+      });
+      const { status, stdout } = run(note, '--test=opens', '--tries=5', ...once);
+      expect(status).toBe(1);
+      expect(stdout).toContain('\n  try 3: Vitest ended with status null after 2 of 5 tries:\n');
+      expect(stdout).toContain(`| notes | opens | 0 of 2 (0.0%) |
+| (the whole run) | (outside any test) | 1 of 3 (33.3%), in 1 of 1 runs |`);
+    });
+
+    it.each([
+      ['no test', 'closes'],
+      ['only part of a title', 'pens'],
+      ['a skipped test', 'prints'],
+    ])('stops at a name that fits %s', (_, name) => {
+      const { run } = withRealVitest({ [note]: opensBut() });
+      expect(run(note, `--test=${name}`, ...once)).toMatchObject({
+        status: 2,
+        stdout: '',
+        stderr: `This checkout runs no test named "${name}" in "${note}".\n`,
+      });
+    });
+
+    it('stops after one try of a name that fits several tests, naming them', () => {
+      const { run, read } = withRealVitest({
+        [note]: `${opensBut()}describe('Page', () => { it('opens', () => {}); });\n`,
+      });
+      expect(run(note, '--test=opens', ...once)).toMatchObject({
+        status: 2,
+        stdout: '',
+        stderr: `"opens" names 2 tests in notes. Give one's whole name:\n  Note > opens\n  Page > opens\n`,
+      });
+      expect(read('tries')).toBe('x');
+    });
+
+    it('stops at a file no project takes, with what Vitest said', () => {
+      const { run } = withRealVitest({ 'out/Note.test.ts': opensBut() });
+      const { status, stderr } = run('out/Note.test.ts', '--test=opens', ...once);
+      expect(status).toBe(2);
+      expect(stderr).toMatch(
+        /^The run ran no test:\nVitest ended with status 1 after 0 of 10 tries:/,
+      );
+      expect(stderr).toContain('No test files found');
+    });
+
+    it("counts origin/main's tries apart, with --compare-main", () => {
+      const { root, run } = withRealVitest({ [note]: opensBut(1, 2, 3, 4, 5, 6) });
+      const git = committed(root);
+      writeFileSync(join(root, note), opensBut());
+      const { status, stdout, stderr } = run(
+        note,
+        '--test=Note > opens',
+        '--tries=3',
+        '--compare-main',
+        ...once,
+      );
+      expect({ status, stderr }).toEqual({ status: 1, stderr: '' });
+      expect(stdout)
+        .toContain(`| Project | Test | Tries failed, quiet | Tries failed, quiet, origin/main |
+| :-- | :-- | --: | --: |
+| notes | (any test) | 0 of 3 (0.0%) | 3 of 3 (100.0%), in 1 of 1 runs |`);
+      expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+    });
+
+    it.each([
+      ['test', "it('closes', () => {});\n"],
+      ['file', undefined],
+    ])('measures this checkout alone when origin/main has no such %s, and says so', (_, onMain) => {
+      const { root, run } = withRealVitest(onMain === undefined ? {} : { [note]: onMain });
+      const git = committed(root);
+      writeFileSync(join(root, note), "it('opens', () => {});\n");
+      const args = ['--test=opens', '--tries=2', '--compare-main', '--quiet=2', '--loaded=0'];
+      const { status, stdout, stderr } = run(note, ...args);
+      expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
+      const said = `origin/main runs no test named "opens" in "${note}", so only this checkout's is measured.\n`;
+      expect(stdout.split(said)).toHaveLength(2);
+      expect(stdout).toContain(`| Project | Test | Tries failed, quiet |
+| :-- | :-- | --: |
+| notes | (any test) | 0 of 4 (0.0%) |`);
+      expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+    });
+
+    // Notes the PIDs of the program making the tries and of its worker, then takes a while.
+    const slow = `import { appendFileSync, writeFileSync } from 'node:fs';
+it('opens', async () => {
+  appendFileSync(process.env.FIXTURE + '/tries', 'x');
+  writeFileSync(process.env.FIXTURE + '/vitest.pid', process.ppid + '\\n');
+  writeFileSync(process.env.FIXTURE + '/worker.pid', process.pid + '\\n');
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+});
+`;
+
+    it('leaves nothing running when interrupted in a try', async () => {
+      const { root, read, begin, pidOf } = withRealVitest({
+        [note]: slow,
+      });
+      const { child, ended } = begin(note, '--test=opens', '--quiet=0', '--loaded=1');
+      const vitestPid = await pidOf('vitest');
+      const pids = [await pidOf('stress-ng'), vitestPid, await pidOf('worker')];
+      child.kill('SIGTERM');
+      expect(await ended).toBe(143);
+      expect(pids.slice(0, 2).map(isRunning)).toEqual([false, false]);
+      await expect.poll(() => isRunning(pids[2] ?? 0)).toBe(false);
+      expect(read('tries')).toBe('x');
+      expect(readdirSync(join(root, 'tmp'))).toEqual([]);
+    });
+
+    it('makes no more tries once the program was killed outright', async () => {
+      const { read, begin, pidOf } = withRealVitest({ [note]: slow });
+      const { child, ended } = begin(note, '--test=opens', ...once);
+      const pid = await pidOf('vitest');
+      child.kill('SIGKILL');
+      await ended;
+      await expect.poll(() => isRunning(pid), { timeout: 8000 }).toBe(false);
+      expect(read('tries')).toBe('x');
+    });
   });
 });

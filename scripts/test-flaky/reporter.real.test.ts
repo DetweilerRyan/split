@@ -7,13 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 import { REPORT_VARIABLE } from './reporter.ts';
-import { type RunReport, reportFileSchema } from './summary.ts';
+import { type TryReport, reportLineSchema } from './summary.ts';
 
 const vitest = fileURLToPath(new URL('../../node_modules/.bin/vitest', import.meta.url));
 const reporter = fileURLToPath(new URL('./reporter.ts', import.meta.url));
 
 /** What the reporter writes when Vitest runs a test file holding `code`, in a project named `notes`. */
-function reportOn(code: string): RunReport {
+function reportOn(code: string): TryReport {
   const root = mkdtempSync(join(tmpdir(), 'test-flaky-reporter-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(
@@ -26,7 +26,7 @@ function reportOn(code: string): RunReport {
     cwd: root,
     env: { ...process.env, [REPORT_VARIABLE]: report },
   });
-  return reportFileSchema.parse(JSON.parse(readFileSync(report, 'utf8'))).report;
+  return reportLineSchema.parse(JSON.parse(readFileSync(report, 'utf8'))).report;
 }
 
 function result(test: string, ...messages: readonly string[]) {

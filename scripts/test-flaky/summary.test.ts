@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   OUTSIDE_ANY_TEST,
-  type RunReport,
+  type TryReport,
   hasFailure,
   highestRateLeftOpen,
   summarize,
@@ -20,13 +20,13 @@ function failed(project: string, test: string) {
   return { project, test, failed: true, messages: ['late'] };
 }
 
-function run(...results: RunReport['results']): RunReport {
+function run(...results: TryReport['results']): TryReport {
   return { results, errors: [] };
 }
 
-/** `count` runs, each the same as `report`. */
-function times(count: number, report: RunReport): readonly RunReport[] {
-  return Array.from({ length: count }, () => report);
+/** `count` runs of the whole file, each the same as `report`. */
+function times(count: number, report: TryReport): readonly (readonly TryReport[])[] {
+  return Array.from({ length: count }, () => [report]);
 }
 
 describe('hasFailure', () => {
@@ -72,10 +72,13 @@ describe('summarize', () => {
     const passing = run(passed(chromium, 'slides'), passed(webkit, 'slides'));
     const failing = run(failed(chromium, 'slides'), passed(webkit, 'slides'));
     expect(
-      summarize([
-        { name: 'quiet', runs: times(5, passing) },
-        { name: 'loaded', runs: [...times(8, passing), ...times(2, failing)] },
-      ]),
+      summarize(
+        [
+          { name: 'quiet', runs: times(5, passing) },
+          { name: 'loaded', runs: [...times(8, passing), ...times(2, failing)] },
+        ],
+        false,
+      ),
     ).toEqual([
       '| Project | Test | Failed, quiet | Failed, loaded |',
       '| :-- | :-- | --: | --: |',
@@ -90,7 +93,7 @@ describe('summarize', () => {
 
   it('counts a run once in (any test), however many of its tests failed', () => {
     const both = run(failed(chromium, 'slides'), failed(chromium, 'a | b'));
-    expect(summarize([{ name: 'quiet', runs: [both] }])).toEqual([
+    expect(summarize([{ name: 'quiet', runs: [[both]] }], false)).toEqual([
       '| Project | Test | Failed, quiet |',
       '| :-- | :-- | --: |',
       '| motion (chromium) | (any test) | 1 of 1 (100%) |',
@@ -103,10 +106,13 @@ describe('summarize', () => {
   it("shows a run's own errors, and a project that didn't start, apart from a pass", () => {
     const crashed = { results: [], errors: ['no browser'] };
     expect(
-      summarize([
-        { name: 'quiet', runs: [run(passed(chromium, 'slides'))] },
-        { name: 'loaded', runs: [crashed] },
-      ]),
+      summarize(
+        [
+          { name: 'quiet', runs: [[run(passed(chromium, 'slides'))]] },
+          { name: 'loaded', runs: [[crashed]] },
+        ],
+        false,
+      ),
     ).toEqual([
       '| Project | Test | Failed, quiet | Failed, loaded |',
       '| :-- | :-- | --: | --: |',
@@ -115,5 +121,36 @@ describe('summarize', () => {
       '',
       "0 of 1 doesn't rule out a test that fails up to 95% of the time (95% confidence).",
     ]);
+  });
+
+  describe('of one test', () => {
+    const passing = run(passed(chromium, 'slides'));
+    const failing = run(failed(chromium, 'slides'));
+
+    it('counts its failed tries, and the runs they fell in', () => {
+      const tries = Array.from({ length: 97 }, () => passing);
+      const runs = [tries, [failing, failing, passing], [passing], [failing]];
+      expect(summarize([{ name: 'loaded', runs }], true)).toEqual([
+        '| Project | Test | Tries failed, loaded |',
+        '| :-- | :-- | --: |',
+        '| motion (chromium) | (any test) | 3 of 102 (2.9%), in 2 of 4 runs |',
+        '| motion (chromium) | slides | 3 of 102 (2.9%), in 2 of 4 runs |',
+        '',
+      ]);
+    });
+
+    it("gives a test that never failed a row, and what that leaves open if a run's tries aren't independent", () => {
+      const runs = Array.from({ length: 10 }, () => [passing, passing, passing]);
+      expect(summarize([{ name: 'loaded', runs }], true)).toEqual([
+        '| Project | Test | Tries failed, loaded |',
+        '| :-- | :-- | --: |',
+        '| motion (chromium) | (any test) | 0 of 30 (0.0%) |',
+        '| motion (chromium) | slides | 0 of 30 (0.0%) |',
+        '',
+        "0 of 30 tries doesn't rule out a test that fails up to 9.5% of the time (95% confidence), " +
+          "if each try fails or passes on its own. If a run's tries fail together, 0 of 10 runs " +
+          "doesn't rule out one that fails in up to 26% of runs.",
+      ]);
+    });
   });
 });

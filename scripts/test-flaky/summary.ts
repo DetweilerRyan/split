@@ -6,7 +6,7 @@ import { z } from 'zod';
 /** The test a failure outside any test counts as, such as a file that fails to import. */
 export const OUTSIDE_ANY_TEST = '(outside any test)';
 
-/** The row that counts the runs in which anything in the project failed. */
+/** The row that counts the tries in which anything in the project failed. */
 const ANY_TEST = '(any test)';
 
 const testResultSchema = z
@@ -20,46 +20,46 @@ const testResultSchema = z
   })
   .readonly();
 
-/** What one test did in one run. */
+/** What one test did in one try. */
 export type TestResult = z.infer<typeof testResultSchema>;
 
-const runReportSchema = z
+const tryReportSchema = z
   .object({
     results: z.array(testResultSchema).readonly(),
-    /** The errors of the run as a whole, which belong to no project. */
+    /** The errors of the try as a whole, which belong to no project. */
     errors: z.array(z.string()).readonly(),
   })
   .readonly();
 
-/** What one run of the test file did. */
-export type RunReport = z.infer<typeof runReportSchema>;
+/** What one try did: one run of the test file, or of the named test in it. */
+export type TryReport = z.infer<typeof tryReportSchema>;
 
-/** Reads what reporter.ts writes: a run's report, and the path of each test file it ran. */
-export const reportFileSchema = z.object({
+/** Reads a line reporter.ts writes: a try's report, and the path of each test file it ran. */
+export const reportLineSchema = z.object({
   files: z.array(z.string()).readonly(),
-  report: runReportSchema,
+  report: tryReportSchema,
 });
 
-/** The runs made under one condition, such as `loaded`. */
-export type Group = { readonly name: string; readonly runs: readonly RunReport[] };
+/** The runs made under one condition, such as `loaded`, each as its tries. */
+export type Group = { readonly name: string; readonly runs: readonly (readonly TryReport[])[] };
 
-/** How many runs failed, of those that count. */
+/** How many tries failed, of those that count. */
 export type Tally = { readonly failed: number; readonly ran: number };
 
-/** Whether anything in a run failed. */
-export function hasFailure({ results, errors }: RunReport): boolean {
+/** Whether anything in a try failed. */
+export function hasFailure({ results, errors }: TryReport): boolean {
   return errors.length > 0 || results.some(({ failed }) => failed);
 }
 
 /**
- * How many of `runs` the test failed in, of those it ran in. A test that was skipped, or whose
+ * How many of `tries` the test failed in, of those it ran in. A test that was skipped, or whose
  * project didn't start, isn't counted as one that passed.
  */
-export function tally(runs: readonly RunReport[], project: string, test: string): Tally {
-  const inProject = runs
+export function tally(tries: readonly TryReport[], project: string, test: string): Tally {
+  const inProject = tries
     .map(({ results }) => results.filter((result) => result.project === project))
     .filter((results) => results.length > 0);
-  // Neither of these is a test that runs, so each is out of every run of the project.
+  // Neither of these is a test that runs, so each is out of every try of the project.
   const always = test === ANY_TEST || test === OUTSIDE_ANY_TEST;
   const counted = always
     ? inProject
@@ -70,20 +70,63 @@ export function tally(runs: readonly RunReport[], project: string, test: string)
   return { failed: failed.length, ran: counted.length };
 }
 
+/** How many of `tries` had an error of their own, which belongs to no project. */
+function tallyWhole(tries: readonly TryReport[]): Tally {
+  return { failed: tries.filter(({ errors }) => errors.length > 0).length, ran: tries.length };
+}
+
 /**
- * The highest failure rate that still gives no failure in `runs` runs one time in 20, so the rates
- * above it are ruled out with 95% confidence.
+ * The highest failure rate that still gives no failure in `count` tries one time in 20, so the rates
+ * above it are ruled out with 95% confidence, when each try fails or passes whatever the others did.
  */
-export function highestRateLeftOpen(runs: number): number {
-  return 1 - 0.05 ** (1 / runs);
+export function highestRateLeftOpen(count: number): number {
+  return 1 - 0.05 ** (1 / count);
 }
 
 function percent(share: number): string {
   return `${Math.round(share * 100)}%`;
 }
 
-function cell({ failed, ran }: Tally): string {
-  return ran === 0 ? 'not run' : `${failed} of ${ran} (${percent(failed / ran)})`;
+/** A share of tries, which are many enough for a whole percentage to round a rare failure away. */
+function finePercent(share: number): string {
+  return `${(share * 100).toFixed(1)}%`;
+}
+
+/** A cell's counts, of tries and of the runs they were made in. */
+type Counts = { readonly tries: Tally; readonly runs: Tally };
+
+/** Counts one row of a group's runs, where `count` counts the row's tries. */
+function countsOf(
+  runs: readonly (readonly TryReport[])[],
+  count: (tries: readonly TryReport[]) => Tally,
+): Counts {
+  const each = runs.map(count).filter(({ ran }) => ran > 0);
+  return {
+    tries: count(runs.flat()),
+    runs: { failed: each.filter(({ failed }) => failed > 0).length, ran: each.length },
+  };
+}
+
+function cell({ tries, runs }: Counts, ofOneTest: boolean): string {
+  const { failed, ran } = tries;
+  if (ran === 0) return 'not run';
+  if (!ofOneTest) return `${failed} of ${ran} (${percent(failed / ran)})`;
+  const where = failed === 0 ? '' : `, in ${runs.failed} of ${runs.ran} runs`;
+  return `${failed} of ${ran} (${finePercent(failed / ran)})${where}`;
+}
+
+/** What no failure in so many tries leaves open. */
+function leftOpen({ tries, runs }: Counts, ofOneTest: boolean): string {
+  const rateOfRuns = percent(highestRateLeftOpen(runs.ran));
+  if (!ofOneTest) {
+    return `0 of ${runs.ran} doesn't rule out a test that fails up to ${rateOfRuns} of the time (95% confidence).`;
+  }
+  return (
+    `0 of ${tries.ran} tries doesn't rule out a test that fails up to ` +
+    `${finePercent(highestRateLeftOpen(tries.ran))} of the time (95% confidence), if each try fails or ` +
+    `passes on its own. If a run's tries fail together, 0 of ${runs.ran} runs doesn't rule out one that ` +
+    `fails in up to ${rateOfRuns} of runs.`
+  );
 }
 
 function row(cells: readonly string[]): string {
@@ -96,38 +139,37 @@ function inOrder(names: readonly string[]): readonly string[] {
 
 /**
  * The summary's lines: a Markdown table with a row for each project and one for each test that
- * failed in it, then what the counts of no failures don't rule out.
+ * failed in it, then what the counts of no failures don't rule out. When the runs were `ofOneTest`,
+ * it counts tries, and gives the test a row though it never failed.
  */
-export function summarize(groups: readonly Group[]): readonly string[] {
-  const results = groups.flatMap(({ runs }) => runs.flatMap((run) => run.results));
+export function summarize(groups: readonly Group[], ofOneTest: boolean): readonly string[] {
+  const results = groups.flatMap(({ runs }) => runs.flat().flatMap((each) => each.results));
+  function countsFor(project: string, test: string) {
+    return groups.map(({ runs }) => countsOf(runs, (tries) => tally(tries, project, test)));
+  }
   const rows = inOrder(results.map(({ project }) => project)).flatMap((project) => {
-    const failed = results.filter((result) => result.project === project && result.failed);
-    return [ANY_TEST, ...inOrder(failed.map(({ test }) => test))].map((test) => ({
-      project,
-      test,
-      tallies: groups.map(({ runs }) => tally(runs, project, test)),
-    }));
+    const shown = results.filter(
+      (result) => result.project === project && (result.failed || ofOneTest),
+    );
+    const tests = [ANY_TEST, ...inOrder(shown.map(({ test }) => test))];
+    return tests.map((test) => ({ project, test, counts: countsFor(project, test) }));
   });
-  const whole = groups.map(({ runs }) => ({
-    failed: runs.filter(({ errors }) => errors.length > 0).length,
-    ran: runs.length,
-  }));
-  const all = whole.some(({ failed }) => failed > 0)
-    ? [...rows, { project: '(the whole run)', test: OUTSIDE_ANY_TEST, tallies: whole }]
+  const whole = groups.map(({ runs }) => countsOf(runs, tallyWhole));
+  const all = whole.some(({ tries }) => tries.failed > 0)
+    ? [...rows, { project: '(the whole run)', test: OUTSIDE_ANY_TEST, counts: whole }]
     : rows;
-  const clean = all.flatMap(({ tallies }) =>
-    tallies.filter(({ failed, ran }) => failed === 0 && ran > 0).map(({ ran }) => ran),
-  );
+  const clean = all
+    .flatMap(({ counts }) => counts)
+    .filter(({ tries }) => tries.failed === 0 && tries.ran > 0)
+    .toSorted((a, b) => a.tries.ran - b.tries.ran);
+  const failedIn = ofOneTest ? 'Tries failed' : 'Failed';
   return [
-    row(['Project', 'Test', ...groups.map(({ name }) => `Failed, ${name}`)]),
+    row(['Project', 'Test', ...groups.map(({ name }) => `${failedIn}, ${name}`)]),
     row([':--', ':--', ...groups.map(() => '--:')]),
-    ...all.map(({ project, test, tallies }) => row([project, test, ...tallies.map(cell)])),
+    ...all.map(({ project, test, counts }) =>
+      row([project, test, ...counts.map((each) => cell(each, ofOneTest))]),
+    ),
     '',
-    ...[...new Set(clean)]
-      .toSorted((a, b) => a - b)
-      .map(
-        (runs) =>
-          `0 of ${runs} doesn't rule out a test that fails up to ${percent(highestRateLeftOpen(runs))} of the time (95% confidence).`,
-      ),
+    ...new Set(clean.map((each) => leftOpen(each, ofOneTest))),
   ];
 }
