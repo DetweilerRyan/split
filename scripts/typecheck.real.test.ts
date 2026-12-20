@@ -26,7 +26,9 @@ function project(files: Readonly<Record<string, string>>) {
     join(cwd, 'node_modules'),
   );
   function run(command: string, ...args: readonly string[]) {
-    const { status, stdout } = spawnSync(command, args, { cwd, encoding: 'utf8' });
+    // tsc prints another format in colour, so a FORCE_COLOR outside the test doesn't reach it.
+    const env = { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' };
+    const { status, stdout } = spawnSync(command, args, { cwd, env, encoding: 'utf8' });
     return { status, stdout };
   }
   return { cwd, write, run };
