@@ -11,7 +11,7 @@
 
 import { createVitest, parseCLI } from 'vitest/node';
 
-import type { RanModule } from './reporter.ts';
+import { type RanModule, selectedTests } from './reporter.ts';
 
 /**
  * Whether more tries are worth making after one that ran `modules`. test-flaky.ts refuses a name that
@@ -19,12 +19,9 @@ import type { RanModule } from './reporter.ts';
  * test may run one next time.
  */
 function namesOneTest(modules: readonly (RanModule & { readonly ok: () => boolean })[]): boolean {
-  const ran = modules.map(
-    ({ children }) =>
-      [...children.allTests()].filter((test) => test.result().state !== 'skipped').length,
-  );
-  const ranNone = ran.every((count) => count === 0) && modules.every((module) => module.ok());
-  return !ranNone && ran.every((count) => count <= 1);
+  const named = modules.map((module) => selectedTests(module).length);
+  const namedNone = named.every((count) => count === 0) && modules.every((module) => module.ok());
+  return !namedNone && named.every((count) => count <= 1);
 }
 
 async function main([tries, ...args]: readonly string[]): Promise<void> {
