@@ -5,7 +5,9 @@
 // Usage: node scripts/test-flaky/tries.ts <tries> <what `vitest` would take, from `run` on>
 //
 // Each try is a Vitest run of its own, so it has a new document and new modules, or a new worker in
-// Node, and Vitest's reporters see it end. Node strips this file's types, as test-flaky.ts's.
+// Node, and Vitest's reporters see it end. Vitest ends the program on SIGTERM, and its browser with
+// it. Once test-flaky.ts is killed, the program ends as it prints how its try went, which nothing is
+// left to read. Node strips this file's types, as test-flaky.ts's.
 
 import { createVitest, parseCLI } from 'vitest/node';
 
@@ -26,24 +28,18 @@ function namesOneTest(modules: readonly (RanModule & { readonly ok: () => boolea
 }
 
 async function main([tries, ...args]: readonly string[]): Promise<void> {
-  const startedBy = process.ppid;
   const { filter, options } = parseCLI(['vitest', ...args]);
   const vitest = await createVitest({ ...options, watch: false });
   // The first try, as the `vitest` command makes its only run. It throws when no project takes the file.
   const { testModules } = await vitest.start(filter);
   const files = await vitest.globTestSpecifications(filter);
   for (let made = 1; namesOneTest(testModules) && made < Number(tries); made++) {
-    // A new parent means test-flaky.ts was killed, so nothing waits for the rest.
-    if (process.ppid !== startedBy) break;
     await vitest.runTestSpecifications(files);
   }
   // As the `vitest` command ends: unlike `close`, it doesn't wait for ever for a server.
   await vitest.exit(true);
 }
 
-// Playwright listens for it too, and only closes the browser, so the next try would open another. As
-// this exits, Playwright ends the browser.
-process.once('SIGTERM', () => process.exit(143));
 try {
   await main(process.argv.slice(2));
 } catch (error) {

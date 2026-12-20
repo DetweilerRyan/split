@@ -117,9 +117,7 @@ function withRealVitest(files: Readonly<Record<string, string>>) {
   const link = join(root, 'node_modules/.bin/vitest');
   rmSync(link);
   symlinkSync(fileURLToPath(new URL('../../node_modules/.bin/vitest', import.meta.url)), link);
-  // Listens for SIGTERM, as Playwright does in a browser test, so that alone doesn't end Vitest.
-  const config = `process.on('SIGTERM', () => {});
-const test = { name: 'notes', globals: true, exclude: ['out/**', '.claude/worktrees/**'] };
+  const config = `const test = { name: 'notes', globals: true, exclude: ['out/**', '.claude/worktrees/**'] };
 export default { test: { projects: [{ test }] } };
 `;
   for (const [path, content] of Object.entries({ ...files, 'vitest.config.mjs': config })) {
