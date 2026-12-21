@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 
+import { followOwnPageScroll } from '@/components/ui/tapGuard';
 import type { Scheduler } from '@/utils/scheduler';
 
 import { type AnimationFrames, inTheFrame } from './animationFrames';
@@ -68,10 +69,11 @@ export type PeopleInPlaceOptions = {
   /** The ids of the people removed on this phone, whose rows close up rather than leave a gap. */
   readonly removedHere: readonly string[];
   /**
-   * What times how long a scroll takes to settle, on a browser that doesn't say when it ends. Pass
-   * the same one on every render.
+   * What times how long a scroll takes to settle, on a browser that doesn't say when it ends, and
+   * tells the time of the person's input, to tell their own scroll. Pass the same one on every
+   * render.
    */
-  readonly scheduler: Pick<Scheduler, 'after'>;
+  readonly scheduler: Pick<Scheduler, 'after' | 'now'>;
   /**
    * What runs a scroll's measurements in its animation frame, as `closeGapsWhenDue` says. Pass the
    * same one on every render.
@@ -203,7 +205,7 @@ function useGapsClosing<Person extends { readonly id: string }>(
   sheet: boolean,
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the rule can't tell a function over a type parameter is readonly; it's React's state setter.
   setPlaced: (update: (last: Placed<Person>) => Placed<Person>) => void,
-  scheduler: Pick<Scheduler, 'after'>,
+  scheduler: Pick<Scheduler, 'after' | 'now'>,
   frames: AnimationFrames,
 ): void {
   // The fingers, presses and scrolls it follows outlast any one gap, so a gesture that closes one
@@ -397,78 +399,6 @@ function followLift(
   LIFTS.forEach((type) => element.addEventListener(type, once, { passive: true }));
 }
 
-/** The keys that scroll a page. */
-const SCROLL_KEYS: ReadonlySet<string> = new Set([
-  'ArrowUp',
-  'ArrowDown',
-  'PageUp',
-  'PageDown',
-  'Home',
-  'End',
-  ' ',
-]);
-
-/**
- * How soon after the person's input a scroll must start to count as theirs. A scroll starts
- * within a frame or two of a wheel, a finger's move or a key; input that scrolls nothing, such as
- * a wheel at the end of the page, is forgotten after this.
- */
-const OWN_SCROLL_STARTS_MS = 250;
-
-/**
- * Follows whether the person has scrolled `page` themselves since `forget` was last called: a
- * scroll that starts soon after the wheel, a finger's move, or a key that scrolls. The page also
- * scrolls itself, such as when scroll anchoring keeps the reader's place as a name lands above,
- * which doesn't count. A key pressed in a field, or one something else has handled, scrolls
- * nothing, as in `Sheet.tsx`'s `scrollsDialog`.
- */
-function followOwnScrolls(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
-  page: Document,
-  scheduler: Pick<Scheduler, 'after'>,
-) {
-  let own = false;
-  let soon: (() => void) | undefined;
-  function moved() {
-    soon?.();
-    soon = scheduler.after(OWN_SCROLL_STARTS_MS, () => {
-      soon = undefined;
-    });
-  }
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a keyboard event's target is a DOM node, which a readonly type can't describe.
-  function pressedKey({ key, target, defaultPrevented }: Readonly<KeyboardEvent>) {
-    if (defaultPrevented || !SCROLL_KEYS.has(key) || inAField(target)) return;
-    moved();
-  }
-  function scrolled() {
-    if (soon !== undefined) own = true;
-  }
-  const options = { capture: true, passive: true } as const;
-  page.addEventListener('wheel', moved, options);
-  page.addEventListener('touchmove', moved, options);
-  // After the page's own handlers, so one that handles the key has said so.
-  page.addEventListener('keydown', pressedKey);
-  page.addEventListener('scroll', scrolled, options);
-  return {
-    own: () => own,
-    forget() {
-      own = false;
-    },
-    stop() {
-      soon?.();
-      page.removeEventListener('wheel', moved, true);
-      page.removeEventListener('touchmove', moved, true);
-      page.removeEventListener('keydown', pressedKey);
-      page.removeEventListener('scroll', scrolled, true);
-    },
-  };
-}
-
-/** Whether `target` is in a field, which takes the keys that would scroll the page. */
-function inAField(target: EventTarget | null): boolean {
-  return isElement(target) && target.closest('input, textarea, select, [contenteditable]') !== null;
-}
-
 /** Whether `a` and `b` list the same people, in the same order. */
 function sameIds(
   a: readonly { readonly id: string }[],
@@ -510,7 +440,7 @@ function closeGapsWhenDue(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the list is a DOM element, whose rows it measures and whose document it listens to.
   list: HTMLElement,
   close: (slide: boolean, ids: readonly string[]) => void,
-  scheduler: Pick<Scheduler, 'after'>,
+  scheduler: Pick<Scheduler, 'after' | 'now'>,
   frames: AnimationFrames,
 ): GapCloser {
   const page = list.ownerDocument;
@@ -535,14 +465,16 @@ function closeGapsWhenDue(
     presses.scrolled();
     if (presses.now() !== 'onARow') closing.ask();
   }
-  // A scroll the page makes itself closes only the gaps it takes off the screen.
-  const ownScrolls = followOwnScrolls(page, scheduler);
+  // A scroll the page makes itself, such as when scroll anchoring keeps the reader's place as a
+  // name lands above, closes only the gaps it takes off the screen. The person's own scroll is the
+  // tap guard's rule, so the two can't drift apart: ../../../../src/components/ui/tapGuard.readme.md.
+  const ownScrolls = followOwnPageScroll(page, scheduler);
   const stopScrolls = followScrolls(
     page,
     (now) => {
       scrolling = now;
       if (now) return;
-      if (presses.now() === 'no' && ownScrolls.own()) closeNow();
+      if (presses.now() === 'no' && ownScrolls.scrolled()) closeNow();
       ownScrolls.forget();
     },
     scheduler,

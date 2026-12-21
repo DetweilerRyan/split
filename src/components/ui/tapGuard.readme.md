@@ -29,6 +29,19 @@ A component needs nothing from it, apart from one marker on a layer. The guard r
 
 Code the guard can rely on follows [React's rules for taps](../../../docs/engineering/react.md#taps): where to style a press, which events to act on, what to make tappable, and never to time a tap itself.
 
+### Telling the person's own scroll elsewhere
+
+Code that needs to know whether the person scrolled the page themselves, rather than the page scrolling itself, asks the guard's rule. Don't write another.
+
+```ts
+const ownScroll = followOwnPageScroll(document, scheduler);
+// Later, as the page's scroll ends:
+if (ownScroll.scrolled()) closeTheGaps();
+ownScroll.forget();
+```
+
+`scrolled()` says whether a scroll of the page itself since the last `forget()` was the person's own, as [What it hides](#what-it-hides) defines it. A scroll of anything inside the page, such as a sheet, doesn't count. It runs on its own, so it works where no guard runs, as in the end-to-end tests. Call `stop()` when the code that asked goes.
+
 ### In a test
 
 - **An ordinary browser test drives it on a fake scheduler.** Install it with `guardTaps(clock)` from [`tapGuard.testing.ts`](tapGuard.testing.ts). Await its `settled()` before moving the clock on, so the guard has seen every change first.
@@ -51,7 +64,6 @@ Code the guard can rely on follows [React's rules for taps](../../../docs/engine
 
 - **A control the guard can't see as one isn't held:** a clickable `<div>` with no control's role, or a handler on press or lift events. [React's rules for taps](../../../docs/engineering/react.md#taps) keep code from relying on either.
 - **A press style the stylesheet's `active:` doesn't reach,** such as `group-active:`, still shows on a held control.
-- **Two own-scroll rules:** `usePeopleInPlace.ts`, from before the guard, has its own scroll keys and 250 ms for whether the person scrolled the people list. It asks something else, "has the person scrolled since", so it doesn't share the guard's. [#458](https://github.com/DetweilerRyan/split/issues/458) is to make them one.
 
 ## Changing this document
 

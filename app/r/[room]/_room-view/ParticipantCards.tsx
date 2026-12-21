@@ -19,7 +19,7 @@ type ParticipantCardsProps = {
   /** The people removed on this phone, whose cards close up rather than leave a gap. */
   readonly removedHere: readonly ParticipantId[];
   /** What times the cards' waits, as `usePeopleInPlace` says. Pass the same one on every render. */
-  readonly scheduler: Pick<Scheduler, 'after'>;
+  readonly scheduler: Pick<Scheduler, 'after' | 'now'>;
   /** What times the cards' measurements, as `usePeopleInPlace` says. Pass the same one on every render. */
   readonly frames: AnimationFrames;
 };

@@ -11,7 +11,7 @@ Why [the tap guard](tapGuard.readme.md) is built as it is. Read this only when c
 ## One deep module
 
 - **The owner asked for one on 2026-12-16, while it was being built:** "make sure that what is being built is well abstracted and doesn't leak throughout the code. it should be a deep module" ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781696459)). **(house choice)**
-- **So its interface is one function, `installTapGuard`, and one marker, `data-tap-layer`.** A root installs it; a component marks a layer at most. **(house choice)**
+- **So its interface is one function, `installTapGuard`, and one marker, `data-tap-layer`.** A root installs it; a component marks a layer at most. Two queries joined it later: `whenTakesTaps`, for a story's `play`, and `followOwnPageScroll`, for the people list. **(house choice)**
 - **The timings are inside it, not passed in.** [Composition roots](../../../docs/engineering/composition-roots.md#configuration-config) passes a duration a root could set differently. These are the rules the guard exists to keep, so they're invariants of its own logic. A test takes them from the requirement. **(house choice)**
 - **The toast's pass-through is the guard's, through the `notice` marker.** The spike timed it in `useToast`, with a state and a timer. That put the 500 ms in a component. **(house choice)**
 - **A press style skips a held control through the stylesheet's `active:` variant,** keyed on the attribute the guard sets. The spike proposed a variant of its own, which every press style would have had to remember. Redefining `active:` covers each one, the ones written later included. **(house choice)**
@@ -42,6 +42,15 @@ Why [the tap guard](tapGuard.readme.md) is built as it is. Read this only when c
 - **A scroll of something inside what they steered isn't theirs, and nor does a scroll of the page move what's in a dialog,** from #451's re-check on 2026-12-16. The page holds every sheet, so a sheet a script or the keyboard opened as the person scrolled the page rose as part of their scroll, and its controls took a tap at once. **(evidence)**, from a motion test that fails in WebKit with the earlier rule.
 - **It reads time from the scheduler passed in,** where the spike read `performance.now()`. A test on a fake clock then decides when the scroll stopped. **(house choice)**
 - **A tap while the scroll goes on stops it and does nothing.** A phone's browser stops a flick at a touch, so the guard only stops the click. A wheel's smooth scroll carries on. **(opinion)**
+
+## One rule for the person's own scroll
+
+- **The people list asks the guard's rule, through `followOwnPageScroll`,** by the owner's decision on 2026-12-21: "yes, merge the rules in 458" ([recorded](https://github.com/DetweilerRyan/split/issues/458#issuecomment-7924408564)). **(house choice)**
+- **The two rules answered the same question, and had drifted.** `usePeopleInPlace.ts` had its own copy from before the guard. It counted a scroll of anything within 250 ms of any wheel, finger move or scroll key, Space on a button included, and kept that until the page's scroll ended. #451's fixes for a tap's finger move and for which scroller was steered reached only the guard. #451 kept them apart because the list asks "has the person scrolled since". That is "was any scroll since theirs", so the rule is the same. **(house choice)**
+- **What changed for the list, as the owner approved:** gaps that slid shut now stay put after a tap on a name, or Space on a button, followed within 250 ms by a scroll the page makes itself. They also stay after the person scrolled or dragged away a sheet, at the page's next scroll of its own. Real wheel, finger and key scrolls of the page close them as before. **(house choice)**, with a test of each case that fails with the list's old rule, in both browsers, on 2026-12-21. **(evidence)**
+- **Only a scroll of the page itself counts for the list.** The list scrolls with the page. A sheet's scroll moves none of it. **(house choice)**
+- **It runs its own listeners over the guard's rule, rather than asking the running guard.** The guard is off in the end-to-end tests, and the list's tests run without one. The rule's internals stay in `_tap-guard/`. **(house choice)**
+- **The timing is the guard's `SCROLL_STOPS_MS`.** The list's copy had its own 250 ms, from input to the scroll's start. **(house choice)**
 
 ## View transitions
 

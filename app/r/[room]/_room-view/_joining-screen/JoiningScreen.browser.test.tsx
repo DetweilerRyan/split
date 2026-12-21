@@ -2,13 +2,23 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { type Locator, page, userEvent } from 'vitest/browser';
 
-import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
+import { type Participant, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
+import { openASheet } from '../usePeopleInPlace.testing';
 import { fakeViewerLocale } from '../viewerLocale.testing';
 import { type JoiningRoom, JoiningScreen } from './JoiningScreen';
+import {
+  guests,
+  guestsBut,
+  onAPhone,
+  onlineWith,
+  pageScrolls,
+  renderScreen as renderList,
+  row,
+} from './JoiningScreen.testing';
 
 const receipt = {
   title: 'Trattoria Luigi',
@@ -732,5 +742,134 @@ describe('JoiningScreen', () => {
       const pageBox = document.documentElement;
       expect(pageBox.scrollWidth).toBeLessThanOrEqual(pageBox.clientWidth);
     });
+  });
+});
+
+describe('the room someone another phone removed leaves', () => {
+  /** How many rooms left by people removed the list holds. */
+  function gapsLeft() {
+    return document.querySelectorAll('[data-gap]').length;
+  }
+
+  /** The list on a phone, once another phone removed Guest number 2, whose room shows. */
+  async function withARoomLeft() {
+    await onAPhone();
+    const clock = fakeScheduler();
+    const { screen, show } = await renderList(onlineWith(guests), { scheduler: clock });
+    await show(onlineWith(guestsBut('Guest number 2')));
+    await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
+    expect(gapsLeft()).toBe(1);
+    let people = guestsBut('Guest number 2');
+    /**
+     * Adds `person` at the end of the list, and waits until they show: once nothing holds the
+     * list's changes back, and after any change to it before.
+     */
+    async function arrives(person: Participant) {
+      people = [...people, person];
+      await show(onlineWith(people));
+      await expect.element(row(screen, person.name)).toBeInTheDocument();
+    }
+    /**
+     * Scrolls the page by a pixel itself, as scroll anchoring does, and waits until the list has
+     * answered the scroll's end: until Alice, added after it, shows.
+     */
+    async function pageScrollsItself() {
+      let ended = false;
+      document.addEventListener(
+        'scrollend',
+        () => {
+          ended = true;
+        },
+        { once: true },
+      );
+      await pageScrolls(1);
+      await expect.poll(() => ended).toBe(true);
+      await arrives(alice);
+    }
+    return { screen, clock, arrives, pageScrollsItself };
+  }
+
+  /** A sheet over the page, as the room's are, with a part that scrolls, as a sheet's content does. */
+  function aSheetThatScrolls() {
+    const sheet = openASheet();
+    onTestFinished(sheet.close);
+    const content = document.createElement('div');
+    content.style.height = '100px';
+    content.style.overflowY = 'auto';
+    const tall = document.createElement('div');
+    tall.style.height = '400px';
+    content.append(tall);
+    sheet.button.after(content);
+    return {
+      close: sheet.close,
+      /**
+       * Turns the wheel over the sheet's content, which scrolls at once, as the browser's own
+       * animated scroll would over time, and waits until the page has heard the scroll.
+       */
+      async scroll() {
+        let heard = false;
+        content.addEventListener(
+          'scroll',
+          () => {
+            heard = true;
+          },
+          { once: true },
+        );
+        content.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 100 }));
+        content.scrollTo({ top: 100, behavior: 'instant' });
+        await expect.poll(() => heard).toBe(true);
+      },
+    };
+  }
+
+  it('closes at the wheel over the page, once the scroll it makes ends', async () => {
+    const { pageScrollsItself } = await withARoomLeft();
+    // The wheel turns, and the page scrolls at once: the browser's own wheel scroll animates, even
+    // under reduced motion, which is a motion test's.
+    document.body.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 1 }));
+
+    await pageScrollsItself();
+
+    expect(gapsLeft()).toBe(0);
+  });
+
+  it.each([
+    ['a finger moves on a name without panning', () => new Event('touchmove', { bubbles: true })],
+    [
+      'Space is pressed on a name',
+      () => new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+    ],
+  ])('stays when %s, and the page scrolls itself straight after', async (_, input) => {
+    const { screen, pageScrollsItself } = await withARoomLeft();
+    row(screen, 'Guest number 3').element().dispatchEvent(input());
+
+    await pageScrollsItself();
+
+    expect(gapsLeft()).toBe(1);
+  });
+
+  it('stays when the person scrolls a sheet, and the page scrolls itself as the sheet goes', async () => {
+    const { arrives, pageScrollsItself } = await withARoomLeft();
+    const sheet = aSheetThatScrolls();
+    await sheet.scroll();
+    sheet.close();
+    await arrives(bob);
+
+    await pageScrollsItself();
+
+    expect(gapsLeft()).toBe(1);
+  });
+
+  it('stays when the person scrolled a sheet, and the page scrolls itself long after', async () => {
+    const { clock, arrives, pageScrollsItself } = await withARoomLeft();
+    const sheet = aSheetThatScrolls();
+    await sheet.scroll();
+    sheet.close();
+    await arrives(bob);
+    clock.advance(60_000);
+
+    await pageScrollsItself();
+
+    expect(gapsLeft()).toBe(1);
   });
 });
