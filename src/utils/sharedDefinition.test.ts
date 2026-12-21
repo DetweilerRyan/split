@@ -12,6 +12,7 @@ import {
   readCopy,
   receive,
   record,
+  storable,
 } from './sharedDocument';
 
 const bookId = z
@@ -658,6 +659,58 @@ describe('what a reader gives is frozen', () => {
     expect(unfrozenIn(links.notes(dune, emma))).toStrictEqual([]);
     expect(Object.isFrozen(links.notes(emma, dune))).toBe(true);
     expect(JSON.stringify(copy.state)).toContain('{"deep":[1]}');
+  });
+
+  it('gives a URL that isn’t the copy’s own, and the same one each time, wherever it’s held', () => {
+    const linked = shared.document({
+      values: {
+        site: shared.value(z.instanceof(URL).nullable(), {
+          resolve: shared.either,
+          fallback: null,
+        }),
+      },
+      tables: {
+        books: shared.row({
+          id: bookId,
+          given: {
+            site: shared.value(z.instanceof(URL).nullable(), {
+              resolve: shared.either,
+              fallback: null,
+            }),
+          },
+          values: {
+            site: shared.value(z.instanceof(URL).nullable(), {
+              resolve: shared.either,
+              fallback: null,
+            }),
+          },
+        }),
+      },
+      links: {},
+    });
+    const site = new URL('https://a.example/menu');
+    const emma = bookId.parse('emma');
+    const copy = written(emptyCopy(), 'a', [
+      { kind: 'setValues', values: { site } },
+      { kind: 'addRow', table: 'books', id: emma, given: { site }, values: { site } },
+    ]);
+    const before = JSON.stringify(storable(copy));
+    const see = linked.reader();
+    const shown = see(copy);
+    const [book] = shown.tables.books;
+    const given = [shown.values.site, book?.given.site, book?.values.site];
+    const later = see(written(copy, 'a', [{ kind: 'setValues', values: { other: 1 } }]));
+
+    expect(later.values.site).toBe(shown.values.site);
+    expect(later.tables.books[0]).toBe(book);
+    for (const each of given) {
+      assert(each instanceof URL);
+      each.pathname = '/changed';
+    }
+    expect(JSON.stringify(storable(copy))).toBe(before);
+    // The copy still holds what was written. What was changed is this phone's lent one, which
+    // every reader of the description shares, so it shows changed here and is never sent.
+    expect(readCopy(copy).values.site).toStrictEqual(new URL('https://a.example/menu'));
   });
 
   it('freezes a value that holds itself, on a first read', () => {

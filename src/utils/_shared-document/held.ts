@@ -102,6 +102,18 @@ function withParts(value: object, each: (part: unknown) => unknown): unknown {
 }
 
 /**
+ * `value` for a caller to hold: with each URL in it, at any depth, as another that says the same.
+ * Nothing can freeze a URL, so a caller given the copy's own could change the copy, and a change
+ * it had already sent. A date can't be changed, and is given as it is. It's `value` itself when it
+ * holds no URL.
+ */
+export function lent(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null) return value;
+  if (value instanceof URL) return new URL(value.href);
+  return isPlain(value) ? withParts(value, lent) : value;
+}
+
+/**
  * `value` as JSON can hold it: each date, time or URL in it, at any depth, as an object of its
  * `$type` and its text as `$value`. Store or send this, never the value itself: JSON would write a
  * date as bare text, which reads back as text. It's `value` itself when it holds none.

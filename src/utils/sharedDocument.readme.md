@@ -55,7 +55,7 @@ if (phone !== null) {
 - **Store the whole copy, as `storable(copy)` gives it,** never the copy itself. JSON would write a date as bare text, and a device's storage throws for a built-in one and stores the polyfill's as an empty object. `loadCopy` reads it back, and gives `null` for one this app can't read, so leave it stored.
 - **Take `Stored<…>` wherever a copy, or a part of one, leaves:** a storage's parameter, or a function that writes JSON. Only `storable` and `messageFor` give one, so handing over the copy itself fails the type check. It catches the plain mistake only: a stored copy spread with a part of a live one still passes.
 - **Send what `messageFor` gives as it is.** It's ready for JSON, and `receive` reads it back.
-- **Never change a `URL` a copy holds.** Nothing can freeze one.
+- **A read lends a `URL`, never the copy's own,** so changing one changes no copy and nothing sent. Don't change one all the same: readers of one description share what they give, so a changed one shows on this phone until its value is next written.
 - **Test what you build with `describeMerging`,** as [Merge testing](../../docs/engineering/testing/merge-testing.md) says. `npm run lint` fails without it.
 
 ## What it can't do

@@ -6,6 +6,7 @@ import {
   type SharedCopy,
   type Write,
   heldText,
+  lent,
   record,
   storedLink,
   storedRows,
@@ -409,7 +410,7 @@ function rowReader(read: ReturnType<typeof valueReader>) {
       id,
       // What a row was given is written once, with the row, so there's nothing to resolve.
       given: mapped<ValueDefs, object>(rowDef.given, (each, name) =>
-        each.shown(Object.hasOwn(given, name) ? [given[name]] : []),
+        each.shown(Object.hasOwn(given, name) ? [lent(given[name])] : []),
       ),
       values: mapped<ValueDefs, object>(rowDef.values, (each, name) =>
         read(each, entryAt(stored.values, name)),
