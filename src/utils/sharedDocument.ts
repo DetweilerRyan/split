@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { type Cell, shownIn } from './_shared-document/cell';
-import { encoded, heldText, isPlain } from './_shared-document/held';
+import { encoded, heldText, isPlain, lent } from './_shared-document/held';
 import { inListOrder } from './_shared-document/listOrder';
 import { type ChangeStamp, changeStampSchema, later } from './_shared-document/stamp';
 import {
@@ -36,7 +36,7 @@ import {
 // the document holds. sharedDocument.readme.md says how to build on it. Import only this module:
 // the parts it's built from are in _shared-document/.
 
-export { type RowRef, type Version, type Write, heldText, missing, readVersion };
+export { type RowRef, type Version, type Write, heldText, lent, missing, readVersion };
 
 const copySchema = z
   .strictObject({
@@ -113,8 +113,16 @@ export type SharedView = {
   readonly link: (link: string, from: RowRef, to: RowRef) => unknown;
 };
 
+/** What each cell shows, for a caller to hold: a URL among them is lent, never the copy's own. */
 function valuesOf(cells: Row['values']): Readonly<Record<string, unknown>> {
-  return Object.fromEntries(Object.entries(cells).map(([name, cell]) => [name, shownIn(cell)]));
+  return Object.fromEntries(
+    Object.entries(cells).map(([name, cell]) => [name, lent(shownIn(cell))]),
+  );
+}
+
+/** `values` for a caller to hold, as `valuesOf` gives a row's. */
+function lentAll(values: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  return Object.fromEntries(Object.entries(values).map(([name, value]) => [name, lent(value)]));
 }
 
 /** Every row of a table that was added, removed or not, in list order. */
@@ -133,10 +141,10 @@ export function readCopy({ state }: SharedCopy): SharedView {
     rows: (table) =>
       listed(state, table)
         .filter(({ removed }) => !removed)
-        .map(({ id, given, values }) => ({ id, given, values: valuesOf(values) })),
+        .map(({ id, given, values }) => ({ id, given: lentAll(given), values: valuesOf(values) })),
     link(link, from, to) {
       const cell = entryAt(entryAt(state.links, link), linkKey(from, to));
-      return cell === undefined ? undefined : shownIn(cell);
+      return cell === undefined ? undefined : lent(shownIn(cell));
     },
   };
 }
@@ -146,7 +154,7 @@ export function readCopy({ state }: SharedCopy): SharedView {
  * `readCopy` shows. A cell is a value's writes that none has replaced.
  */
 export function writtenIn(cell: Cell): readonly unknown[] {
-  return cell.toSorted((a, b) => (later(a, b) === a ? 1 : -1)).map(({ value }) => value);
+  return cell.toSorted((a, b) => (later(a, b) === a ? 1 : -1)).map(({ value }) => lent(value));
 }
 
 /**
