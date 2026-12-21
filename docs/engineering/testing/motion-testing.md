@@ -177,6 +177,25 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   await userEvent.click(save);
   ```
 
+- **Hold the movement still, too, when the test acts from a `scroll` listener and needs it unfinished,** such as a tap on a control in a sheet still rising. A busy machine can draw so few frames of the movement that none comes where the test needs it, so the test then acts at rest and passes without checking what it says.
+  - **Check, where the test acts, that the movement hasn't finished,** so a hold that stops working fails the test.
+  - **Turn off what would move it on from where it's held,** such as scroll snapping, and turn it back on once the test lets go.
+
+  ```ts
+  // ✅ Held three quarters of the way out, so the tap lands while the drawer still opens
+  const opening = holdDrawerPartWay();
+  const tapped = onFirstScrollWhere(drawerShows, () => ({
+    moving: stillOpening(),
+    hit: tapOn(save),
+  }));
+  await userEvent.click(menu);
+  expect(await tapped).toStrictEqual({ moving: true, hit: save });
+  opening.letGo();
+
+  // ❌ On a busy machine the first scroll that shows the button can be the drawer's last
+  const tapped = onFirstScrollWhere(drawerShows, () => tapOn(save));
+  ```
+
 - **Test reduced motion on its own, with `commands.emulateReducedMotion(true)`.** Turn it off in `onTestFinished`. Check each animation's duration under it.
 
   ```ts
