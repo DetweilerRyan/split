@@ -81,6 +81,13 @@ export function followOwnScroll(
     scrollerAt(now: number): Element | null {
       return own !== null && now - own.at < stopsMs ? own.scroller : null;
     },
+    /**
+     * Ends the person's own scroll, as once it has ended, so a scroll after it carries nothing on.
+     * A scroll soon after what they steer is still theirs.
+     */
+    forget() {
+      own = null;
+    },
     stop() {
       page.removeEventListener('scroll', scroll, listening);
       page.removeEventListener('wheel', wheeled, listening);

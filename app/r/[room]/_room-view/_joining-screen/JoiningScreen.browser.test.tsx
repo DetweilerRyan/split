@@ -12,7 +12,6 @@ import { fakeViewerLocale } from '../viewerLocale.testing';
 import { type JoiningRoom, JoiningScreen } from './JoiningScreen';
 import {
   guests,
-  guestsBut,
   onAPhone,
   onlineWith,
   pageScrolls,
@@ -751,15 +750,19 @@ describe('the room someone another phone removed leaves', () => {
     return document.querySelectorAll('[data-gap]').length;
   }
 
-  /** The list on a phone, once another phone removed Guest number 2, whose room shows. */
-  async function withARoomLeft() {
+  /** The list on a phone, with what changes it and scrolls the page. */
+  async function onTheList() {
     await onAPhone();
     const clock = fakeScheduler();
-    const { screen, show } = await renderList(onlineWith(guests), { scheduler: clock });
-    await show(onlineWith(guestsBut('Guest number 2')));
-    await expect.element(row(screen, 'Guest number 2')).not.toBeInTheDocument();
-    expect(gapsLeft()).toBe(1);
-    let people = guestsBut('Guest number 2');
+    let people = guests;
+    const { screen, show } = await renderList(onlineWith(people), { scheduler: clock });
+    let latecomers = 0;
+    /** Removes `name` from another phone, and waits until their name has gone. */
+    async function removed(name: string) {
+      people = people.filter((person) => person.name !== name);
+      await show(onlineWith(people));
+      await expect.element(row(screen, name)).not.toBeInTheDocument();
+    }
     /**
      * Adds `person` at the end of the list, and waits until they show: once nothing holds the
      * list's changes back, and after any change to it before.
@@ -770,8 +773,8 @@ describe('the room someone another phone removed leaves', () => {
       await expect.element(row(screen, person.name)).toBeInTheDocument();
     }
     /**
-     * Scrolls the page by a pixel itself, as scroll anchoring does, and waits until the list has
-     * answered the scroll's end: until Alice, added after it, shows.
+     * Scrolls the page by a pixel from a script, as scroll anchoring does, and waits until the list
+     * has answered the scroll's end: until someone added after it shows.
      */
     async function pageScrollsItself() {
       let ended = false;
@@ -784,9 +787,18 @@ describe('the room someone another phone removed leaves', () => {
       );
       await pageScrolls(1);
       await expect.poll(() => ended).toBe(true);
-      await arrives(alice);
+      latecomers += 1;
+      await arrives(participantNamed(`Latecomer ${latecomers}`, latecomers % 7));
     }
-    return { screen, clock, arrives, pageScrollsItself };
+    return { screen, clock, removed, arrives, pageScrollsItself };
+  }
+
+  /** The list on a phone, once another phone removed Guest number 2, whose room shows. */
+  async function withARoomLeft() {
+    const list = await onTheList();
+    await list.removed('Guest number 2');
+    expect(gapsLeft()).toBe(1);
+    return list;
   }
 
   /** A sheet over the page, as the room's are, with a part that scrolls, as a sheet's content does. */
@@ -867,6 +879,57 @@ describe('the room someone another phone removed leaves', () => {
     sheet.close();
     await arrives(bob);
     clock.advance(60_000);
+
+    await pageScrollsItself();
+
+    expect(gapsLeft()).toBe(1);
+  });
+
+  it('stays when ArrowDown is pressed in the name field, and the page scrolls itself straight after', async () => {
+    const { screen, pageScrollsItself } = await withARoomLeft();
+    screen
+      .getByRole('textbox', { name: 'Your name' })
+      .element()
+      .dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+      );
+
+    await pageScrollsItself();
+
+    expect(gapsLeft()).toBe(1);
+  });
+
+  it('stays when ArrowDown is pressed and the page handles it, and the page scrolls itself straight after', async () => {
+    const { pageScrollsItself } = await withARoomLeft();
+    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
+    function handled(event: Event) {
+      event.preventDefault();
+    }
+    document.body.addEventListener('keydown', handled);
+    onTestFinished(() => document.body.removeEventListener('keydown', handled));
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
+    );
+
+    await pageScrollsItself();
+
+    expect(gapsLeft()).toBe(1);
+  });
+
+  it.each([
+    ['just after', 100],
+    ['long after', 400],
+  ])('stays when the page scrolls itself %s the person’s own scroll ended', async (_, ms) => {
+    const { clock, removed, pageScrollsItself } = await onTheList();
+    // The wheel turns, and the page scrolls at once, then again 200 ms on, as momentum carries
+    // it, until the scroll ends.
+    document.body.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 1 }));
+    await pageScrolls(1);
+    clock.advance(200);
+    await pageScrollsItself();
+    await removed('Guest number 2');
+    expect(gapsLeft()).toBe(1);
+    clock.advance(ms);
 
     await pageScrollsItself();
 

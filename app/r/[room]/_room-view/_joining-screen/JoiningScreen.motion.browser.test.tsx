@@ -362,7 +362,7 @@ describe('a scroll the page makes itself', () => {
     const ended = scrollEnds();
 
     // A wheel event the page doesn't scroll for, as at the end of the page.
-    document.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true }));
+    document.body.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true }));
     clock.advance(1000);
     await pageScrolls(1);
     await ended;
