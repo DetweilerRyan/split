@@ -105,7 +105,7 @@ type JoiningScreenProps = {
    * show while the room hasn't answered, before reconnecting is said, and the gap before a refusal
    * is said again, as `useRefusal` says. Pass the same one on every render.
    */
-  readonly scheduler: Pick<Scheduler, 'after'>;
+  readonly scheduler: Pick<Scheduler, 'after' | 'now'>;
   /** What times the list's measurements, as `usePeopleInPlace` says. Pass the same one on every render. */
   readonly frames: AnimationFrames;
   readonly config: JoiningScreenConfig;

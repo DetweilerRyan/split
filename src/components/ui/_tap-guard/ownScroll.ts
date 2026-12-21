@@ -1,7 +1,7 @@
-// The person's own scroll, for the tap guard (../tapGuard.readme.md): a scroll of what they
-// steered, by wheel, touch or key, which moves nothing they didn't expect. Any other scroll, such
-// as a sheet rising or the app scrolling itself, moves what it scrolls. ../tapGuard.meta.md says
-// why.
+// The person's own scroll, for the tap guard and its `followOwnPageScroll`
+// (../tapGuard.readme.md): a scroll of what they steered, by wheel, touch or key, which moves
+// nothing they didn't expect. Any other scroll, such as a sheet rising or the app scrolling
+// itself, moves what it scrolls. ../tapGuard.meta.md says why.
 
 import { CONTROL } from './controls';
 
@@ -26,14 +26,16 @@ const SCROLL_KEYS: ReadonlySet<string> = new Set([
 
 /**
  * Follows the person's own scroll on `page`. A scroll is theirs when it scrolls what they steered
- * within `stopsMs` before, or carries on such a scroll, as a flick's momentum does. Calls `scrolled` at every scroll.
+ * within `stopsMs` before, or carries on such a scroll, as a flick's momentum does. Calls `scrolled`
+ * at every scroll, with what it scrolled if it was theirs, or `null`.
  */
 export function followOwnScroll(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page it watches, a DOM document.
   page: Document,
   clock: Clock,
   stopsMs: number,
-  scrolled: () => void,
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- what it scrolled, a DOM element.
+  scrolled: (own: Element | null) => void,
 ) {
   let steered: Steer | null = null;
   let own: Steer | null = null;
@@ -63,10 +65,9 @@ export function followOwnScroll(
   function scroll(event: Event) {
     const now = clock.now();
     const target = event.target instanceof Element ? event.target : pageScroller(page);
-    if (holds(steered, target, now, stopsMs) || holds(own, target, now, stopsMs)) {
-      own = { at: now, scroller: target };
-    }
-    scrolled();
+    const moved = ownScrolled({ steered, own }, target, now, stopsMs);
+    if (moved !== null) own = { at: now, scroller: moved };
+    scrolled(moved);
   }
 
   const listening = { capture: true, passive: true } as const;
@@ -87,6 +88,21 @@ export function followOwnScroll(
       page.removeEventListener('keydown', keyed);
     },
   };
+}
+
+/**
+ * `target`, if its scroll at `now` is the person's own: of what they `steered`, or carrying on
+ * their `own` scroll, within `stopsMs` before. Otherwise `null`.
+ */
+function ownScrolled(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- what the person scrolled, DOM elements.
+  { steered, own }: { readonly steered: Steer | null; readonly own: Steer | null },
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+  target: Element,
+  now: number,
+  stopsMs: number,
+): Element | null {
+  return holds(steered, target, now, stopsMs) || holds(own, target, now, stopsMs) ? target : null;
 }
 
 /**
@@ -137,6 +153,6 @@ function overflows(overflow: string): boolean {
 
 /** What scrolls the page itself. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page.
-function pageScroller(page: Document): Element {
+export function pageScroller(page: Document): Element {
   return page.scrollingElement ?? page.documentElement;
 }
