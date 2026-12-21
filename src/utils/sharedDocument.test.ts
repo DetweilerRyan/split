@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { decoded, encoded } from './_shared-document/held';
 import { compareOwn, compareStamps, later, writeKey } from './_shared-document/stamp';
@@ -1398,6 +1399,45 @@ describe('a date, a time or a URL', () => {
     expect(readCopy(ab).values).toStrictEqual(readCopy(ba).values);
     expect(writtenIn(ab.state.values.on!)).toStrictEqual(writtenIn(ba.state.values.on!));
     expect(writtenIn(ab.state.values.on!)).toHaveLength(3);
+  });
+
+  it('lends a URL, never the copy’s own, so changing one changes no copy and nothing sent', () => {
+    const site = new URL('https://a.example/menu');
+    const emma = { table: 'books', id: 'emma' };
+    const ana = { table: 'readers', id: 'ana' };
+    const copy = written(emptyCopy(), 'a', [
+      { kind: 'setValues', values: { site, inside: { deep: [site] } } },
+      { kind: 'addRow', table: 'books', id: 'emma', given: { site }, values: { site } },
+      { kind: 'addRow', table: 'readers', id: 'ana', given: {}, values: {} },
+      { kind: 'setLink', link: 'read', from: emma, to: ana, value: site },
+    ]);
+    const before = JSON.stringify([storable(copy), messageFor(copy, {})]);
+    const view = readCopy(copy);
+    const [book] = view.rows('books');
+    const lent = [
+      view.values.site,
+      z.object({ deep: z.array(z.instanceof(URL)) }).parse(view.values.inside).deep[0],
+      book?.given.site,
+      book?.values.site,
+      view.link('read', emma, ana),
+      ...writtenIn(copy.state.values.site!),
+    ];
+    // The one given to `record` isn't the copy's either.
+    for (const each of [...lent, site]) {
+      assert(each instanceof URL);
+      expect(each.href).toBe('https://a.example/menu');
+      each.pathname = '/changed';
+    }
+
+    expect(JSON.stringify([storable(copy), messageFor(copy, {})])).toBe(before);
+    expect(readCopy(copy).values.site).toStrictEqual(new URL('https://a.example/menu'));
+  });
+
+  it('gives a date as the copy holds it, since nothing can change one', () => {
+    const copy = written(emptyCopy(), 'a', [{ kind: 'setValues', values: { on: day, n: [1] } }]);
+
+    expect(readCopy(copy).values.on).toBe(readCopy(copy).values.on);
+    expect(writtenIn(copy.state.values.n!)[0]).toBe(copy.state.values.n?.[0]?.value);
   });
 
   it('reads back what it encoded, and encodes back what it read', () => {
