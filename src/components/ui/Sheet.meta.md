@@ -69,6 +69,14 @@ The sheet was built on [#361](https://github.com/DetweilerRyan/split/issues/361)
   - **Why:** the sheet sent focus on from the dialog's `close` event, which comes a task after `close()`. Under reduced motion, or after a swipe, the sheet is already out of sight, so it's gone at once, and its caller takes it off the page first. React then hears no `close`.
   - **Not taken:** waiting for the `close` event before calling `onGone`. It would hold a sheet that's out of sight on the page for no reason the person can see.
 - **Arrow Up, Page Up and Home do nothing when they'd scroll the dialog itself.** One press scrolled the sheet away and closed it, which #367's review found.
+- **A key pressed in the content as the content reaches its top stays in the content, since [#436](https://github.com/DetweilerRyan/split/issues/436) on 2026-12-21.**
+  - **Found:** in Chromium, Arrow Up held at a keyboard's rate, or Home or Page Up pressed again while the first press still scrolled the content up, scrolled the sheet away and closed it. It did so on every quiet try on 2026-12-21, so it wasn't a rare race. **(evidence)**, from three motion tests that fail without the fix.
+  - **Why, as recorded runs showed:** Chromium aims a key's scroll from where the content's running scroll is headed, not from where it is. Once that's the top, a key has nothing left to scroll there and carries on to the dialog. The content's `scrollTop` can still read far below its top then, 250 px in one run of Home, so the key handler let the key through. The issue's guess, `scrollTop` lagging Chromium's scrolling thread by a frame, wasn't the cause, so a tolerance in `atTop` wouldn't have fixed it.
+  - **Not in Playwright's WebKit:** recorded runs of the same keys on 2026-12-21 showed each key let through scrolling the content, and the dialog never moving. The tests run there too.
+  - **The fix:** from a press that scrolls the content until the key is let go, the content carries `data-key-scrolling`, which gives it `overscroll-behavior-y: contain`. Chromium honours it for that same press, so what the key would carry past the content's top stays in the content.
+  - **Not taken: `overscroll-behavior: contain` on the content all the time,** as #436 suggested. On 2026-12-21 a swipe down that starts on content at its top carried on to the sheet and closed it in Chromium, and that would stop. A motion test checks the swipe still closes it after a key. The session's call on #436, since the owner decides a change to how the sheet feels.
+  - **Not taken: scrolling the content by hand for these keys,** which would replace the browser's own steps and easing.
+  - **A known limit:** a key let go outside the sheet, as when the window loses focus mid-press, leaves the content containing its overscroll until a key is next let go in it. A swipe down that starts on content at its top doesn't move the sheet until then.
 
 ## Taps as it rises and leaves
 

@@ -159,6 +159,49 @@ function closeOutOfSight({ close }: Pick<SheetParts, 'close'>) {
   return close.getBoundingClientRect().top >= window.innerHeight;
 }
 
+/**
+ * Scrolls the sheet's content, which holds `rows`, less than a page down with the wheel, waits for
+ * it to come to rest there, and gives it focus with a click on a row, so keys scroll it.
+ */
+async function scrollContentDown(sheet: Locator) {
+  const content = sheet.getByRole('region', { name: title });
+  const atRest = scrollEndsOf(content.element());
+  await userEvent.wheel(sheet.getByText('Row 5', { exact: true }), { delta: { y: 300 } });
+  await atRest;
+  await expect.element(sheet.getByText('Row 1', { exact: true })).not.toBeInViewport();
+  await userEvent.click(sheet.getByText('Row 12', { exact: true }));
+  await expect.element(content).toHaveFocus();
+}
+
+/**
+ * Expects keys pressed in the sheet's content to have scrolled it to its top, and only it: the
+ * sheet still open where it was, never slid down, as `slid` followed it, and not closed.
+ */
+async function expectOnlyContentScrolledUp(
+  {
+    sheet,
+    heading,
+    openTop,
+    onClose,
+  }: {
+    readonly sheet: Locator;
+    readonly heading: Locator;
+    readonly openTop: number | undefined;
+    readonly onClose: () => void;
+  },
+  slid: () => boolean,
+) {
+  await expect
+    .element(sheet.getByText('Row 1', { exact: true }), {
+      message:
+        'The content never showed its first row whole: the keys stopped short of its top, or scrolled the sheet away.',
+    })
+    .toBeInViewport({ ratio: 1 });
+  await expectStillOpen(heading, openTop);
+  expect(slid(), 'The sheet slid down on a key pressed in its content.').toBe(false);
+  expect(onClose).not.toHaveBeenCalled();
+}
+
 /** Opens the sheet from its button, and waits until it has risen fully into view. */
 async function openSheet(options: Parameters<typeof openSheetPage>[0] = {}) {
   const opened = await openSheetPage(options);
@@ -209,6 +252,44 @@ describe('Sheet as it moves', () => {
     await expectStillOpen(heading, openTop);
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('stays open on Arrow Up held in its content as the content reaches its top', async () => {
+    const opened = await openSheet({ content: rows });
+    await scrollContentDown(opened.sheet);
+    const slid = followSlide(opened.heading, opened.openTop);
+    // At a keyboard's rate, and far more repeats than it takes to scroll the content back, so some
+    // come as the content's scroll is about to reach its top (#436).
+    await commands.holdKey('ArrowUp', 20);
+    await expectOnlyContentScrolledUp(opened, slid);
+  });
+
+  it.each(['Home', 'PageUp'])(
+    'stays open on %s pressed twice in its content, the second as the first scrolls it to its top',
+    async (key) => {
+      const opened = await openSheet({ content: rows });
+      await scrollContentDown(opened.sheet);
+      const slid = followSlide(opened.heading, opened.openTop);
+      // One press takes the content to its top, and the second comes while it's still on its way.
+      await userEvent.keyboard(`{${key}}{${key}}`);
+      await expectOnlyContentScrolledUp(opened, slid);
+    },
+  );
+
+  // Not in WebKit: it drags a finger through `cdp()`, which only Chromium has, and Playwright's
+  // WebKit can only tap.
+  it.skipIf(server.browser === 'webkit')(
+    'closes on a swipe down that starts on its content at its top, after a key scrolled it there',
+    async () => {
+      const { sheet, onClose } = await openSheet({ content: rows });
+      await scrollContentDown(sheet);
+      const scrolledUp = scrollEndsOf(sheet.getByRole('region', { name: title }).element());
+      await userEvent.keyboard('{Home}');
+      await scrolledUp;
+      await drag(sheet.getByText('Row 5', { exact: true }), 400);
+      await expect.element(sheet).not.toBeInTheDocument();
+      expect(onClose).toHaveBeenCalledOnce();
+    },
+  );
 
   // Not in WebKit: it drags a finger through `cdp()`, which only Chromium has, and Playwright's
   // WebKit can only tap.

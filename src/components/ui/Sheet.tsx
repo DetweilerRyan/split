@@ -110,6 +110,7 @@ export function Sheet({
       className="sheet"
       aria-labelledby={titleId}
       onKeyDown={(event) => onKeyDown(event, (dialog) => closing.leave(dialog))}
+      onKeyUp={(event) => keysLetGo(event.currentTarget)}
       // Another request to close, such as Android's back gesture, scrolls it closed too where the
       // browser lets the page cancel it, and otherwise closes the sheet at once.
       onCancel={(event) => {
@@ -425,7 +426,14 @@ function leaving(dialog: SheetScroller) {
 /**
  * Escape leaves the sheet through `leave`, rather than letting the browser hide it at once. A key
  * that would scroll the dialog itself up, such as Arrow Up on the close button, does nothing, so it
- * can't scroll the sheet away by accident; inside content that can scroll up, it scrolls that.
+ * can't scroll the sheet away by accident; inside content that can scroll up, it scrolls that, and
+ * only that.
+ *
+ * Chromium aims a key's scroll from where the content's running scroll is headed, not from where it
+ * is. So once a press is taking the content to its top, the next, held or pressed again, has nothing
+ * left to scroll there while the content still reads as below its top, and it scrolled the dialog
+ * instead (#436). The content keeps its overscroll in, which the stylesheet's `sheet` utility reads
+ * from `KEY_SCROLLING`, from such a press until the key is let go.
  */
 function onKeyDown(
   event: KeyboardEvent<HTMLDialogElement>,
@@ -435,24 +443,39 @@ function onKeyDown(
   if (event.key === 'Escape') {
     event.preventDefault();
     leave(event.currentTarget);
-  } else if (scrollsUp(event) && scrollsDialog(event.target)) {
-    event.preventDefault();
+    return;
   }
+  if (!scrollsUp(event)) return;
+  const scrolled = scrolledUpByKey(event.target);
+  if (scrolled === 'dialog') event.preventDefault();
+  else scrolled?.toggleAttribute(KEY_SCROLLING, true);
 }
+
+/** Lets a sheet's content pass its overscroll on again, once a key is let go. */
+function keysLetGo(dialog: Pick<Element, 'querySelector'>) {
+  dialog.querySelector(`[${KEY_SCROLLING}]`)?.toggleAttribute(KEY_SCROLLING, false);
+}
+
+/**
+ * The attribute a sheet's content carries from a key's press that scrolls it until the key is let
+ * go, which the stylesheet's `sheet` utility reads.
+ */
+const KEY_SCROLLING = 'data-key-scrolling';
 
 function scrollsUp({ key }: { readonly key: string }) {
   return key === 'ArrowUp' || key === 'PageUp' || key === 'Home';
 }
 
 /**
- * Whether a key's scroll reaches the dialog itself: it's pressed outside the sheet's content, or in
- * content already at its top. A field takes those keys to move its caret, so it scrolls nothing.
+ * What a key that scrolls up, pressed on `target`, scrolls: the dialog itself, when it's pressed
+ * outside the sheet's content, or in content already at its top; otherwise the content. A field
+ * takes those keys to move its caret, so it scrolls nothing.
  */
-function scrollsDialog(target: EventTarget) {
-  if (!(target instanceof Element)) return false;
-  if (target.closest('input, textarea, select, [contenteditable]') !== null) return false;
+function scrolledUpByKey(target: EventTarget): 'dialog' | Element | null {
+  if (!(target instanceof Element)) return null;
+  if (target.closest('input, textarea, select, [contenteditable]') !== null) return null;
   const content = target.closest('[data-sheet-content]');
-  return content === null || atTop(content);
+  return content === null || atTop(content) ? 'dialog' : content;
 }
 
 /** What the sheet uses of its dialog to move it. */
