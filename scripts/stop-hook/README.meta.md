@@ -208,7 +208,7 @@ So a stop runs, in order: formatting of the files changed since the session's la
 - **Lint and the type check both run before the gate,** so the advice lists every error at once, as the issue asks.
 - **The gate's line comes last before the advice's usual two lines,** not after them: the advice's last line stays "This is advice; the definition of done fails on each of these."
 - **The type check is the whole project's `tsc --noEmit`,** 1.3 s on 2026-12-18.
-  - **From 2026-12-20 it doesn't reuse TypeScript's cache,** since `tsconfig.json` turns `incremental` off, as [`tsconfig.meta.md`](../../tsconfig.meta.md) says. That adds about 0.1 s to a stop, which always follows a change.
+  - **It doesn't reuse TypeScript's cache,** since `tsconfig.json` turns `incremental` off from 2026-12-21, as [`tsconfig.meta.md`](../../tsconfig.meta.md) says. That adds about 0.1 s to a stop, which always follows a change.
 
 ## It's split into modules
 
