@@ -137,7 +137,10 @@ export function installTapGuard(win: TapGuardWindow, clock: TapGuardClock): TapG
 export type OwnPageScroll = {
   /** Whether the person has scrolled the page itself since `forget`, or since it started. */
   readonly scrolled: () => boolean;
-  /** Forgets their scrolls so far. */
+  /**
+   * Forgets their scrolls so far, as once the page's scroll has ended: a scroll the page makes
+   * itself after it doesn't carry theirs on.
+   */
   readonly forget: () => void;
   /** Stops following, and removes everything it set on the page. */
   readonly stop: () => void;
@@ -161,6 +164,7 @@ export function followOwnPageScroll(
     scrolled: () => scrolled,
     forget() {
       scrolled = false;
+      ownScroll.forget();
     },
     stop: () => ownScroll.stop(),
   };
