@@ -180,6 +180,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 - **Hold the movement still, too, when the test acts from a `scroll` listener and needs it unfinished,** such as a tap on a control in a sheet still rising. A busy machine can draw so few frames of the movement that none comes where the test needs it, so the test then acts at rest and passes without checking what it says.
   - **Check, where the test acts, that the movement hasn't finished,** so a hold that stops working fails the test.
   - **Turn off what would move it on from where it's held,** such as scroll snapping, and turn it back on once the test lets go.
+  - **When the code under test watches the page for changes, change nothing on the page between the hold's jump and the act.** Make the hold's other changes, such as turning snapping off, before the movement starts. A change after the jump can let the code read the movement as already still.
 
   ```ts
   // ✅ Held three quarters of the way out, so the tap lands while the drawer still opens

@@ -192,7 +192,10 @@ function tapWithinTheHold(
     performance.now() - since.at,
     `The tap came too long after ${since.what} for the guard's hold to cover it: ${orIf === undefined ? '' : `${orIf}, or `}the machine was too slow.`,
   ).toBeLessThan(HOLD_MS);
-  expect(tapAt(middleOf(element))).toBe(element);
+  expect(
+    tapAt(middleOf(element)),
+    'The tap landed on something else: the browser passed the control by, or something covered it.',
+  ).toBe(element);
 }
 
 /**
@@ -312,21 +315,28 @@ function transitionEnds(): number | undefined {
  * that shows the answer can come once the sheet has risen. Call it before the action that opens the
  * sheet.
  *
+ * It turns every dialog's snapping off at once, as a sheet rising back has it, so no snap moves the
+ * sheet on from where it's held. It does that now, with a stylesheet, so nothing on the page changes
+ * between the jump and the test's tap: the guard reads the page at each change, and a read after
+ * the jump would see the answer where it then rests, still, not moving.
+ *
  * As the dialog opens, before the browser draws any of the rise, it jumps the sheet there, which
- * stops the browser's smooth scroll. It turns the sheet's snapping off first, as a sheet rising back
- * has it, so no snap moves it on. It keeps the end of that jump from the sheet, and from
- * `sheetRises`, which would take it for the end of the rise.
+ * stops the browser's smooth scroll. It keeps the end of any scroll of the sheet short of fully
+ * open from the sheet, and from `sheetRises`, which would take it for the end of the rise. WebKit
+ * can send the jump's end only after the test has let go.
  */
 function holdSheetMidRise() {
   let dialog: HTMLDialogElement | null = null;
   let heldAt = Number.NaN;
+  const unsnapped = document.createElement('style');
+  unsnapped.textContent = 'dialog { scroll-snap-type: none !important; }';
+  document.head.append(unsnapped);
 
   function seek() {
     const opened = document.querySelector('dialog[open]');
     if (!(opened instanceof HTMLDialogElement)) return;
     marked.disconnect();
     dialog = opened;
-    dialog.style.scrollSnapType = 'none';
     dialog.scrollTo({
       top: Math.round(((dialog.scrollHeight - dialog.clientHeight) * 3) / 4),
       behavior: 'instant',
@@ -336,36 +346,35 @@ function holdSheetMidRise() {
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
   function ended(event: Event) {
     if (dialog === null || event.target !== dialog) return;
-    event.stopPropagation();
-  }
-  function stop() {
-    marked.disconnect();
-    window.removeEventListener('scrollend', ended, true);
+    if (stillRising(dialog)) {
+      event.stopPropagation();
+      return;
+    }
+    // Fully open: it snaps again.
+    unsnapped.remove();
   }
 
   const marked = new MutationObserver(seek);
   marked.observe(document, { subtree: true, attributes: true, attributeFilter: ['open'] });
   // On the window, on its way down, so before the sheet and `sheetRises` hear it.
   window.addEventListener('scrollend', ended, true);
-  onTestFinished(stop);
+  onTestFinished(() => {
+    marked.disconnect();
+    window.removeEventListener('scrollend', ended, true);
+    unsnapped.remove();
+  });
 
   return {
     /** When it jumped the sheet, on the page's clock: `NaN` until then. */
     heldAt: () => heldAt,
-    /** Lets the sheet rise the rest of the way, smoothly, snapping again once it's up. */
+    /** Lets the sheet rise the rest of the way, smoothly, snapping again once it's fully open. */
     letGo(): void {
-      stop();
-      const held = dialog;
-      if (held === null) return;
-      held.addEventListener('scrollend', () => held.style.removeProperty('scroll-snap-type'), {
-        once: true,
-      });
-      held.scrollTo({ top: held.scrollHeight });
+      dialog?.scrollTo({ top: dialog.scrollHeight });
     },
   };
 }
 
-/** Whether the sheet holding `element` is still on its way up, short of fully open. */
+/** Whether the sheet holding `element`, or that is `element`, is on its way up, short of fully open. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
 function stillRising(element: Element) {
   const dialog = element.closest('dialog');
@@ -436,7 +445,9 @@ describe('the tap guard as a sheet rises', () => {
     const risen = sheetRises({ scheduler: createScheduler(window) });
     const rise = holdSheetMidRise();
     // At the first scroll of the held rise with the answer wholly on screen, a tap where it is,
-    // which must land on it, and whether the sheet was still rising then.
+    // which must land on it, and whether the sheet was still rising then. The jump comes as the
+    // answer first shows, so this can't tell a hold timed from the rise from one timed from the
+    // answer showing, or a guard that ignores moves: the other tests in this file catch those.
     const midRise = atScrollWhere(
       () => {
         const box = answerOnPage()?.getBoundingClientRect();
@@ -445,6 +456,7 @@ describe('the tap guard as a sheet rises', () => {
       () => {
         const answer = answerOnPage();
         assert(answer !== undefined);
+        expect(rise.heldAt(), 'Nothing held the sheet part way up: it never jumped.').not.toBeNaN();
         const rising = stillRising(answer);
         tapWithinTheHold(answer, { at: rise.heldAt(), what: 'the sheet was held part way up' });
         return rising;
@@ -456,12 +468,24 @@ describe('the tap guard as a sheet rises', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Change who you are' }));
     expect(await midRise, 'The sheet had risen fully before the tap: nothing held it.').toBe(true);
-    expect(onYes).not.toHaveBeenCalled();
+    expect(
+      onYes,
+      'The guard took a tap on the answer while the sheet still rose.',
+    ).not.toHaveBeenCalled();
     rise.letGo();
     await risen;
+    const sheet = answerOnPage()?.closest('dialog');
+    assert(sheet !== null && sheet !== undefined);
+    expect(
+      stillRising(sheet),
+      'The rise counted as ended while the sheet was still short of open.',
+    ).toBe(false);
     await wait(HOLD_MS + 100);
     await userEvent.click(screen.getByRole('button', { name: 'Yes, I’m Bob' }));
-    expect(onYes).toHaveBeenCalledOnce();
+    expect(
+      onYes,
+      'The guard took no tap on the answer 600 ms after the sheet rose.',
+    ).toHaveBeenCalledOnce();
   });
 
   // A finger moves a little as it taps. That pans nothing, so the rise is no scroll of the
