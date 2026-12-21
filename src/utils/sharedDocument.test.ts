@@ -1176,7 +1176,6 @@ describe('a date, a time or a URL', () => {
   const day = Temporal.PlainDate.from('2026-12-19');
   const HELD: readonly (readonly [string, object])[] = [
     ['Temporal.PlainDate', day],
-    ['Temporal.PlainDate', Temporal.PlainDate.from('2026-12-19[u-ca=gregory]')],
     ['Temporal.PlainDateTime', Temporal.PlainDateTime.from('2026-12-19T20:15:30.5')],
     ['Temporal.PlainTime', Temporal.PlainTime.from('20:15')],
     ['Temporal.PlainYearMonth', Temporal.PlainYearMonth.from('2026-12')],
@@ -1261,6 +1260,14 @@ describe('a date, a time or a URL', () => {
     ['a date written another way', { $type: 'Temporal.PlainDate', $value: '20261219' }],
     ['a date with a time', { $type: 'Temporal.PlainDate', $value: '2026-12-19T10:00' }],
     ['a date that isn’t one', { $type: 'Temporal.PlainDate', $value: '2026-13-40' }],
+    [
+      'a date in a calendar that isn’t ISO’s',
+      { $type: 'Temporal.PlainDate', $value: '2026-12-19[u-ca=gregory]' },
+    ],
+    [
+      'a date that must be read in such a calendar',
+      { $type: 'Temporal.PlainDate', $value: '2026-12-19[!u-ca=gregory]' },
+    ],
     ['a URL written another way', { $type: 'URL', $value: 'HTTPS://A.example' }],
     ['text that isn’t text', { $type: 'URL', $value: 7 }],
     ['a tag with more beside it', { $type: 'URL', $value: 'https://a.example/', more: 1 }],
@@ -1317,6 +1324,10 @@ describe('a date, a time or a URL', () => {
     const odd = [
       new Temporal.PlainMonthDay(3, 8, 'gregory', 2020),
       new Temporal.PlainYearMonth(2026, 9, 'gregory', 20),
+      // In a calendar that isn't ISO's, which a phone on the polyfill may not know.
+      Temporal.PlainDate.from('2026-12-19[u-ca=gregory]'),
+      Temporal.PlainDateTime.from('2026-12-19T20:15[u-ca=gregory]'),
+      Temporal.ZonedDateTime.from('2026-12-19T20:15+01:00[Europe/Paris][u-ca=gregory]'),
     ];
 
     for (const value of odd) {

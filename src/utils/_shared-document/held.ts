@@ -111,10 +111,21 @@ export function encoded(value: unknown): unknown {
   return tagged(value) ?? (isPlain(value) ? withParts(value, encoded) : value);
 }
 
-/** The value `type` makes of `text`, or undefined unless it writes back as exactly `text`. */
+/**
+ * A calendar named in a date's text. Only a date in the ISO calendar is held, and its text names
+ * none: a phone on the polyfill knows few others, and every phone must read a date alike. Told
+ * from the text, so no phone asks its own `Temporal` which calendars there are.
+ */
+const NAMES_CALENDAR = /\[!?u-ca=/;
+
+/**
+ * The value `type` makes of `text`, or undefined unless it writes back as exactly `text`, in the
+ * ISO calendar.
+ */
 function made(type: unknown, text: unknown): object | undefined {
   const kind = KINDS.find((each) => each.type === type);
   if (kind === undefined || typeof text !== 'string') return undefined;
+  if (NAMES_CALENDAR.test(text)) return undefined;
   try {
     const value = kind.read(text);
     return kind.textOf(value) === text ? value : undefined;

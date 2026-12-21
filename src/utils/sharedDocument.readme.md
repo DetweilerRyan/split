@@ -20,7 +20,8 @@ Choose one of these for each thing the data needs:
 - **Store values that people change separately as separate values.** For example, each tip, and the bank charge.
 - **Use a link, not a list of ids,** so two people can claim one item at once.
 - **Write a date, a time or a URL as the object it is:** any `Temporal` type, or a `URL`, on its own or inside a list or an object. It reads back as one that equals it. Never turn one to text first. Anything else must be what JSON can hold.
-- **Keep to the ISO calendar, and to what every phone's browser reads.** A phone that can't read a value's text keeps it as a plain tagged object, and what's built on it shows its fallback there. The polyfill, which iPhones and the server use, lacks most other calendars.
+- **Only a date in the ISO calendar is held.** `record` refuses one in another, and a tag that names a calendar stays a plain object on every phone. The polyfill, which iPhones and the server use, knows few others. Show a date in someone's own calendar where it's shown.
+- **Keep to what every phone's browser reads,** for a time zone or a URL. A phone that can't read a value's text keeps it as a plain tagged object, and what's built on it shows its fallback there.
 - **`record` refuses a value whose text doesn't read back as the same value,** such as a month and day made with a year of its own.
 
 ### When two phones write one value at once
