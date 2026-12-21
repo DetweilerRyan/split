@@ -77,7 +77,7 @@ describe('summarize', () => {
           { name: 'quiet', runs: times(5, passing) },
           { name: 'loaded', runs: [...times(8, passing), ...times(2, failing)] },
         ],
-        false,
+        undefined,
       ),
     ).toEqual([
       '| Project | Test | Failed, quiet | Failed, loaded |',
@@ -93,7 +93,7 @@ describe('summarize', () => {
 
   it('counts a run once in (any test), however many of its tests failed', () => {
     const both = run(failed(chromium, 'slides'), failed(chromium, 'a | b'));
-    expect(summarize([{ name: 'quiet', runs: [[both]] }], false)).toEqual([
+    expect(summarize([{ name: 'quiet', runs: [[both]] }], undefined)).toEqual([
       '| Project | Test | Failed, quiet |',
       '| :-- | :-- | --: |',
       '| motion (chromium) | (any test) | 1 of 1 (100%) |',
@@ -111,7 +111,7 @@ describe('summarize', () => {
           { name: 'quiet', runs: [[run(passed(chromium, 'slides'))]] },
           { name: 'loaded', runs: [[crashed]] },
         ],
-        false,
+        undefined,
       ),
     ).toEqual([
       '| Project | Test | Failed, quiet | Failed, loaded |',
@@ -130,10 +130,9 @@ describe('summarize', () => {
     it('counts its failed tries, and the runs they fell in', () => {
       const tries = Array.from({ length: 97 }, () => passing);
       const runs = [tries, [failing, failing, passing], [passing], [failing]];
-      expect(summarize([{ name: 'loaded', runs }], true)).toEqual([
+      expect(summarize([{ name: 'loaded', runs }], 'slides')).toEqual([
         '| Project | Test | Tries failed, loaded |',
         '| :-- | :-- | --: |',
-        '| motion (chromium) | (any test) | 3 of 102 (2.9%), in 2 of 4 runs |',
         '| motion (chromium) | slides | 3 of 102 (2.9%), in 2 of 4 runs |',
         '',
       ]);
@@ -141,10 +140,9 @@ describe('summarize', () => {
 
     it("gives a test that never failed a row, and what that leaves open if a run's tries aren't independent", () => {
       const runs = Array.from({ length: 10 }, () => [passing, passing, passing]);
-      expect(summarize([{ name: 'loaded', runs }], true)).toEqual([
+      expect(summarize([{ name: 'loaded', runs }], 'slides')).toEqual([
         '| Project | Test | Tries failed, loaded |',
         '| :-- | :-- | --: |',
-        '| motion (chromium) | (any test) | 0 of 30 (0.0%) |',
         '| motion (chromium) | slides | 0 of 30 (0.0%) |',
         '',
         "0 of 30 tries doesn't rule out a test that fails up to 9.5% of the time (95% confidence), " +
@@ -166,14 +164,12 @@ describe('summarize', () => {
             { name: 'quiet', runs },
             { name: 'loaded', runs: [[run(passed(chromium, 'slides')), crashed]] },
           ],
-          true,
+          'slides',
         ),
       ).toEqual([
         '| Project | Test | Tries failed, quiet | Tries failed, loaded |',
         '| :-- | :-- | --: | --: |',
-        '| motion (chromium) | (any test) | 0 of 20 (0.0%) | 1 of 2 (50.0%), in 1 of 1 runs |',
         '| motion (chromium) | slides | 0 of 20 (0.0%) | 1 of 2 (50.0%), in 1 of 1 runs |',
-        '| motion (webkit) | (any test) | 1 of 20 (5.0%), in 1 of 2 runs | 1 of 1 (100.0%), in 1 of 1 runs |',
         '| motion (webkit) | slides | 1 of 20 (5.0%), in 1 of 2 runs | 1 of 1 (100.0%), in 1 of 1 runs |',
         '| (the whole run) | (outside any test) | 0 of 20 (0.0%) | 1 of 2 (50.0%), in 1 of 1 runs |',
         '',
