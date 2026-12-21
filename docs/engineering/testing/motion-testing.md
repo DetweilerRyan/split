@@ -158,10 +158,10 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   await new Promise((resolve) => setTimeout(resolve, 200));
   ```
 
-- **When a real key or tap must land mid-movement, hold the movement still until it has landed.** Its round trip can outlast the movement on a busy machine. Pause an animation, as above. To stop the browser's smooth scroll, scroll to a point part way at once, from inside the page, then scroll on once the test has acted.
+- **When a real key or tap, or a change the test makes, must land mid-movement, hold the movement still until it has landed.** Its round trip, or the steps before it, can outlast the movement on a busy machine. Pause an animation, as above. To stop the browser's smooth scroll, scroll to a point part way at once, from inside the page, then scroll on once the test has acted.
   - **Keep the held scroll's `scrollend` from code that would take it for the movement's end,** until the test lets go.
   - **Read what must be true as the movement starts before you hold it,** such as what has focus. A real key or tap waits out a late change once the movement is held.
-  - **Hold it through a helper,** such as `holdSheetMidSlide` in [`Sheet.motion.testing.ts`](../../../src/components/ui/Sheet.motion.testing.ts) for a sheet.
+  - **Hold it through a helper,** such as `holdSheetMidSlide` in [`Sheet.motion.testing.ts`](../../../src/components/ui/Sheet.motion.testing.ts) for a sheet, or `holdTheScroll` in [`usePeopleInPlace.motion.testing.ts`](../../../app/r/[room]/_room-view/usePeopleInPlace.motion.testing.ts) for the page.
 
   ```ts
   // ✅ The tap lands on a drawer still part way out, however long it takes

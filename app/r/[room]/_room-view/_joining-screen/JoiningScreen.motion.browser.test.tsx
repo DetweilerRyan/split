@@ -8,7 +8,12 @@ import { participantNamed, storeOver } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { animationsWithin, recordAnimations } from '../animations.motion.testing';
-import { SETTLES_MS, scrollDown, scrollEnds } from '../usePeopleInPlace.motion.testing';
+import {
+  SETTLES_MS,
+  holdTheScroll,
+  scrollDown,
+  scrollEnds,
+} from '../usePeopleInPlace.motion.testing';
 import {
   fades,
   millisecondsOf,
@@ -497,20 +502,27 @@ describe('a change while the person scrolls', () => {
     const [first, ...rest] = guests;
     assert(first !== undefined);
     const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: fakeScheduler() });
-    const ended = scrollEnds();
-    const played = animationsWithin(2000);
-    const started = scrollStarts();
+    // Held, so the page still scrolls when Alice arrives, however long a busy machine takes.
+    const scroll = holdTheScroll(100);
+    await scroll.held();
+    const recording = recordAnimations();
 
-    // Long enough that the name arrives while the page still scrolls.
-    const scrolling = scrollDown(300);
-    await started;
-    // Alice lands near the top, where the person is reading.
+    // Alice lands near the top, where the person is reading, while the page still scrolls.
     await show(onlineWith([first, alice, ...rest]));
-    await scrolling;
+    expect(
+      fades(await animationsWithin(SETTLES_MS)),
+      'Alice faded in while the page was still scrolling.',
+    ).toStrictEqual([]);
+    expect(row(screen, 'Alice').query()).toBeNull();
+    const endedAt = await scroll.letGo(100);
 
     await expect.element(row(screen, 'Alice')).toBeInTheDocument();
-    const fadeIn = (await played).find(({ name }) => name === 'person-fade-in');
-    expect(fadeIn?.at).toBeGreaterThanOrEqual(await ended);
+    await document.activeViewTransition?.finished;
+    const fadeIns = recording.stop().filter(({ name }) => name === 'person-fade-in');
+    expect(
+      fadeIns.map(({ at }) => at >= endedAt),
+      "Alice didn't fade in exactly once, after the scroll ended.",
+    ).toStrictEqual([true]);
   });
 });
 
