@@ -501,7 +501,8 @@ describe('a change while the person scrolls', () => {
     await onAPhone();
     const [first, ...rest] = guests;
     assert(first !== undefined);
-    const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: fakeScheduler() });
+    const clock = fakeScheduler();
+    const { screen, show } = await renderScreen(onlineWith(guests), { scheduler: clock });
     // Held, so the page still scrolls when Alice arrives, however long a busy machine takes.
     const scroll = holdTheScroll(100);
     await scroll.held();
@@ -509,6 +510,8 @@ describe('a change while the person scrolls', () => {
 
     // Alice lands near the top, where the person is reading, while the page still scrolls.
     await show(onlineWith([first, alice, ...rest]));
+    // Long past any wait of the app's own, which a hold that ended on its clock would outlast.
+    clock.advance(60_000);
     expect(
       fades(await animationsWithin(SETTLES_MS)),
       'Alice faded in while the page was still scrolling.',
