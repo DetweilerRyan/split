@@ -439,6 +439,7 @@ In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. Anywhere else
 
   describe('measures one test, which', () => {
     const note = 'app/Note.test.ts';
+    const onlyToo = 'A `.only` on another test in the file would leave it out too.';
     const once = ['--quiet=1', '--loaded=0'];
 
     it('counts each try that failed once, however many errors it had, and goes on after one', () => {
@@ -461,9 +462,10 @@ quiet, 2 of 3: 2 of 4 tries failed, <time and load>
   too late
 quiet, 3 of 3: 0 of 4 tries failed, <time and load>
 
+This checkout ran "Note > opens" as "Note > opens".
+
 | Project | Test | Tries failed, quiet |
 | :-- | :-- | --: |
-| notes | (any test) | 3 of 12 (25.0%), in 2 of 3 runs |
 | notes | Note > opens | 3 of 12 (25.0%), in 2 of 3 runs |
 
 `,
@@ -502,9 +504,9 @@ it('opens', { retry: 1 }, ({ task }) => { if (made === 4 && task.result.retryCou
       expect(stdout).toContain(
         '  try 4: notes › opens\n  It passed only on a retry.\n  too late\n',
       );
-      expect(stdout).toContain(`| notes | (any test) | 3 of 5 (60.0%), in 1 of 1 runs |
+      expect(stdout).toContain(`| notes | opens | 3 of 5 (60.0%), in 1 of 1 runs |
 | notes | (outside any test) | 2 of 5 (40.0%), in 1 of 1 runs |
-| notes | opens | 3 of 5 (60.0%), in 1 of 1 runs |`);
+`);
     });
 
     it('counts the try Vitest died in as failed, and not those it never made', () => {
@@ -522,7 +524,7 @@ it('opens', async () => {
       const { status, stdout } = run(note, '--test=opens', '--tries=5', ...once);
       expect(status).toBe(1);
       expect(stdout).toContain('\n  try 3: Vitest ended with status null after 2 of 5 tries:\n');
-      expect(stdout).toContain(`| notes | (any test) | 1 of 3 (33.3%), in 1 of 1 runs |
+      expect(stdout).toContain(`| :-- | :-- | --: |
 | notes | opens | 1 of 3 (33.3%), in 1 of 1 runs |
 | (the whole run) | (outside any test) | 1 of 3 (33.3%), in 1 of 1 runs |
 `);
@@ -545,7 +547,7 @@ it('opens', async () => {
       const { status, stdout } = run(note, '--test=opens', '--tries=3', ...once);
       expect(status).toBe(1);
       expect(stdout).toContain('\n  try 2: thrown late\n');
-      expect(stdout).toContain(`| notes | (any test) | 1 of 3 (33.3%), in 1 of 1 runs |
+      expect(stdout).toContain(`| :-- | :-- | --: |
 | notes | opens | 1 of 3 (33.3%), in 1 of 1 runs |
 | (the whole run) | (outside any test) | 1 of 3 (33.3%), in 1 of 1 runs |
 `);
@@ -565,7 +567,7 @@ it('opens', (context) => {
       const { status, stdout } = run(note, '--test=opens', '--tries=3', ...once);
       expect(status).toBe(1);
       expect(stdout).toContain('\n  try 2: The try ran no test.\n');
-      expect(stdout).toContain(`| notes | (any test) | 1 of 3 (33.3%), in 1 of 1 runs |
+      expect(stdout).toContain(`| :-- | :-- | --: |
 | notes | opens | 1 of 3 (33.3%), in 1 of 1 runs |
 `);
       expect(stdout).not.toContain('rule out');
@@ -598,7 +600,17 @@ it('opens', (context) => {
       expect(run(note, `--test=${name}`, ...once)).toMatchObject({
         status: 2,
         stdout: '',
-        stderr: `This checkout runs no test named "${name}" in "${note}".\n`,
+        stderr: `This checkout runs no test named "${name}" in "${note}". ${onlyToo}\n`,
+      });
+    });
+
+    it("says a `.only` could leave out a test it doesn't find", () => {
+      const { run } = withRealVitest({
+        [note]: "it('opens', () => {});\nit.only('closes', () => {});\n",
+      });
+      expect(run(note, '--test=opens', ...once)).toMatchObject({
+        status: 2,
+        stderr: `This checkout runs no test named "opens" in "${note}". ${onlyToo}\n`,
       });
     });
 
@@ -658,7 +670,7 @@ throw new Error('no paper');
       expect(stdout)
         .toContain(`| Project | Test | Tries failed, quiet | Tries failed, quiet, origin/main |
 | :-- | :-- | --: | --: |
-| notes | (any test) | 0 of 3 (0.0%) | 3 of 3 (100.0%), in 1 of 1 runs |`);
+| notes | Note > opens | 0 of 3 (0.0%) | 3 of 3 (100.0%), in 1 of 1 runs |`);
       expect(git('worktree', 'list').split('\n')).toHaveLength(1);
     });
 
@@ -679,9 +691,31 @@ throw new Error('no paper');
       expect(stdout)
         .toContain(`| Project | Test | Tries failed, quiet | Tries failed, quiet, origin/main |
 | :-- | :-- | --: | --: |
-| notes | (any test) | 0 of 6 (0.0%) | 6 of 6 (100.0%), in 2 of 2 runs |
+| notes | opens | 0 of 6 (0.0%) | 6 of 6 (100.0%), in 2 of 2 runs |
 | notes | (outside any test) | 0 of 6 (0.0%) | 6 of 6 (100.0%), in 2 of 2 runs |
-| notes | Card > opens | 0 of 6 (0.0%) | 6 of 6 (100.0%), in 2 of 2 runs |
+`);
+      expect(git('worktree', 'list').split('\n')).toHaveLength(1);
+    });
+
+    it('gives the test one row a project when its whole name differs on origin/main, and both names', () => {
+      const { root, run } = withRealVitest({
+        [note]: "describe('Card', () => { it('opens', () => { throw new Error('late'); }); });\n",
+      });
+      const git = committed(root);
+      writeFileSync(
+        join(root, note),
+        "describe('Card', () => { describe('inner', () => { it('opens', () => {}); }); });\n",
+      );
+      const args = ['--test=opens', '--tries=3', '--compare-main', ...once];
+      const { status, stdout, stderr } = run(note, ...args);
+      expect({ status, stderr }).toEqual({ status: 1, stderr: '' });
+      expect(stdout).toContain(`
+This checkout ran "opens" as "Card > inner > opens".
+origin/main ran "opens" as "Card > opens".
+
+| Project | Test | Tries failed, quiet | Tries failed, quiet, origin/main |
+| :-- | :-- | --: | --: |
+| notes | opens | 0 of 3 (0.0%) | 3 of 3 (100.0%), in 1 of 1 runs |
 `);
       expect(git('worktree', 'list').split('\n')).toHaveLength(1);
     });
@@ -714,11 +748,11 @@ throw new Error('no paper');
       const args = ['--test=opens', '--tries=2', '--compare-main', '--quiet=2', '--loaded=0'];
       const { status, stdout, stderr } = run(note, ...args);
       expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
-      const said = `origin/main runs no test named "opens" in "${note}", so only this checkout's is measured.\n`;
+      const said = `origin/main runs no test named "opens" in "${note}", so only this checkout's is measured. ${onlyToo}\n`;
       expect(stdout.split(said)).toHaveLength(2);
       expect(stdout).toContain(`| Project | Test | Tries failed, quiet |
 | :-- | :-- | --: |
-| notes | (any test) | 0 of 4 (0.0%) |`);
+| notes | opens | 0 of 4 (0.0%) |`);
       expect(git('worktree', 'list').split('\n')).toHaveLength(1);
     });
 

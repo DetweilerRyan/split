@@ -30,7 +30,8 @@
 // Vitest could find its tests or the browser crashed. A test a failed hook skipped is still found.
 // It also stops when the name fits several tests that run in a project. Whatever fails in a try of a
 // named test is the test's failure, as a try that ran no test is, so the summary counts it on the
-// test's row. With --compare-main, when origin/main has no such test, it says so and measures this
+// test's row, one a project under the name given. Above it, it says the whole name each checkout ran
+// the test by. With --compare-main, when origin/main has no such test, it says so and measures this
 // checkout's alone.
 //
 // It exits 0 when no run failed, 1 when one did, 2 when it couldn't measure or clean up, and 128 plus
@@ -169,15 +170,32 @@ export function describeRun(run: MadeRun, ofOneTest: boolean): readonly string[]
   ];
 }
 
-/** The summary of the runs made, a column for each condition. */
-export function summaryOf(runs: readonly MadeRun[], ofOneTest: boolean): readonly string[] {
-  return summarize(
+/** The whole name each checkout ran `named` test by, which can differ between them. */
+function wholeNames(runs: readonly MadeRun[], named: string): readonly string[] {
+  return [...Map.groupBy(runs, ({ source }) => source)].flatMap(([source, made]) => {
+    const tests = made
+      .flatMap(({ tries }) => tries.flatMap(({ results }) => results))
+      .map(({ test }) => test)
+      .filter((test) => test !== OUTSIDE_ANY_TEST);
+    const checkout = source === 'here' ? 'This checkout' : 'origin/main';
+    return [...new Set(tests)].map((test) => `${checkout} ran "${named}" as "${test}".`);
+  });
+}
+
+/**
+ * The summary of the runs made, a column for each condition. A `named` test's has the whole name
+ * each checkout ran it by above.
+ */
+export function summaryOf(runs: readonly MadeRun[], named: string | undefined): readonly string[] {
+  const table = summarize(
     [...Map.groupBy(runs, condition)].map(([name, made]) => ({
       name,
       runs: made.map(({ tries }) => tries),
     })),
-    ofOneTest,
+    named,
   );
+  if (named === undefined) return table;
+  return [...wholeNames(runs, named), '', ...table];
 }
 
 /** Runs git in the repository `cwd` is in, and gives what it printed. Throws when it fails. */
@@ -319,11 +337,15 @@ function outsideAnyTest(tries: readonly TryReport[]): readonly string[] {
   return [...new Set(messages.map(withoutStack))];
 }
 
-/** Says that origin/main has no such test, or throws when this checkout hasn't. */
+/**
+ * Says that origin/main has no such test, or throws when this checkout hasn't. Vitest leaves a test
+ * out the same way when another in the file has `.only`.
+ */
 function withoutTest(source: Source, file: string, { name }: NamedTest): undefined {
   const none = `runs no test named "${name}" in "${file}"`;
-  if (source === 'here') throw new Error(`This checkout ${none}.`);
-  console.log(`origin/main ${none}, so only this checkout's is measured.`);
+  const only = 'A `.only` on another test in the file would leave it out too.';
+  if (source === 'here') throw new Error(`This checkout ${none}. ${only}`);
+  console.log(`origin/main ${none}, so only this checkout's is measured. ${only}`);
 }
 
 function messageOf(error: unknown): string {
@@ -403,7 +425,8 @@ async function main(args: readonly string[], root: string): Promise<number> {
     });
   }
   const runs: MadeRun[] = [];
-  let ofOneTest = false;
+  // The test given by name, when one was.
+  let named: string | undefined;
   // The sources a named test has run in, which the first run of each must show.
   const ranTest = new Set<Source>();
   let status: number;
@@ -413,11 +436,11 @@ async function main(args: readonly string[], root: string): Promise<number> {
   try {
     const given = parseOptions(args);
     const options = { ...given, file: relative(root, resolve(root, given.file)) };
-    ofOneTest = options.test !== undefined;
+    named = options.test?.name;
     requireRunnable(options, root);
     if (options.compareMain) {
       git(root, 'worktree', 'add', '--quiet', '--detach', mainFolder, 'origin/main');
-      if (!ofOneTest) requireTestFile(options, mainFolder);
+      if (named === undefined) requireTestFile(options, mainFolder);
       console.log(`origin/main is ${git(mainFolder, 'log', '-1', '--format=%h %s')}`);
     }
     await measure(plan(options, options.compareMain ? ['here', 'main'] : ['here']), {
@@ -439,7 +462,7 @@ async function main(args: readonly string[], root: string): Promise<number> {
       now: () => performance.now(),
       onRun(run) {
         runs.push(run);
-        console.log(describeRun(run, ofOneTest).join('\n'));
+        console.log(describeRun(run, named !== undefined).join('\n'));
       },
     });
     status = runs.some(({ tries }) => tries.some(hasFailure)) ? 1 : 0;
@@ -448,7 +471,7 @@ async function main(args: readonly string[], root: string): Promise<number> {
     console.error(name === undefined ? messageOf(error) : `Interrupted by ${name}.`);
     status = name === undefined ? 2 : 128 + constants.signals[name];
   }
-  if (runs.length > 0) console.log(`\n${summaryOf(runs, ofOneTest).join('\n')}`);
+  if (runs.length > 0) console.log(`\n${summaryOf(runs, named).join('\n')}`);
   const left = cleanUp(root, scratch, mainFolder);
   for (const problem of left) console.error(problem);
   return left.length > 0 ? 2 : status;

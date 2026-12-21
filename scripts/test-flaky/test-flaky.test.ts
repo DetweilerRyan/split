@@ -109,12 +109,39 @@ describe('summaryOf', () => {
     expect(
       summaryOf(
         [{ ...passing, source: 'here' }, passing, { ...passing, source: 'here' }],
-        false,
+        undefined,
       ).slice(0, 3),
     ).toEqual([
       '| Project | Test | Failed, loaded | Failed, loaded, origin/main |',
       '| :-- | :-- | --: | --: |',
       '| motion (chromium) | (any test) | 0 of 2 (0%) | 0 of 1 (0%) |',
+    ]);
+  });
+
+  it('gives a named test one row a project, under the whole name each checkout ran it by', () => {
+    function ranAs(test: string, failed: boolean) {
+      return {
+        results: [{ project: 'motion (chromium)', test, failed, messages: [] }],
+        errors: [],
+      };
+    }
+    const here = {
+      ...failing,
+      source: 'here' as const,
+      tries: [ranAs('Card > inner > opens', false)],
+    };
+    const main = { ...failing, tries: [ranAs('Card > opens', true)] };
+    expect(summaryOf([here, main], 'opens')).toEqual([
+      'This checkout ran "opens" as "Card > inner > opens".',
+      'origin/main ran "opens" as "Card > opens".',
+      '',
+      '| Project | Test | Tries failed, loaded | Tries failed, loaded, origin/main |',
+      '| :-- | :-- | --: | --: |',
+      '| motion (chromium) | opens | 0 of 1 (0.0%) | 1 of 1 (100.0%), in 1 of 1 runs |',
+      '',
+      "0 of 1 tries doesn't rule out a test that fails up to 95.0% of the time (95% confidence), " +
+        "if each try fails or passes on its own. If a run's tries fail together, 0 of 1 runs " +
+        "doesn't rule out one that fails in up to 95% of runs.",
     ]);
   });
 });

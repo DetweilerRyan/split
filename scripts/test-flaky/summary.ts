@@ -164,11 +164,13 @@ function inOrder(names: readonly string[]): readonly string[] {
 
 /**
  * The summary's lines: a Markdown table with a row for each project and one for each test that
- * failed in it, then what the counts of no failures don't rule out. When the runs were `ofOneTest`,
- * it counts tries, gives the test a row though it never failed, and counts every failed try on it.
- * It then says what no failure rules out only for a column with no failure at all.
+ * failed in it, then what the counts of no failures don't rule out. When the runs were of `named`
+ * test, it counts tries, and gives each project one row by that name, which counts every failed try,
+ * though each checkout may give the test a longer name of its own. It then says what no failure
+ * rules out only for a column with no failure at all.
  */
-export function summarize(groups: readonly Group[], ofOneTest: boolean): readonly string[] {
+export function summarize(groups: readonly Group[], named: string | undefined): readonly string[] {
+  const ofOneTest = named !== undefined;
   const results = groups.flatMap(({ runs }) => runs.flat().flatMap((each) => each.results));
   function countsFor(project: string, test: string) {
     function count(tries: readonly TryReport[]) {
@@ -178,10 +180,13 @@ export function summarize(groups: readonly Group[], ofOneTest: boolean): readonl
     return groups.map(({ runs }) => countsOf(runs, count));
   }
   const rows = inOrder(results.map(({ project }) => project)).flatMap((project) => {
-    const shown = results.filter(
-      (result) => result.project === project && (result.failed || ofOneTest),
-    );
-    const tests = [ANY_TEST, ...inOrder(shown.map(({ test }) => test))];
+    const inProject = results.filter((result) => result.project === project);
+    const tests = ofOneTest
+      ? [
+          named,
+          ...(inProject.some(({ test }) => test === OUTSIDE_ANY_TEST) ? [OUTSIDE_ANY_TEST] : []),
+        ]
+      : [ANY_TEST, ...inOrder(inProject.filter(({ failed }) => failed).map(({ test }) => test))];
     return tests.map((test) => ({ project, test, counts: countsFor(project, test) }));
   });
   const whole = groups.map(({ runs }) => countsOf(runs, tallyWhole));
