@@ -26,12 +26,14 @@ With `incremental`, `tsc --noEmit` keeps its results in `tsconfig.tsbuildinfo`, 
   | Without the cache                   | 1.2 to 1.5 s |
   | With the cache on, but no cache yet | 1.4 to 1.6 s |
 
-- **`next build`'s cost is about 1.2 s.** Measured on 2026-12-21 in the sandbox, limited to 4 cores, four builds each after one to warm up, with nothing changed between them:
+- **`next build`'s cost is at least 1.2 s.** Measured on 2026-12-21 in the sandbox, limited to 4 cores, four builds each after one to warm up, with nothing changed between them:
 
   | `incremental` | Type check step | Whole build  | Load average |
   | :------------ | :-------------- | :----------- | :----------- |
   | `true`        | 0.57 to 0.62 s  | 4.2 to 4.3 s | 7.2 to 7.7   |
   | `false`       | 1.74 to 1.84 s  | 5.3 to 5.7 s | 2.3 to 3.8   |
+
+  The `true` builds ran at a load average of 7.2 to 7.7, and the `false` ones at 2.3 to 3.8. The slower setting had the quieter machine, so the cost is at least 1.2 s: the independent review's one build with `false`, at a load average of about 9, took 2.0 s for the type check step.
 
 - **What `next build` does with it,** with Next.js 16.4.5:
   - on 2026-12-20, with `true` and a cached build, a second build passed a `declare global` change that a clean check refused, and failed once `.next/cache/.tsbuildinfo` was deleted;
