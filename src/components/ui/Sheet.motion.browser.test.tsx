@@ -263,17 +263,30 @@ describe('Sheet as it moves', () => {
     await expectOnlyContentScrolledUp(opened, slid);
   });
 
-  it.each(['Home', 'PageUp'])(
+  it.each([
+    ['Home', '{Home}{Home}'],
+    ['PageUp', '{PageUp}{PageUp}'],
+    ['Shift+Space', '{Shift>}[Space][Space]{/Shift}'],
+  ])(
     'stays open on %s pressed twice in its content, the second as the first scrolls it to its top',
-    async (key) => {
+    async (_, presses) => {
       const opened = await openSheet({ content: rows });
       await scrollContentDown(opened.sheet);
       const slid = followSlide(opened.heading, opened.openTop);
       // One press takes the content to its top, and the second comes while it's still on its way.
-      await userEvent.keyboard(`{${key}}{${key}}`);
+      await userEvent.keyboard(presses);
       await expectOnlyContentScrolledUp(opened, slid);
     },
   );
+
+  it('stays open on Shift+Space in its content at its top', async () => {
+    const opened = await openSheet({ content: rows });
+    await userEvent.click(opened.sheet.getByText('Row 2', { exact: true }));
+    await expect.element(opened.sheet.getByRole('region', { name: title })).toHaveFocus();
+    const slid = followSlide(opened.heading, opened.openTop);
+    await userEvent.keyboard('{Shift>}[Space]{/Shift}');
+    await expectOnlyContentScrolledUp(opened, slid);
+  });
 
   // Not in WebKit: it drags a finger through `cdp()`, which only Chromium has, and Playwright's
   // WebKit can only tap.
