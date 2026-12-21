@@ -118,13 +118,16 @@ function inBrowsers(test: {
           // Holds a key down as a keyboard repeats it, at a common default: a repeat 500 ms after
           // the press, then one 33 ms after each, `repeats` in all, then lets it go.
           holdKey: async ({ page }, key: string, repeats: number) => {
-            await page.keyboard.down(key);
-            await delay(500);
-            for (let repeat = 0; repeat < repeats; repeat += 1) {
+            try {
               await page.keyboard.down(key);
-              await delay(33);
+              await delay(500);
+              for (let repeat = 0; repeat < repeats; repeat += 1) {
+                await page.keyboard.down(key);
+                await delay(33);
+              }
+            } finally {
+              await page.keyboard.up(key);
             }
-            await page.keyboard.up(key);
           },
         },
       },

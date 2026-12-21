@@ -228,6 +228,14 @@ describe('Sheet', () => {
     await expect.element(opener).toHaveFocus();
   });
 
+  it('closes on Shift+Space on its close button, as a press of the button', async () => {
+    const { sheet, close, onClose } = await openSheet();
+    await expect.element(close).toHaveFocus();
+    await userEvent.keyboard('{Shift>}[Space]{/Shift}');
+    await expect.element(sheet).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('stays open, ending above the keyboard, when the keyboard shortens the screen', async () => {
     onTestFinished(() => page.viewport(414, 896));
     const content = (
