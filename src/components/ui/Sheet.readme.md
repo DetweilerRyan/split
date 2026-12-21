@@ -106,7 +106,7 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
 - **Focus:**
   - Focus moves to the sheet's first control when it opens, and returns to what opened it, or to `focusOnClose`, when it closes.
   - The page behind is inert, so focus and taps can't reach it.
-  - Arrow Up, Page Up and Home never scroll the sheet away.
+  - Arrow Up, Page Up and Home never scroll the sheet away, even held, or pressed again, as its content reaches its top.
 - **Motion:**
   - The sheet enters from the bottom edge and leaves the same way.
   - A swipe follows the finger and carries on with the browser's own momentum, even while the sheet rises or slides away.
@@ -157,8 +157,8 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
 - **[`Sheet.escape.browser.test.tsx`](Sheet.escape.browser.test.tsx)** checks Escape on a fresh page, pressed twice, with and without a question.
 - **[`Sheet.motion.browser.test.tsx`](Sheet.motion.browser.test.tsx)** checks what needs real motion, with real touches sent through Chromium's input; WebKit skips the tests that touch, drag or read the accessibility tree. It covers:
   - opening and closing at once under reduced motion;
-  - the keys and the wheel, which the browser scrolls smoothly even under reduced motion;
-  - the swipe, a slow drag that settles back, content that scrolls, and the discard question on a swipe;
+  - the keys, held or pressed again as the content reaches its top, and the wheel, which the browser scrolls smoothly even under reduced motion;
+  - the swipe, from content a key has scrolled to its top too, a slow drag that settles back, content that scrolls, and the discard question on a swipe;
   - while it slides away: focus on the opener, the sheet out of the accessibility tree, Tab and a tap reaching the page, the page growing, and rising again when `open` returns to `true`, as its opener does, with no tap guard running; and a jump back out of sight mid-rise.
 - **[`Sheet.testing.browser.test.tsx`](Sheet.testing.browser.test.tsx)** checks that `atScrollWhere`, the helper for acting at a point in a slide, and `sheetRises` give up on the test's fake clock.
 - **[`Sheet.testing.motion.browser.test.tsx`](Sheet.testing.motion.browser.test.tsx)** checks `atScrollWhere` on a real clock.

@@ -192,6 +192,13 @@ html {
     @apply snap-none;
   }
 
+  /* Its content, from a key's press that scrolls it until the key is let go: what the key's
+     scroll would carry on past the content's top stays in the content, so it can't scroll the sheet
+     away. Only then, so a swipe down that starts on content at its top still moves the sheet. */
+  & [data-key-scrolling] {
+    @apply overscroll-y-contain;
+  }
+
   /* Where the browser can tie an animation to scrolling, the scrim fades with the sheet's rise. */
   @supports (animation-timeline: scroll()) {
     animation: sheet-scrim linear both;
