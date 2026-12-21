@@ -1,5 +1,5 @@
 import { startTransition, useState, ViewTransition } from 'react';
-import { describe, expect, it, type Mock, onTestFinished, vi } from 'vitest';
+import { assert, describe, expect, it, type Mock, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { commands, userEvent } from 'vitest/browser';
 
@@ -306,6 +306,72 @@ function transitionEnds(): number | undefined {
   return Math.max(...ends);
 }
 
+/**
+ * Holds the next sheet to open still, three quarters of the way up its rise, where an `Opener`'s
+ * answer shows whole, until `letGo`. A busy machine draws few frames of a rise, so the first scroll
+ * that shows the answer can come once the sheet has risen. Call it before the action that opens the
+ * sheet.
+ *
+ * As the dialog opens, before the browser draws any of the rise, it jumps the sheet there, which
+ * stops the browser's smooth scroll. It turns the sheet's snapping off first, as a sheet rising back
+ * has it, so no snap moves it on. It keeps the end of that jump from the sheet, and from
+ * `sheetRises`, which would take it for the end of the rise.
+ */
+function holdSheetMidRise() {
+  let dialog: HTMLDialogElement | null = null;
+  let heldAt = Number.NaN;
+
+  function seek() {
+    const opened = document.querySelector('dialog[open]');
+    if (!(opened instanceof HTMLDialogElement)) return;
+    marked.disconnect();
+    dialog = opened;
+    dialog.style.scrollSnapType = 'none';
+    dialog.scrollTo({
+      top: Math.round(((dialog.scrollHeight - dialog.clientHeight) * 3) / 4),
+      behavior: 'instant',
+    });
+    heldAt = performance.now();
+  }
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
+  function ended(event: Event) {
+    if (dialog === null || event.target !== dialog) return;
+    event.stopPropagation();
+  }
+  function stop() {
+    marked.disconnect();
+    window.removeEventListener('scrollend', ended, true);
+  }
+
+  const marked = new MutationObserver(seek);
+  marked.observe(document, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  // On the window, on its way down, so before the sheet and `sheetRises` hear it.
+  window.addEventListener('scrollend', ended, true);
+  onTestFinished(stop);
+
+  return {
+    /** When it jumped the sheet, on the page's clock: `NaN` until then. */
+    heldAt: () => heldAt,
+    /** Lets the sheet rise the rest of the way, smoothly, snapping again once it's up. */
+    letGo(): void {
+      stop();
+      const held = dialog;
+      if (held === null) return;
+      held.addEventListener('scrollend', () => held.style.removeProperty('scroll-snap-type'), {
+        once: true,
+      });
+      held.scrollTo({ top: held.scrollHeight });
+    },
+  };
+}
+
+/** Whether the sheet holding `element` is still on its way up, short of fully open. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+function stillRising(element: Element) {
+  const dialog = element.closest('dialog');
+  return dialog !== null && dialog.scrollTop + dialog.clientHeight < dialog.scrollHeight - 1;
+}
+
 /** A pointer event's place on screen, at `point`. */
 function pointAt(point: { readonly x: number; readonly y: number }) {
   return { clientX: point.x, clientY: point.y };
@@ -368,7 +434,9 @@ describe('the tap guard as a sheet rises', () => {
     const screen = await render(<Opener onYes={onYes} />);
     guarded();
     const risen = sheetRises({ scheduler: createScheduler(window) });
-    // At the first scroll of the rise with the answer wholly on screen, a tap where it is.
+    const rise = holdSheetMidRise();
+    // At the first scroll of the held rise with the answer wholly on screen, a tap where it is,
+    // which must land on it, and whether the sheet was still rising then.
     const midRise = atScrollWhere(
       () => {
         const box = answerOnPage()?.getBoundingClientRect();
@@ -376,7 +444,10 @@ describe('the tap guard as a sheet rises', () => {
       },
       () => {
         const answer = answerOnPage();
-        return answer !== undefined && tapAt(middleOf(answer)) === answer;
+        assert(answer !== undefined);
+        const rising = stillRising(answer);
+        tapWithinTheHold(answer, { at: rise.heldAt(), what: 'the sheet was held part way up' });
+        return rising;
       },
       {
         waitingFor: 'a scroll of the rising sheet with its answer on screen',
@@ -384,8 +455,9 @@ describe('the tap guard as a sheet rises', () => {
       },
     );
     await userEvent.click(screen.getByRole('button', { name: 'Change who you are' }));
-    expect(await midRise).toBe(true);
+    expect(await midRise, 'The sheet had risen fully before the tap: nothing held it.').toBe(true);
     expect(onYes).not.toHaveBeenCalled();
+    rise.letGo();
     await risen;
     await wait(HOLD_MS + 100);
     await userEvent.click(screen.getByRole('button', { name: 'Yes, I’m Bob' }));
