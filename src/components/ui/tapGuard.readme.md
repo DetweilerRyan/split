@@ -33,6 +33,8 @@ Code the guard can rely on follows [React's rules for taps](../../../docs/engine
 
 Code that needs to know whether the person scrolled the page themselves, rather than the page scrolling itself, asks the guard's rule. Don't write another.
 
+- Wrong: a gallery that keeps its own list of scroll keys, and counts any scroll within 300 ms of a wheel or a key as the person's.
+
 ```ts
 const ownScroll = followOwnPageScroll(document, scheduler);
 // Later, as the page's scroll ends:
