@@ -159,7 +159,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   ```
 
 - **When a real key or tap, or a change the test makes, must land mid-movement, hold the movement still until it has landed.** Its round trip, or the steps before it, can outlast the movement on a busy machine. Pause an animation, as above. To stop the browser's smooth scroll, scroll to a point part way at once, from inside the page, then scroll on once the test has acted.
-  - **Keep the held scroll's `scrollend` from code that would take it for the movement's end,** until the test lets go.
+  - **Keep the held scroll's `scrollend` from code that would take it for the movement's end,** until the movement has ended: an engine can send it after the test lets go.
   - **Read what must be true as the movement starts before you hold it,** such as what has focus. A real key or tap waits out a late change once the movement is held.
   - **Hold it through a helper,** such as `holdSheetMidSlide` in [`Sheet.motion.testing.ts`](../../../src/components/ui/Sheet.motion.testing.ts) for a sheet, or `holdTheScroll` in [`usePeopleInPlace.motion.testing.ts`](../../../app/r/[room]/_room-view/usePeopleInPlace.motion.testing.ts) for the page.
 
@@ -179,7 +179,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 
 - **Hold the movement still, too, when the test acts from a `scroll` listener and needs it unfinished,** such as a tap on a control in a sheet still rising. A busy machine can draw so few frames of the movement that none comes where the test needs it, so the test then acts at rest and passes without checking what it says.
   - **Check, where the test acts, that the movement hasn't finished,** so a hold that stops working fails the test.
-  - **Turn off what would move it on from where it's held,** such as scroll snapping, and turn it back on once the test lets go.
+  - **Turn off what would move it on from where it's held,** such as scroll snapping, and turn it back on once the movement has ended.
   - **When the code under test watches the page for changes, change nothing on the page between the hold's jump and the act.** Make the hold's other changes, such as turning snapping off, before the movement starts. A change after the jump can let the code read the movement as already still.
 
   ```ts
