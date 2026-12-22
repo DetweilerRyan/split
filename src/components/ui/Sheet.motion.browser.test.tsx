@@ -4,8 +4,23 @@ import { cdp, commands, page, server, userEvent, type Locator } from 'vitest/bro
 
 import { createScheduler } from '@/utils/scheduler';
 
-import { drag, holdSheetMidSlide, scrollEndsOf } from './Sheet.motion.testing';
-import { discardWarning, openSheetPage, rows, sheetTitle as title } from './Sheet.page.testing';
+import {
+  drag,
+  followSlide,
+  holdSheetMidSlide,
+  type Placed,
+  scrollEndsOf,
+  slidPast,
+  untilOpen,
+  untilStill,
+} from './Sheet.motion.testing';
+import {
+  discardWarning,
+  openSheetPage,
+  rows,
+  rowsAround,
+  sheetTitle as title,
+} from './Sheet.page.testing';
 import { atScrollWhere, CallerOfSheet } from './Sheet.testing';
 
 // Each test that turns reduced motion on turns it off again as it finishes, so it can't reach
@@ -59,34 +74,6 @@ async function dialogsInAccessibilityTree() {
     .filter((node) => !node.ignored && node.role?.value === 'dialog').length;
 }
 
-/**
- * Waits until `locator` has stopped moving: in the same place at three reads in a row, 200 ms
- * apart, and gives its top. Unlike Playwright's own wait for a still element, it doesn't scroll the
- * element into view, which would stop the sheet mid-rise.
- */
-async function untilStill(locator: Locator) {
-  const tops: number[] = [];
-  await expect
-    .poll(
-      () => {
-        tops.push(locator.element().getBoundingClientRect().top);
-        const [a, b, c] = tops.slice(-3);
-        return tops.length >= 3 && a === b && b === c;
-      },
-      {
-        interval: 200,
-        timeout: 5000,
-        message:
-          'It was never in the same place at three reads in a row within 5 s: it never stopped moving, or the machine was too slow to read it three times.',
-      },
-    )
-    .toBe(true);
-  return tops.at(-1);
-}
-
-/** What can say where it is on screen, such as an element. */
-type Placed = { readonly getBoundingClientRect: () => DOMRect };
-
 /** The sheet's heading and its close button, which tell where it is. */
 type SheetParts = { readonly heading: Placed; readonly close: Placed };
 
@@ -131,46 +118,35 @@ async function riseBackMidSlide(
   return tapped;
 }
 
-/** Whether the heading has slid more than 20 px down from where it was open, at `openTop`. */
-function slidPast(openTop: number | undefined) {
-  return ({ heading }: Pick<SheetParts, 'heading'>) =>
-    heading.getBoundingClientRect().top > (openTop ?? 0) + 20;
-}
-
-/**
- * Follows the sheet's scrolls from now until the test ends. Returns what says whether it has slid
- * more than 20 px down from where it was open, at `openTop`, at any of them.
- */
-function followSlide(heading: Locator, openTop: number | undefined) {
-  const parts = { heading: heading.element() };
-  const past = slidPast(openTop);
-  let slid = false;
-  function scrolled() {
-    slid ||= past(parts);
-  }
-  const listening = { capture: true, passive: true } as const;
-  document.addEventListener('scroll', scrolled, listening);
-  onTestFinished(() => document.removeEventListener('scroll', scrolled, listening));
-  return () => slid;
-}
-
 /** Whether the close button has slid out of sight, below the screen's bottom edge. */
 function closeOutOfSight({ close }: Pick<SheetParts, 'close'>) {
   return close.getBoundingClientRect().top >= window.innerHeight;
 }
 
 /**
- * Scrolls the sheet's content, which holds `rows`, less than a page down with the wheel, waits for
- * it to come to rest there, and gives it focus with a click on a row, so keys scroll it.
+ * Scrolls the sheet's content, which holds `rows` or `rowsAround`, less than a page down with the
+ * wheel, and waits for it to come to rest there.
  */
-async function scrollContentDown(sheet: Locator) {
-  const content = sheet.getByRole('region', { name: title });
-  const atRest = scrollEndsOf(content.element());
+async function wheelContentDown(sheet: Locator) {
+  const atRest = scrollEndsOf(sheet.getByRole('region', { name: title }).element());
   await userEvent.wheel(sheet.getByText('Row 5', { exact: true }), { delta: { y: 300 } });
   await atRest;
   await expect.element(sheet.getByText('Row 1', { exact: true })).not.toBeInViewport();
+}
+
+/** Scrolls the content down, and gives it focus with a click on a row, so keys scroll it. */
+async function scrollContentDown(sheet: Locator) {
+  await wheelContentDown(sheet);
   await userEvent.click(sheet.getByText('Row 12', { exact: true }));
-  await expect.element(content).toHaveFocus();
+  await expect.element(sheet.getByRole('region', { name: title })).toHaveFocus();
+}
+
+/** Moves focus from the sheet's close button to the first control in its content, `field`. */
+async function tabToField(field: Locator) {
+  // The first Tab reaches the content itself.
+  await userEvent.tab();
+  await userEvent.tab();
+  await expect.element(field).toHaveFocus();
 }
 
 /**
@@ -186,7 +162,7 @@ async function expectOnlyContentScrolledUp(
   }: {
     readonly sheet: Locator;
     readonly heading: Locator;
-    readonly openTop: number | undefined;
+    readonly openTop: number;
     readonly onClose: () => void;
   },
   slid: () => boolean,
@@ -205,13 +181,13 @@ async function expectOnlyContentScrolledUp(
 /** Opens the sheet from its button, and waits until it has risen fully into view. */
 async function openSheet(options: Parameters<typeof openSheetPage>[0] = {}) {
   const opened = await openSheetPage(options);
-  const openTop = await untilStill(opened.heading);
+  const openTop = await untilOpen(opened.heading);
   await expect.element(opened.close).toBeInViewport({ ratio: 1 });
   return { ...opened, openTop };
 }
 
 /** Expects the sheet still open, its heading still where it was when it opened. */
-async function expectStillOpen(heading: Locator, openTop: number | undefined) {
+async function expectStillOpen(heading: Locator, openTop: number) {
   expect(await untilStill(heading)).toBe(openTop);
 }
 
@@ -285,6 +261,32 @@ describe('Sheet as it moves', () => {
     await expect.element(opened.sheet.getByRole('region', { name: title })).toHaveFocus();
     const slid = followSlide(opened.heading, opened.openTop);
     await userEvent.keyboard('{Shift>}[Space]{/Shift}');
+    await expectOnlyContentScrolledUp(opened, slid);
+  });
+
+  it.each([
+    ['Arrow Up in a checkbox', 'checkbox', '{ArrowUp}'],
+    ['Home in a date', 'date', '{Home}'],
+    ['Home in a time', 'time', '{Home}'],
+    ['Shift+Space in a range', 'range', '{Shift>}[Space]{/Shift}'],
+  ])('stays open on %s, with its content at its top', async (_, type, presses) => {
+    const opened = await openSheet({
+      content: rowsAround(<input type={type} aria-label="Field" />),
+    });
+    await tabToField(opened.sheet.getByLabelText('Field'));
+    const slid = followSlide(opened.heading, opened.openTop);
+    await userEvent.keyboard(presses);
+    await expectOnlyContentScrolledUp(opened, slid);
+  });
+
+  it('stays open on Arrow Up held on a checkbox as the content reaches its top', async () => {
+    const opened = await openSheet({
+      content: rowsAround(<input type="checkbox" aria-label="Field" />),
+    });
+    await wheelContentDown(opened.sheet);
+    await tabToField(opened.sheet.getByRole('checkbox', { name: 'Field' }));
+    const slid = followSlide(opened.heading, opened.openTop);
+    await commands.holdKey('ArrowUp', 20);
     await expectOnlyContentScrolledUp(opened, slid);
   });
 
@@ -419,7 +421,7 @@ describe('Sheet as it moves', () => {
           message:
             'The sheet was never seen more than 20 px down its slide: it never started to leave, or had gone before the first look, as the machine was too slow.',
         })
-        .toBeGreaterThan((openTop ?? 0) + 20);
+        .toBeGreaterThan(openTop + 20);
       // Read at once, with no retry, while the sheet is still on screen.
       expect(await dialogsInAccessibilityTree()).toBe(0);
       expect(onScreen(headingElement)).toBe(true);
@@ -461,7 +463,7 @@ describe('Sheet as it moves', () => {
     const { sheet, heading, openTop, onGone } = opened;
     const cameBack = await riseBackMidSlide(opened, slidPast(openTop));
     // It carries on from part way down, rather than jumping open.
-    expect(cameBack.heading).toBeGreaterThan((openTop ?? 0) + 5);
+    expect(cameBack.heading).toBeGreaterThan(openTop + 5);
     await expectStillOpen(heading, openTop);
     expect(onGone).not.toHaveBeenCalled();
     await expect.element(sheet.getByRole('button', { name: 'Close' })).toHaveFocus();

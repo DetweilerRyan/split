@@ -78,7 +78,18 @@ The sheet was built on [#361](https://github.com/DetweilerRyan/split/issues/361)
   - **Not taken: scrolling the content by hand for these keys,** which would replace the browser's own steps and easing.
   - **Focus leaving the sheet clears it too,** from #436's review on 2026-12-21. A key let go after the sheet starts closing goes to the opener, and one let go after the window loses focus goes nowhere, so the content would have kept its overscroll in, and a swipe down from its top wouldn't have moved the sheet. Clearing it early does no harm, since each press sets it again.
 - **Shift+Space counts as a key that scrolls up, from #436's review on 2026-12-21.** In content at its top, one press closed the sheet in Chromium and WebKit, since #367; pressed twice from further down, it raced as the other keys did, in Chromium. On a button or a summary, Space presses it, so the sheet leaves Shift+Space to it there. **(evidence)**, from two motion tests that fail without it.
-- **A focused form field is left to [#509](https://github.com/DetweilerRyan/split/issues/509), from the re-check of #436's review on 2026-12-22.** The sheet skips every field for these keys, as if each used them itself, and many don't. With the content at its top, in Chromium and WebKit, a checkbox closed the sheet on Arrow Up, Home and Page Up, a radio on Home and Page Up, and a text input on Page Up; a `select` didn't. From further down, Home pressed twice or Page Up repeated on a checkbox closed it in Chromium. It has been so since #367, and it reaches the share sheet's "Room link" input. **(evidence)**, from the reviewer's probe tests. The session's call: a fix of its own, rather than growing #436's pull request again.
+- **The sheet lists what uses each key, rather than skipping every field, since [#509](https://github.com/DetweilerRyan/split/issues/509) on 2026-12-22.** The list is `usersOf`.
+  - **Found:** the sheet skipped every field for these keys, since #367, and many leave them to scrolling. With the content at its top, that closed the sheet. **(evidence)**, from probes of 35 fields and states with each key on 2026-12-22, in Chromium and Playwright's WebKit; #509's pull request has the table. It reached the share sheet's "Room link" input: Page Up and Shift+Space closed it in Chromium, and all four keys did in WebKit.
+  - **How the list was made:** a field is listed for a key it used in any state, and any text that can be edited for Arrow Up, Home and Shift+Space. The other kinds of date, such as a month, weren't measured, and are listed for Home as text is.
+  - **Known limits, where a listed field doesn't use the key in every state.** The sheet still closes, as it did before, for:
+    - Arrow Up on a radio with no group;
+    - Page Up in a text area or editable content with its caret at the start, in Chromium and WebKit;
+    - Arrow Up in a `select multiple` on its first option, in Chromium.
+
+    No sheet held any of these on 2026-12-22. **(evidence)**, from the same probes, and the reviewer's of 98 pairs of field and key: the sheet stayed open in 94 in Chromium, 95 in WebKit and 97 in Firefox.
+
+  - **Known limit: read-only text.** With the content at its top, Arrow Up and Home no longer move its caret in Chromium and Firefox, which they did. WebKit never moved it, and scrolled the sheet away instead.
+  - **Not taken: holding the sheet still while a key is down, and leaving every key to the field.** It needed no list, and was built and reviewed first, on 2026-12-22. WebKit and Firefox then passed the key on to the page behind, so that had to be held too. That took a gutter for its scrollbar, a forced restyle and a listener on the page. A swipe did nothing while a key was held, and Chrome before 144 ignored part of it. The only form field in a shipped sheet was the read-only "Room link", so the session judged that too much for the bug.
 
 ## Taps as it rises and leaves
 

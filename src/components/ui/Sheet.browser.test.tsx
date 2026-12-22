@@ -42,6 +42,13 @@ async function dialogsInAccessibilityTree() {
     .filter((node) => !node.ignored && node.role?.value === 'dialog').length;
 }
 
+/** Moves focus from the sheet's close button to the first control in its content. */
+async function tabToContent() {
+  // The first Tab reaches the content itself.
+  await userEvent.tab();
+  await userEvent.tab();
+}
+
 /** Where `locator` is now, read at once, with no retry. */
 function topOf(locator: Locator) {
   return locator.element().getBoundingClientRect().top;
@@ -61,6 +68,17 @@ async function openSheet(options: Parameters<typeof openSheetPage>[0] = {}) {
 function expectStillOpen(heading: Locator, openTop: number) {
   expect(topOf(heading)).toBe(openTop);
 }
+
+/** A select with its second option chosen. */
+const drinks = (
+  <select aria-label="Field" defaultValue="Coffee">
+    <option>Tea</option>
+    <option>Coffee</option>
+  </select>
+);
+
+/** A range at the middle of its 0 to 100. */
+const percentage = <input type="range" aria-label="Field" defaultValue={50} />;
 
 describe('Sheet', () => {
   it('opens named by its title, risen fully into view, with focus on its first control', async () => {
@@ -226,6 +244,123 @@ describe('Sheet', () => {
     await expect.element(sheet).not.toBeInTheDocument();
     expect(onClose).toHaveBeenCalledOnce();
     await expect.element(opener).toHaveFocus();
+  });
+
+  // What a field does with the keys that would scroll the sheet up is still its own: a case for each
+  // that `usersOf` lists, with the content at its top. A letter typed after a key shows where the
+  // key left the caret.
+  it.each([
+    [
+      'Arrow Up in a number',
+      <input key="field" type="number" aria-label="Field" />,
+      '1',
+      '{ArrowUp}',
+      2,
+    ],
+    ['Home in a text input', <input key="field" aria-label="Field" />, 'na', '{Home}A', 'Ana'],
+    [
+      'Page Up in a text area',
+      <textarea key="field" aria-label="Field" />,
+      'na\nBob',
+      '{PageUp}A',
+      'Ana\nBob',
+    ],
+    [
+      'Shift+Space in a text area',
+      <textarea key="field" aria-label="Field" />,
+      'Bob',
+      '{Shift>}[Space]{/Shift}',
+      'Bob ',
+    ],
+  ])('leaves %s to the field', async (_, field, typed, presses, value) => {
+    const { sheet, onClose } = await openSheet({ content: field });
+    const input = sheet.getByLabelText('Field');
+    await userEvent.fill(input, typed);
+    await userEvent.keyboard(presses);
+    await expect.element(input).toHaveValue(value);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Arrow Up in a select', drinks, '{ArrowUp}', 'Tea'],
+    ['Page Up in a select', drinks, '{PageUp}', 'Tea'],
+    ['Home in a select', drinks, '{Home}', 'Tea'],
+    ['Arrow Up in a range', percentage, '{ArrowUp}', '51'],
+    ['Page Up in a range', percentage, '{PageUp}', '60'],
+    ['Home in a range', percentage, '{Home}', '0'],
+  ])('leaves %s to the field', async (_, field, presses, value) => {
+    const { sheet, onClose } = await openSheet({ content: field });
+    const input = sheet.getByLabelText('Field');
+    await tabToContent();
+    await expect.element(input).toHaveFocus();
+    await userEvent.keyboard(presses);
+    await expect.element(input).toHaveValue(value);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('leaves Page Up in editable content to the field', async () => {
+    const { sheet, onClose } = await openSheet({
+      content: <div contentEditable suppressContentEditableWarning aria-label="Field" />,
+    });
+    const note = sheet.getByLabelText('Field');
+    await userEvent.fill(note, 'na');
+    await userEvent.keyboard('{PageUp}A');
+    await expect.element(note).toHaveTextContent('Ana');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('leaves Shift+Space on a checkbox to the field', async () => {
+    const { sheet, onClose } = await openSheet({
+      content: <input type="checkbox" aria-label="Field" />,
+    });
+    const checkbox = sheet.getByRole('checkbox', { name: 'Field' });
+    await tabToContent();
+    await expect.element(checkbox).toHaveFocus();
+    await userEvent.keyboard('{Shift>}[Space]{/Shift}');
+    await expect.element(checkbox).toBeChecked();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('leaves Shift+Space on a summary to it', async () => {
+    const { sheet, onClose } = await openSheet({
+      content: (
+        <details>
+          <summary>How it’s split</summary>
+          <p>Evenly</p>
+        </details>
+      ),
+    });
+    await tabToContent();
+    await userEvent.keyboard('{Shift>}[Space]{/Shift}');
+    await expect.element(sheet.getByText('Evenly')).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  // Not in WebKit: Playwright's never says a select's list is open.
+  it.skipIf(server.browser === 'webkit')('leaves Shift+Space on a select to it', async () => {
+    const { sheet, onClose } = await openSheet({ content: drinks });
+    const select = sheet.getByLabelText('Field');
+    await tabToContent();
+    await expect.element(select).toHaveFocus();
+    await userEvent.keyboard('{Shift>}[Space]{/Shift}');
+    await expect.poll(() => select.element().matches(':open')).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('leaves Arrow Up in a group of radios to the group', async () => {
+    const { sheet, onClose } = await openSheet({
+      content: (
+        <>
+          <input type="radio" name="drink" aria-label="Tea" />
+          <input type="radio" name="drink" aria-label="Coffee" defaultChecked />
+        </>
+      ),
+    });
+    await tabToContent();
+    await expect.element(sheet.getByRole('radio', { name: 'Coffee' })).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}');
+    await expect.element(sheet.getByRole('radio', { name: 'Tea' })).toBeChecked();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('closes on Shift+Space on its close button, as a press of the button', async () => {
