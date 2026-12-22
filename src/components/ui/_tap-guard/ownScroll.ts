@@ -1,6 +1,6 @@
 // The person's own scroll, for the tap guard and its `followOwnPageScroll`
-// (../tapGuard.readme.md): a scroll of what they steered, by wheel, touch or key, which moves
-// nothing they didn't expect. Any other scroll, such as a sheet rising or the app scrolling
+// (../tapGuard.readme.md): a scroll of what they steered, by wheel, finger, pen or key, which
+// moves nothing they didn't expect. Any other scroll, such as a sheet rising or the app scrolling
 // itself, moves what it scrolls. ../tapGuard.meta.md says why.
 
 import { CONTROL } from './controls';
@@ -10,12 +10,6 @@ export type Clock = { readonly now: () => number };
 
 /** Something the person scrolls, and when. */
 type Steer = { readonly at: number; readonly scroller: Element };
-
-/**
- * The pointers a browser pans with: a finger and a pen. Named rather than "not a mouse", so a
- * pointer the browser can't name doesn't steer.
- */
-const PANS: ReadonlySet<string> = new Set(['touch', 'pen']);
 
 /** The keys that scroll what has focus. */
 const SCROLL_KEYS: ReadonlySet<string> = new Set([
@@ -34,8 +28,9 @@ const SCROLL_KEYS: ReadonlySet<string> = new Set([
  * The one window the person's own scroll is timed by, in three ways: how soon after their wheel,
  * pan or key a scroll must start to be theirs; how long their scroll may pause and still carry on,
  * as momentum does; and how long the page goes without one before it has stopped, so the guard
- * takes a tap. The people list's gaps (`usePeopleInPlace.ts`) rest on the first two, through
- * `followOwnPageScroll`. A guess from the spike (#442), to tune with all three in mind.
+ * takes a tap. The people list's gaps (`usePeopleInPlace.ts`) rest on the first, through
+ * `followOwnPageScroll`: a scroll that carries one on follows one already counted, and the list
+ * forgets both as the page's scroll ends. A guess from the spike (#442), to tune with all three in mind.
  */
 const SCROLL_STOPS_MS = 250;
 
@@ -67,7 +62,7 @@ export function followOwnScroll(
   // in a tap, scrolls nothing.
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
   function panned(event: PointerEvent) {
-    if (PANS.has(event.pointerType)) steer(event.target);
+    if (pans(event)) steer(event.target);
   }
 
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
@@ -79,8 +74,7 @@ export function followOwnScroll(
   function scroll(event: Event) {
     const now = clock.now();
     const target = event.target instanceof Element ? event.target : pageScroller(page);
-    // Of what they steered, or carrying on their own scroll.
-    const theirs = [steered, own].some((steer) => holds(steer, target, now));
+    const theirs = holds(steered, target, now) || holds(own, target, now);
     if (theirs) own = { at: now, scroller: target };
     scrolled(target, theirs);
   }
@@ -120,6 +114,15 @@ export function followOwnScroll(
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
 function holds(steer: Steer | null, target: Element, now: number): boolean {
   return steer !== null && now - steer.at < SCROLL_STOPS_MS && steer.scroller === target;
+}
+
+/**
+ * Whether `event`'s pointer is one a browser pans with: a finger or a pen. Named rather than "not
+ * a mouse", so a pointer the browser can't name doesn't steer.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
+function pans({ pointerType }: PointerEvent): boolean {
+  return pointerType === 'touch' || pointerType === 'pen';
 }
 
 /**
