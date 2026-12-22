@@ -52,8 +52,6 @@ export type SettlingRules = {
   readonly holdMs: number;
   /** How far a control must move to count as moved. */
   readonly movePx: number;
-  /** How long the page must go without a scroll for the person's own scroll to have stopped. */
-  readonly scrollStopsMs: number;
 };
 
 /**
@@ -71,7 +69,7 @@ export function followSettling(
   let started = false;
   let lastReadAt = -Infinity;
   const loop = readEachFrame(frames, readAll);
-  const ownScroll = followOwnScroll(page, clock, rules.scrollStopsMs, loop.wake);
+  const ownScroll = followOwnScroll(page, clock, loop.wake);
   const transitions = followTransitions(page);
 
   function pageNow(): PageNow {

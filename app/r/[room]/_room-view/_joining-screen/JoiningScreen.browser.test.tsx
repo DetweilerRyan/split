@@ -885,41 +885,7 @@ describe('the room someone another phone removed leaves', () => {
     expect(gapsLeft()).toBe(1);
   });
 
-  it('stays when ArrowDown is pressed in the name field, and the page scrolls itself straight after', async () => {
-    const { screen, pageScrollsItself } = await withARoomLeft();
-    screen
-      .getByRole('textbox', { name: 'Your name' })
-      .element()
-      .dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
-      );
-
-    await pageScrollsItself();
-
-    expect(gapsLeft()).toBe(1);
-  });
-
-  it('stays when ArrowDown is pressed and the page handles it, and the page scrolls itself straight after', async () => {
-    const { pageScrollsItself } = await withARoomLeft();
-    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
-    function handled(event: Event) {
-      event.preventDefault();
-    }
-    document.body.addEventListener('keydown', handled);
-    onTestFinished(() => document.body.removeEventListener('keydown', handled));
-    document.body.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
-    );
-
-    await pageScrollsItself();
-
-    expect(gapsLeft()).toBe(1);
-  });
-
-  it.each([
-    ['just after', 100],
-    ['long after', 400],
-  ])('stays when the page scrolls itself %s the person’s own scroll ended', async (_, ms) => {
+  it('stays when the page scrolls itself just after the person’s own scroll ended', async () => {
     const { clock, removed, pageScrollsItself } = await onTheList();
     // The wheel turns, and the page scrolls at once, then again 200 ms on, as momentum carries
     // it, until the scroll ends.
@@ -929,7 +895,7 @@ describe('the room someone another phone removed leaves', () => {
     await pageScrollsItself();
     await removed('Guest number 2');
     expect(gapsLeft()).toBe(1);
-    clock.advance(ms);
+    clock.advance(100);
 
     await pageScrollsItself();
 

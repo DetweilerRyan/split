@@ -6,7 +6,7 @@ import { cdp, server, userEvent } from 'vitest/browser';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { CallerOfSheet } from './Sheet.testing';
-import { whenTakesTaps } from './tapGuard';
+import { followOwnPageScroll, whenTakesTaps } from './tapGuard';
 import { guardTaps } from './tapGuard.testing';
 
 /** How long a control must stay still before it takes a tap: #441's 500 ms. */
@@ -285,6 +285,21 @@ describe('the tap guard', () => {
     expect(onTap).toHaveBeenCalledOnce();
   });
 
+  it('counts a pen the browser takes over to pan as the person’s own scroll', async () => {
+    const onTap = vi.fn();
+    const screen = await render(<List name="bakery" bread="Claim the bread" onTap={onTap} />);
+    const { clock, settled } = guarded();
+    const list = screen.getByTestId('bakery').element();
+    list.firstElementChild?.dispatchEvent(
+      new PointerEvent('pointercancel', { bubbles: true, pointerType: 'pen' }),
+    );
+    list.scrollTo({ top: 300, behavior: 'instant' });
+    await settled();
+    clock.advance(SCROLL_STOPS_MS);
+    await userEvent.click(screen.getByRole('button', { name: 'Claim the bread' }));
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
   it('keeps ignoring a press when a second finger comes down and lifts', async () => {
     const onTap = vi.fn();
     const screen = await render(<Reveal onTap={onTap} />);
@@ -419,6 +434,126 @@ describe('whenTakesTaps', () => {
     const screen = await render(<Reveal onTap={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Show the bread' }));
     await whenTakesTaps(screen.getByRole('button', { name: 'Claim the bread' }).element());
+  });
+});
+
+describe('followOwnPageScroll', () => {
+  /** A page taller than the screen, with a button, a field and a box that scrolls in it. */
+  function TallPage() {
+    return (
+      <div className="h-[4000px]">
+        <button>Copy the total</button>
+        <input aria-label="Note" />
+        <div className="h-12 overflow-y-auto" data-testid="box">
+          <div className="h-96" />
+        </div>
+      </div>
+    );
+  }
+
+  /** The page following the person's own scroll of it on a fake clock, scrolled back once done. */
+  async function following() {
+    const screen = await render(<TallPage />);
+    const clock = fakeScheduler();
+    const own = followOwnPageScroll(document, clock);
+    onTestFinished(() => {
+      own.stop();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+    /**
+     * Scrolls `scroller` by 5 px at once, the page unless given, and waits until its `scroll`
+     * event reaches the page, where the rule hears it.
+     */
+    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- what scrolls, a DOM element.
+    async function scrolls(scroller: Element = document.documentElement) {
+      let heard = false;
+      document.addEventListener(
+        'scroll',
+        () => {
+          heard = true;
+        },
+        { capture: true, once: true },
+      );
+      scroller.scrollBy({ top: 5, behavior: 'instant' });
+      await expect.poll(() => heard).toBe(true);
+    }
+    return { screen, clock, own, scrolls };
+  }
+
+  /** A key going down, as the browser sends it. */
+  function key(name: string) {
+    return new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+  }
+
+  it('counts a scroll of the page just after the wheel, until it’s forgotten', async () => {
+    const { clock, own, scrolls } = await following();
+    document.body.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 5 }));
+    await scrolls();
+    expect(own.scrolled()).toBe(true);
+    clock.advance(200);
+    await scrolls();
+    own.forget();
+    expect(own.scrolled()).toBe(false);
+    // Carrying on the scroll it forgot, within 250 ms of its last frame but not of the wheel.
+    clock.advance(100);
+    await scrolls();
+    expect(own.scrolled()).toBe(false);
+  });
+
+  it.each([
+    ['a finger moves on a button without panning', () => new Event('touchmove', { bubbles: true })],
+    ['Space is pressed on a button', () => key(' ')],
+  ])('doesn’t count a scroll of the page after %s', async (_, input) => {
+    const { screen, own, scrolls } = await following();
+    screen.getByRole('button', { name: 'Copy the total' }).element().dispatchEvent(input());
+    await scrolls();
+    expect(own.scrolled()).toBe(false);
+  });
+
+  it('counts a scroll of the page just after a pen pans it', async () => {
+    const { own, scrolls } = await following();
+    document.body.dispatchEvent(
+      new PointerEvent('pointercancel', { bubbles: true, pointerType: 'pen' }),
+    );
+    await scrolls();
+    expect(own.scrolled()).toBe(true);
+  });
+
+  it('doesn’t count a scroll of the page after a mouse’s pointer is cancelled', async () => {
+    const { own, scrolls } = await following();
+    document.body.dispatchEvent(
+      new PointerEvent('pointercancel', { bubbles: true, pointerType: 'mouse' }),
+    );
+    await scrolls();
+    expect(own.scrolled()).toBe(false);
+  });
+
+  it('doesn’t count a scroll of the page after ArrowDown in a field', async () => {
+    const { screen, own, scrolls } = await following();
+    screen.getByRole('textbox', { name: 'Note' }).element().dispatchEvent(key('ArrowDown'));
+    await scrolls();
+    expect(own.scrolled()).toBe(false);
+  });
+
+  it('doesn’t count a scroll of the page after a key the page handled', async () => {
+    const { own, scrolls } = await following();
+    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
+    function handled(event: Event) {
+      event.preventDefault();
+    }
+    document.body.addEventListener('keydown', handled);
+    onTestFinished(() => document.body.removeEventListener('keydown', handled));
+    document.body.dispatchEvent(key('ArrowDown'));
+    await scrolls();
+    expect(own.scrolled()).toBe(false);
+  });
+
+  it('doesn’t count the person’s scroll of something in the page', async () => {
+    const { screen, own, scrolls } = await following();
+    const box = screen.getByTestId('box').element();
+    box.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 5 }));
+    await scrolls(box);
+    expect(own.scrolled()).toBe(false);
   });
 });
 
