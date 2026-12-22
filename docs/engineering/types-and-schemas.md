@@ -99,7 +99,7 @@ A codec is a zod schema that converts both ways between a value's stored form an
   - JSON;
   - `structuredClone`, and IndexedDB, which uses it;
   - React's props from a server component to a client one.
-- **A [shared document](../../src/utils/sharedDocument.readme.md)'s copy is no edge.** Write a `Temporal` value or a `URL` to one as it is. `storable` encodes the copy where it leaves.
+- **A [shared document](../../src/utils/sharedDocument.readme.md)'s copy is no edge.** Write a `Temporal` value to one as it is, and a URL as text. `storable` encodes the copy where it leaves.
 
 ## Functions that make a schema
 

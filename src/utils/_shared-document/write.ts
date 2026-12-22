@@ -36,7 +36,7 @@ function depthOf(json: string): number {
 }
 
 /**
- * `value` as JSON text, with a date or a URL as `encoded` writes it. Null when JSON can't hold it,
+ * `value` as JSON text, with a date or a time as `encoded` writes it. Null when JSON can't hold it,
  * as with `undefined` or a `bigint`, or when it nests too deep to go through.
  */
 function jsonOf(value: unknown): string | null {
@@ -50,8 +50,8 @@ function jsonOf(value: unknown): string | null {
 }
 
 /**
- * A value as a copy holds it. It reads one as it was stored or sent too, and makes each date, time
- * or URL in it the object it is: only once its depth is checked, so a deep one can't run out of
+ * A value as a copy holds it. It reads one as it was stored or sent too, and makes each date or
+ * time in it the object it is: only once its depth is checked, so a deep one can't run out of
  * stack. Its size is that of what's stored.
  */
 export const valueSchema = z

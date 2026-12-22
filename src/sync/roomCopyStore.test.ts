@@ -195,7 +195,7 @@ describe('openRoomCopy', () => {
     expect(after.items).toBe(before.items);
   });
 
-  it('keeps a date and a URL as what they are: on another phone, in storage, and after a reload', async () => {
+  it('keeps a date as what it is, and a website: on another phone, in storage, and after a reload', async () => {
     const { server } = fakeServer();
     const { storage, stored } = fakeStorage();
     const [first, other] = [await open(server, storage), await open(server)];
@@ -240,8 +240,10 @@ describe('openRoomCopy', () => {
     expect(again.state().room).toMatchObject(shown);
     // Storage takes only what it can clone, which a date isn't.
     expect(JSON.stringify(stored())).toContain(
-      '{"$type":"URL","$value":"https://daenzoal29.com/"}',
+      '{"$type":"Temporal.PlainDate","$value":"2026-12-01"}',
     );
+    // A website is stored as its text.
+    expect(JSON.stringify(stored())).not.toContain('"$type":"URL"');
   });
 
   it('keeps changes it never sent across a reload, and sends them from then on', async () => {
