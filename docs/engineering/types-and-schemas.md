@@ -43,6 +43,7 @@ A value has rules when a business rule decides if it's valid, such as an id, a d
 - **Parse the value with its codec where it enters,** such as from storage, a peer, a link, a seed or a form's handler.
 - **Pass the codec's type on from there.** Code past that point takes that type, not `string` or `number`.
 - **Hold a date or a time as a `Temporal` value, never a `Date`.** Take "now", or a clock, as a parameter. Only a composition root reads `Temporal.Now`, as [_core and shell_](code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says.
+- **Carry a URL as branded text, never as a `URL`.** Make a `URL` only to check an address, to write it as a browser reads it, or to build one, and pass on its `href`. `linkHrefSchema` in [`restaurantLinks.ts`](../../src/domain/receipt/restaurantLinks.ts) brands a link a person can follow.
 - **Measure elapsed time with `performance.now()`,** through a clock the root passes.
 - **Take the locale and time zone as parameters** of a function that formats a value, typed `Locale` and `TimeZone` from [`src/domain/locale/`](../../src/domain/locale/locale.ts). Only a root parses them; a test builds them with `testLocale` and `testTimeZone`.
 - **Give a plain date or time `timeZone: 'UTC'`,** since it has no zone of its own.

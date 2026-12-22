@@ -36,6 +36,12 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
 
 ## Values with rules
 
+- **A URL is carried as branded text,** the owner's rule, given in a Claude Code session on 2026-12-22: "we should probably just pass around the URL branded string instead of a URL object. we use the URL object to verify and normalize a raw url string and for building urls not not as data that gets passed around".
+  - **It came up on [#493](https://github.com/DetweilerRyan/split/pull/493),** where a document several phones share held a `URL` for a while. Nothing can freeze one, so each read had to hand out a copy. The owner took `URL` out of that document, then out of the app's `Website` type, which had one beside its text. They asked for it as a pull request of its own: "these is a new approach to URLs that's largely independant of this convex and custom crdt work".
+  - **A `URL` makes poor data:** two for one address are never `===`, parsing rewrites what was typed, `structuredClone` and IndexedDB refuse one, React's props from a server component to a client one take no class but a few built-ins, and `JSON.stringify` quietly writes one as text. Checked in Node that day, and against MDN and React's reference.
+  - **No package gives a read-only one that holds when run.** `immurl`, the one candidate, could be changed in place and isn't a `URL`.
+  - **`ReadonlyURL` stays,** for a function that reads a `URL` it was handed, as two end-to-end helpers do.
+  - **A link's brand allows only `http:`, `https:` and `tel:`,** so text with it can go in an `<a href>`, and only text the parser writes back the same, so two that link one place are equal.
 - **Asked for by the owner** in a Claude Code session on 2026-11-30. They had noticed that `RestaurantModal` parsed the purchase date. They said: "i'd prefer that all state be fully parsed validated and typed (to prove the validation) as early as possible preferably and by default using zod." Filed as [#183](https://github.com/DetweilerRyan/split/issues/183), whose [rule](https://github.com/DetweilerRyan/split/issues/183#the-rule) this section follows.
 - **Reason:** on 2026-11-30, [#183's survey](https://github.com/DetweilerRyan/split/issues/183#what-the-survey-found) found that schemas mostly stopped at "a string", so values were parsed again later, by different rules.
   - The purchase time was parsed at render by two components.

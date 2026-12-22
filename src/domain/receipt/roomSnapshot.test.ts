@@ -334,7 +334,7 @@ describe('roomMetaSchema', () => {
     it('reads a website as its text and the link it makes', () => {
       const { website } = readOnly('website', 'daenzoal29.com');
       assert(website.kind === 'valid', 'the website decodes');
-      expect([website.value.text, website.value.url.href]).toStrictEqual([
+      expect([website.value.text, website.value.href]).toStrictEqual([
         'daenzoal29.com',
         'https://daenzoal29.com/',
       ]);

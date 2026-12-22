@@ -65,8 +65,10 @@ describe('parseWebsiteLink', () => {
   it('only ever links a web address on a named host, never an IP address, with no credentials in it', () => {
     fc.assert(
       fc.property(websiteLine, (website) => {
-        const url = parseWebsiteLink(website);
-        if (url === null) return;
+        const href = parseWebsiteLink(website);
+        if (href === null) return;
+        const url = new URL(href);
+        expect(url.href).toBe(href);
         expect(['http:', 'https:']).toContain(url.protocol);
         expect(url.hostname).toContain('.');
         expect(namesIpv4Address(url.hostname)).toBe(false);
@@ -80,9 +82,9 @@ describe('parseWebsiteLink', () => {
   it('links a bare domain to that domain over https, even one that looks like a number', () => {
     fc.assert(
       fc.property(fc.oneof(fc.domain(), numberLikeDomain), (domain) => {
-        const url = parseWebsiteLink(domain);
-        expect(url?.protocol).toBe('https:');
-        expect(url?.hostname).toBe(new URL(`http://${domain}`).hostname);
+        const url = new URL(parseWebsiteLink(domain)!);
+        expect(url.protocol).toBe('https:');
+        expect(url.hostname).toBe(new URL(`http://${domain}`).hostname);
       }),
     );
   });
@@ -94,7 +96,7 @@ describe('parseWebsiteLink', () => {
     });
     fc.assert(
       fc.property(written, ({ url, written }) => {
-        expect(parseWebsiteLink(written)?.href).toBe(new URL(url).href);
+        expect(parseWebsiteLink(written)).toBe(new URL(url).href);
       }),
     );
   });
@@ -116,9 +118,9 @@ describe('websiteSchema', () => {
     fc.assert(
       fc.property(padded(website), (line) => {
         const decoded = websiteSchema.decode(line);
-        expect({ text: decoded.text, href: decoded.url.href }).toStrictEqual({
+        expect({ text: decoded.text, href: decoded.href }).toStrictEqual({
           text: line.trim(),
-          href: parseWebsiteLink(line.trim())?.href,
+          href: parseWebsiteLink(line.trim()),
         });
       }),
     );
@@ -129,9 +131,9 @@ describe('websiteSchema', () => {
       fc.property(padded(fc.oneof(fc.domain(), webUrl)), (line) => {
         const website = websiteSchema.decode(line);
         const again = websiteSchema.decode(websiteSchema.encode(website));
-        expect({ text: again.text, href: again.url.href }).toStrictEqual({
+        expect({ text: again.text, href: again.href }).toStrictEqual({
           text: website.text,
-          href: website.url.href,
+          href: website.href,
         });
       }),
     );
