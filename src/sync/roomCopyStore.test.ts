@@ -217,7 +217,7 @@ describe('openRoomCopy', () => {
     const shown = {
       website: {
         kind: 'valid',
-        value: { text: 'daenzoal29.com', url: new URL('https://daenzoal29.com/') },
+        value: { text: 'daenzoal29.com', href: 'https://daenzoal29.com/' },
       },
       purchasedAt: {
         kind: 'valid',
