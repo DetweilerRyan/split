@@ -39,7 +39,7 @@ A test that fakes a child component, store or service also follows [Collaboratio
 
 ## Which project a test belongs in
 
-The app's tests use [Vitest](https://vitest.dev/), with seven [projects](https://vitest.dev/guide/projects) in [`vitest.config.ts`](../../../vitest.config.ts). A test's file name decides its project, except for `polyfill`, which reruns tests from `unit`. `npm test` runs six of them. `npm run test:service` runs `service`, which needs Docker. Only `unit`, `browser` and `motion` count towards [CRAP's coverage](crap-testing-practices.md#where-findings-come-from).
+The app's tests use [Vitest](https://vitest.dev/), with seven [projects](https://vitest.dev/guide/projects) in [`vitest.config.ts`](../../../vitest.config.ts). A test's file name decides its project, except for `polyfill`, which reruns tests from `unit`. `npm test` runs five of them. `npm run test:service` runs `service`, which needs Docker, and [Motion testing](motion-testing.md#running-them) says when to run `motion`. Only `unit` and `browser` count towards [CRAP's coverage](crap-testing-practices.md#where-findings-come-from).
 
 Two kinds of test sit outside these projects:
 
@@ -84,7 +84,7 @@ Two kinds of test sit outside these projects:
 ## Which browsers the tests run in
 
 - **`browser` and `motion` run each test file in Chromium and in WebKit,** as two instances of the project, `<project> (chromium)` and `<project> (webkit)`. `--project browser` runs both; `--project "browser (webkit)"` runs one.
-- **Only the Chromium runs count towards [CRAP's coverage](crap-testing-practices.md#where-findings-come-from).** Vitest's V8 coverage reads only Chromium, so `npm test` runs the WebKit instances in its second pass, with coverage off.
+- **Only the `browser` project's Chromium run counts towards [CRAP's coverage](crap-testing-practices.md#where-findings-come-from).** Vitest's V8 coverage reads only Chromium, so `npm test` runs its WebKit instance in its second pass, with coverage off.
 - **`storybook` and the [end-to-end tests](end-to-end-testing.md) run in Chromium only.**
 - **WebKit here is Playwright's Linux build, not Safari.** It catches bugs in WebKit's engine: its CSS, DOM and JavaScript. It doesn't catch what an iPhone does with its keyboard, scrolling or touch; [#394](https://github.com/DetweilerRyan/split/issues/394) tracks those.
 - **Give input in a way both browsers take,** such as `userEvent`, a command in `vitest.config.ts`, or Playwright's own input. `cdp()`, the Chrome DevTools Protocol, works only in Chromium. Scroll with `userEvent.wheel`, not a `cdp()` scroll gesture.

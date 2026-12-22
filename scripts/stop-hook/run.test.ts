@@ -101,7 +101,7 @@ const UNIT =
   'vitest related --run --project unit --passWithNoTests --coverage.reportsDirectory=/work/unit --reporter=default --reporter=json --outputFile.json=/work/unit.json';
 const REAL = 'vitest related --run --project real --coverage.enabled=false --passWithNoTests';
 const BESIDE =
-  'vitest run --project unit --project browser (chromium) --project motion (chromium) --passWithNoTests --coverage.reportsDirectory=/work/browser';
+  'vitest run --project unit --project browser (chromium) --passWithNoTests --coverage.reportsDirectory=/work/browser';
 const ENDING =
   "The hook checked only what changed since this session's last stop, or its start; the definition of done runs every check.\nThis is advice; the definition of done fails on each of these.";
 
@@ -432,7 +432,7 @@ describe('run, as a session stops', () => {
     const { advice } = run(stop, '/repo', tools);
 
     expect(advice).toContain(
-      'The tests beside the changes fail. Run them again with `npx vitest run --project unit --project "browser (chromium)" --project "motion (chromium)" --coverage.enabled=false --passWithNoTests app/card/Card.browser.test.tsx`:\nFAIL adds up',
+      'The tests beside the changes fail. Run them again with `npx vitest run --project unit --project "browser (chromium)" --coverage.enabled=false --passWithNoTests app/card/Card.browser.test.tsx`:\nFAIL adds up',
     );
     expect(advice).toContain(
       "oxCrap didn't score app/card/Card.tsx, since a test this stop ran fails. It scores it at the next stop whose tests all pass.",
@@ -498,7 +498,7 @@ describe('run, as a session stops', () => {
     run(stop, '/repo', tools);
 
     expect(calls.filter((call) => call.startsWith('vitest'))).toStrictEqual([
-      'vitest run --project unit --project browser (chromium) --project motion (chromium) --passWithNoTests --coverage.reportsDirectory=/work/browser oxlintrc.real.test.ts',
+      'vitest run --project unit --project browser (chromium) --passWithNoTests --coverage.reportsDirectory=/work/browser oxlintrc.real.test.ts',
       'vitest run -c vitest.tooling-real.config.ts --passWithNoTests oxlintrc.real.test.ts',
     ]);
   });

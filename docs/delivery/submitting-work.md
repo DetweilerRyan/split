@@ -30,6 +30,7 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
 
 4. **Mark it ready only when:**
    - every check in [`AGENTS.md`'s definition of done](../../AGENTS.md#definition-of-done) passed in your local run, on the commit you pushed;
+   - the motion tests the branch could affect have passed, as [Motion testing](../engineering/testing/motion-testing.md#running-them) says when to run them;
    - any [CI](../engineering/ci.md) run on that commit has passed;
    - any preview check its description lists has passed, or the owner has answered for one that couldn't run, as [Verifying work](verifying-work.md) says;
    - any review round has ended, as step 5 says;

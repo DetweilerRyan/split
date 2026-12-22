@@ -10,21 +10,23 @@ import { depsCachePerRun } from './scripts/deps-cache-per-run';
 import { logFailedRequests } from './scripts/log-failed-requests';
 import { serveInstalledPackages } from './scripts/serve-installed-packages';
 
-// The app's tests, which `npm test` runs, in four projects chosen by file name, and a fifth,
-// `polyfill`, that reruns the domain's, sync's and services' unit tests on temporal-polyfill;
+// The app's tests, in projects chosen by file name, and one, `polyfill`, that reruns the domain's,
+// sync's and services' unit tests on temporal-polyfill;
 // docs/engineering/testing/testing-conventions.md says which a test belongs in.
 // `<module>.browser.test.ts(x)` runs in headless Chromium and WebKit through Playwright, and so
-// does `<module>.motion.browser.test.ts(x)`, in a project of its own, `motion`, one file at a time,
-// after the others; `<module>.real.test.ts` and `<module>.real.property.test.ts` run in Node with
+// does `<module>.motion.browser.test.ts(x)`, in a project of its own, `motion`, one file at a
+// time; `<module>.real.test.ts` and `<module>.real.property.test.ts` run in Node with
 // real programs and files, and every other `<module>.test.ts(x)` runs in Node,
-// `<module>.property.test.ts` included. Only the unit, browser and motion projects' Chromium runs
-// count towards the coverage report oxCrap reads: `npm test` runs `real`, `polyfill` and the
-// WebKit runs in a second pass with coverage off, as
+// `<module>.property.test.ts` included. Only the unit project and the browser project's Chromium
+// run count towards the coverage report oxCrap reads: `npm test` runs `real`, `polyfill`, the
+// stories and the WebKit run in a second pass with coverage off, as
 // docs/engineering/testing/crap-testing-practices.md says, since V8's coverage reads only
-// Chromium. A sixth project, `service`, holds `<module>.service.test.ts`: tests against a local
-// copy of a service the app's server calls, which `npm run test:service` runs, not `npm test`,
-// since they need Docker. The tooling's Vitest tests are vitest.tooling.config.ts's and
-// vitest.tooling-real.config.ts's, which `npm run test:tooling` runs.
+// Chromium. `npm test` leaves out two projects: `motion`, which `npm run test:motion` and
+// `npm run test:motion:changed` run, as docs/engineering/testing/motion-testing.md#running-them
+// says; and `service`, `<module>.service.test.ts`, tests against a local copy of a service the
+// app's server calls, which `npm run test:service` runs, since they need Docker. The tooling's
+// Vitest tests are vitest.tooling.config.ts's and vitest.tooling-real.config.ts's, which `npm run
+// test:tooling` runs.
 const browserTests = ['**/*.browser.test.ts', '**/*.browser.test.tsx'] as const;
 const motionTests = ['**/*.motion.browser.test.ts', '**/*.motion.browser.test.tsx'] as const;
 const realTests = ['**/*.real.test.ts', '**/*.real.property.test.ts'] as const;
@@ -239,9 +241,9 @@ export default defineConfig({
         include: [...motionTests],
         exclude: ignored,
         // A motion test times what the page plays over windows of real time, so a busy machine can
-        // make it miss a frame. Its files run one at a time, after the unit and browser projects
-        // have finished, so no other test file shares the machine with it
-        // (docs/engineering/testing/motion-testing.md).
+        // make it miss a frame. Its files run one at a time, one browser after the other, and after
+        // any other project in the same run, so no other test file of the run shares the machine
+        // with it.
         fileParallelism: false,
         sequence: { groupOrder: 1 },
         reducedMotion: 'no-preference',

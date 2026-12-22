@@ -49,6 +49,17 @@ describe('argumentsOf', () => {
   });
 });
 
+describe('RUNS', () => {
+  // The app's config holds the motion project, which a run without `--project` would start.
+  it('names each app run’s projects, none of them the motion tests’', () => {
+    const app = [RUNS.unit, RUNS.real, RUNS.beside, RUNS.stories].map(({ args }) =>
+      args.filter((_, index) => args[index - 1] === '--project'),
+    );
+
+    expect(app).toStrictEqual([['unit'], ['real'], ['unit', 'browser (chromium)'], ['storybook']]);
+  });
+});
+
 describe('testsIn', () => {
   it('gives the test files a JSON report says ran, from the root', () => {
     expect(

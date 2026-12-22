@@ -65,8 +65,16 @@ function inBrowser(file: string) {
   return /\.browser\.test\.tsx?$/.test(file) || isStory(file);
 }
 
+/**
+ * Whether a file is a motion test, `<module>.motion.browser.test.ts(x)`. A stop never runs one:
+ * motion-tests.ts chooses those a branch needs.
+ */
+export function isMotionTest(file: string): boolean {
+  return /\.motion\.browser\.test\.tsx?$/.test(file);
+}
+
 /** Whether a file is a test helper, `<module>.testing.ts(x)`, in the app. */
-function isHelper(file: string) {
+export function isHelper(file: string): boolean {
   return within(APP_SOURCE)(file) && /\.testing\.tsx?$/.test(file);
 }
 
@@ -91,7 +99,7 @@ export type Lookup = {
 export type Plan = {
   /** For `vitest related` in the `unit` project, then the `real` one. */
   readonly unit: readonly string[];
-  /** For `vitest run` in the `unit`, `browser` and `motion` projects. */
+  /** For `vitest run` in the `unit` and `browser` projects. */
   readonly beside: readonly string[];
   /** For `vitest run` in the `storybook` project. */
   readonly stories: readonly string[];
@@ -109,24 +117,31 @@ export function watched(changed: readonly string[]): readonly string[] {
 }
 
 /**
- * The tests and stories beside `file`: those in its folder named for the same module, the name up
- * to its first dot. So `Card.tsx`, `Card.testing.ts` and `Card.stories.tsx` each give
- * `Card.browser.test.tsx`, and `.oxlintrc.json` gives `oxlintrc.real.test.ts`. A test that runs its
- * module as a program doesn't import it, so only its name ties the two.
+ * The files in `file`'s folder named for the same module, the name up to its first dot, `file`
+ * itself included when it exists. So `Card.tsx`, `Card.testing.ts` and `Card.stories.tsx` each give
+ * `Card.browser.test.tsx`, and `.oxlintrc.json` gives `oxlintrc.real.test.ts`.
  */
-function beside(file: string, lookup: Lookup): readonly string[] {
+export function namedAlike(file: string, lookup: Pick<Lookup, 'filesIn'>): readonly string[] {
   const folder = posix.dirname(file);
   const named = `${posix.basename(file).replace(/^\./, '').replace(/\..*$/, '')}.`;
   return lookup
     .filesIn(folder)
-    .filter((name) => name.startsWith(named) && (TEST.test(name) || inBrowser(name)))
+    .filter((name) => name.startsWith(named))
     .map((name) => posix.join(folder, name));
+}
+
+/**
+ * The tests and stories beside `file`, named for the same module. A test that runs its module as a
+ * program doesn't import it, so only its name ties the two.
+ */
+function beside(file: string, lookup: Lookup): readonly string[] {
+  return namedAlike(file, lookup).filter((name) => TEST.test(name) || inBrowser(name));
 }
 
 /**
  * `found`, with the app's tests, stories and test helpers that import one of `helpers`, and those
  * that import such a helper in turn. `vitest related` follows imports only in the Node projects, so
- * without this a helper's browser and motion tests wouldn't run.
+ * without this a helper's browser tests wouldn't run.
  */
 function importersOf(
   helpers: readonly string[],
@@ -145,15 +160,17 @@ export function plan(changed: readonly string[], lookup: Lookup): Plan {
   const existing = changed.filter((file) => lookup.exists(file));
   const helpers = existing.filter(isHelper);
   // The files to check: each changed file that still exists, the tests and stories beside every
-  // changed one, motion tests included, as the owner decided on #464, and those that import a
-  // changed test helper, as the owner decided there too.
+  // changed one, and those that import a changed test helper, as the owner decided on #464, but no
+  // motion test, as the owner decided on #514.
   const files = [
     ...new Set([
       ...existing,
       ...changed.flatMap((file) => beside(file, lookup)),
       ...importersOf(helpers, lookup, new Set(helpers)),
     ]),
-  ].toSorted();
+  ]
+    .filter((file) => !isMotionTest(file))
+    .toSorted();
   // Run by name: `vitest related` doesn't narrow a browser project, so a browser test or a story
   // is named to `vitest run`. So is a test outside the source folders, since `vitest related` runs
   // every test when given a file named like a Vitest config, as vitest.config.real.test.ts is.
