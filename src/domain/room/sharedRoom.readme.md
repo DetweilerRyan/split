@@ -17,12 +17,12 @@ Types and tests catch a missed step in each of these.
 
 ### Add a detail, or a field of an item
 
-1. Add it to `RoomMetaFields` or `ItemFields`, with how it's read, in [`roomSnapshot.ts`](../receipt/roomSnapshot.ts).
-2. Add how it's stored to `storedRoom.ts`. The type check fails until you do.
-3. Add its name to `details`, or to the item's `values`, in `sharedRoom.ts`. The type check fails until you do.
-4. Add it to `setDetails` or `changeItem` in [`sharedRoom.merge.property.test.ts`](sharedRoom.merge.property.test.ts), so the tests race it.
+The receipt stays as its room was made with it (#499), so a seed writes a new one and no edit does.
 
-5. Give it a value in each test and story the type check names. A new field of an item has dozens.
+1. Add how it's read to `roomMetaInSchema` or `receiptItemFieldsSchema` in [`roomSnapshot.ts`](../receipt/roomSnapshot.ts).
+2. Add how a seed stores it to `seedDetails` or `storedSeed` in `storedRoom.ts`.
+3. Add its name to `details`, or to the item's `values`, in `sharedRoom.ts`.
+4. Give it a value in each test and story the type check names. A new field of an item has dozens.
 
 Phones on an older app keep it and pass it on, though they don't show it.
 
@@ -30,7 +30,7 @@ Phones on an older app keep it and pass it on, though they don't show it.
 
 Only the bank charge and a tip the receipt didn't record change once a room is made.
 
-1. Add its name to `ChangeableAmount` in `roomSnapshot.ts`.
+1. Add its name to `ChangeableAmount` in `roomSnapshot.ts`. The type check fails until `details` in `sharedRoom.ts` describes it.
 2. Add it to `setAmount`'s keys in the merge test and in [`sharedRoom.property.test.ts`](sharedRoom.property.test.ts).
 
 ### Add something about a person
@@ -42,12 +42,11 @@ Only the bank charge and a tip the receipt didn't record change once a room is m
 
 ### Add something a person can do
 
-1. Write its action on the part it changes: on `person` or `item` when it writes to one row, and on the document otherwise. [Actions](../../utils/sharedDefinition.readme.md#actions) says how.
+1. Write its action on the part it changes: on `person` when it writes to one person's row, and on the document otherwise. An item has no action, since nobody changes one. [Actions](../../utils/sharedDefinition.readme.md#actions) says how.
 2. Add it to `RoomEdit`, and name its action in `editRoom`. The type check fails until you do.
 3. Say how to make one in the merge test's `edits`. The type check fails until you do.
 4. Add each business rule it must keep to the merge test's `always` or `settled`.
 5. Make `makeToday` throw for it in [`sharedRoom.property.test.ts`](sharedRoom.property.test.ts), which compares this room with the Yjs one, unless the Yjs room can do it too.
-6. Update the numbers in `editRoom`'s `@crap-allow` comment when `npm run oxcrap` asks.
 
 ### Change what a value means
 

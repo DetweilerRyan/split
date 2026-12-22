@@ -8,7 +8,6 @@ import {
   type ChangeableAmount,
   type ItemId,
   type ParticipantId,
-  type RoomMetaFields,
   type RoomSnapshot,
   PARTICIPANT_COLOURS,
   itemIdSchema,
@@ -72,8 +71,8 @@ export type RoomEdit =
  */
 const stored = value(z.unknown(), { resolve: either, fallback: undefined });
 
-/** A description of each of `Fields`, so a field written and never described can't compile. */
-type Described<Fields> = Readonly<Record<keyof Fields, unknown>> &
+/** A description of each of `Names`, so one that's written and never described can't compile. */
+type Described<Names extends string> = Readonly<Record<Names, unknown>> &
   Readonly<Record<string, unknown>>;
 
 const colourSchema = z
@@ -94,17 +93,11 @@ const person = row({
   }),
 });
 
+// Nobody changes an item once its room is made, so it has no action: a seed adds it.
 const item = row({
   id: itemIdSchema,
   given: {},
-  // `satisfies`, so an item's field that isn't described here fails the type check.
-  values: { name: stored, en: stored, eur: stored } satisfies Described<ItemFields>,
-  actions: (one) => ({
-    change: (fields: Partial<ItemFields>) =>
-      one.set(storedFields<ItemFields>(fields, storedItemField)),
-    /** Deletes the item for good, with its claims. */
-    remove: () => one.remove(),
-  }),
+  values: { name: stored, en: stored, eur: stored },
 });
 
 const details = {
@@ -122,7 +115,10 @@ const details = {
   bankUsd: stored,
   currency: stored,
   exchange: stored,
-} satisfies Described<RoomMetaFields>;
+  // Which tips the receipt recorded, which nobody changes.
+  tipsRecorded: stored,
+  // `satisfies`, so an amount that can be set and isn't described here fails the type check.
+} satisfies Described<ChangeableAmount>;
 const tables = { people: person, items: item };
 const links = {
   // Whether a person claims an item. Anything but `true` is no claim.
@@ -171,19 +167,6 @@ function addPeople(
   return writes;
 }
 
-/** Each of `fields` that's set, as `store` stores it. */
-function storedFields<T extends object>(
-  fields: Readonly<Partial<T>>,
-  store: <K extends keyof T>(key: K, value: T[K]) => unknown,
-): { readonly [K in keyof T]?: unknown } {
-  const kept: { [K in keyof T]?: unknown } = {};
-  for (const key in fields) {
-    const each = fields[key];
-    if (each !== undefined) kept[key] = store(key, each);
-  }
-  return kept;
-}
-
 /** The writes that fill a new room from a receipt, or null when it lacks an id for a name. */
 function seedWrites(
   room: Room,
@@ -210,15 +193,19 @@ const described = document({
   links,
   actions: (room) => ({
     addPerson: (id: ParticipantId, name: string) => addPeople(room, [{ id, name }]),
-    addItem: (id: ItemId, fields: ItemFields) => [
-      room.tables.items.add(id, {}, storedFields<ItemFields>(fields, storedItemField)),
-    ],
     /** Claims the item for each of the people, or takes each one's claim back. */
     claim: (id: ItemId, people: readonly ParticipantId[], claimed: boolean) =>
       people.map((each) => room.links.claims(id, each, claimed)),
-    setDetails: (fields: Partial<RoomMetaFields>) => [
-      room.set(storedFields<RoomMetaFields>(fields, storedDetail)),
-    ],
+    /**
+     * Sets the bank charge, or a tip the receipt didn't record. Refuses a tip it did record, which
+     * nobody changes once the room is made. The check is this phone's: a phone that hasn't heard
+     * the room was made could still write one, which every copy then shows.
+     */
+    setAmount: (key: ChangeableAmount, amount: Amount) => {
+      const recorded = tipsRecordedSchema.parse(room.shown.values.tipsRecorded);
+      if (key !== 'bankUsd' && recorded[key]) return null;
+      return [room.set({ [key]: encodeAmount(amount) })];
+    },
     /** Sets the currency to show amounts in, or none. `base` is the receipt's. */
     setExchange: (base: CurrencyCode, to: Exchange) => {
       const { currency, rate, date } = to ?? { currency: null, rate: null, date: null };
@@ -288,7 +275,6 @@ export function showRoom(copy: SharedCopy): ShownRoom {
  * `copy` once `phone` has made `edit`. Null, and nothing changed, when the edit isn't allowed, such
  * as a name with no letter or digit, or is about a person or item the room no longer shows.
  */
-// @crap-allow CRAP 11, complexity 11. A flat switch with one line for each kind of edit, which names the action that makes it. Each action is beside the part it changes.
 export function editRoom(copy: SharedCopy, phone: string, edit: RoomEdit): SharedCopy | null {
   switch (edit.kind) {
     case 'addPerson':
@@ -297,16 +283,10 @@ export function editRoom(copy: SharedCopy, phone: string, edit: RoomEdit): Share
       return room.rows.people(copy, phone, edit.person).rename(edit.name);
     case 'removePerson':
       return room.rows.people(copy, phone, edit.person).remove();
-    case 'addItem':
-      return room.act(copy, phone).addItem(edit.item, edit.fields);
-    case 'changeItem':
-      return room.rows.items(copy, phone, edit.item).change(edit.fields);
-    case 'deleteItem':
-      return room.rows.items(copy, phone, edit.item).remove();
     case 'claim':
       return room.act(copy, phone).claim(edit.item, edit.people, edit.claimed);
-    case 'setDetails':
-      return room.act(copy, phone).setDetails(edit.details);
+    case 'setAmount':
+      return room.act(copy, phone).setAmount(edit.key, edit.amount);
     case 'setExchange':
       return room.act(copy, phone).setExchange(edit.base, edit.to);
     case 'seed':
