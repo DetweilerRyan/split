@@ -254,8 +254,10 @@ export default defineConfig({
         // Each story in .storybook/main.ts's `stories` as a test: it renders, its `play` passes,
         // and axe finds no violation. docs/engineering/stories.md says what they're for.
         // `depsCachePerRun` comes after the addon, so its `cacheDir` replaces the addon's.
+        // `logFailedRequests` is here for the reason given at the browser projects.
         plugins: [
           storybookTest({ configDir: fileURLToPath(new URL('./.storybook', import.meta.url)) }),
+          logFailedRequests(),
           depsCachePerRun(runs),
         ],
         // This project's dependency cache folder is apart from the browser project's, so that
