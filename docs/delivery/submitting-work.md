@@ -24,7 +24,7 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    gh pr checks <n> --watch
    ```
 
-   - **Give the command a timeout longer than a CI run,** about three minutes, or run it in the background.
+   - **Give the command a timeout longer than a CI run,** about three minutes, or run it in the background. A run of every motion test takes longer.
    - **If it says no checks were reported, wait a few seconds and run it again.** The run hasn't started yet, so this isn't a failure.
    - **If a check fails,** follow [CI](../engineering/ci.md#when-a-run-fails), then wait again.
 

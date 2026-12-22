@@ -55,7 +55,7 @@ Replace `<n>` with the pull request number, `<branch>` with its branch, and `<na
    npm run test:mutation:stop-hook   # the Stop hook
    ```
 
-7. **Check `main`'s CI run** for the merge, once it finishes. If it failed, fix it in a new pull request, or open an issue for it.
+7. **Check `main`'s CI run** for the merge, once it finishes. Its `Motion tests` job is the only check that runs every motion test after a change. If any job failed, tell the owner, then fix it in a new pull request, or open an issue for it.
 
    ```bash
    gh run list --workflow ci.yml --branch main --limit 1

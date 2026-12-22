@@ -1,38 +1,36 @@
 import { describe, expect, it } from 'vitest';
 
-import { changedPackage, type Files, motionTestsFor, PACKAGES, SHARED } from './motion-tests.ts';
+import { changedPackage, type Files, motionTestsFor, PACKAGES } from './motion-tests.ts';
 import { repository } from './stop-hook/select.testing.ts';
+import { isMotionTest } from './stop-hook/select.ts';
 
 /** A café's app: which files it has, and what each imports. */
 const IMPORTS = {
-  'app/cafe/Menu.motion.browser.test.tsx': [
-    'app/cafe/Menu.tsx',
-    'app/cafe/useSlide.motion.testing.ts',
+  'app/cafe/Menu.motion.browser.test.tsx': ['app/cafe/Menu.testing.tsx'],
+  'app/cafe/Menu.specials.motion.browser.test.tsx': [
+    'app/cafe/Menu.testing.tsx',
+    'app/cafe/slide.motion.testing.ts',
   ],
-  'app/cafe/Menu.specials.motion.browser.test.tsx': ['app/cafe/Menu.testing.tsx'],
   'app/cafe/Menu.browser.test.tsx': ['app/cafe/Menu.testing.tsx'],
-  'app/cafe/Menu.testing.tsx': ['app/cafe/Menu.tsx', 'app/cafe/clock.testing.ts'],
-  'app/cafe/Menu.stories.tsx': ['app/cafe/Menu.tsx', 'app/cafe/Menu.testing.tsx'],
-  'app/cafe/Menu.tsx': [
-    'app/cafe/_menu/MenuRow.tsx',
-    'app/cafe/useSlide.ts',
-    'src/money/price.ts',
-    'app/cafe/Steam.tsx',
-  ],
-  'app/cafe/_menu/MenuRow.tsx': ['app/cafe/_menu/rowPlaces.ts'],
-  'app/cafe/_menu/rowPlaces.ts': [],
-  'app/cafe/useSlide.ts': [],
-  'app/cafe/useSlide.motion.testing.ts': [],
-  'app/cafe/clock.testing.ts': [],
-  'app/cafe/Steam.tsx': [],
-  'app/cafe/_till/Till.motion.browser.test.ts': ['app/cafe/_till/Till.tsx'],
-  'app/cafe/_till/Till.tsx': ['app/cafe/Steam.tsx', 'src/money/price.ts'],
-  'app/cafe/Sign.tsx': ['src/money/price.ts'],
+  'app/cafe/Menu.testing.tsx': ['app/cafe/Menu.tsx', 'src/sync/orders.testing.ts'],
+  'app/cafe/Menu.stories.tsx': ['app/cafe/Menu.tsx'],
+  'app/cafe/Menu.tsx': ['app/cafe/_menu/MenuRow.tsx', 'src/domain/price.ts'],
+  'app/cafe/_menu/MenuRow.tsx': ['src/hooks/useSwipe.ts'],
+  'app/cafe/slide.motion.testing.ts': [],
+  'app/cafe/Sign.tsx': ['src/domain/price.ts'],
+  'src/hooks/useSwipe.ts': ['src/components/ui/press.ts'],
+  'src/components/ui/press.ts': [],
+  'src/components/ui/press.motion.browser.test.ts': ['src/components/ui/press.ts'],
+  'src/domain/price.ts': ['src/domain/price.json'],
+  'src/domain/price.json': [],
+  'src/sync/orders.ts': [],
+  'src/sync/orders.testing.ts': ['src/sync/orders.ts'],
   'app/fonts.ts': [],
-  'app/browser-tests.setup.ts': ['app/fonts.ts', 'app/index.css'],
-  'app/index.css': [],
-  'src/money/price.ts': [],
-  'vitest.config.ts': [],
+  'app/browser-tests.setup.ts': ['app/fonts.ts'],
+  'scripts/serve.ts': [],
+  'scripts/tool.ts': [],
+  'src/utils/scheduler.ts': [],
+  'vitest.config.ts': ['scripts/serve.ts'],
   'vitest.config.motion.browser.test.ts': [],
 } as const;
 
@@ -40,14 +38,27 @@ const MENU = [
   'app/cafe/Menu.motion.browser.test.tsx',
   'app/cafe/Menu.specials.motion.browser.test.tsx',
 ] as const;
-const TILL = 'app/cafe/_till/Till.motion.browser.test.ts';
+const PRESS = 'src/components/ui/press.motion.browser.test.ts';
+
+/** A repository where each file in `imports` imports the files it lists. */
+function holding(imports: Readonly<Record<string, readonly string[]>>): Files {
+  const files = Object.keys(imports);
+  return {
+    ...repository(files),
+    motionTests: files.filter(isMotionTest),
+    loadedBy: (file) => {
+      const loaded = new Set([file]);
+      // A set's loop also visits what's added to it on the way.
+      for (const each of loaded) for (const next of imports[each] ?? []) loaded.add(next);
+      return [...loaded];
+    },
+  };
+}
 
 /** The café's files but those in `gone`. */
-function without(...gone: readonly string[]): Files {
-  const kept = Object.entries(IMPORTS).filter(([file]) => !gone.includes(file));
-  return repository(
-    kept.map(([file]) => file),
-    Object.fromEntries(kept),
+function without(...gone: readonly string[]) {
+  return holding(
+    Object.fromEntries(Object.entries(IMPORTS).filter(([file]) => !gone.includes(file))),
   );
 }
 
@@ -57,122 +68,92 @@ function some(...tests: readonly string[]) {
 
 describe('motionTestsFor', () => {
   it.each([
-    ['a module: those beside it, named for it', 'app/cafe/Menu.tsx', MENU],
-    ['a motion test: itself alone', 'app/cafe/Menu.motion.browser.test.tsx', [MENU[0]]],
-    [
-      'the Vitest config’s motion test: itself alone',
-      'vitest.config.motion.browser.test.ts',
-      ['vitest.config.motion.browser.test.ts'],
-    ],
-    ['a helper: those that import it', 'app/cafe/Menu.testing.tsx', MENU],
-    ['a helper that another helper imports', 'app/cafe/clock.testing.ts', MENU],
-    ['a motion helper: those that import it', 'app/cafe/useSlide.motion.testing.ts', [MENU[0]]],
-    ['a part in the module’s private folder', 'app/cafe/_menu/MenuRow.tsx', MENU],
-    ['a part of a part', 'app/cafe/_menu/rowPlaces.ts', MENU],
-    ['code that modules in its folder and one below import', 'app/cafe/Steam.tsx', [...MENU, TILL]],
-    ['a module with a motion test and no helper', 'app/cafe/_till/Till.tsx', [TILL]],
-  ])('runs, for %s', (_, changed, tests) => {
+    ['a module its tests load through a helper', 'app/cafe/Menu.tsx', MENU],
+    ['a module’s part', 'app/cafe/_menu/MenuRow.tsx', MENU],
+    ['a helper', 'app/cafe/Menu.testing.tsx', MENU],
+    ['a motion helper', 'app/cafe/slide.motion.testing.ts', [MENU[1]]],
+    ['a helper of code that chooses none', 'src/sync/orders.testing.ts', MENU],
+    ['a motion test, itself alone', MENU[0], [MENU[0]]],
+    // As the joining screen loads the tap guard, through a hook in a third folder (#516's review).
+    ['a primitive another folder’s screen loads', 'src/components/ui/press.ts', [...MENU, PRESS]],
+  ])('runs those that load it, for %s', (_, changed, tests) => {
     expect(motionTestsFor([changed], without())).toStrictEqual(some(...tests));
-  });
-
-  // Nothing but the helper's importer ties the motion test to the module.
-  it('runs, for a module, the motion tests that import its helper', () => {
-    const files = repository(
-      ['app/oven/heat.ts', 'app/oven/heat.testing.ts', 'src/bun/Bun.motion.browser.test.tsx'],
-      { 'src/bun/Bun.motion.browser.test.tsx': ['app/oven/heat.testing.ts'] },
-    );
-
-    expect(motionTestsFor(['app/oven/heat.ts'], files)).toStrictEqual(
-      some('src/bun/Bun.motion.browser.test.tsx'),
-    );
-  });
-
-  it('runs, for a module in another folder, the motion tests that import it', () => {
-    const files = repository(['src/oven/heat.ts', 'app/bun/Bun.motion.browser.test.tsx'], {
-      'app/bun/Bun.motion.browser.test.tsx': ['src/oven/heat.ts'],
-    });
-
-    expect(motionTestsFor(['src/oven/heat.ts'], files)).toStrictEqual(
-      some('app/bun/Bun.motion.browser.test.tsx'),
-    );
   });
 
   it.each([
     'README.md',
     'app/cafe/Menu.readme.md',
     'app/cafe/Menu.browser.test.tsx',
-    'app/cafe/Menu.test.ts',
     'app/cafe/Menu.stories.tsx',
     'app/cafe/Sign.tsx',
-    'scripts/tool.ts',
     'package.json',
-    // Two modules with motion tests import it, from folders that neither hold it nor are in it.
-    'src/money/price.ts',
+    'scripts/tool.ts',
+    // The motion tests load these, but they're from folders that choose none.
+    'src/domain/price.ts',
+    'src/domain/price.json',
+    'src/sync/orders.ts',
   ])('runs none for a change to %s', (changed) => {
     expect(motionTestsFor([changed], without())).toStrictEqual(some());
   });
+
+  it.each(['domain', 'services', 'sync', 'utils'])(
+    'runs none for code in src/%s, but a motion test there and what it loads from elsewhere',
+    (folder) => {
+      const test = `src/${folder}/till.motion.browser.test.ts`;
+      const files = holding({
+        [test]: [`src/${folder}/till.ts`],
+        [`src/${folder}/till.ts`]: ['src/components/Drawer.tsx'],
+        'src/components/Drawer.tsx': [],
+      });
+
+      expect(motionTestsFor([`src/${folder}/till.ts`], files)).toStrictEqual(some());
+      expect(motionTestsFor([test], files)).toStrictEqual(some(test));
+      // Which folder changed decides, not those the test loads it through.
+      expect(motionTestsFor(['src/components/Drawer.tsx'], files)).toStrictEqual(some(test));
+    },
+  );
 
   it('runs none for no change', () => {
     expect(motionTestsFor([], without())).toStrictEqual(some());
   });
 
-  it.each(SHARED)('runs every one for a change to %s', (shared) => {
+  it('runs, for changes together, what each runs alone', () => {
+    const changed = [PRESS, 'src/domain/price.ts', 'app/cafe/slide.motion.testing.ts'];
+
+    expect(motionTestsFor(changed, without())).toStrictEqual(some(MENU[1], PRESS));
+  });
+
+  it.each([
+    'app/browser-tests.setup.ts',
+    'app/fonts.ts',
+    'app/index.css',
+    'postcss.config.js',
+    'scripts/serve.ts',
+    'src/utils/scheduler.ts',
+    'tsconfig.json',
+    'vitest.config.ts',
+  ])('runs every one for a change to %s, shared or loaded by a shared file', (shared) => {
     expect(motionTestsFor(['README.md', shared], without())).toStrictEqual({
       kind: 'all',
       because: shared,
     });
   });
 
-  it('runs every one for a change to what the browser tests’ setup imports', () => {
-    expect(motionTestsFor(['app/fonts.ts'], without())).toStrictEqual({
-      kind: 'all',
-      because: 'app/browser-tests.setup.ts',
-    });
-  });
+  it.each([
+    ['a module', 'app/cafe/Menu.tsx', MENU],
+    ['a helper', 'app/cafe/Menu.testing.tsx', MENU],
+    ['a browser test', 'app/cafe/Menu.browser.test.tsx', []],
+    ['a story', 'app/cafe/Menu.stories.tsx', []],
+    ['a document', 'app/cafe/Menu.readme.md', []],
+    ['a motion test', MENU[0], []],
+  ])('runs those named for its module, for %s that was deleted', (_, deleted, tests) => {
+    const { loadedBy, ...files } = without(deleted);
+    // Nothing loads it any more.
+    function loads(file: string) {
+      return loadedBy(file).filter((each) => each !== deleted);
+    }
 
-  it('runs those beside a deleted module', () => {
-    expect(motionTestsFor(['app/cafe/Menu.tsx'], without('app/cafe/Menu.tsx'))).toStrictEqual(
-      some(...MENU),
-    );
-  });
-
-  it('runs those that covered a renamed module under its old name, and those importing it under its new one', () => {
-    const files = repository(
-      ['app/cafe/Menu.motion.browser.test.tsx', 'app/cafe/Card.tsx', 'app/cafe/Page.tsx'],
-      { 'app/cafe/Page.tsx': ['app/cafe/Card.tsx'] },
-    );
-
-    expect(motionTestsFor(['app/cafe/Menu.tsx', 'app/cafe/Card.tsx'], files)).toStrictEqual(
-      some('app/cafe/Menu.motion.browser.test.tsx'),
-    );
-  });
-
-  it('names no deleted motion test, and asks for no deleted file’s importers', () => {
-    const files = without('app/cafe/Menu.motion.browser.test.tsx', 'app/cafe/useSlide.ts');
-    const asked: string[] = [];
-
-    expect(
-      motionTestsFor(['app/cafe/Menu.motion.browser.test.tsx', 'app/cafe/useSlide.ts'], {
-        ...files,
-        importersOf: (file) => {
-          asked.push(file);
-          return files.importersOf(file);
-        },
-      }),
-    ).toStrictEqual(some());
-    // useSlide.ts's helper is still there, so it's asked for; what's gone isn't.
-    expect(asked).toStrictEqual(['app/cafe/useSlide.motion.testing.ts']);
-  });
-
-  it('ends when modules import each other', () => {
-    const files = repository(['app/a/one.ts', 'app/a/two.ts', 'app/a/two.motion.browser.test.ts'], {
-      'app/a/one.ts': ['app/a/two.ts'],
-      'app/a/two.ts': ['app/a/one.ts'],
-    });
-
-    expect(motionTestsFor(['app/a/one.ts'], files)).toStrictEqual(
-      some('app/a/two.motion.browser.test.ts'),
-    );
+    expect(motionTestsFor([deleted], { ...files, loadedBy: loads })).toStrictEqual(some(...tests));
   });
 });
 

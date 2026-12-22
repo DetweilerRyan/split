@@ -9,26 +9,27 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, posix } from 'node:path';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
 
 import { z } from 'zod';
 
 import { requireStarted } from './spawned.ts';
-import {
-  baseline,
-  changedFiles,
-  importersOf,
-  repositoryOf,
-  workingTree,
-} from './stop-hook/changes.ts';
+import { baseline, changedFiles, pathsIn, repositoryOf, workingTree } from './stop-hook/changes.ts';
 import { command, spawned } from './stop-hook/command.ts';
 import { isHelper, isMotionTest, type Lookup, namedAlike } from './stop-hook/select.ts';
 
-/** The files every motion test runs under, so a change to one runs them all. */
+/**
+ * The files every motion test depends on. A change to one, or to a file it loads, runs them all.
+ * tsconfig.json is one since rev-dep follows no `@/` import when it can't read it, and says nothing.
+ * The scheduler is one since it times what motion tests check.
+ */
 export const SHARED = [
   'app/browser-tests.setup.ts',
   'app/index.css',
   'postcss.config.js',
+  'src/utils/scheduler.ts',
+  'tsconfig.json',
   'vitest.config.ts',
 ] as const;
 
@@ -51,61 +52,51 @@ export const PACKAGES = [
 ] as const;
 
 /** What choosing asks of the repository's files, each named from its root with `/` separators. */
-export type Files = Pick<Lookup, 'exists' | 'filesIn' | 'importersOf'>;
+export type Files = Pick<Lookup, 'exists' | 'filesIn'> & {
+  /** Every motion test there is. */
+  readonly motionTests: readonly string[];
+  /** The files a file loads, directly or through others, itself included. */
+  readonly loadedBy: (file: string) => readonly string[];
+};
 
-/** Every motion test, with what they all depend on that changed, or only those in `tests`. */
+/** Every motion test, since `because` changed, or only those in `tests`. */
 export type Choice =
   | { readonly kind: 'all'; readonly because: string }
   | { readonly kind: 'some'; readonly tests: readonly string[] };
 
-/** Whether a file is the app's code: not a test, a story or a test helper. */
-function isCode(file: string) {
-  return /^(?:app|src)\/.*\.tsx?$/.test(file) && !/\.(?:test|stories|testing)\.tsx?$/.test(file);
+/** Whether a file is code from the folders whose changes choose no motion test. */
+function choosesNone(file: string) {
+  const inFolder = /^src\/(?:domain|services|sync|utils)\//.test(file);
+  return inFolder && !isHelper(file) && !isMotionTest(file);
 }
 
-/** Whether one of two files is in the other's folder, or in a folder inside it. */
-function near(one: string, other: string) {
-  return one.startsWith(`${posix.dirname(other)}/`) || other.startsWith(`${posix.dirname(one)}/`);
-}
-
-/** Whether a change to `file` reaches `importer`, which imports it. */
-function passesOn(file: string, importer: string) {
-  if (isMotionTest(importer)) return true;
-  return isHelper(file) ? isHelper(importer) : isCode(importer) && near(file, importer);
-}
-
-/** The files a change to `file` reaches in one step, as `motionTestsFor` says. */
-function reachedFrom(file: string, files: Files): readonly string[] {
-  if (!isCode(file) && !isHelper(file)) return [];
-  return [
-    ...namedAlike(file, files).filter((name) => isMotionTest(name) || isHelper(name)),
-    // What imported a deleted file had to change too, so it's among the changed files itself.
-    ...(files.exists(file)
-      ? files.importersOf(file).filter((importer) => passesOn(file, importer))
-      : []),
-  ];
+/** Whether a file is a module or a test helper: not a test, a story or a document. */
+function isModule(file: string) {
+  return /\.tsx?$/.test(file) && !/\.(?:test|stories)\.tsx?$/.test(file);
 }
 
 /**
- * The motion tests that cover the files in `changed`, deleted ones included. A changed motion test
- * is one. A changed module or test helper reaches:
+ * The motion tests to run for the files in `changed`, deleted ones included: each that loads a
+ * changed file, directly or through other files, whichever folders those are in. Two exceptions:
  *
- * - the motion tests that import it, and those beside it, named for the same module;
- * - the motion tests that import one of that module's test helpers, directly or through another;
- * - what the modules that import it reach, when they're in its folder, or in one above or below it.
+ * - A change in `src/domain/`, `src/services/`, `src/sync/` or `src/utils/` chooses none, unless
+ *   it's to a test helper: most motion tests load code from there, and it seldom moves anything.
+ * - Nothing loads a deleted file, so one chooses the motion tests named for its module.
  *
- * So a component's parts run its motion tests, and code used from across the app runs few or none.
- * When a change reaches a file in `SHARED`, every motion test runs.
+ * A change to a file in `SHARED`, or to one it loads, runs every motion test.
  */
 export function motionTestsFor(changed: readonly string[], files: Files): Choice {
-  const reached = new Set(changed);
-  // A set's loop also visits what's added to it on the way.
-  for (const file of reached) {
-    for (const next of reachedFrom(file, files)) reached.add(next);
-  }
-  const shared = SHARED.find((file) => reached.has(file));
-  if (shared !== undefined) return { kind: 'all', because: shared };
-  const tests = [...reached].filter((file) => isMotionTest(file) && files.exists(file));
+  const shared = new Set(SHARED.flatMap((file) => files.loadedBy(file)));
+  const because = changed.find((file) => shared.has(file));
+  if (because !== undefined) return { kind: 'all', because };
+  const choosing = changed.filter((file) => !choosesNone(file));
+  const named = choosing
+    .filter((file) => !files.exists(file) && isModule(file))
+    .flatMap((file) => namedAlike(file, files));
+  const tests = files.motionTests.filter((test) => {
+    const loaded = new Set(files.loadedBy(test));
+    return named.includes(test) || choosing.some((file) => loaded.has(file));
+  });
   return { kind: 'some', tests: tests.toSorted() };
 }
 
@@ -125,6 +116,35 @@ export function changedPackage(before: string, after: string): string | undefine
   return PACKAGES.find((name) => was(name) !== is(name));
 }
 
+/** The files of the repository at `root`, as rev-dep and git read them. */
+function filesOf(root: string): Files {
+  function exists(file: string) {
+    return existsSync(join(root, file));
+  }
+  const revDep = createRequire(import.meta.url).resolve('rev-dep/bin.js');
+  const listed = ['ls-files', '-z', '--cached', '--others', '--exclude-standard'];
+  return {
+    exists,
+    filesIn: (folder) => (exists(folder) ? readdirSync(join(root, folder)) : []),
+    motionTests: read('git', listed, root)
+      .split('\0')
+      // git also lists a file deleted but not committed.
+      .filter((file) => isMotionTest(file) && exists(file)),
+    loadedBy: (file) =>
+      // rev-dep fails on a missing file.
+      exists(file)
+        ? pathsIn(read(process.execPath, [revDep, 'files', '--entry-point', file], root))
+        : [file],
+  };
+}
+
+/** What a program prints when run in `root`. It throws when the program fails. */
+function read(program: string, args: readonly string[], root: string) {
+  const { status, stdout, output } = command(program, args, root);
+  if (status !== 0) throw new Error(`${program} ${args.join(' ')} failed: ${output}`);
+  return stdout;
+}
+
 /** The motion tests that what changed in `root` since the tree `base` calls for. */
 function choose(root: string, base: string): Choice {
   const changed = changedFiles(root, base, workingTree(root));
@@ -136,11 +156,7 @@ function choose(root: string, base: string): Choice {
         : LOCKFILE;
     if (moved !== undefined) return { kind: 'all', because: moved };
   }
-  return motionTestsFor(changed, {
-    exists: (file) => existsSync(join(root, file)),
-    filesIn: (folder) => (existsSync(join(root, folder)) ? readdirSync(join(root, folder)) : []),
-    importersOf: (file) => importersOf(root, file),
-  });
+  return motionTestsFor(changed, filesOf(root));
 }
 
 /** Runs `npm run test:motion` in `root` on `tests`, or on every motion test when there are none. */
@@ -165,12 +181,12 @@ function run() {
   const choice = choose(root, base.seen);
   if (choice.kind === 'all') {
     console.log(
-      `Running every motion test: this branch could affect "${choice.because}", which they all use.`,
+      `Running every motion test, since this branch changes "${choice.because}", which they all use.`,
     );
     return runMotionTests(root, []);
   }
   if (choice.tests.length === 0) {
-    console.log('No motion test covers what this branch changes.');
+    console.log('Nothing this branch changes calls for a motion test.');
     return 0;
   }
   console.log(['Running the motion tests this branch could affect:', ...choice.tests].join('\n  '));
