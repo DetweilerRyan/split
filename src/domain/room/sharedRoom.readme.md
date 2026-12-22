@@ -57,7 +57,7 @@ The time of purchase and the rate's date are each held as the value it is: a `Te
 
 ### Hold a URL
 
-The website is held as the text the receipt wrote, as the Yjs room holds it. `websiteSchema` checks it and makes its `URL` when the room is read.
+The website is held as the text the receipt wrote, as the Yjs room holds it. `websiteSchema` checks it and gives its link's address as text when the room is read.
 
 - **Store a URL as text, never as a `URL`.** `record` refuses one.
 - **Read one through a schema that checks it,** as `websiteSchema` allows only `http:` and `https:`.

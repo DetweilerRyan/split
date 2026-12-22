@@ -227,12 +227,10 @@ function hasIds(list: readonly unknown[]): boolean {
 }
 
 /**
- * Whether two values are one date or time, or two URLs that say the same. The earlier is then
- * kept, though it's another object: a copy read from storage, or sent whole, makes each date
- * anew, and a `show` step that makes a `URL` from stored text makes one on every read.
+ * Whether two values are one date or time. The earlier is then kept, though it's another object:
+ * a copy read from storage, or sent whole, makes each anew.
  */
 function isSameHeld(before: unknown, next: unknown): boolean {
-  if (before instanceof URL && next instanceof URL) return before.href === next.href;
   const held = heldText(next);
   return held !== null && held === heldText(before);
 }
