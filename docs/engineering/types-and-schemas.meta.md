@@ -72,17 +72,19 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
   - **On 2026-12-01, that generic schema only read.** Its transform ran one way, so a write went through the bare codec.
 - **The never-parse-in-render rule lives in [React](react.md#code-design-principles),** which owns how a component handles values; this document points to it. [`render/no-parse`](../../scripts/lint/render.readme.md) has checked it since 2026-12-01.
 - **What would reopen it:** a free-text field whose raw text the UI can't show. Or an enum-like field whose stored value a person needs to see.
-- **A URL is carried as branded text,** the owner's rule, given in a Claude Code session on 2026-12-22: "we should probably just pass around the URL branded string instead of a URL object. we use the URL object to verify and normalize a raw url string and for building urls not not as data that gets passed around".
-  - **Why a `URL` makes poor data,** checked in Node that day, and against MDN and React's reference:
-    - nothing can freeze one, so whoever is handed one can change it for everyone who holds it;
-    - two for one address are never `===`;
-    - parsing rewrites what was typed;
-    - `structuredClone` and IndexedDB refuse one, and `JSON.stringify` quietly writes one as text;
-    - React's props from a server component to a client one take no class but a few built-ins.
+- **A URL is carried as branded text, and a `URL` is made only to check, normalise or build an address.** A `URL` makes poor data. Checked in Node on 2026-12-22, and against MDN and React's reference, read that day:
+  - nothing can freeze one, so whoever is handed one can change it for everyone who holds it;
+  - two for one address are never `===`;
+  - parsing rewrites what was typed;
+  - `structuredClone` and IndexedDB refuse one, and `JSON.stringify` quietly writes one as text;
+  - React's props from a server component to a client one take no class but a few built-ins.
+  - **Option not taken: the `ReadonlyURL` type for data.** A type is gone when the code runs, so the object can still be changed. It stays for a parameter: a function that reads a `URL` it was handed and keeps nothing of it.
   - **Option not taken: a read-only `URL` from a package.** On 2026-12-22 `immurl`, the one candidate, could be changed in place when run, and wasn't a `URL`.
-  - **`ReadonlyURL` is for a parameter,** not for data: a function that reads a `URL` it was handed and keeps nothing of it.
+  - **Option not taken: handing out a copy of each `URL`.** It kept the holder's copy safe, but a new object on every read is never `===` the last.
+  - **Option not taken: a frozen object with a `URL`'s parts.** It can't be changed, but it isn't a `URL` either, so a caller still makes one. Text does the same with less.
+  - **Cost:** a caller makes a `URL` again wherever it needs an address's parts.
   - **What the brand takes and refuses, and why,** is in [`linkHref`'s sidecar](../../src/utils/schemas/linkHref.meta.md).
-  - **What would reopen it:** a `URL` the platform can freeze or compare by value.
+  - **Reopen when:** the platform has a `URL` it can freeze or compare by value.
 
 ### The environment
 
