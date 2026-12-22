@@ -438,10 +438,10 @@ describe('whenTakesTaps', () => {
 });
 
 describe('followOwnPageScroll', () => {
-  /** A page taller than the screen, with a button, a field and a box that scrolls in it. */
-  function TallPage() {
+  /** A button, a field and a box that scrolls. */
+  function Controls() {
     return (
-      <div className="h-[4000px]">
+      <div>
         <button>Copy the total</button>
         <input aria-label="Note" />
         <div className="h-12 overflow-y-auto" data-testid="box">
@@ -451,21 +451,30 @@ describe('followOwnPageScroll', () => {
     );
   }
 
-  /** The page following the person's own scroll of it on a fake clock, scrolled back once done. */
+  /**
+   * The page, made taller than the screen, following the person's own scroll of it on a fake
+   * clock. Once the test ends, the page scrolls back, and only then loses its height, so the
+   * scroll's event reaches the page within this test, and the next sees no scroll it didn't make.
+   */
   async function following() {
-    const screen = await render(<TallPage />);
+    const screen = await render(<Controls />);
+    const height = document.createElement('div');
+    height.style.height = '4000px';
+    document.body.append(height);
     const clock = fakeScheduler();
     const own = followOwnPageScroll(document, clock);
-    onTestFinished(() => {
+    onTestFinished(async () => {
       own.stop();
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      // A page not scrolled has nothing to scroll back, and would send no event.
+      if (window.scrollY !== 0) await scrolls(document.documentElement, -window.scrollY);
+      height.remove();
     });
     /**
-     * Scrolls `scroller` by 5 px at once, the page unless given, and waits until its `scroll`
-     * event reaches the page, where the rule hears it.
+     * Scrolls `scroller` by `by` px at once, the page and 5 px unless given, and waits until its
+     * `scroll` event reaches the page, where the rule hears it.
      */
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- what scrolls, a DOM element.
-    async function scrolls(scroller: Element = document.documentElement) {
+    async function scrolls(scroller: Element = document.documentElement, by = 5) {
       let heard = false;
       document.addEventListener(
         'scroll',
@@ -474,7 +483,7 @@ describe('followOwnPageScroll', () => {
         },
         { capture: true, once: true },
       );
-      scroller.scrollBy({ top: 5, behavior: 'instant' });
+      scroller.scrollBy({ top: by, behavior: 'instant' });
       await expect.poll(() => heard).toBe(true);
     }
     return { screen, clock, own, scrolls };
