@@ -287,9 +287,33 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - Wrong: raising a comparison's `threshold` or allowed different pixels until the flaky test passes.
 - **Freeze the animations in a screenshot that isn't about motion, with `page.screenshot({ animations: 'disabled' })`.** By default a screenshot lets them play. Don't emulate reduced motion to keep it still.
 
+### Running them
+
+`npm test`, the [definition of done](../../../AGENTS.md#definition-of-done) and the Stop hook run no motion test.
+
+| Command                       | What it runs, in both browsers                                                                  |
+| :---------------------------- | :---------------------------------------------------------------------------------------------- |
+| `npm run test:motion:changed` | The motion tests this branch could affect, uncommitted changes included. With none, it says so. |
+| `npm run test:motion`         | Every motion test, or only the files you name after `--`.                                       |
+
+- **Run `npm run test:motion:changed` once, after the definition of done passes.** They're slow, so don't run it in the middle of a change.
+- **Run it again only after a later change to what those tests cover.**
+- **While you write or fix a motion test, run its file alone:** `npm run test:motion -- <file>`.
+- **When you know a change moves something the command didn't choose, name that motion test yourself.** It follows names and nearby imports, as [its script](../../../scripts/motion-tests.ts) says, so it can miss a change to code used across the app.
+- **Say in the pull request which motion tests ran,** or that none covers the change.
+- Wrong: running every motion test for a change that can't affect motion.
+
+[CI](../ci.md) says which of them it runs.
+
 ### Measuring how often one fails
 
-`npm run test:flaky` runs one test file again and again, first on a quiet machine, then beside [stress-ng](https://github.com/ColinIanKing/stress-ng)'s load. It counts each test's failures in each browser. [Its header comment](../../../scripts/test-flaky/test-flaky.ts) lists its options.
+`npm run test:flaky` is a tool to run by hand. **Never run it from a hook, a check or CI, or as a routine step of a change.**
+
+- **Run it when a test has been seen to flake,** or when you or the owner judge that a test is worth measuring.
+- **Measure a few tests, never the whole suite.**
+- Wrong: loaded runs of each motion test a pull request adds or changes, because it's a motion test.
+
+It runs one test file again and again, first on a quiet machine, then beside [stress-ng](https://github.com/ColinIanKing/stress-ng)'s load. It counts each test's failures in each browser. [Its header comment](../../../scripts/test-flaky/test-flaky.ts) lists its options.
 
 ```bash
 npm run test:flaky -- src/vouchers/VoucherList.motion.browser.test.tsx
@@ -301,8 +325,9 @@ Given a test's name, it makes several tries of that test alone in each run, and 
 npm run test:flaky -- src/vouchers/VoucherList.motion.browser.test.tsx --test "slides the vouchers below up"
 ```
 
-- **Measure a file with it before you call a test in it flaky, fixed or robust under load.** Wrong: hand-written loops of busy processes, whose load differs each time and which can outlive the run.
-- **To show a fix works, measure the file before and after it, with the same options.** Use `--compare-main` when `origin/main` still has the flake, after `git fetch origin main`.
+- **Measure with it, not with a load of your own.** Wrong: hand-written loops of busy processes, whose load differs each time and which can outlive the run.
+- **Don't call a test robust under load without measuring it.** You may leave the question open.
+- **When you measure a fix, measure the file before and after it, with the same options.** Use `--compare-main` when `origin/main` still has the flake, after `git fetch origin main`.
 - **Name the test with `--test` when only one test is in question,** such as to find why it fails, or to show a fix works.
 - **Measure the whole file when a failure may need the tests before it,** or when you don't know which test fails. A test alone starts in a fresh document, with nothing from its neighbours.
 - **Make sure the test clears what a try can leave for the next,** which the header comment lists, such as `localStorage`. Wrong: reading tries that fail only after a first one passed as flakes, without checking what the first left.
@@ -316,7 +341,7 @@ npm run test:flaky -- src/vouchers/VoucherList.motion.browser.test.tsx --test "s
 ### When one fails
 
 - **[When one fails](component-and-hook-testing.md#when-one-fails) in component and hook testing applies as written,** a flaking test included.
-- **When one flakes, [measure how often](#measuring-how-often-one-fails)** before and after you fix it.
+- **When one flakes, find the cause and fix it.** You may [measure how often](#measuring-how-often-one-fails) it fails, before and after.
 
 ## Changing this document
 

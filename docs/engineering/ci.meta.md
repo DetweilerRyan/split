@@ -97,10 +97,21 @@ The owner asked for a fast run ("3 to 5 minutes is way too long for a small repo
 - **Not taken: a path-filter action** such as `dorny/paths-filter`. It would be a new dependency, and `tj-actions/changed-files`, the other common one, was compromised in March 2025 ([CVE-2025-30066](https://www.cisa.gov/news-events/alerts/2025/03/18/supply-chain-compromise-third-party-github-action-cve-2025-30066)). A pull request's checkout is its merge commit, whose first parent is the base branch, so `git diff HEAD^1 HEAD` with `fetch-depth: 2` gives the pull request's changes.
 - **The filter's paths,** on 2026-12-11, were the stop hook's `TOOLING` list, plus files the job's tests read that the list doesn't name: `oxlintrc.real.test.ts`, `package-lock.json` (`prepare-sandbox.real`, and every tool's version), `vitest.config.ts` (`property-soak.real` loads it), `e2e/liveblocksDevServer.ts` (`e2e/thisMachine.ts` imports it) and `ci.yml` itself.
   - **The dev server module left the filter on [#431](https://github.com/DetweilerRyan/split/pull/431), on 2026-12-16.** It moved to `test-environment/`, and `e2e/thisMachine.ts` stopped importing it. `prepare-sandbox.real` writes a fake of its own, so no tooling test read it.
+  - **`app/browser-tests.setup.ts`, `app/index.css` and `postcss.config.js` joined on [#514](https://github.com/DetweilerRyan/split/issues/514), on 2026-12-22.** `motion-tests.real` checks that each shared file `motion-tests.ts` names exists.
 - **Always on `main`.** Path filters miss hidden dependencies ([Gleb Bahmutov on testing monorepo apps](https://glebbahmutov.com/blog/test-monorepo-apps), read 2026-11-30), and these tests had two the filter left out on purpose. Running on every push to `main` catches such a break after merge. Adding `src/` and `app/` to the filter would run the real tests on nearly every pull request, undoing it.
   - **`oxcrap/functions.real`** scored every file in `src/` and `app/`. [#205](https://github.com/DetweilerRyan/split/pull/205), merged 2026-12-01, moved it to fixtures of its own before this merged.
   - **`property-soak.real`'s "is loaded by" checks** ran `src/domain/money/currency.property.test.ts`, which the filter doesn't name. [#207](https://github.com/DetweilerRyan/split/issues/207) moved them to fixtures on 2026-12-01, after this merged. `vitest.config.ts` stayed in the filter, since the checks run it as their subject.
   - **Real tests may no longer read the repository's code as data,** under [real testing's test data rules](testing/real-testing.md#test-data) ([#208](https://github.com/DetweilerRyan/split/pull/208)). So the filter needs only the files real tests run as their subject.
+
+## The motion tests in their own job
+
+- **From [#514](https://github.com/DetweilerRyan/split/issues/514), on 2026-12-22,** which took motion tests out of `npm test`, so the `Definition of done` job no longer ran them. [Motion testing's sidecar](testing/motion-testing.meta.md#run-only-for-a-change-that-could-affect-them) has the owner's words.
+- **All of them on `main`,** as the issue's plan says. Choosing by a branch's changes [can miss one](testing/motion-testing.meta.md#run-only-for-a-change-that-could-affect-them).
+- **A job of its own, though it installs again:** the motion tests time real animations, so they run apart from the other checks. A flake in one then leaves the other checks' results alone.
+- **On a pull request with the `ci` label, only those its changes could affect.** The session's call. It checks what the author's own run did, on another machine.
+  - **Option not taken: all of them,** which the owner's words rule out for a change that can't affect motion.
+  - **Option not taken: none,** which would leave a change to motion unchecked by the CI run someone asked for.
+- **It checks out all history,** since choosing needs the merge base with `origin/main`.
 
 ## The entry imports check
 

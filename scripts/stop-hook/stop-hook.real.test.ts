@@ -117,7 +117,7 @@ const UNIT =
 const UNIT_SHOWN = 'related --run --project unit --coverage.enabled=false --passWithNoTests';
 const REAL = 'related --run --project real --coverage.enabled=false --passWithNoTests';
 const BESIDE =
-  'run --project unit --project browser (chromium) --project motion (chromium) --passWithNoTests --coverage.reportsDirectory=<run>/browser';
+  'run --project unit --project browser (chromium) --passWithNoTests --coverage.reportsDirectory=<run>/browser';
 const STORIES = 'run --project storybook --coverage.enabled=false --passWithNoTests';
 const TOOLING_UNIT =
   'related --run -c vitest.tooling.config.ts --passWithNoTests --coverage.reportsDirectory=<run>/tooling';
@@ -433,10 +433,11 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     expect(result.stderr).toMatch(/^The Stop hook couldn't run: /);
   });
 
-  it('runs the tests, stories and helpers that import a changed test helper, in every project', () => {
+  it('runs the tests, stories and helpers that import a changed test helper, but no motion test', () => {
     const cwd = repository();
     write(cwd, {
       'src/list/list.testing.ts': 'export const listed = 1;\n',
+      'app/room/Room.browser.test.tsx': "import { listed } from '@/list/list.testing';\n",
       'app/room/Room.motion.browser.test.tsx': "import { listed } from '@/list/list.testing';\n",
       'app/room/Unrelated.browser.test.tsx': '// Mentions list.testing, imports nothing.\n',
       'src/other/Other.stories.tsx': "import { listed } from '../list/list.testing';\n",
@@ -453,7 +454,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     expect(runs(cwd, 'vitest-runs')).toStrictEqual([
       `${UNIT} ${followed}`,
       `${REAL} ${followed}`,
-      `${BESIDE} app/room/Room.motion.browser.test.tsx`,
+      `${BESIDE} app/room/Room.browser.test.tsx`,
       `${STORIES} src/other/Other.stories.tsx`,
     ]);
   });

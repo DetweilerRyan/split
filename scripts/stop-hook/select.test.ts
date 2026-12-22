@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { repository } from './select.testing.ts';
-import { type Plan, plan, watched } from './select.ts';
+import { isMotionTest, type Plan, plan, watched } from './select.ts';
 
 /** A plan that runs nothing, with `plan` over it. */
 function only(planned: Partial<Plan>): Plan {
@@ -42,6 +42,19 @@ describe('watched', () => {
   });
 });
 
+describe('isMotionTest', () => {
+  it.each([
+    ['app/card/Card.motion.browser.test.tsx', true],
+    ['src/list/list.motion.browser.test.ts', true],
+    ['app/card/Card.browser.test.tsx', false],
+    ['app/card/Card.motion.testing.ts', false],
+    // Where Vitest saves a motion test's screenshots.
+    ['app/card/__screenshots__/Card.motion.browser.test.tsx/slides.png', false],
+  ])('takes %s for one: %s', (file, motion) => {
+    expect(isMotionTest(file)).toBe(motion);
+  });
+});
+
 describe('plan', () => {
   it('gives a changed module to `vitest related`, and scores it', () => {
     expect(plan(['src/grade.ts'], repository(['src/grade.ts']))).toStrictEqual(
@@ -55,7 +68,6 @@ describe('plan', () => {
   it('runs the tests and stories beside a changed file, by its name up to the first dot', () => {
     const files = [
       'app/card/Card.browser.test.tsx',
-      'app/card/Card.motion.browser.test.tsx',
       'app/card/Card.property.test.ts',
       'app/card/Card.stories.tsx',
       'app/card/Card.test.ts',
@@ -72,7 +84,7 @@ describe('plan', () => {
           'app/card/Card.test.ts',
           'app/card/Card.testing.ts',
         ],
-        beside: ['app/card/Card.browser.test.tsx', 'app/card/Card.motion.browser.test.tsx'],
+        beside: ['app/card/Card.browser.test.tsx'],
         stories: ['app/card/Card.stories.tsx'],
       }),
     );
@@ -82,19 +94,40 @@ describe('plan', () => {
     });
   });
 
-  it('runs a changed browser test, motion test or story by name, and scores none', () => {
-    const files = [
-      'app/card/Card.browser.test.tsx',
-      'app/card/Card.motion.browser.test.tsx',
-      'src/list/List.stories.tsx',
-    ];
+  it('runs a changed browser test or story by name, and scores none', () => {
+    const files = ['app/card/Card.browser.test.tsx', 'src/list/List.stories.tsx'];
 
     expect(plan(files, repository(files))).toStrictEqual(
       only({
-        beside: ['app/card/Card.browser.test.tsx', 'app/card/Card.motion.browser.test.tsx'],
+        beside: ['app/card/Card.browser.test.tsx'],
         stories: ['src/list/List.stories.tsx'],
       }),
     );
+  });
+
+  // The owner's decision on #514: a branch's motion tests run once, after the definition of done.
+  it.each([
+    ['one changed', ['app/card/Card.motion.browser.test.tsx']],
+    ['one beside a changed module', ['app/card/Card.tsx']],
+    ['one importing a changed helper', ['app/card/Card.motion.testing.ts']],
+    ['the config’s, beside vitest.config.ts', ['vitest.config.ts']],
+  ])('runs no motion test: %s', (_, changed) => {
+    const files = [
+      'app/card/Card.motion.browser.test.tsx',
+      'app/card/Card.motion.testing.ts',
+      'app/card/Card.tsx',
+      'app/table/Table.motion.browser.test.ts',
+      'vitest.config.motion.browser.test.ts',
+      'vitest.config.ts',
+    ];
+    const imports = {
+      'app/table/Table.motion.browser.test.ts': ['app/card/Card.motion.testing.ts'],
+    };
+
+    const { scored: _scored, ...runs } = plan(changed, repository(files, imports));
+
+    expect(Object.values(runs).flat().filter(isMotionTest)).toStrictEqual([]);
+    expect(runs.beside).toStrictEqual([]);
   });
 
   it('runs the tests beside a deleted file, but neither names nor scores the file', () => {
@@ -106,14 +139,14 @@ describe('plan', () => {
   it('runs the tests, stories and helpers that import a changed helper, and those importing such a helper', () => {
     const files = [
       'src/list/list.testing.ts',
-      'app/room/Room.motion.browser.test.tsx',
+      'app/room/Room.browser.test.tsx',
       'src/other/Other.stories.tsx',
       'src/table/table.testing.ts',
       'src/table/Table.test.ts',
       'e2e/list.spec.ts',
     ];
     const imports = {
-      'app/room/Room.motion.browser.test.tsx': ['src/list/list.testing.ts'],
+      'app/room/Room.browser.test.tsx': ['src/list/list.testing.ts'],
       'src/other/Other.stories.tsx': ['src/list/list.testing.ts'],
       'src/table/table.testing.ts': ['src/list/list.testing.ts'],
       'src/table/Table.test.ts': ['src/table/table.testing.ts'],
@@ -126,7 +159,7 @@ describe('plan', () => {
     expect(plan(['src/list/list.testing.ts'], repository(files, imports))).toStrictEqual(
       only({
         unit: ['src/list/list.testing.ts', 'src/table/Table.test.ts', 'src/table/table.testing.ts'],
-        beside: ['app/room/Room.motion.browser.test.tsx'],
+        beside: ['app/room/Room.browser.test.tsx'],
         stories: ['src/other/Other.stories.tsx'],
       }),
     );

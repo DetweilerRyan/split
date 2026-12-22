@@ -29,17 +29,7 @@ export const RUNS = {
   },
   beside: {
     tests: 'The tests beside the changes',
-    args: [
-      'run',
-      '--project',
-      'unit',
-      '--project',
-      'browser (chromium)',
-      '--project',
-      'motion (chromium)',
-      OFF,
-      QUIET,
-    ],
+    args: ['run', '--project', 'unit', '--project', 'browser (chromium)', OFF, QUIET],
   },
   stories: {
     tests: 'The stories beside the changes',

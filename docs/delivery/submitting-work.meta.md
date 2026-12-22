@@ -25,6 +25,8 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
   - **`--required` was dropped** from the wait, since on 2026-12-10 the `guard on main` ruleset stopped requiring a check, so it would wait for nothing. From then, Vercel's check appeared only on a `preview/` branch's commit, as [deployment.meta.md](../engineering/deployment.meta.md#which-branches-deploy) records.
   - **The earlier reasons above still apply** to a run that happens: the session waits for it and fixes a failure itself.
 
+- **The motion tests are a condition for ready beside the twelve checks,** from [#514](https://github.com/DetweilerRyan/split/issues/514), on 2026-12-22, since `npm test` no longer runs them. [Motion testing's sidecar](../engineering/testing/motion-testing.meta.md#run-only-for-a-change-that-could-affect-them) has the owner's words.
+
 ## Deciding or asking the owner
 
 - **The session decides low-stakes product, UI and wording choices,** and lists them under "Decisions made", since the owner's alpha decisions of 2026-12-10, on [#329](https://github.com/DetweilerRyan/split/issues/329). The owner can overrule one after the merge. Before, such choices often became questions that held a pull request as a draft.

@@ -118,7 +118,7 @@ function score(
 function testsAndCrap(root: string, planned: Plan, work: string, tools: Tools): Checked {
   const { failures, check } = runner(root, tools);
   const { app, tooling } = planned.scored;
-  // The app. Coverage comes from the unit, browser and motion projects in Chromium, as `npm test`
+  // The app. Coverage comes from the unit project and the browser project in Chromium, as `npm test`
   // writes it, never from `real` tests or stories.
   const unit = join(work, 'unit');
   const unitList = join(work, 'unit.json');
