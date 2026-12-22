@@ -1,8 +1,9 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { type Socket, connect as dial, createServer } from 'node:net';
 
 import { ConvexClient, ConvexHttpClient } from 'convex/browser';
 import { makeFunctionReference } from 'convex/server';
-import { describe, expect, inject, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, inject, it as test, vi } from 'vitest';
 
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { itemIdSchema } from '@/domain/receipt/roomSnapshot';
@@ -29,6 +30,28 @@ import type { RoomPassDeps } from './roomPassKeeper';
 
 function now() {
   return Temporal.Now.instant().epochMilliseconds;
+}
+
+// Most of these tests wait on real time, so each suite runs its tests at once. Vitest's shared
+// `onTestFinished` can't tell tests that run at once apart, so each test's own is kept for the
+// helpers it calls.
+type Done = () => void | Promise<void>;
+const finishing = new AsyncLocalStorage<(done: Done) => void>();
+
+/** Runs `done` when the test that called this ends. */
+function onTestFinished(done: Done): void {
+  const whenFinished = finishing.getStore();
+  if (whenFinished === undefined) throw new Error('Called outside a test.');
+  whenFinished(done);
+}
+
+/** A test, whose helpers clean up after it with `onTestFinished`. */
+function it(name: string, body: () => Promise<void>, timeout?: number): void {
+  test(
+    name,
+    async ({ onTestFinished: whenFinished }) => finishing.run(whenFinished, body),
+    timeout,
+  );
 }
 
 const userId = createSessionUserId(() => crypto.randomUUID());
@@ -131,6 +154,8 @@ type ConnectOptions = {
   readonly page?: EventTarget;
   /** What sets the connection's timers, when a test counts them. */
   readonly timers?: Readonly<typeof scheduler>;
+  /** What sends a request as the page closes, when a test counts those. */
+  readonly post?: typeof fetch;
 };
 
 /** A connection to the room. It asks `askForPass` for its passes, and calls `onDial` as it connects. */
@@ -146,6 +171,7 @@ function connect(
     url = inject('convexUrl'),
     page,
     timers = scheduler,
+    post = fetch,
   }: ConnectOptions = {},
 ) {
   const platform: SocketPlatform = {
@@ -174,7 +200,7 @@ function connect(
           });
         },
       },
-      post: fetch,
+      post,
       onError: vi.fn(),
     },
   );
@@ -230,7 +256,7 @@ async function openPhone(roomId: RoomId) {
   return store;
 }
 
-describe('connectToConvex', () => {
+describe.concurrent('connectToConvex', () => {
   it('brings phones that change a room at once to the same room', async () => {
     const roomId = newRoomId();
     const phones = await Promise.all([1, 2, 3].map(() => openPhone(roomId)));
@@ -386,7 +412,7 @@ describe('connectToConvex', () => {
   });
 });
 
-describe('a phone that slept past its pass', () => {
+describe.concurrent('a phone that slept past its pass', () => {
   it('waits for a new pass before it connects again, then carries on', async () => {
     const roomId = newRoomId();
     const iat = Math.floor(now() / 1000);
@@ -415,7 +441,7 @@ describe('a phone that slept past its pass', () => {
   }, 20_000);
 });
 
-describe('a phone whose first pass is slow to come', () => {
+describe.concurrent('a phone whose first pass is slow to come', () => {
   it('waits for it, without taking the wait for a dead connection', async () => {
     const roomId = newRoomId();
     const [onDial, onSilence] = [vi.fn<() => void>(), vi.fn<() => void>()];
@@ -451,35 +477,9 @@ describe('a phone whose first pass is slow to come', () => {
     expect(now() - killed).toBeLessThan(5_000);
     await said;
   }, 30_000);
-
-  it('connects again with no pass only once it has one', async () => {
-    const roomId = newRoomId();
-    const { promise: issued, resolve: issue } = Promise.withResolvers<null>();
-    async function askForPass(): ReturnType<RoomPassDeps['askForPass']> {
-      await issued;
-      return { status: 'issued', token: await passFor(roomId) };
-    }
-    const page = new EventTarget();
-    // oxlint-disable-next-line no-restricted-properties -- Convex's client reads the global `window`, and takes no fake.
-    vi.stubGlobal('window', page);
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-    });
-    const onDial = vi.fn<() => void>();
-    const server = connect(roomId, askForPass, onDial, { page });
-    const answer = sent(server);
-    // As a phone does that wakes, or changes networks, before its first pass has come.
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    server.drop();
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    issue(null);
-
-    expect(await answer).toEqual(messageFor(emptyCopy(), {}));
-    await server.sayHere('a', null);
-  }, 20_000);
 });
 
-describe('a connection that dies without saying so', () => {
+describe.concurrent('a connection that dies without saying so', () => {
   it('is replaced after 3 s without an answer, and what was asked is answered', async () => {
     const [roomId, link] = [newRoomId(), await killableLink()];
     const [onDial, onSilence] = [vi.fn<() => void>(), vi.fn<() => void>()];
@@ -622,49 +622,9 @@ describe('a connection that dies without saying so', () => {
     void server.close();
     expect(live.size).toBe(0);
   });
-
-  it('is replaced at once when dropped, however often, as Convex’s client hears the page is online', async () => {
-    const [roomId, link, page] = [newRoomId(), await killableLink(), new EventTarget()];
-    // oxlint-disable-next-line no-restricted-properties -- Convex's client reads the global `window`, and takes no fake.
-    vi.stubGlobal('window', page);
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-    });
-    const onDial = vi.fn<() => void>();
-    const server = connect(roomId, undefined, onDial, { url: link.url, page });
-    await server.sayHere('a', null);
-    link.killAll();
-    void server.sayHere('a', ana).catch(() => undefined);
-
-    const began = now();
-    for (let dropped = 1; dropped <= 6; dropped++) {
-      server.drop();
-      await vi.waitFor(() => expect(onDial).toHaveBeenCalledTimes(dropped + 1), { interval: 5 });
-    }
-    // Left to itself the client waits about 0.1 s, then 0.2 s, and so on: over 3 s in all.
-    expect(now() - began).toBeLessThan(1_000);
-  }, 20_000);
-
-  it('never asks a person leaving the page whether to, though a request waits', async () => {
-    const [roomId, link, page] = [newRoomId(), await killableLink(), new EventTarget()];
-    // oxlint-disable-next-line no-restricted-properties -- Convex's client reads the global `window`, and takes no fake.
-    vi.stubGlobal('window', page);
-    onTestFinished(() => {
-      vi.unstubAllGlobals();
-    });
-    const server = connect(roomId, undefined, undefined, { url: link.url, page });
-    await server.sayHere('a', null);
-    link.killAll();
-    void server.sayHere('a', ana).catch(() => undefined);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-
-    const leaving = new Event('beforeunload', { cancelable: true });
-    page.dispatchEvent(leaving);
-    expect(leaving.defaultPrevented).toBe(false);
-  });
 });
 
-describe("who's in a room", () => {
+describe.concurrent("who's in a room", () => {
   type Listed = Omit<Here, 'mine' | 'away'> & { readonly mine?: true; readonly away?: true };
 
   /**
@@ -908,9 +868,8 @@ describe("who's in a room", () => {
   });
 
   it('says nothing for a phone that leaves before it has a pass', async () => {
-    const post = vi.spyOn(globalThis, 'fetch');
-    onTestFinished(() => post.mockRestore());
-    const server = connect(newRoomId(), () => new Promise(() => undefined));
+    const post = vi.fn<typeof fetch>();
+    const server = connect(newRoomId(), () => new Promise(() => undefined), undefined, { post });
     await server.leave('a');
     expect(post).not.toHaveBeenCalled();
   });
@@ -974,7 +933,7 @@ describe("who's in a room", () => {
   });
 });
 
-describe("a room's functions on Convex", () => {
+describe.concurrent("a room's functions on Convex", () => {
   const roomId = newRoomId();
   const queries = {
     'rooms:version': {},
@@ -1021,7 +980,7 @@ describe("a room's functions on Convex", () => {
   });
 
   const anHourAgo = Math.floor(now() / 1000) - 3600;
-  it.each<readonly [string, () => Promise<string | null>]>([
+  test.each<readonly [string, () => Promise<string | null>]>([
     ['no pass', async () => Promise.resolve(null)],
     ['a pass for another room', async () => passFor(newRoomId())],
     ['a pass another key signed', forgedPass],
@@ -1031,5 +990,75 @@ describe("a room's functions on Convex", () => {
   ])('each refuse a phone with %s', async (_what, makePass) => {
     const answers = await callEach(await makePass());
     expect(answers.map(({ status }) => status)).toEqual(every.map(() => 'rejected'));
+  });
+});
+
+// Each of these replaces the global `window`, which Convex's client reads and every connection
+// would then hear. So they run after the rest, one at a time.
+describe('a connection on a page with a window', () => {
+  it('connects again with no pass only once it has one', async () => {
+    const roomId = newRoomId();
+    const { promise: issued, resolve: issue } = Promise.withResolvers<null>();
+    async function askForPass(): ReturnType<RoomPassDeps['askForPass']> {
+      await issued;
+      return { status: 'issued', token: await passFor(roomId) };
+    }
+    const page = new EventTarget();
+    // oxlint-disable-next-line no-restricted-properties -- Convex's client reads the global `window`, and takes no fake.
+    vi.stubGlobal('window', page);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const onDial = vi.fn<() => void>();
+    const server = connect(roomId, askForPass, onDial, { page });
+    const answer = sent(server);
+    // As a phone does that wakes, or changes networks, before its first pass has come.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    server.drop();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    issue(null);
+
+    expect(await answer).toEqual(messageFor(emptyCopy(), {}));
+    await server.sayHere('a', null);
+  }, 20_000);
+
+  it('is replaced at once when dropped, however often, as Convex’s client hears the page is online', async () => {
+    const [roomId, link, page] = [newRoomId(), await killableLink(), new EventTarget()];
+    // oxlint-disable-next-line no-restricted-properties -- Convex's client reads the global `window`, and takes no fake.
+    vi.stubGlobal('window', page);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const onDial = vi.fn<() => void>();
+    const server = connect(roomId, undefined, onDial, { url: link.url, page });
+    await server.sayHere('a', null);
+    link.killAll();
+    void server.sayHere('a', ana).catch(() => undefined);
+
+    const began = now();
+    for (let dropped = 1; dropped <= 6; dropped++) {
+      server.drop();
+      await vi.waitFor(() => expect(onDial).toHaveBeenCalledTimes(dropped + 1), { interval: 5 });
+    }
+    // Left to itself the client waits about 0.1 s, then 0.2 s, and so on: over 3 s in all.
+    expect(now() - began).toBeLessThan(1_000);
+  }, 20_000);
+
+  it('never asks a person leaving the page whether to, though a request waits', async () => {
+    const [roomId, link, page] = [newRoomId(), await killableLink(), new EventTarget()];
+    // oxlint-disable-next-line no-restricted-properties -- Convex's client reads the global `window`, and takes no fake.
+    vi.stubGlobal('window', page);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const server = connect(roomId, undefined, undefined, { url: link.url, page });
+    await server.sayHere('a', null);
+    link.killAll();
+    void server.sayHere('a', ana).catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const leaving = new Event('beforeunload', { cancelable: true });
+    page.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(false);
   });
 });

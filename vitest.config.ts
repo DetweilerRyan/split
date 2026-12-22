@@ -226,6 +226,11 @@ export default defineConfig({
           exclude: ignored,
           // Starts Liveblocks' dev server in Docker, unless CI names its own.
           globalSetup: ['app/service-tests.global-setup.ts'],
+          // A suite of these may run its tests at once, since most of their time is spent waiting
+          // on a real clock. Vitest clears every mock's calls as each test starts, which would wipe
+          // those of tests still running. And it starts only 5 at once unless told otherwise.
+          clearMocks: false,
+          maxConcurrency: 50,
         },
       },
       inBrowsers({
