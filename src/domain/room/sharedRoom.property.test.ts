@@ -7,6 +7,7 @@ import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateSchema } from '@/domain/money/rateDate';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import {
+  type ChangeableAmount,
   type Participant,
   itemIdSchema,
   receiptItemFieldsSchema,
@@ -24,12 +25,10 @@ import { type RoomEdit, editRoom, showRoom } from './sharedRoom';
 
 const eur = currencyCodeSchema.decode('EUR');
 const jpy = currencyCodeSchema.decode('JPY');
-const price = fc.constantFrom(0, 12.5, -3).map((value) => amountSchema(eur).decode(value));
 const tip = fc.constantFrom(0, 5.25).map((value) => amountSchema(eur).decode(value));
 const person = fc.constantFrom('a', 'b', 'c').map(personIdFor);
 const item = fc.constantFrom('fries', 'wine').map((id) => itemIdSchema.parse(id));
 const name = fc.constantFrom('Bob', 'bob', ' Ana ', '李', '?');
-const text = fc.constantFrom('', 'Wine', ' Pâtes ');
 const currency = fc.constantFrom(eur, jpy);
 
 function edit<K extends RoomEdit['kind'], T extends object>(
@@ -43,20 +42,14 @@ const edits: fc.Arbitrary<RoomEdit> = fc.oneof(
   edit('addPerson', { person, name }),
   edit('renamePerson', { person, name }),
   edit('removePerson', { person }),
-  edit('addItem', { item, fields: fc.record({ name: text, en: text, eur: price }) }),
-  edit('changeItem', { item, fields: fc.record({ name: text, eur: price }) }),
-  edit('deleteItem', { item }),
   edit('claim', {
     item,
     people: fc.uniqueArray(person, { minLength: 1 }),
     claimed: fc.boolean(),
   }),
-  edit('setDetails', {
-    details: fc.oneof(
-      fc.record({ title: text, total: fc.option(price) }),
-      fc.record({ tax: tip, serviceCharge: tip, cardTipEur: tip, cashTipEur: tip, bankUsd: tip }),
-      fc.record({ currency }),
-    ),
+  edit('setAmount', {
+    key: fc.constantFrom<ChangeableAmount>('cardTipEur', 'cashTipEur', 'bankUsd'),
+    amount: tip,
   }),
   edit('setExchange', {
     base: currency,
@@ -82,42 +75,12 @@ function makeToday(doc: Y.Doc, change: RoomEdit): void {
     case 'removePerson':
       today.removePerson(doc, change.person);
       return;
-    case 'addItem':
-      today.addItem(doc, change.item, change.fields);
-      return;
-    case 'changeItem': {
-      const { name: itemName, eur: itemPrice } = change.fields;
-      if (itemName !== undefined) today.updateItem(doc, change.item, 'name', itemName);
-      if (itemPrice !== undefined) today.updateItem(doc, change.item, 'eur', itemPrice);
-      return;
-    }
-    case 'deleteItem':
-      today.deleteItem(doc, change.item);
-      return;
     case 'claim':
       today.setClaims(doc, change.item, change.people, change.claimed);
       return;
-    case 'setDetails': {
-      const {
-        title,
-        total,
-        tax,
-        serviceCharge,
-        cardTipEur,
-        cashTipEur,
-        bankUsd,
-        currency: code,
-      } = change.details;
-      if (title !== undefined) today.setMeta(doc, 'title', title);
-      if (total !== undefined) today.setMeta(doc, 'total', total);
-      if (tax !== undefined) today.setMeta(doc, 'tax', tax);
-      if (serviceCharge !== undefined) today.setMeta(doc, 'serviceCharge', serviceCharge);
-      if (cardTipEur !== undefined) today.setMeta(doc, 'cardTipEur', cardTipEur);
-      if (cashTipEur !== undefined) today.setMeta(doc, 'cashTipEur', cashTipEur);
-      if (bankUsd !== undefined) today.setMeta(doc, 'bankUsd', bankUsd);
-      if (code !== undefined) today.setMeta(doc, 'currency', code);
+    case 'setAmount':
+      today.setMeta(doc, change.key, change.amount);
       return;
-    }
     case 'setExchange': {
       const {
         currency: code,
@@ -151,16 +114,37 @@ function showNew(copy: SharedCopy) {
   return { ...room, participants: withoutColours(room.participants) };
 }
 
+/** A receipt with two items, which recorded the tips given, or neither when they're 0. */
+function receipt(cardTipEur: number, cashTipEur: number) {
+  return receiptSeedSchema.decode({
+    title: 'Trattoria',
+    currency: 'EUR',
+    items: [
+      { id: 'fries', name: 'Frites', en: 'Fries', eur: 4 },
+      { id: 'wine', name: 'Vin', en: 'Wine', eur: 6 },
+    ],
+    total: 10,
+    cardTipEur,
+    cashTipEur,
+    bankUsd: 0,
+    roster: [],
+  });
+}
+
 it('shows what the Yjs room shows after each of the same edits', () => {
+  const tips = fc.constantFrom(0, 2);
   fc.assert(
-    fc.property(fc.array(edits, { maxLength: 30 }), (made) => {
+    fc.property(tips, tips, fc.array(edits, { maxLength: 30 }), (card, cash, made) => {
+      const seed = receipt(card, cash);
       const doc = new Y.Doc();
-      let copy = emptyCopy();
+      today.seedRoom(doc, seed, () => personIdFor('nobody'));
+      let copy = editRoom(emptyCopy(), 'phone', { kind: 'seed', seed, people: [] })!;
       for (const each of made) {
         const next = editRoom(copy, 'phone', each);
-        // The app never offers an edit the new room refuses, such as of an item that isn't shown.
-        if (next === null) continue;
-        copy = next;
+        // The app never offers an edit the new room refuses, such as of a person who isn't shown.
+        // But for a tip the receipt recorded, which the Yjs room leaves as it is too.
+        if (next === null && each.kind !== 'setAmount') continue;
+        copy = next ?? copy;
         makeToday(doc, each);
         expect(showNew(copy)).toStrictEqual(showToday(doc));
       }

@@ -9,7 +9,7 @@
 | Items              | Rows in `items`: the name, translation and price are a value each |
 | Who claims an item | A `claims` link from the item to the person                       |
 
-Make every id with [`sharedRoomIds`](sharedRoomIds.ts). [`storedRoom.ts`](storedRoom.ts) says how each is written down. `roomMetaSchema` and `receiptItemFieldsSchema` read them back.
+Make every id with [`sharedRoomIds`](sharedRoomIds.ts). [`storedRoom.ts`](storedRoom.ts) says how a new room's receipt is written down. `roomMetaSchema` and `receiptItemFieldsSchema` read them back.
 
 ## How to change it
 
@@ -17,13 +17,20 @@ Types and tests catch a missed step in each of these.
 
 ### Add a detail, or a field of an item
 
-1. Add it to `RoomMetaFields` or `ItemFields`, with how it's read, in [`roomSnapshot.ts`](../receipt/roomSnapshot.ts).
-2. Add how it's stored to `storedRoom.ts`. The type check fails until you do.
-3. Add it to `setDetails` or `changeItem` in [`sharedRoom.merge.property.test.ts`](sharedRoom.merge.property.test.ts), so the tests race it.
+The receipt stays as its room was made with it (#499), so a seed writes a new one and no edit does.
 
-4. Give it a value in each test and story the type check names. A new field of an item has dozens.
+1. Add how it's read to `roomMetaInSchema` or `receiptItemFieldsSchema` in [`roomSnapshot.ts`](../receipt/roomSnapshot.ts).
+2. Add how a seed stores it to `seedDetails` or `storedSeed` in `storedRoom.ts`.
+3. Give it a value in each test and story the type check names. A new field of an item has dozens.
 
 Phones on an older app keep it and pass it on, though they don't show it.
+
+### Add an amount anyone can set
+
+Only the bank charge and a tip the receipt didn't record change once a room is made.
+
+1. Add its name to `ChangeableAmount` in `roomSnapshot.ts`.
+2. Add it to `setAmount`'s keys in the merge test and in [`sharedRoom.property.test.ts`](sharedRoom.property.test.ts).
 
 ### Add something about a person
 
@@ -37,7 +44,6 @@ Phones on an older app keep it and pass it on, though they don't show it.
 2. Say how to make one in the merge test's `edits`. The type check fails until you do.
 3. Add each business rule it must keep to the merge test's `always` or `settled`.
 4. Make `makeToday` throw for it in [`sharedRoom.property.test.ts`](sharedRoom.property.test.ts), which compares this room with the Yjs one, unless the Yjs room can do it too.
-5. Update the numbers in `writesOf`'s `@crap-allow` comment when `npm run oxcrap` asks.
 
 ### Change what a value means
 

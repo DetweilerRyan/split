@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { zeroAmount } from '@/domain/money/amount';
+import { amountSchema } from '@/domain/money/amount';
+import { currencyCodeSchema } from '@/domain/money/currency';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { type ParticipantId, itemIdSchema } from '@/domain/receipt/roomSnapshot';
 import { shortPersonIdFor } from '@/domain/receipt/roomSnapshot.testing';
@@ -23,7 +24,23 @@ import { type RoomEdit, editRoom, showRoom } from './sharedRoom';
 const [ana, bob] = [shortPersonIdFor('Ana'), shortPersonIdFor('Bob')];
 const fries = itemIdSchema.parse('fries');
 const wine = itemIdSchema.parse('wine');
-const fields = { name: 'Frites', en: 'Fries', eur: zeroAmount };
+const eur = currencyCodeSchema.decode('EUR');
+const three = amountSchema(eur).decode(3);
+
+/** A receipt with `items`, each free, that recorded a card tip and no cash tip. */
+function receiptOf(items: readonly string[]): RoomEdit {
+  const seed = receiptSeedSchema.decode({
+    title: 'Trattoria',
+    currency: 'EUR',
+    items: items.map((id) => ({ id, name: 'Frites', en: 'Fries', eur: 0 })),
+    total: 0,
+    cardTipEur: 2,
+    cashTipEur: 0,
+    bankUsd: 0,
+    roster: [],
+  });
+  return { kind: 'seed', seed, people: [] };
+}
 
 function edited(copy: SharedCopy, edits: readonly RoomEdit[], phone = 'phone-a'): SharedCopy {
   return edits.reduce((before, edit) => {
@@ -42,8 +59,8 @@ function colours(copy: SharedCopy): readonly number[] {
 }
 
 const room = edited(emptyCopy(), [
+  receiptOf([fries]),
   { kind: 'addPerson', person: ana, name: 'Ana' },
-  { kind: 'addItem', item: fries, fields },
 ]);
 
 describe('editRoom', () => {
@@ -55,7 +72,7 @@ describe('editRoom', () => {
     ['a person who is there', { kind: 'addPerson', person: ana, name: 'Ana' }],
     ['a name with no letter or digit', { kind: 'renamePerson', person: ana, name: '  ' }],
     ['a name for somebody who isn’t there', { kind: 'renamePerson', person: bob, name: 'Bob' }],
-    ['a change to an item that isn’t there', { kind: 'changeItem', item: wine, fields: {} }],
+    ['a tip the receipt recorded', { kind: 'setAmount', key: 'cardTipEur', amount: three }],
     [
       'a claim on an item that isn’t there',
       { kind: 'claim', item: wine, people: [ana], claimed: true },
@@ -92,6 +109,31 @@ describe('editRoom', () => {
     const seeded = edited(emptyCopy(), [seedFor(roster, roster.map(shortPersonIdFor))]);
 
     expect(new Set(colours(seeded)).size).toBe(7);
+  });
+});
+
+describe('an amount anyone can set', () => {
+  it('sets the bank charge, and a tip the receipt didn’t record', () => {
+    const set = edited(room, [
+      { kind: 'setAmount', key: 'bankUsd', amount: three },
+      { kind: 'setAmount', key: 'cashTipEur', amount: three },
+    ]);
+
+    expect(showRoom(set)).toMatchObject({
+      bankUsd: { kind: 'valid', value: three },
+      cashTipEur: { kind: 'valid', value: three },
+      cardTipEur: { kind: 'valid', value: 2 },
+      tipsRecorded: { cardTipEur: true, cashTipEur: false },
+    });
+  });
+
+  it('lets every tip be set in a room no receipt filled, which recorded none', () => {
+    const bare = edited(emptyCopy(), [{ kind: 'setAmount', key: 'cardTipEur', amount: three }]);
+
+    expect(showRoom(bare)).toMatchObject({
+      cardTipEur: { kind: 'valid', value: three },
+      tipsRecorded: { cardTipEur: false, cashTipEur: false },
+    });
   });
 });
 
@@ -238,8 +280,8 @@ describe('a large room', () => {
       itemIdSchema.parse(`item-${String(n)}-${shortPersonIdFor(String(n))}`),
     );
     const copy = edited(emptyCopy(), [
+      receiptOf(items),
       ...adding(people),
-      ...items.map((item) => ({ kind: 'addItem', item, fields }) as const),
       ...items.map((item) => ({ kind: 'claim', item, people, claimed: true }) as const),
     ]);
     const whole = messageFor(compact(copy), {});

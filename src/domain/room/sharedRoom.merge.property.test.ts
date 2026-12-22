@@ -4,7 +4,7 @@ import { amountSchema, rateSchema } from '@/domain/money/amount';
 import { currencyCodeSchema } from '@/domain/money/currency';
 import { rateDateSchema } from '@/domain/money/rateDate';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
-import { type ItemId, type ParticipantId, itemIdSchema } from '@/domain/receipt/roomSnapshot';
+import type { ChangeableAmount, ItemId, ParticipantId } from '@/domain/receipt/roomSnapshot';
 import { shortPersonIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { type Draw, type Settled, describeMerging } from '@/utils/sharedDocument.testing';
 
@@ -16,15 +16,26 @@ import { type RoomEdit, type ShownRoom, editRoom, showRoom } from './sharedRoom'
 
 const eur = currencyCodeSchema.decode('EUR');
 const currencies = ['EUR', 'USD', 'JPY'].map((code) => currencyCodeSchema.decode(code));
-const prices = [4, 12.5, -3, 0].map((price) => amountSchema(eur).decode(price));
 const tips = [0, 5, 8.25].map((tip) => amountSchema(eur).decode(tip));
 const names = ['Bob', 'bob', 'Ana', 'Zoë', '李', ' Cleo '];
 const words = ['Wine', 'Pâtes', 'Bread', ''];
 
 const ana = shortPersonIdFor('Ana');
 const bob = shortPersonIdFor('Bob');
-const fries = itemIdSchema.parse('fries');
-const wine = itemIdSchema.parse('wine');
+// A receipt that recorded no tip, so each can still be set. Nobody changes its items (#499).
+const receipt = receiptSeedSchema.decode({
+  title: 'Trattoria',
+  currency: 'EUR',
+  items: [
+    { id: 'fries', name: 'Frites', en: 'Fries', eur: 4 },
+    { id: 'wine', name: 'Vin', en: 'Wine', eur: 12.5 },
+  ],
+  total: 16.5,
+  cardTipEur: 0,
+  cashTipEur: 0,
+  bankUsd: 0,
+  roster: [],
+});
 
 function anItem({ shown, pick }: Draw<ShownRoom>): ItemId {
   return pick(shown.items).id;
@@ -48,9 +59,7 @@ describeMerging<RoomEdit, ShownRoom>('a room', {
   edit: editRoom,
   show: showRoom,
   opening: [
-    { kind: 'setDetails', details: { title: 'Trattoria', currency: eur } },
-    { kind: 'addItem', item: fries, fields: { name: 'Frites', en: 'Fries', eur: prices[0]! } },
-    { kind: 'addItem', item: wine, fields: { name: 'Vin', en: 'Wine', eur: prices[1]! } },
+    { kind: 'seed', seed: receipt, people: [] },
     { kind: 'addPerson', person: ana, name: 'Ana' },
     { kind: 'addPerson', person: bob, name: 'Bob' },
   ],
@@ -66,33 +75,16 @@ describeMerging<RoomEdit, ShownRoom>('a room', {
       name: draw.pick(names),
     }),
     removePerson: (draw) => ({ kind: 'removePerson', person: aPerson(draw) }),
-    addItem: ({ pick, fresh }) => ({
-      kind: 'addItem',
-      item: itemIdSchema.parse(`item-${String(fresh)}`),
-      fields: { name: pick(words), en: pick(words), eur: pick(prices) },
-    }),
-    changeItem: (draw) => ({
-      kind: 'changeItem',
-      item: anItem(draw),
-      fields: draw.pick([{ name: draw.pick(words) }, { eur: draw.pick(prices) }]),
-    }),
-    deleteItem: (draw) => ({ kind: 'deleteItem', item: anItem(draw) }),
     claim: (draw) => ({
       kind: 'claim',
       item: anItem(draw),
       people: draw.pick([[aPerson(draw)], draw.shown.participants.map(({ id }) => id)]),
       claimed: draw.pick([true, false]),
     }),
-    setDetails: ({ pick }) => ({
-      kind: 'setDetails',
-      details: pick([
-        { title: pick(words) },
-        { total: pick([...prices, null]) },
-        { tax: pick(tips), serviceCharge: pick(tips) },
-        { cashTipEur: pick(tips), cardTipEur: pick(tips) },
-        { bankUsd: pick(tips) },
-        { currency: pick(currencies) },
-      ]),
+    setAmount: ({ pick }) => ({
+      kind: 'setAmount',
+      key: pick<ChangeableAmount>(['cardTipEur', 'cashTipEur', 'bankUsd']),
+      amount: pick(tips),
     }),
     setExchange: ({ shown, pick }) => ({
       kind: 'setExchange',
@@ -153,17 +145,24 @@ describeMerging<RoomEdit, ShownRoom>('a room', {
         expect(shown.name).toBe(last.name.trim());
       });
     },
-    'each item has the price it was last given': (room) => {
+    'each item is as its receipt printed it': (room) => {
+      const printed = [receipt, ...madeOf(room, 'seed').map(({ seed }) => seed)].flatMap(
+        ({ items }) => items,
+      );
       room.shown.items.forEach((item) => {
-        const last = room.shownOf(
-          (edit) =>
-            (edit.kind === 'addItem' || edit.kind === 'changeItem') &&
-            edit.item === item.id &&
-            edit.fields.eur !== undefined,
-        );
-        if (last?.kind !== 'addItem' && last?.kind !== 'changeItem') return;
-        expect(item.eur).toStrictEqual({ kind: 'valid', value: last.fields.eur });
+        const from = printed.find(({ id }) => id === item.id);
+        expect(item.eur).toStrictEqual({ kind: 'valid', value: from?.eur });
       });
+    },
+    'each tip is as it was last set, since the last receipt': (room) => {
+      for (const key of ['cardTipEur', 'cashTipEur'] as const) {
+        const last = room.shownOf(
+          (edit) => edit.kind === 'seed' || (edit.kind === 'setAmount' && edit.key === key),
+        );
+        // A later receipt sets each tip again, to what it printed.
+        if (last?.kind !== 'setAmount') continue;
+        expect(room.shown[key]).toStrictEqual({ kind: 'valid', value: last.amount });
+      }
     },
     'each claim is as it was last made or taken back': (room) => {
       room.shown.items.forEach((item) => {

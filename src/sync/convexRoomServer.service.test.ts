@@ -4,7 +4,7 @@ import { ConvexClient, ConvexHttpClient } from 'convex/browser';
 import { makeFunctionReference } from 'convex/server';
 import { describe, expect, inject, it, onTestFinished, vi } from 'vitest';
 
-import { zeroAmount } from '@/domain/money/amount';
+import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { itemIdSchema } from '@/domain/receipt/roomSnapshot';
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
 import { roomPassClaims } from '@/domain/room/roomPass';
@@ -240,9 +240,17 @@ describe('connectToConvex', () => {
     const item = itemIdSchema.parse('$frites — 2×\u0000');
     phones.forEach((phone, index) => phone.edit(join(names[index]!)));
     phones[0]!.edit({
-      kind: 'addItem',
-      item,
-      fields: { name: 'Frites', en: 'Fries', eur: zeroAmount },
+      kind: 'seed',
+      seed: receiptSeedSchema.decode({
+        title: 'Trattoria',
+        items: [{ id: item, name: 'Frites', en: 'Fries', eur: 0 }],
+        total: 0,
+        cardTipEur: 0,
+        cashTipEur: 0,
+        bankUsd: 0,
+        roster: [],
+      }),
+      people: [],
     });
     await vi.waitFor(
       () => {

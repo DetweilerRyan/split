@@ -1,74 +1,26 @@
-import { type Rate, encodeAmount, rateSchema } from '@/domain/money/amount';
+import { type Rate, rateSchema } from '@/domain/money/amount';
 import {
   type CurrencyCode,
   currencyCodeSchema,
   defaultCurrencyCode,
+  toMinor,
 } from '@/domain/money/currency';
 import { type RateDate, rateDateSchema } from '@/domain/money/rateDate';
 import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import {
-  type ItemFields,
   type ItemId,
-  type RoomMetaFields,
+  type TipsRecorded,
   findParticipant,
   nameKey,
 } from '@/domain/receipt/roomSnapshot';
 
 import { shownNumbers } from './shownNames';
 
-// How a room's details, items and exchange are written down, as JSON holds them. `roomMetaSchema`
-// and `receiptItemFieldsSchema` read them back.
+// How a new room's details and items, and its exchange, are written down, as JSON holds them.
+// `roomMetaSchema` and `receiptItemFieldsSchema` read them back. Once a room is made, only its
+// exchange, its bank charge and a tip the receipt didn't record change (#499).
 
 type Stored = string | number;
-
-/** A printed total of none is stored as `''`, since 0 is a total. */
-const DETAIL_ENCODERS: {
-  readonly [K in keyof RoomMetaFields]: (value: RoomMetaFields[K]) => Stored;
-} = {
-  title: (title) => title,
-  total: (amount) => (amount === null ? '' : encodeAmount(amount)),
-  tax: (amount) => encodeAmount(amount),
-  serviceCharge: (amount) => encodeAmount(amount),
-  cardTipEur: (amount) => encodeAmount(amount),
-  cashTipEur: (amount) => encodeAmount(amount),
-  bankUsd: (amount) => encodeAmount(amount),
-  currency: (code) => currencyCodeSchema.encode(code),
-};
-
-const ITEM_ENCODERS: {
-  readonly [K in keyof ItemFields]: (value: ItemFields[K]) => Stored;
-} = {
-  name: (name) => name,
-  en: (en) => en,
-  eur: (amount) => encodeAmount(amount),
-};
-
-/** One of the room's details, as it's stored. */
-export function storedDetail<K extends keyof RoomMetaFields>(
-  key: K,
-  value: RoomMetaFields[K],
-): Stored {
-  const encode: (value: RoomMetaFields[K]) => Stored = DETAIL_ENCODERS[key];
-  return encode(value);
-}
-
-/** One of an item's fields, as it's stored. */
-export function storedItemField<K extends keyof ItemFields>(
-  field: K,
-  value: ItemFields[K],
-): Stored {
-  const encode: (value: ItemFields[K]) => Stored = ITEM_ENCODERS[field];
-  return encode(value);
-}
-
-/** An item's fields, as they're stored. */
-export function storedItem({ name, en, eur }: ItemFields) {
-  return {
-    name: storedItemField('name', name),
-    en: storedItemField('en', en),
-    eur: storedItemField('eur', eur),
-  };
-}
 
 function exchangeOf(
   base: string,
@@ -96,6 +48,18 @@ export function storedExchange(
     rate === null ? null : rateSchema.encode(rate),
     date === null ? null : rateDateSchema.encode(date),
   );
+}
+
+/**
+ * Which of the seed's tips the receipt recorded: each that comes to a minor unit or more, since a
+ * seed gives 0 for a tip it doesn't know. Nobody changes one of those once the room is made.
+ */
+function tipsRecordedIn(seed: ReceiptSeed): TipsRecorded {
+  const currency = seed.currency ?? defaultCurrencyCode;
+  return {
+    cardTipEur: toMinor(seed.cardTipEur, currency) > 0,
+    cashTipEur: toMinor(seed.cashTipEur, currency) > 0,
+  };
 }
 
 type SeedText = ReturnType<typeof receiptSeedSchema.encode>;
@@ -138,7 +102,7 @@ function newNames(roster: readonly string[]): readonly string[] {
 }
 
 /**
- * A seed, as a new room stores it: its details, its items in order, each under the id decoding gave
+ * A seed, as a new room stores it: its details, with which tips it recorded, its items in order, each under the id decoding gave
  * it, and the names of the people to add. An item printed with no name is named "Receipt Item".
  */
 export function storedSeed(seed: ReceiptSeed): {
@@ -151,7 +115,7 @@ export function storedSeed(seed: ReceiptSeed): {
 } {
   const stored = receiptSeedSchema.encode(seed);
   return {
-    details: seedDetails(stored),
+    details: { ...seedDetails(stored), tipsRecorded: tipsRecordedIn(seed) },
     items: seed.items.map(({ id }, index) => {
       const { name = '', en = '', eur = 0 } = stored.items[index] ?? {};
       return { id, values: { name: name !== '' ? name : 'Receipt Item', en, eur } };

@@ -17,7 +17,7 @@ Choose one of these for each thing the data needs:
 | **A link**      | As a value, for each pair of rows                              | Whether a person claims an item |
 
 - **Store values that only make sense together as one value.** For example, a currency and its rate are one object, so a merge never mixes two phones' halves.
-- **Store values that people change separately as separate values.** For example, an item's name and price.
+- **Store values that people change separately as separate values.** For example, each tip, and the bank charge.
 - **Use a link, not a list of ids,** so two people can claim one item at once.
 
 ### When two phones write one value at once

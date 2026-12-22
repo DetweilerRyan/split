@@ -1,16 +1,15 @@
 import { z } from 'zod';
 
-import type { Rate } from '@/domain/money/amount';
+import { type Amount, type Rate, encodeAmount } from '@/domain/money/amount';
 import type { CurrencyCode } from '@/domain/money/currency';
 import type { RateDate } from '@/domain/money/rateDate';
 import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 import {
-  type ItemFields,
+  type ChangeableAmount,
   type ItemId,
   type Participant,
   type ParticipantId,
   type ReceiptItem,
-  type RoomMetaFields,
   type RoomSnapshot,
   PARTICIPANT_COLOURS,
   nameKey,
@@ -19,6 +18,7 @@ import {
   participantFieldsSchema,
   receiptItemFieldsSchema,
   roomMetaSchema,
+  tipsRecordedSchema,
 } from '@/domain/receipt/roomSnapshot';
 import {
   type RowRef,
@@ -30,9 +30,11 @@ import {
 } from '@/utils/sharedDocument';
 
 import { shownNumbers } from './shownNames';
-import { storedDetail, storedExchange, storedItemField, storedSeed } from './storedRoom';
+import { storedExchange, storedSeed } from './storedRoom';
 
-// A receipt many phones split at once, as a shared document: its details are the document's
+// A receipt many phones split at once, as a shared document. The receipt itself stays as the room
+// was made with it: only its people, their claims, its exchange, its bank charge and a tip it
+// didn't record change (#499). As a shared document, its details are the document's
 // values, its people and items are tables, and each claim links an item to a person. How two phones'
 // edits merge is the document's. This module says what an edit writes, and what a copy shows.
 // sharedRoom.readme.md says how to add a detail, a field or an edit.
@@ -43,10 +45,6 @@ export type RoomEdit =
   | { readonly kind: 'renamePerson'; readonly person: ParticipantId; readonly name: string }
   /** Removes the person for good, with their claims. */
   | { readonly kind: 'removePerson'; readonly person: ParticipantId }
-  | { readonly kind: 'addItem'; readonly item: ItemId; readonly fields: ItemFields }
-  | { readonly kind: 'changeItem'; readonly item: ItemId; readonly fields: Partial<ItemFields> }
-  /** Deletes the item for good, with its claims. */
-  | { readonly kind: 'deleteItem'; readonly item: ItemId }
   /** Claims the item for each of the people, or takes each one's claim back. */
   | {
       readonly kind: 'claim';
@@ -54,7 +52,8 @@ export type RoomEdit =
       readonly people: readonly ParticipantId[];
       readonly claimed: boolean;
     }
-  | { readonly kind: 'setDetails'; readonly details: Partial<RoomMetaFields> }
+  /** Sets the bank charge, or a tip the receipt didn't record. One it recorded stays as it is. */
+  | { readonly kind: 'setAmount'; readonly key: ChangeableAmount; readonly amount: Amount }
   /** Sets the currency to show amounts in, or none. `base` is the receipt's, which a rate is from. */
   | {
       readonly kind: 'setExchange';
@@ -176,17 +175,19 @@ function addPeople(
   return writes;
 }
 
-/** Each of `fields` that's set, as `store` stores it. */
-function storedFields<T extends object>(
-  fields: Readonly<Partial<T>>,
-  store: <K extends keyof T>(key: K, value: T[K]) => unknown,
-): Readonly<Record<string, unknown>> {
-  const stored: Record<string, unknown> = {};
-  for (const key in fields) {
-    const value = fields[key];
-    if (value !== undefined) stored[key] = store(key, value);
-  }
-  return stored;
+/**
+ * The write that sets the bank charge, or a tip the receipt didn't record. Null for a tip it did
+ * record, which nobody changes once the room is made. The check is this phone's: a phone that
+ * hasn't heard the room was made could still write one, which every copy then shows.
+ */
+function amountWrites(
+  copy: SharedCopy,
+  key: ChangeableAmount,
+  amount: Amount,
+): readonly Write[] | null {
+  const recorded = tipsRecordedSchema.parse(readCopy(copy).values.tipsRecorded);
+  if (key !== 'bankUsd' && recorded[key]) return null;
+  return [{ kind: 'setValues', values: { [key]: encodeAmount(amount) } }];
 }
 
 /** The writes that fill a new room from a receipt, or null when it lacks an id for a name. */
@@ -211,7 +212,6 @@ function seedWrites(
 }
 
 /** What `edit` writes to the room `copy` shows, or null when it isn't allowed. */
-// @crap-allow CRAP 13, complexity 13. A flat switch with one short case for each kind of edit, which reads best in one place. Split it if a case needs logic of its own.
 function writesOf(copy: SharedCopy, edit: RoomEdit): readonly Write[] | null {
   switch (edit.kind) {
     case 'addPerson':
@@ -222,16 +222,6 @@ function writesOf(copy: SharedCopy, edit: RoomEdit): readonly Write[] | null {
         : [{ kind: 'setRow', ...personRow(edit.person), values: { name: edit.name.trim() } }];
     case 'removePerson':
       return [{ kind: 'removeRow', ...personRow(edit.person) }];
-    case 'addItem': {
-      const values = storedFields<ItemFields>(edit.fields, storedItemField);
-      return [{ kind: 'addRow', ...itemRow(edit.item), given: {}, values }];
-    }
-    case 'changeItem': {
-      const values = storedFields<ItemFields>(edit.fields, storedItemField);
-      return [{ kind: 'setRow', ...itemRow(edit.item), values }];
-    }
-    case 'deleteItem':
-      return [{ kind: 'removeRow', ...itemRow(edit.item) }];
     case 'claim':
       return edit.people.map((person) => ({
         kind: 'setLink',
@@ -240,10 +230,8 @@ function writesOf(copy: SharedCopy, edit: RoomEdit): readonly Write[] | null {
         to: personRow(person),
         value: edit.claimed,
       }));
-    case 'setDetails':
-      return [
-        { kind: 'setValues', values: storedFields<RoomMetaFields>(edit.details, storedDetail) },
-      ];
+    case 'setAmount':
+      return amountWrites(copy, edit.key, edit.amount);
     case 'setExchange': {
       const { currency, rate, date } = edit.to ?? { currency: null, rate: null, date: null };
       const exchange = storedExchange(edit.base, currency, rate, date);

@@ -1,23 +1,16 @@
 import * as Y from 'yjs';
 
-import { type Amount, type Rate, encodeAmount, rateSchema } from '@/domain/money/amount';
-import {
-  type CurrencyCode,
-  currencyCodeSchema,
-  defaultCurrencyCode,
-  toMinor,
-} from '@/domain/money/currency';
-import { type RateDate, rateDateSchema } from '@/domain/money/rateDate';
-import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSeed';
+import { type Amount, type Rate, encodeAmount } from '@/domain/money/amount';
+import type { CurrencyCode } from '@/domain/money/currency';
+import type { RateDate } from '@/domain/money/rateDate';
+import type { ReceiptSeed } from '@/domain/receipt/receiptSeed';
 import {
   type ChangeableAmount,
   type ItemId,
   type Participant,
   type ParticipantId,
   type ReceiptItem,
-  type TipsRecorded,
   PARTICIPANT_COLOURS,
-  findParticipant,
   nameKey,
   parseItemId,
   parseParticipantId,
@@ -26,6 +19,7 @@ import {
 } from '@/domain/receipt/roomSnapshot';
 
 import { shownNumbers } from './shownNames';
+import { storedExchange, storedSeed } from './storedRoom';
 
 // The room's document is a small star schema, each table a top-level shared type. Its layout, and
 // each business rule its shape keeps, are in docs/engineering/sync.md's "The room document". Any
@@ -197,26 +191,6 @@ export function setMeta(doc: Y.Doc, key: ChangeableAmount, value: Amount): void 
 }
 
 /**
- * The exchange as the room stores it: one plain object, with the receipt's currency the rate is
- * from, `base`, and none written as `''`, 0 and `''`.
- */
-type StoredExchange = {
-  readonly base: string;
-  readonly currency: string;
-  readonly rate: number | string;
-  readonly date: string;
-};
-
-function storedExchange(
-  base: string,
-  currency: string | null,
-  rate: number | string | null,
-  date: string | null,
-): StoredExchange {
-  return { base, currency: currency ?? '', rate: rate ?? 0, date: date ?? '' };
-}
-
-/**
  * Writes the currency the receipt is shown in, the rate to it from `base`, the receipt's currency
  * the rate is for, and the day of that rate, as one plain object under `exchange`. Yjs keeps a plain
  * object as one value, so two phones writing it at once never mix one's currency with the other's
@@ -230,15 +204,7 @@ export function setExchange(
   rate: Rate | null,
   rateDate: RateDate | null,
 ): void {
-  metaOf(doc).set(
-    'exchange',
-    storedExchange(
-      currencyCodeSchema.encode(base),
-      displayCurrency === null ? null : currencyCodeSchema.encode(displayCurrency),
-      rate === null ? null : rateSchema.encode(rate),
-      rateDate === null ? null : rateDateSchema.encode(rateDate),
-    ),
-  );
+  metaOf(doc).set('exchange', storedExchange(base, displayCurrency, rate, rateDate));
 }
 
 /**
@@ -308,101 +274,20 @@ export function setClaims(
   });
 }
 
-function itemRow(name: string, en: string, eur: unknown): Y.Map<unknown> {
-  return new Y.Map<unknown>([
-    ['name', name],
-    ['en', en],
-    ['eur', eur],
-  ]);
-}
-
-/** A seed in its stored form, as the room's document holds it. */
-type StoredSeed = ReturnType<typeof receiptSeedSchema.encode>;
-
 /**
- * Fills a new room's document with `seed`: its details, its items in the seed's order, and a person
- * for each roster name, in the roster's order, each with an id `newPersonId` makes. A roster name
- * with no letter or digit adds nobody, and a name an earlier one already gave adds nobody more. The
+ * Fills a new room's document with `seed`: its details, with which tips the receipt recorded, its
+ * items in the seed's order, and a person for each roster name that names someone new, in the
+ * roster's order, each with an id `newPersonId` makes. `storedSeed` says how each is stored. The
  * seed is already decoded, so nothing here checks it again.
  */
 export function seedRoom(doc: Y.Doc, seed: ReceiptSeed, newPersonId: () => ParticipantId): void {
-  const stored = receiptSeedSchema.encode(seed);
+  const { details, items, people } = storedSeed(seed);
   doc.transact(() => {
-    seedDetails(doc, stored);
-    metaOf(doc).set('tipsRecorded', tipsRecordedIn(seed));
-    seedItems(doc, stored.items);
-    seedRoster(doc, stored.roster, newPersonId);
-  });
-}
-
-/**
- * Which of the seed's tips the receipt recorded: each that comes to a minor unit or more, since a
- * seed gives 0 for a tip it doesn't know.
- */
-function tipsRecordedIn(seed: ReceiptSeed): TipsRecorded {
-  const currency = seed.currency ?? defaultCurrencyCode;
-  return {
-    cardTipEur: toMinor(seed.cardTipEur, currency) > 0,
-    cashTipEur: toMinor(seed.cashTipEur, currency) > 0,
-  };
-}
-
-/**
- * Stores the seed's details of the room in its `meta` map: its title, address and the rest, total,
- * tax, service charge, tips and currencies. A tax or service charge the seed leaves out is left
- * out, which the room reads as none. A blank address, phone, website, time or meal type is left
- * out. A missing currency is stored as USD. The exchange is stored only when the seed has a display
- * currency, from the receipt's currency, with a missing rate as 0 and a missing date as `''`.
- */
-function seedDetails(doc: Y.Doc, seed: StoredSeed): void {
-  const meta = metaOf(doc);
-  const base = seed.currency ?? currencyCodeSchema.encode(defaultCurrencyCode);
-  for (const [key, value] of Object.entries({
-    title: seed.title,
-    ...Object.fromEntries(
-      (['address', 'phone', 'website', 'purchasedAt', 'mealType'] as const)
-        .map((key) => [key, seed[key]?.trim() ?? ''] as const)
-        .filter(([, value]) => value !== ''),
-    ),
-    total: seed.total,
-    ...(seed.tax !== undefined ? { tax: seed.tax } : {}),
-    ...(seed.serviceCharge !== undefined ? { serviceCharge: seed.serviceCharge } : {}),
-    cardTipEur: seed.cardTipEur,
-    cashTipEur: seed.cashTipEur,
-    bankUsd: seed.bankUsd,
-    currency: base,
-    ...(seed.displayCurrency !== undefined
-      ? {
-          exchange: storedExchange(
-            base,
-            seed.displayCurrency,
-            seed.rate ?? null,
-            seed.rateDate ?? null,
-          ),
-        }
-      : {}),
-  })) {
-    meta.set(key, value);
-  }
-}
-
-/**
- * Stores each of the seed's items under its id, which decoding filled in when it was empty, in the
- * seed's order. An item the receipt printed no name for is named "Receipt Item".
- */
-function seedItems(doc: Y.Doc, items: StoredSeed['items']): void {
-  items.forEach((item) => {
-    itemsOf(doc).set(
-      item.id,
-      itemRow(item.name !== '' ? item.name : 'Receipt Item', item.en, item.eur),
-    );
-  });
-  itemOrderOf(doc).push(items.map((item) => item.id));
-}
-
-function seedRoster(doc: Y.Doc, roster: readonly string[], newPersonId: () => ParticipantId): void {
-  roster.forEach((name) => {
-    if (findParticipant(readPeople(doc), name) !== undefined) return;
-    addPerson(doc, name, newPersonId());
+    Object.entries(details).forEach(([key, value]) => metaOf(doc).set(key, value));
+    items.forEach(({ id, values }) => {
+      itemsOf(doc).set(id, new Y.Map<unknown>(Object.entries(values)));
+    });
+    itemOrderOf(doc).push(items.map(({ id }) => id));
+    people.forEach((name) => addPerson(doc, name, newPersonId()));
   });
 }

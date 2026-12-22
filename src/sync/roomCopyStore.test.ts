@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { zeroAmount } from '@/domain/money/amount';
+import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { createParticipantId, itemIdSchema } from '@/domain/receipt/roomSnapshot';
 import { createRoomId } from '@/domain/room/roomId';
 import { editRoom, showRoom } from '@/domain/room/sharedRoom';
@@ -134,9 +134,17 @@ describe('openRoomCopy', () => {
     ana.join('Ana');
     bob.join('Bob');
     bob.edit({
-      kind: 'addItem',
-      item: fries,
-      fields: { name: 'Frites', en: 'Fries', eur: zeroAmount },
+      kind: 'seed',
+      seed: receiptSeedSchema.decode({
+        title: 'Trattoria',
+        items: [{ id: fries, name: 'Frites', en: 'Fries', eur: 0 }],
+        total: 0,
+        cardTipEur: 0,
+        cashTipEur: 0,
+        bankUsd: 0,
+        roster: [],
+      }),
+      people: [],
     });
     expect([ana.names(), bob.names()]).toEqual([['Ana'], ['Bob']]);
     reconnect();
