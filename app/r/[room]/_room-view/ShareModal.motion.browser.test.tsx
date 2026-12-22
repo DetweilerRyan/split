@@ -3,6 +3,7 @@ import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 
 import { followSlide, untilOpen, untilStill } from '@/components/ui/Sheet.motion.testing';
+import { linkHrefSchema } from '@/utils/schemas/linkHref';
 
 import { ShareModal } from './ShareModal';
 
@@ -16,7 +17,7 @@ describe('ShareModal as it moves', () => {
     const onClose = vi.fn();
     const screen = await render(
       <ShareModal
-        url="https://split.example/r/XhoMLXs_ShmMbgAAAAAAAwy"
+        url={linkHrefSchema.parse('https://split.example/r/XhoMLXs_ShmMbgAAAAAAAwy')}
         open
         onClose={onClose}
         onGone={vi.fn()}
