@@ -43,7 +43,7 @@ The owner asked for a fast run ("3 to 5 minutes is way too long for a small repo
 - **The second run** ([run 44863276153](https://github.com/DetweilerRyan/split/actions/runs/44863276153), 2026-11-21), with the npm cache restored, also took 62 s: the cache made Node setup slower (6 s) and didn't shorten `npm ci` (9 s), and the container still took 23 s. Run-to-run variation of a few seconds is normal.
 - **The third run** ([run 44948887831](https://github.com/DetweilerRyan/split/actions/runs/44948887831), PR #51, 2026-11-21, npm cache restored) took 58 s. The checks ran one after another for about 20 s: lint, formatting and types 1.4 s, tests 7.9 s, build 9.9 s. `oxlint` reported 4 threads on the runner. The step-by-step table is in [#52](https://github.com/DetweilerRyan/split/issues/52).
 - **The container image,** from 2026-11-21, saved downloading Chromium and its system libraries on each run. Pulling it was the largest step that day.
-- **Storybook, from [#305](https://github.com/DetweilerRyan/split/issues/305):** on 2026-12-09 its build was its own step, and its story tests ran in the `Tests` step's second pass ([stories.meta.md](stories.meta.md#story-tests-run-in-npm-test)). On [run 48377966653](https://github.com/DetweilerRyan/split/actions/runs/48377966653), 2026-12-09, the Storybook build took 12 s. The second pass took 16.0 s, against 5.2 s on `main`'s last run before it. The job took 205 s, against 139 s; the `Tests` step's first pass, which Storybook doesn't touch, also took 10 s longer. With 50 stories, on [run 48386034554](https://github.com/DetweilerRyan/split/actions/runs/48386034554), the build took 12 s, the second pass 18.0 s, and the job 201 s.
+- **Storybook, from [#305](https://github.com/DetweilerRyan/split/issues/305):** on 2026-12-09 its build was its own step, and its story tests ran in the `Tests` step's second pass ([stories.meta.md](stories.meta.md#run-only-for-a-change-that-could-affect-them) says why they left it). On [run 48377966653](https://github.com/DetweilerRyan/split/actions/runs/48377966653), 2026-12-09, the Storybook build took 12 s. The second pass took 16.0 s, against 5.2 s on `main`'s last run before it. The job took 205 s, against 139 s; the `Tests` step's first pass, which Storybook doesn't touch, also took 10 s longer. With 50 stories, on [run 48386034554](https://github.com/DetweilerRyan/split/actions/runs/48386034554), the build took 12 s, the second pass 18.0 s, and the job 201 s.
 
 ### Tried in [#52](https://github.com/DetweilerRyan/split/issues/52), not taken
 
@@ -98,12 +98,13 @@ The owner asked for a fast run ("3 to 5 minutes is way too long for a small repo
 - **The filter's paths,** on 2026-12-11, were the stop hook's `TOOLING` list, plus files the job's tests read that the list doesn't name: `oxlintrc.real.test.ts`, `package-lock.json` (`prepare-sandbox.real`, and every tool's version), `vitest.config.ts` (`property-soak.real` loads it), `e2e/liveblocksDevServer.ts` (`e2e/thisMachine.ts` imports it) and `ci.yml` itself.
   - **The dev server module left the filter on [#431](https://github.com/DetweilerRyan/split/pull/431), on 2026-12-16.** It moved to `test-environment/`, and `e2e/thisMachine.ts` stopped importing it. `prepare-sandbox.real` writes a fake of its own, so no tooling test read it.
   - **`app/browser-tests.setup.ts`, `app/index.css`, `postcss.config.js`, `src/utils/scheduler.ts` and `tsconfig.json` joined on [#514](https://github.com/DetweilerRyan/split/issues/514), on 2026-12-22.** `motion-tests.real` checks that each shared file `motion-tests.ts` names exists.
+  - **`.storybook`, `next.config.ts` and `src/domain/money/iso4217.json`** are there since `story-tests.real` checks the same of `story-tests.ts`.
 - **Always on `main`.** Path filters miss hidden dependencies ([Gleb Bahmutov on testing monorepo apps](https://glebbahmutov.com/blog/test-monorepo-apps), read 2026-11-30), and these tests had two the filter left out on purpose. Running on every push to `main` catches such a break after merge. Adding `src/` and `app/` to the filter would run the real tests on nearly every pull request, undoing it.
   - **`oxcrap/functions.real`** scored every file in `src/` and `app/`. [#205](https://github.com/DetweilerRyan/split/pull/205), merged 2026-12-01, moved it to fixtures of its own before this merged.
   - **`property-soak.real`'s "is loaded by" checks** ran `src/domain/money/currency.property.test.ts`, which the filter doesn't name. [#207](https://github.com/DetweilerRyan/split/issues/207) moved them to fixtures on 2026-12-01, after this merged. `vitest.config.ts` stayed in the filter, since the checks run it as their subject.
   - **Real tests may no longer read the repository's code as data,** under [real testing's test data rules](testing/real-testing.md#test-data) ([#208](https://github.com/DetweilerRyan/split/pull/208)). So the filter needs only the files real tests run as their subject.
 
-## The motion tests in their own job
+## The motion tests and stories in a job of their own
 
 - **From [#514](https://github.com/DetweilerRyan/split/issues/514), on 2026-12-22,** which took motion tests out of `npm test`, so the `Definition of done` job no longer ran them. [Motion testing's sidecar](testing/motion-testing.meta.md#run-only-for-a-change-that-could-affect-them) has the owner's words.
 - **All of them on `main`,** as the issue's plan says. Choosing by a branch's changes [can miss one](testing/motion-testing.meta.md#run-only-for-a-change-that-could-affect-them).
@@ -112,6 +113,12 @@ The owner asked for a fast run ("3 to 5 minutes is way too long for a small repo
   - **Option not taken: all of them,** which the owner's words rule out for a change that can't affect motion.
   - **Option not taken: none,** which would leave a change to motion unchecked by the CI run someone asked for.
 - **It checks out all history,** since choosing needs the merge base with `origin/main`.
+- **The stories run in the motion tests' job, as steps of their own.** Both play motion on real time in a browser, and need the same image, history and install.
+  - **Option not taken: a job of their own.** It would install everything again for about 20 seconds of tests. On 2026-12-22, the motion job took 197 to 209 s with every motion test and `Definition of done` 380 to 424 s, so the added steps don't lengthen a run. **(evidence)**
+  - **Option not taken: a step in `Definition of done`.** That job is the longest. A story had also failed there on #517's run, beside other browser tests. **(evidence)**
+  - **A labelled pull request runs the changed ones, and `main` runs all,** for the motion tests' reasons above.
+  - **Cost:** the two share one job result, so a reader opens it to see which failed.
+  - **Reopen when:** this job becomes the longest.
 
 ## The entry imports check
 

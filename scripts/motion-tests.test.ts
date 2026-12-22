@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { holding } from './motion-tests.testing.ts';
-import { changedPackage, motionTestsFor, PACKAGES } from './motion-tests.ts';
+import { afterDeleting, holding, lockfile } from './changed-tests.testing.ts';
+import { changedPackage, type Files, testsFor } from './changed-tests.ts';
+import { MOTION } from './motion-tests.ts';
+
+function motionTestsFor(changed: readonly string[], files: Files) {
+  return testsFor(MOTION, changed, files);
+}
 
 /** A café's app: which files it has, and what each imports. */
 const IMPORTS = {
@@ -50,7 +55,7 @@ function some(...tests: readonly string[]) {
   return { kind: 'some', tests };
 }
 
-describe('motionTestsFor', () => {
+describe('the motion tests', () => {
   it.each([
     ['a module its tests load through a helper', 'app/cafe/Menu.tsx', MENU],
     ['a module’s part', 'app/cafe/_menu/MenuRow.tsx', MENU],
@@ -70,6 +75,9 @@ describe('motionTestsFor', () => {
     'app/cafe/Menu.browser.test.tsx',
     'app/cafe/Menu.stories.tsx',
     'app/cafe/Sign.tsx',
+    // These run every story.
+    '.storybook/preview.ts',
+    'next.config.ts',
     'package.json',
     'scripts/tool.ts',
     // The motion tests load these, but they're from folders that choose none.
@@ -116,7 +124,9 @@ describe('motionTestsFor', () => {
     });
     const changed = ['app/cafe/Bun.ts', 'app/cafe/Cup.ts', 'app/cafe/Tea.ts'];
 
-    expect(motionTestsFor(changed, files)).toStrictEqual(some(...files.motionTests));
+    expect(motionTestsFor(changed, files)).toStrictEqual(
+      some(...files.listed.filter(MOTION.isTest)),
+    );
   });
 
   it.each([
@@ -143,38 +153,22 @@ describe('motionTestsFor', () => {
     ['a document', 'app/cafe/Menu.readme.md', []],
     ['a motion test', MENU[0], []],
   ])('runs those named for its module, for %s that was deleted', (_, deleted, tests) => {
-    const { loadedBy, ...files } = without(deleted);
-    // Nothing loads it any more.
-    function loads(file: string) {
-      return loadedBy(file).filter((each) => each !== deleted);
-    }
+    const files = afterDeleting(deleted, without(deleted));
 
-    expect(motionTestsFor([deleted], { ...files, loadedBy: loads })).toStrictEqual(some(...tests));
+    expect(motionTestsFor([deleted], files)).toStrictEqual(some(...tests));
   });
 });
 
-describe('changedPackage', () => {
-  function lockfile(versions: Readonly<Record<string, string>>) {
-    const packages: Record<string, { readonly version?: string }> = { '': {} };
-    for (const [name, version] of Object.entries(versions)) {
-      packages[`node_modules/${name}`] = { version };
-    }
-    return JSON.stringify({ packages });
-  }
+describe('a package whose version changes', () => {
+  it('runs every motion test, for one that renders or drives them', () => {
+    const [before, after] = [lockfile({ react: '1.0.0' }), lockfile({ react: '1.0.1' })];
 
-  it.each(PACKAGES)('gives %s when its version differs', (name) => {
-    expect(changedPackage(lockfile({ [name]: '1.0.0' }), lockfile({ [name]: '1.0.1' }))).toBe(name);
+    expect(changedPackage(MOTION.packages, before, after)).toBe('react');
   });
 
-  it('gives one added or removed', () => {
-    expect(changedPackage(lockfile({}), lockfile({ react: '1.0.0' }))).toBe('react');
-    expect(changedPackage(lockfile({ react: '1.0.0' }), lockfile({}))).toBe('react');
-  });
+  it.each(['next', 'axe-core', 'storybook'])('runs none for %s, which runs every story', (name) => {
+    const [before, after] = [lockfile({ [name]: '1.0.0' }), lockfile({ [name]: '1.0.1' })];
 
-  it('gives none when only other packages, or another package’s own copy, differ', () => {
-    const before = lockfile({ react: '1.0.0', zod: '1.0.0', 'next/node_modules/react': '1.0.0' });
-    const after = lockfile({ react: '1.0.0', zod: '2.0.0', 'next/node_modules/react': '2.0.0' });
-
-    expect(changedPackage(before, after)).toBeUndefined();
+    expect(changedPackage(MOTION.packages, before, after)).toBeUndefined();
   });
 });

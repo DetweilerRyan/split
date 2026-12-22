@@ -53,7 +53,7 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 
 Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input).
 
-- **Let axe check every story,** and fix what it finds as [Stories](../engineering/stories.md#running-them) says.
+- **Let axe check every story a change could affect,** and fix what it finds as [Stories](../engineering/stories.md#running-them) says.
 
 ## Changing this document
 

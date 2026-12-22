@@ -24,13 +24,12 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    gh pr checks <n> --watch
    ```
 
-   - **Give the command a timeout longer than a CI run,** about three minutes, or run it in the background. A run of every motion test takes longer.
+   - **Give the command a timeout longer than a CI run,** about three minutes, or run it in the background. A run of every motion test and story takes longer.
    - **If it says no checks were reported, wait a few seconds and run it again.** The run hasn't started yet, so this isn't a failure.
    - **If a check fails,** follow [CI](../engineering/ci.md#when-a-run-fails), then wait again.
 
 4. **Mark it ready only when:**
    - every check in [`AGENTS.md`'s definition of done](../../AGENTS.md#definition-of-done) passed in your local run, on the commit you pushed;
-   - the motion tests the branch could affect have passed, as [Motion testing](../engineering/testing/motion-testing.md#running-them) says when to run them;
    - any [CI](../engineering/ci.md) run on that commit has passed;
    - any preview check its description lists has passed, or the owner has answered for one that couldn't run, as [Verifying work](verifying-work.md) says;
    - any review round has ended, as step 5 says;

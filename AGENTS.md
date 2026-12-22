@@ -49,20 +49,22 @@ A file's `.meta.md` sidecar holds the reasons behind it. Read a sidecar only whe
 
 A change is not done until each of these exits with code 0, run from the repository root. Run them yourself before pushing: a change is done when they pass locally. A pull request needs no CI run; [CI](docs/engineering/ci.md#when-it-runs) says when one runs.
 
-| Check             | Command                       |
-| :---------------- | :---------------------------- |
-| Lint              | `npm run lint`                |
-| Formatting        | `npm run format:check`        |
-| Types             | `npm run typecheck`           |
-| Tests             | `npm test`                    |
-| Tooling tests     | `npm run test:tooling`        |
-| CRAP score        | `npm run oxcrap`              |
-| Production build  | `npm run build`               |
-| Entry imports     | `npm run check:entry-imports` |
-| Storybook build   | `npm run build-storybook`     |
-| End-to-end tests  | `npm run test:e2e`            |
-| Service tests     | `npm run test:service`        |
-| Workflow security | `npm run lint:workflows`      |
+| Check             | Command                        |
+| :---------------- | :----------------------------- |
+| Lint              | `npm run lint`                 |
+| Formatting        | `npm run format:check`         |
+| Types             | `npm run typecheck`            |
+| Tests             | `npm test`                     |
+| Stories           | `npm run test:stories:changed` |
+| Motion tests      | `npm run test:motion:changed`  |
+| Tooling tests     | `npm run test:tooling`         |
+| CRAP score        | `npm run oxcrap`               |
+| Production build  | `npm run build`                |
+| Entry imports     | `npm run check:entry-imports`  |
+| Storybook build   | `npm run build-storybook`      |
+| End-to-end tests  | `npm run test:e2e`             |
+| Service tests     | `npm run test:service`         |
+| Workflow security | `npm run lint:workflows`       |
 
 `npm run format` fixes formatting in place. Lint rules are in [`.oxlintrc.json`](.oxlintrc.json) and formatter settings in [`.oxfmtrc.json`](.oxfmtrc.json); a warning fails the lint check. Gherkin `.feature` files are linted by [`.gplintrc`](.gplintrc)'s rules and formatted by [`scripts/format-features.ts`](scripts/format-features.ts), through the same commands, and the lint check fails on a step definition no feature uses ([`scripts/check-unused-steps.ts`](scripts/check-unused-steps.ts)). It also fails on a module in `src/components/` or `src/hooks/` that fewer than two folders import ([`scripts/check-shared-folders.ts`](scripts/check-shared-folders.ts)). Links in Markdown files are checked by [`.rumdl.toml`](.rumdl.toml)'s rules, through `npm run lint`. Disable a rule only on the line it flags, with a comment saying why the rule doesn't fit there. The entry imports check fails when app code can load before the `Temporal` polyfill ([its README](scripts/check-entry-imports/README.md)).
 

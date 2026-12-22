@@ -18,12 +18,13 @@ import { serveInstalledPackages } from './scripts/serve-installed-packages';
 // time; `<module>.real.test.ts` and `<module>.real.property.test.ts` run in Node with
 // real programs and files, and every other `<module>.test.ts(x)` runs in Node,
 // `<module>.property.test.ts` included. Only the unit project and the browser project's Chromium
-// run count towards the coverage report oxCrap reads: `npm test` runs `real`, `polyfill`, the
-// stories and the WebKit run in a second pass with coverage off, as
+// run count towards the coverage report oxCrap reads: `npm test` runs `real`, `polyfill` and the
+// WebKit run in a second pass with coverage off, as
 // docs/engineering/testing/crap-testing-practices.md says, since V8's coverage reads only
-// Chromium. `npm test` leaves out two projects: `motion`, which `npm run test:motion` and
+// Chromium. `npm test` leaves out three projects: `motion`, which `npm run test:motion` and
 // `npm run test:motion:changed` run, as docs/engineering/testing/motion-testing.md#running-them
-// says; and `service`, `<module>.service.test.ts`, tests against a local copy of a service the
+// says; `storybook`, the stories, which `npm run test:stories` and `npm run test:stories:changed`
+// run, as docs/engineering/stories.md#running-them says; and `service`, `<module>.service.test.ts`, tests against a local copy of a service the
 // app's server calls, which `npm run test:service` runs, since they need Docker. The tooling's
 // Vitest tests are vitest.tooling.config.ts's and vitest.tooling-real.config.ts's, which `npm run
 // test:tooling` runs.

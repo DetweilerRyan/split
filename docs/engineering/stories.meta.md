@@ -33,12 +33,27 @@ The coordinator's brief for #305 asked for stories of the room view's presentati
 - **The toast kept 1rem from both edges on 2026-12-09,** as the [owner chose](https://github.com/DetweilerRyan/split/pull/307#issuecomment-7563762957) in review round 2. It had had only a right inset, so the offline-rate message touched a phone's left edge. A maximum width of the screen less 2rem kept it right-aligned and one line wide on a desktop.
 - **The `RestaurantModal` story found an axe violation on 2026-12-09:** each detail's `<dt>` and `<dd>` sat inside a nested `<div>` beside the icon, which a `<dl>` doesn't allow. The fix moved the icon into the `<dt>`, and the dialog looked the same.
 
-## Story tests run in `npm test`
+## Run only for a change that could affect them
 
-- **Decision:** on 2026-12-09, the `storybook` Vitest project joined `npm test`'s second pass, with `real` and `polyfill`, so it added no check to the definition of done or to CI. It took about 8 to 10 seconds for 50 stories, in a run of its own.
-- **Coverage off:** a story renders a component without asserting what it does, so its coverage would lower CRAP scores for code no test checks. So on 2026-12-09, the pass had coverage off, `vitest.config.ts` left stories out of the coverage report, and `.oxcraprc.json` left them out of scoring.
-- **Not taken:** a script of its own, which would be one more check for the same `vitest run`.
-- **The a11y check was `error` on 2026-12-09:** an axe violation failed the story's test. A probe story with an unlabelled button failed on axe's `button-name` rule.
+- **`npm test` and the Stop hook run no story; the definition of done runs those a branch could affect.** The stories render on real time and grow in number with the app, while many changes touch nothing they load. The owner decided it on [#518](https://github.com/DetweilerRyan/split/issues/518), on 2026-12-22: the stories should be "given the same treatment as the motion tests", whose reasons are in [motion testing's sidecar](testing/motion-testing.meta.md#run-only-for-a-change-that-could-affect-them).
+  - **Option not taken: every story in `npm test`,** which needed no check of its own. It ran all of them for every change.
+  - **Cost: a passing `npm test` says nothing about axe.** The axe checks of a component's states live in the stories. The end-to-end tests scan only the screens a scenario ends on.
+  - **Reopen when:** an axe violation reaches `main` that the chosen stories missed.
+- **A story runs when it loads a changed file, in any folder.** A story shows the data it's given, so the domain's and sync's code change what it renders and what axe reads. Motion tests leave out four folders, since that code seldom changes how anything moves.
+  - **Option not taken: leaving out the same four folders.** Of the 60 pull requests merged last by 2026-12-22, it would have spared none a story run. It would have skipped stories that load what changed: 15 of 20 on #511, and 9 of 18 on #410. **(evidence)**
+- **What it chooses:** some stories for 14 of those 60, every one for 21, and none for 25. Each was tried on its own merged tree, on 2026-12-22, by running the script there against the commit before its first. **(evidence)**
+- **What runs every story:**
+  - **All of `.storybook/`, as a folder.** Storybook reads some files there by name, such as `preview-head.html`, which nothing imports.
+  - **`next.config.ts`,** which Storybook's Next.js plugin loads. With a `throw` added to it on 2026-12-22, no story started. **(evidence)**
+  - **`src/domain/money/iso4217.json` and `app/index.css`,** since rev-dep lists no JSON or CSS.
+  - **`tsconfig.json`,** as for [motion tests](testing/motion-testing.meta.md#run-only-for-a-change-that-could-affect-them).
+  - **What those files load.** `vitest.config.ts` loads code for other projects too, so a change to `src/utils/signJwt.ts` runs every story for nothing. It's the reason the script gave for 2 of the 60. Listing exceptions would cost more than those runs. **(house choice)**
+  - **A package in the script's list, when its installed version changes.** axe-core is there, though it comes with Storybook's addon, since a new version checks new rules.
+- **What it misses:** a package outside the list, such as the fonts, and a file rev-dep doesn't list that isn't named. The run on `main` catches them.
+- **One module chooses for both kinds, and each kind is a list of what differs.** The two ask one question of a branch, so a fix to how it's answered must reach both.
+  - **Option not taken: one script that takes the kind as an argument.** The lists change for different reasons, so each has its own file.
+- **Coverage is off:** a story renders a component without asserting what it does, so its coverage would lower CRAP scores for code no test checks. A story run also never replaces the report oxCrap reads.
+- **An axe violation fails the story's test,** through the `error` setting. A probe story with an unlabelled button failed on axe's `button-name` rule, on 2026-12-09.
 
 ## Configuration workarounds
 

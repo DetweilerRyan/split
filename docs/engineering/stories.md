@@ -38,7 +38,18 @@ A story renders one state of a component in [Storybook](https://storybook.js.org
 - **`npm run storybook`** starts the dev server on port 6006, on every interface, with telemetry off. It reloads as code changes.
 - **`npm run build-storybook`** writes a static build to `storybook-static/`, which `.gitignore` lists.
 - **A Vercel preview serves the static build too,** at the address [Deployment](deployment.md#storybook-on-previews) gives.
-- **`npm test` runs each story as a test** in the `storybook` [Vitest project](testing/testing-conventions.md#which-project-a-test-belongs-in). A story fails when it throws, its `play` fails, or axe finds a violation.
+- **Each story is also a test,** in the `storybook` [Vitest project](testing/testing-conventions.md#which-project-a-test-belongs-in). It fails when it throws, its `play` fails, or axe finds a violation.
+
+  | Command                        | What it runs, in Chromium                                                                  |
+  | :----------------------------- | :----------------------------------------------------------------------------------------- |
+  | `npm run test:stories:changed` | The stories this branch could affect, uncommitted changes included. With none, it says so. |
+  | `npm run test:stories`         | Every story, or only the files you name after `--`.                                        |
+  - **`npm test` and the Stop hook run no story, so neither catches an axe violation.** The commands above do, and the [definition of done](../../AGENTS.md#definition-of-done) has the first. The [end-to-end tests](testing/end-to-end-testing.md) scan only where a scenario ends.
+    - Wrong: reading a passing `npm test` as proof that a component has no axe violation.
+  - **Don't run them all in the middle of a change.** While you write a story or change its component, run its file alone: `npm run test:stories -- <file>`.
+  - **When a change could break a story it didn't choose, name that story yourself.** It chooses each story that loads a changed file, in any folder. [Its script](../../scripts/story-tests.ts) lists what runs them all.
+  - Wrong: running every story for a change that no story loads.
+
 - **Fix an axe violation in the component,** never by changing a story's `parameters.a11y`. Ask the owner before changing a colour for contrast.
 - **Expect Storybook to warn that TypeScript 7 is unsupported** on every start and every Vitest run. Don't act on it: the owner rejected TypeScript 6, so Controls stay empty.
 

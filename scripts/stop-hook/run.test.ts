@@ -330,7 +330,6 @@ describe('run, as a session stops', () => {
       `${UNIT} app/card/Card.tsx`,
       `${REAL} app/card/Card.tsx`,
       `${BESIDE} app/card/Card.browser.test.tsx app/card/useCard.test.ts`,
-      'vitest run --project storybook --coverage.enabled=false --passWithNoTests app/card/Card.stories.tsx',
       'oxcrap scripts/oxcrap/oxcrap.ts --coverage /work/browser/coverage-final.json app/card/Card.tsx',
     ]);
   });
@@ -403,7 +402,6 @@ describe('run, as a session stops', () => {
 
   it.each([
     ['a real test', '--project real', ['src/grade.ts', 'scripts/oxcrap/check.ts']],
-    ['a story', '--project storybook', ['app/card/Card.tsx', 'app/card/Card.stories.tsx']],
     ['a tooling real test', 'vitest.tooling-real.config.ts', ['scripts/oxcrap/check.ts']],
   ])(
     'scores nothing with oxCrap when %s fails, though it writes no coverage',
@@ -411,7 +409,7 @@ describe('run, as a session stops', () => {
       const { tools, calls } = fakes(changed(...files), {
         vitestFails: failing,
         reports: {
-          '/work/unit/coverage-final.json': coverageOf('src/grade.ts', 'app/card/Card.tsx'),
+          '/work/unit/coverage-final.json': coverageOf('src/grade.ts'),
           '/work/tooling/coverage-final.json': coverageOf('scripts/oxcrap/check.ts'),
         },
       });

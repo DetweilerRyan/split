@@ -31,10 +31,6 @@ export const RUNS = {
     tests: 'The tests beside the changes',
     args: ['run', '--project', 'unit', '--project', 'browser (chromium)', OFF, QUIET],
   },
-  stories: {
-    tests: 'The stories beside the changes',
-    args: ['run', '--project', 'storybook', OFF, QUIET],
-  },
   toolingUnit: {
     tests: 'The tooling unit tests the changes affect',
     args: ['related', '--run', '-c', 'vitest.tooling.config.ts', OFF, QUIET],

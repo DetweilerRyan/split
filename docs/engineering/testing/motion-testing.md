@@ -289,15 +289,14 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 
 ### Running them
 
-`npm test`, the [definition of done](../../../AGENTS.md#definition-of-done) and the Stop hook run no motion test.
+`npm test` and the Stop hook run no motion test. The [definition of done](../../../AGENTS.md#definition-of-done) runs the first of these commands:
 
 | Command                       | What it runs, in both browsers                                                                  |
 | :---------------------------- | :---------------------------------------------------------------------------------------------- |
 | `npm run test:motion:changed` | The motion tests this branch could affect, uncommitted changes included. With none, it says so. |
 | `npm run test:motion`         | Every motion test, or only the files you name after `--`.                                       |
 
-- **Run `npm run test:motion:changed` once, after the definition of done passes.** They're slow, so don't run it in the middle of a change.
-- **Run it again only after a later change to what those tests cover.**
+- **Don't run either in the middle of a change.** They're slow.
 - **While you write or fix a motion test, run its file alone:** `npm run test:motion -- <file>`.
 - **When a change could move something in a motion test it didn't choose, name that test yourself.** It chooses each motion test that loads a changed file. But a change to code in `src/domain/`, `src/services/`, `src/sync/` or `src/utils/` chooses none, except to a test helper or the scheduler. [Its script](../../../scripts/motion-tests.ts) lists the files that run them all.
 - **Say in the pull request which motion tests ran,** or that the command chose none.
@@ -307,11 +306,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 
 ### Measuring how often one fails
 
-`npm run test:flaky` is a tool to run by hand. **Never run it from a hook, a check or CI, or as a routine step of a change.**
-
-- **Run it when a test has been seen to flake,** or when you or the owner judge that a test is worth measuring.
-- **Measure a few tests, never the whole suite.**
-- Wrong: loaded runs of each motion test a pull request adds or changes, because it's a motion test.
+`npm run test:flaky` is one of the [runs to make only by hand](testing-conventions.md#runs-to-make-only-by-hand). **Measure a few tests with it, never the whole suite.**
 
 It runs one test file again and again, first on a quiet machine, then beside [stress-ng](https://github.com/ColinIanKing/stress-ng)'s load. It counts each test's failures in each browser. [Its header comment](../../../scripts/test-flaky/test-flaky.ts) lists its options.
 

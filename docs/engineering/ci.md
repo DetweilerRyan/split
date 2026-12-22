@@ -1,6 +1,6 @@
 # CI
 
-[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs the [definition-of-done checks](../../AGENTS.md#definition-of-done) in three GitHub Actions jobs, and the [motion tests](testing/motion-testing.md#running-them) in a fourth. `Tooling tests` runs `npm run test:tooling`, then `npm run oxcrap:tooling`: on a pull request only when a path the tests it runs depend on changed, and otherwise always. `Workflow security` runs `npm run lint:workflows` in Docker: [zizmor](https://docs.zizmor.sh/)'s security audit of the workflows, then [actionlint](https://github.com/rhysd/actionlint)'s check of their syntax, expressions and shell scripts. `Definition of done` runs every other check, with `npm run oxcrap:app` for the CRAP score. `Motion tests` runs `npm run test:motion:changed` on a pull request, and otherwise `npm run test:motion`, every one.
+[`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) runs the [definition-of-done checks](../../AGENTS.md#definition-of-done) in four GitHub Actions jobs. `Tooling tests` runs `npm run test:tooling`, then `npm run oxcrap:tooling`: on a pull request only when a path the tests it runs depend on changed, and otherwise always. `Workflow security` runs `npm run lint:workflows` in Docker: [zizmor](https://docs.zizmor.sh/)'s security audit of the workflows, then [actionlint](https://github.com/rhysd/actionlint)'s check of their syntax, expressions and shell scripts. `Motion tests and stories` runs `npm run test:motion:changed` and `npm run test:stories:changed` on a pull request. Otherwise it runs every one, with `npm run test:motion` and `npm run test:stories`. `Definition of done` runs every other check, with `npm run oxcrap:app` for the CRAP score.
 
 ## When it runs
 
@@ -74,12 +74,13 @@ Follow [GitHub workflows](github-workflows.md) for any workflow change. These ru
 
 - **The Liveblocks dev server's image moves as one.** The `liveblocks` service in `ci.yml` and the `liveblocks` script in `package.json` must name the image [`test-environment/liveblocksDevServer.ts`](../../test-environment/liveblocksDevServer.ts) names, by the same reference: tag and digest. Change all three in the same commit.
 - **Run the entry imports check after the production build,** in the `Definition of done` job.
-- **Run the Storybook build after the entry imports check,** in the `Definition of done` job. The story tests run inside `npm test`, in the `Tests` step.
+- **Run the Storybook build after the entry imports check,** in the `Definition of done` job.
 - **Run every tooling test, and oxCrap's score of itself, in the `Tooling tests` job only.** Keep the other checks in the `Definition of done` job.
   - **The exception is a tooling test that needs the browser.** It runs under `npm run test:e2e`, in the `Definition of done` job.
-- **Run every motion test on each push to `main`,** in the `Motion tests` job, never in `Definition of done`. That run catches what choosing by a branch's changes misses.
+- **Run every motion test and every story on each push to `main`,** in the `Motion tests and stories` job, never in `Definition of done`. That run catches what choosing by a branch's changes misses.
+  - **Run the stories even when a motion test fails,** so one failure doesn't hide the other.
   - Wrong: running only the changed ones on `main`.
-- **Never run `npm run test:flaky` in CI,** as [Motion testing](testing/motion-testing.md#measuring-how-often-one-fails) says.
+- **Never run in CI what [Testing conventions](testing/testing-conventions.md#runs-to-make-only-by-hand) says to run only by hand,** such as `npm run test:flaky`.
 - **Split another check into its own job only when a measured run shows it holding the others up, or slowed by them.** Say which in the pull request.
 - **Keep `Tooling tests`' path filter whole.** When a tooling test the job runs starts reading a file outside `PATHS`, add the file to `PATHS`. Add each path the stop hook's `TOOLING` list gains, too. Do both in the same pull request. Filter with a job step, not with the workflow's `paths:`.
 - **Give each job the `ci` label's `if`.** A job without it runs on every pull request.

@@ -1,64 +1,28 @@
-import { spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  globSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { existsSync, globSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { PACKAGES, SHARED } from './motion-tests.ts';
+import {
+  branched,
+  commit,
+  filesRunBy,
+  git,
+  lockfile,
+  runIn,
+  write,
+} from './changed-tests.testing.ts';
+import { MOTION } from './motion-tests.ts';
 import { isMotionTest } from './stop-hook/select.ts';
 
 const program = fileURLToPath(new URL('./motion-tests.ts', import.meta.url));
 
-function git(cwd: string, ...args: readonly string[]) {
-  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
-  if (result.status !== 0) throw new Error(result.stderr);
-}
-
-function write(cwd: string, files: Readonly<Record<string, string>>) {
-  for (const [file, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(cwd, file)), { recursive: true });
-    writeFileSync(join(cwd, file), text);
-  }
-}
-
-function commit(cwd: string, message: string) {
-  git(cwd, 'add', '--all');
-  const identity = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com'];
-  git(cwd, ...identity, 'commit', '--quiet', '--allow-empty', '-m', message);
-}
-
-function lockfile(versions: Readonly<Record<string, string>>) {
-  const packages: Record<string, { readonly version: string }> = {};
-  for (const [name, version] of Object.entries(versions)) {
-    packages[`node_modules/${name}`] = { version };
-  }
-  return JSON.stringify({ packages });
-}
-
-/**
- * A repository on a branch that has changed nothing since `main`. Its `test:motion` prints the
- * arguments it's given, and fails when there's a file named `motion-fails`.
- */
+/** A café's repository, on a branch that has changed nothing since `main`. */
 function repository() {
-  const cwd = mkdtempSync(join(tmpdir(), 'splitsmart-motion-tests-test-'));
-  onTestFinished(() => rmSync(cwd, { recursive: true }));
-  git(cwd, 'init', '--quiet', '--initial-branch=main');
-  write(cwd, {
-    'package.json': JSON.stringify({ scripts: { 'test:motion': 'node record.cjs' } }),
+  return branched('test:motion', {
     'package-lock.json': lockfile({ react: '1.0.0', zod: '1.0.0' }),
-    'record.cjs': `console.log('test:motion', JSON.stringify(process.argv.slice(2)));
-process.exitCode = require('node:fs').existsSync('motion-fails') ? 3 : 0;`,
     'app/[cafe]/Menu.tsx': "import { places } from './places';\nexport const Menu = places;\n",
     'app/[cafe]/places.ts': 'export const places = 1;\n',
     'app/[cafe]/Menu.motion.browser.test.tsx': "import { Menu } from './Menu';\nMenu;\n",
@@ -67,18 +31,11 @@ process.exitCode = require('node:fs').existsSync('motion-fails') ? 3 : 0;`,
     'app/index.css': '',
     'tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '@/*': ['./src/*'] } } }),
   });
-  commit(cwd, 'base');
-  git(cwd, 'checkout', '--quiet', '-b', 'branch');
-  return cwd;
 }
 
 /** Runs the program in `cwd`, and gives its exit status and what it and `test:motion` printed. */
 function run(cwd: string) {
-  const { status, stdout, stderr } = spawnSync(process.execPath, [program], {
-    cwd,
-    encoding: 'utf8',
-  });
-  return { status, stdout, stderr };
+  return runIn(cwd, program);
 }
 
 const NONE = {
@@ -199,7 +156,7 @@ describe('npm run test:motion:changed', () => {
 
   it('fails as the motion tests do', () => {
     const cwd = repository();
-    write(cwd, { 'app/[cafe]/Till.tsx': 'export const Till = 2;\n', 'motion-fails': '' });
+    write(cwd, { 'app/[cafe]/Till.tsx': 'export const Till = 2;\n', 'tests-fail': '' });
 
     expect(run(cwd)).toStrictEqual({ ...chose(TILL), status: 3 });
   });
@@ -223,28 +180,6 @@ const packageJson = z
   })
   .parse(JSON.parse(readFileSync('package.json', 'utf8')));
 
-/** The test files the npm script `script` would run, by project. It lists them, and runs none. */
-function filesRunBy(script: string) {
-  const listed = spawnSync(
-    'sh',
-    ['-c', script.replaceAll('vitest run', 'vitest list --filesOnly')],
-    {
-      encoding: 'utf8',
-      env: {
-        ...process.env,
-        NO_COLOR: '1',
-        PATH: [resolve('node_modules/.bin'), process.env.PATH].join(delimiter),
-      },
-    },
-  );
-  expect(listed.status, listed.stdout + listed.stderr).toBe(0);
-  const files = [...listed.stdout.matchAll(/^\[(.+?)\] (.+)$/gm)].map(([, project, file]) => ({
-    project,
-    file: file ?? '',
-  }));
-  return Map.groupBy(files, ({ project }) => project);
-}
-
 describe('package.json', { timeout: 60_000 }, () => {
   // The owner's decision on #514: motion tests run on their own, and only for a change that could
   // affect them.
@@ -252,7 +187,7 @@ describe('package.json', { timeout: 60_000 }, () => {
     const files = filesRunBy(packageJson.scripts.test);
 
     expect([...files.keys()]).toEqual(expect.arrayContaining(['unit', 'browser (webkit)']));
-    expect([...files.values()].flat().filter(({ file }) => isMotionTest(file))).toStrictEqual([]);
+    expect([...files.values()].flat().filter(isMotionTest)).toStrictEqual([]);
   });
 
   it('runs every motion test in npm run test:motion, in both browsers', () => {
@@ -261,21 +196,19 @@ describe('package.json', { timeout: 60_000 }, () => {
 
     expect(every).not.toStrictEqual([]);
     expect(
-      Object.fromEntries(
-        [...files].map(([project, listed]) => [project, listed.map(({ file }) => file).toSorted()]),
-      ),
+      Object.fromEntries([...files].map(([project, listed]) => [project, listed.toSorted()])),
     ).toStrictEqual({ 'motion (chromium)': every, 'motion (webkit)': every });
   });
 });
 
 describe('what runs every motion test', () => {
   it('names only files that exist', () => {
-    expect(SHARED.filter((file) => !existsSync(file))).toStrictEqual([]);
+    expect(MOTION.shared.filter((file) => !existsSync(file))).toStrictEqual([]);
   });
 
   it('names only packages package.json lists', () => {
     const listed = { ...packageJson.dependencies, ...packageJson.devDependencies };
 
-    expect(PACKAGES.filter((name) => !Object.hasOwn(listed, name))).toStrictEqual([]);
+    expect(MOTION.packages.filter((name) => !Object.hasOwn(listed, name))).toStrictEqual([]);
   });
 });
