@@ -168,18 +168,18 @@ function addPeople(
 }
 
 /**
- * The seed's website, time of purchase and rate's date, each as the value it is, to go with
- * `details`, which was made without them: the room holds a date or a URL as what it is.
+ * The seed's time of purchase and rate's date, each as the value it is, to go with `details`,
+ * which was made without them: the room holds a date as what it is. Its website is text, as the
+ * receipt wrote it, since nothing can freeze a `URL`.
  */
 function heldDetails(
   seed: ReceiptSeed,
   details: Readonly<Record<string, unknown>>,
 ): Readonly<Record<string, unknown>> {
   const { exchange } = details;
-  const held = { website: seed.website, purchasedAt: seed.purchasedAt };
   return {
-    // One the receipt doesn't print is left out, or blank.
-    ...Object.fromEntries(Object.entries(held).filter(([, each]) => typeof each === 'object')),
+    // One the receipt doesn't print is left out.
+    ...(seed.purchasedAt === undefined ? {} : { purchasedAt: seed.purchasedAt }),
     ...(typeof exchange === 'object' && exchange !== null
       ? { exchange: { ...exchange, date: seed.rateDate ?? '' } }
       : {}),
@@ -192,13 +192,8 @@ function seedWrites(
   seed: ReceiptSeed,
   people: readonly ParticipantId[],
 ): readonly Write[] | null {
-  // Without the three details held as what they are, so none is turned to text on the way.
-  const filled = storedSeed({
-    ...seed,
-    website: undefined,
-    purchasedAt: undefined,
-    rateDate: undefined,
-  });
+  // Without the two details held as what they are, so neither is turned to text on the way.
+  const filled = storedSeed({ ...seed, purchasedAt: undefined, rateDate: undefined });
   const named = filled.people.flatMap((name, index) => {
     const id = people[index];
     return id === undefined ? [] : [{ id, name }];

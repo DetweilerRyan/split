@@ -1,5 +1,4 @@
-import { assert, describe, expect, it } from 'vitest';
-import { z } from 'zod';
+import { describe, expect, it } from 'vitest';
 
 import { decoded, encoded } from './_shared-document/held';
 import { compareOwn, compareStamps, later, writeKey } from './_shared-document/stamp';
@@ -1173,7 +1172,7 @@ describe('what phones have already stored', () => {
   );
 });
 
-describe('a date, a time or a URL', () => {
+describe('a date or a time', () => {
   const day = Temporal.PlainDate.from('2026-12-19');
   const HELD: readonly (readonly [string, object])[] = [
     ['Temporal.PlainDate', day],
@@ -1184,7 +1183,6 @@ describe('a date, a time or a URL', () => {
     ['Temporal.Instant', Temporal.Instant.from('2026-12-19T20:15:00Z')],
     ['Temporal.ZonedDateTime', Temporal.ZonedDateTime.from('2026-12-19T20:15+01:00[Europe/Paris]')],
     ['Temporal.Duration', Temporal.Duration.from('P1DT2H')],
-    ['URL', new URL('https://daenzoal29.com/menu?x=1#top')],
   ];
   /** What `copy` gives another copy, as the text that crosses to it. */
   function sent(copy: SharedCopy): unknown {
@@ -1219,7 +1217,7 @@ describe('a date, a time or a URL', () => {
   );
 
   it('holds one inside a list or an object, in a row, and on a link', () => {
-    const inside = { on: day, at: [new URL('https://a.example/'), { deep: [day] }] };
+    const inside = { on: day, at: [Temporal.PlainTime.from('20:15'), { deep: [day] }] };
     const emma = { table: 'books', id: 'emma' };
     const ana = { table: 'readers', id: 'ana' };
     const copy = written(emptyCopy(), 'a', [
@@ -1250,10 +1248,6 @@ describe('a date, a time or a URL', () => {
     );
     expect(storable(shelf)).toBe(shelf);
     expect(storable(copy).state.tables).toBe(copy.state.tables);
-    // A `URL` can't be cloned anywhere. The polyfill's date is cloned as an empty object.
-    const at = new URL('https://a.example/');
-    const linked = written(copy, 'a', [{ kind: 'setValues', values: { at } }]);
-    expect(() => structuredClone(linked)).toThrow(/clone/i);
   });
 
   it.each([
@@ -1269,10 +1263,11 @@ describe('a date, a time or a URL', () => {
       'a date that must be read in such a calendar',
       { $type: 'Temporal.PlainDate', $value: '2026-12-19[!u-ca=gregory]' },
     ],
-    ['a URL written another way', { $type: 'URL', $value: 'HTTPS://A.example' }],
-    ['text that isn’t text', { $type: 'URL', $value: 7 }],
-    ['a tag with more beside it', { $type: 'URL', $value: 'https://a.example/', more: 1 }],
-    ['a tag with nothing to read', { $type: 'URL' }],
+    // A document holds a URL as text, so this tag is one no app knows.
+    ['a URL', { $type: 'URL', $value: 'https://a.example/' }],
+    ['text that isn’t text', { $type: 'Temporal.PlainDate', $value: 7 }],
+    ['a tag with more beside it', { $type: 'Temporal.PlainDate', $value: '2026-12-19', more: 1 }],
+    ['a tag with nothing to read', { $type: 'Temporal.PlainDate' }],
     ['a name every object has', { $type: 'constructor', $value: 'x' }],
   ])('keeps %s as it came, and passes it on', (_, tagged) => {
     const message = {
@@ -1297,7 +1292,10 @@ describe('a date, a time or a URL', () => {
   it('refuses to write what would read back as something else', () => {
     const refused = [
       { $type: 'Temporal.PlainDate', $value: '2026-12-19' },
-      [{ $type: 'URL', $value: 'https://a.example/' }],
+      [{ $type: 'Temporal.PlainTime', $value: '20:15:00' }],
+      // Nothing can freeze a `URL`, so a document holds one as text.
+      new URL('https://a.example/'),
+      { at: [new URL('https://a.example/')] },
       /x/,
       new Map([['a', day]]),
       { on: new Set([day]) },
@@ -1340,7 +1338,7 @@ describe('a date, a time or a URL', () => {
   });
 
   it('counts a value’s depth as stored, for a copy in use as for one read from storage', () => {
-    let deep: unknown = new URL('https://a.example/');
+    let deep: unknown = day;
     for (let depth = 0; depth < 32; depth += 1) deep = [deep];
     const state = {
       ...emptyCopy().state,
@@ -1401,47 +1399,8 @@ describe('a date, a time or a URL', () => {
     expect(writtenIn(ab.state.values.on!)).toHaveLength(3);
   });
 
-  it('lends a URL, never the copy’s own, so changing one changes no copy and nothing sent', () => {
-    const site = new URL('https://a.example/menu');
-    const emma = { table: 'books', id: 'emma' };
-    const ana = { table: 'readers', id: 'ana' };
-    const copy = written(emptyCopy(), 'a', [
-      { kind: 'setValues', values: { site, inside: { deep: [site] } } },
-      { kind: 'addRow', table: 'books', id: 'emma', given: { site }, values: { site } },
-      { kind: 'addRow', table: 'readers', id: 'ana', given: {}, values: {} },
-      { kind: 'setLink', link: 'read', from: emma, to: ana, value: site },
-    ]);
-    const before = JSON.stringify([storable(copy), messageFor(copy, {})]);
-    const view = readCopy(copy);
-    const [book] = view.rows('books');
-    const lent = [
-      view.values.site,
-      z.object({ deep: z.array(z.instanceof(URL)) }).parse(view.values.inside).deep[0],
-      book?.given.site,
-      book?.values.site,
-      view.link('read', emma, ana),
-      ...writtenIn(copy.state.values.site!),
-    ];
-    // The one given to `record` isn't the copy's either.
-    for (const each of [...lent, site]) {
-      assert(each instanceof URL);
-      expect(each.href).toBe('https://a.example/menu');
-      each.pathname = '/changed';
-    }
-
-    expect(JSON.stringify([storable(copy), messageFor(copy, {})])).toBe(before);
-    expect(readCopy(copy).values.site).toStrictEqual(new URL('https://a.example/menu'));
-  });
-
-  it('gives a date as the copy holds it, since nothing can change one', () => {
-    const copy = written(emptyCopy(), 'a', [{ kind: 'setValues', values: { on: day, n: [1] } }]);
-
-    expect(readCopy(copy).values.on).toBe(readCopy(copy).values.on);
-    expect(writtenIn(copy.state.values.n!)[0]).toBe(copy.state.values.n?.[0]?.value);
-  });
-
   it('reads back what it encoded, and encodes back what it read', () => {
-    const value = { a: [day, { b: new URL('https://a.example/') }], c: 'x', d: null };
+    const value = { a: [day, { b: Temporal.PlainTime.from('20:15') }], c: 'x', d: null };
     const json = encoded(value);
 
     expect(decoded(json)).toStrictEqual(value);

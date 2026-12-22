@@ -12,7 +12,6 @@ import {
   readCopy,
   receive,
   record,
-  storable,
 } from './sharedDocument';
 
 const bookId = z
@@ -328,6 +327,46 @@ describe('reading through a description', () => {
     expect(read(shelf).links.read(emma, ana)).toBe(false);
     expect(read(left).links.read(emma, ana)).toBe(true);
     expect(read(right).links.read(emma, ana)).toBe(true);
+  });
+});
+
+describe('a URL', () => {
+  // A document holds a URL as text, which a schema checks and brands. A caller makes a `URL` of it
+  // where it needs one's parts.
+  const href = z.httpUrl().brand<'Href'>();
+  const place = shared.document({
+    values: { site: shared.value(href.nullable(), { resolve: shared.either, fallback: null }) },
+    tables: {},
+    links: {},
+    actions: (doc) => ({
+      link: (site: z.infer<typeof href>) => [doc.set({ site })],
+    }),
+  });
+
+  it('is read as the text it was written as, branded, and the same after a reload', () => {
+    const copy = place.act(emptyCopy(), 'a').link(href.parse('https://a.example/menu?x=1'))!;
+    const { site } = place.reader()(copy).values;
+    const reloaded = place.reader()(loadCopy(structuredClone(copy))!).values.site;
+
+    expectTypeOf(site).toEqualTypeOf<z.infer<typeof href> | null>();
+    expect(site).toBe('https://a.example/menu?x=1');
+    expect(reloaded).toBe(site);
+    expect(new URL(site!).pathname).toBe('/menu');
+  });
+
+  it('shows the fallback for text that isn’t one, or is one of another scheme', () => {
+    for (const written of ['not a url', 'javascript:alert(1)', 7]) {
+      const copy = record(emptyCopy(), 'a', [{ kind: 'setValues', values: { site: written } }])!;
+
+      expect(place.reader()(copy).values.site).toBeNull();
+      expect(readCopy(copy).values.site).toBe(written);
+    }
+  });
+
+  it('can’t be written as a `URL`, which nothing can freeze', () => {
+    const url = new URL('https://a.example/');
+
+    expect(record(emptyCopy(), 'a', [{ kind: 'setValues', values: { site: url } }])).toBeNull();
   });
 });
 
@@ -661,58 +700,6 @@ describe('what a reader gives is frozen', () => {
     expect(JSON.stringify(copy.state)).toContain('{"deep":[1]}');
   });
 
-  it('gives a URL that isn’t the copy’s own, and the same one each time, wherever it’s held', () => {
-    const linked = shared.document({
-      values: {
-        site: shared.value(z.instanceof(URL).nullable(), {
-          resolve: shared.either,
-          fallback: null,
-        }),
-      },
-      tables: {
-        books: shared.row({
-          id: bookId,
-          given: {
-            site: shared.value(z.instanceof(URL).nullable(), {
-              resolve: shared.either,
-              fallback: null,
-            }),
-          },
-          values: {
-            site: shared.value(z.instanceof(URL).nullable(), {
-              resolve: shared.either,
-              fallback: null,
-            }),
-          },
-        }),
-      },
-      links: {},
-    });
-    const site = new URL('https://a.example/menu');
-    const emma = bookId.parse('emma');
-    const copy = written(emptyCopy(), 'a', [
-      { kind: 'setValues', values: { site } },
-      { kind: 'addRow', table: 'books', id: emma, given: { site }, values: { site } },
-    ]);
-    const before = JSON.stringify(storable(copy));
-    const see = linked.reader();
-    const shown = see(copy);
-    const [book] = shown.tables.books;
-    const given = [shown.values.site, book?.given.site, book?.values.site];
-    const later = see(written(copy, 'a', [{ kind: 'setValues', values: { other: 1 } }]));
-
-    expect(later.values.site).toBe(shown.values.site);
-    expect(later.tables.books[0]).toBe(book);
-    for (const each of given) {
-      assert(each instanceof URL);
-      each.pathname = '/changed';
-    }
-    expect(JSON.stringify(storable(copy))).toBe(before);
-    // The copy still holds what was written. What was changed is this phone's lent one, which
-    // every reader of the description shares, so it shows changed here and is never sent.
-    expect(readCopy(copy).values.site).toStrictEqual(new URL('https://a.example/menu'));
-  });
-
   it('freezes a value that holds itself, on a first read', () => {
     const seen = place.show(() => {
       const loop: { self?: unknown; list: unknown[] } = { list: [] };
@@ -899,12 +886,13 @@ describe('what a reader never gives', () => {
     expect(after.list[0]).toBe(before.list[0]);
   });
 
-  it('keeps a date or a URL that’s the same one, though another object, and gives one that differs', () => {
+  it('keeps a date that’s the same one, or a URL that says the same, though another object, and gives one that differs', () => {
     const see = reading((n) => ({
       n,
       on: Temporal.PlainDate.from('2026-12-19'),
       at: new URL('https://a.example/'),
       moved: Temporal.PlainDate.from('2026-12-19').add({ days: n }),
+      to: new URL(`https://a.example/${String(n)}`),
       text: n === 1 ? Temporal.PlainDate.from('2026-12-19') : '2026-12-19',
     }));
     const before = see(1);
@@ -913,6 +901,7 @@ describe('what a reader never gives', () => {
     expect(after.on).toBe(before.on);
     expect(after.at).toBe(before.at);
     expect(after.moved).not.toBe(before.moved);
+    expect(after.to.href).toBe('https://a.example/2');
     expect(after.moved).toStrictEqual(Temporal.PlainDate.from('2026-12-21'));
     expect(after.text).toBe('2026-12-19');
   });

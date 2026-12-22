@@ -19,9 +19,10 @@ Choose one of these for each thing the data needs:
 - **Store values that only make sense together as one value.** For example, a currency and its rate are one object, so a merge never mixes two phones' halves.
 - **Store values that people change separately as separate values.** For example, each tip, and the bank charge.
 - **Use a link, not a list of ids,** so two people can claim one item at once.
-- **Write a date, a time or a URL as the object it is:** any `Temporal` type, or a `URL`, on its own or inside a list or an object. It reads back as one that equals it. Never turn one to text first. Anything else must be what JSON can hold.
+- **Write a date or a time as the object it is:** any `Temporal` type, on its own or inside a list or an object. It reads back as one that equals it. Never turn one to text first. Anything else must be what JSON can hold.
+- **Write a URL as text.** `record` refuses a `URL`, since nothing can freeze one. Check and brand the text with a schema, such as `z.httpUrl().brand<'Href'>()`, and make a `URL` of it where its parts are needed.
 - **Only a date in the ISO calendar is held.** `record` refuses one in another, and a tag that names a calendar stays a plain object on every phone. The polyfill, which iPhones and the server use, knows few others. Show a date in someone's own calendar where it's shown.
-- **Keep to what every phone's browser reads,** for a time zone or a URL. A phone that can't read a value's text keeps it as a plain tagged object, and what's built on it shows its fallback there.
+- **Keep to what every phone's browser reads,** for a time zone. A phone that can't read a value's text keeps it as a plain tagged object, and what's built on it shows its fallback there.
 - **`record` refuses a value whose text doesn't read back as the same value,** such as a month and day made with a year of its own.
 
 ### When two phones write one value at once
@@ -55,7 +56,6 @@ if (phone !== null) {
 - **Store the whole copy, as `storable(copy)` gives it,** never the copy itself. JSON would write a date as bare text, and a device's storage throws for a built-in one and stores the polyfill's as an empty object. `loadCopy` reads it back, and gives `null` for one this app can't read, so leave it stored.
 - **Take `Stored<…>` wherever a copy, or a part of one, leaves:** a storage's parameter, or a function that writes JSON. Only `storable` and `messageFor` give one, so handing over the copy itself fails the type check. It catches the plain mistake only: a stored copy spread with a part of a live one still passes.
 - **Send what `messageFor` gives as it is.** It's ready for JSON, and `receive` reads it back.
-- **A read lends a `URL`, never the copy's own,** so changing one changes no copy and nothing sent. Don't change one all the same: readers of one description share what they give, so a changed one shows on this phone until its value is next written.
 - **Test what you build with `describeMerging`,** as [Merge testing](../../docs/engineering/testing/merge-testing.md) says. `npm run lint` fails without it.
 
 ## What it can't do
@@ -82,11 +82,12 @@ Most needs don't change it. A new value, table, field or link is only a new name
 
 ### Add a kind of value
 
-A copy holds a date, a time or a URL as the object it is, and stores it as `{ "$type": …, "$value": … }`. To add a kind:
+A copy holds a date or a time as the object it is, and stores it as `{ "$type": …, "$value": … }`. To add a kind:
 
-1. Add it to `KINDS` in `held.ts`: its tag, the text one writes as, and how to make one from that text.
-2. Check that its text reads back as a value that writes the same text. `decoded` reads no other.
-3. Add one to `HELD` in [`sharedDocument.test.ts`](sharedDocument.test.ts), and its stored form to `small` in [`sharedDocument.hostile.property.test.ts`](sharedDocument.hostile.property.test.ts).
+1. Add only a kind nothing can change once it's made, as no `Temporal` value can be. A copy's values are shared by everything that reads it.
+2. Add it to `KINDS` in `held.ts`: its tag, the text one writes as, and how to make one from that text.
+3. Check that its text reads back as a value that writes the same text. `decoded` reads no other.
+4. Add one to `HELD` in [`sharedDocument.test.ts`](sharedDocument.test.ts), and its stored form to `small` in [`sharedDocument.hostile.property.test.ts`](sharedDocument.hostile.property.test.ts).
 
 - **Never change what a tag means, or how its kind writes.** Every copy, on any version of the app, must read one the same way.
 - **An older app keeps a value of a kind it doesn't know** as the tagged object, and passes it on. What's built on it shows its fallback there until it's updated.

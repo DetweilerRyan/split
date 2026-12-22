@@ -48,12 +48,19 @@ Only the bank charge and a tip the receipt didn't record change once a room is m
 4. Add each business rule it must keep to the merge test's `always` or `settled`.
 5. Make `makeToday` throw for it in [`sharedRoom.property.test.ts`](sharedRoom.property.test.ts), which compares this room with the Yjs one, unless the Yjs room can do it too.
 
-### Hold a date or a URL
+### Hold a date
 
-The website, the time of purchase and the rate's date are each held as the value it is: a `URL` beside its text, a `Temporal` date or date and time, and a `Temporal` date.
+The time of purchase and the rate's date are each held as the value it is: a `Temporal` date or date and time, and a `Temporal` date.
 
-- **Write one as the value, never as text.** Anything else there shows as `invalid`, so a screen can say something is there that it can't read: text, which is never read as a date or a URL, or a kind of value a newer app stores.
+- **Write one as the value, never as text.** Anything else there shows as `invalid`, so a screen can say something is there that it can't read: text, which is never read as a date, or a kind of value a newer app stores.
 - **Read a new one with `fromHeld` in [`roomSnapshot.ts`](../receipt/roomSnapshot.ts),** which `heldRoomMetaSchema` uses. The Yjs room reads the same details from text.
+
+### Hold a URL
+
+The website is held as the text the receipt wrote, as the Yjs room holds it. `websiteSchema` checks it and makes its `URL` when the room is read.
+
+- **Store a URL as text, never as a `URL`.** `record` refuses one.
+- **Read one through a schema that checks it,** as `websiteSchema` allows only `http:` and `https:`.
 
 ### Change what a value means
 
