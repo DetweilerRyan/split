@@ -23,7 +23,8 @@ function isLinkHref(text: string): boolean {
 /**
  * The address of a link a person can follow, as the text an `<a href>` takes: an `http:`, `https:`
  * or `tel:` URL, written as the URL parser writes it. Make a `URL` of it where its parts are
- * needed.
+ * needed. It says nothing of what follows the scheme: a `tel:` one needn't be a number anyone can
+ * dial, and two that a browser opens as one page may be written differently.
  */
 export const linkHrefSchema = z
   .string()
