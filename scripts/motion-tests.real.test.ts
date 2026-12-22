@@ -174,7 +174,11 @@ describe('npm run test:motion:changed', () => {
 
 const packageJson = z
   .object({
-    scripts: z.object({ test: z.string(), 'test:motion': z.string() }),
+    scripts: z.object({
+      test: z.string(),
+      'test:motion': z.string(),
+      'test:motion:changed': z.string(),
+    }),
     dependencies: z.record(z.string(), z.string()),
     devDependencies: z.record(z.string(), z.string()),
   })
@@ -198,6 +202,10 @@ describe('package.json', { timeout: 60_000 }, () => {
     expect(
       Object.fromEntries([...files].map(([project, listed]) => [project, listed.toSorted()])),
     ).toStrictEqual({ 'motion (chromium)': every, 'motion (webkit)': every });
+  });
+
+  it('chooses with this script in npm run test:motion:changed', () => {
+    expect(packageJson.scripts['test:motion:changed']).toBe('node scripts/motion-tests.ts');
   });
 });
 

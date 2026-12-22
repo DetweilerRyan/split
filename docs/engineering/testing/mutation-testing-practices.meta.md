@@ -205,5 +205,5 @@ Asked on 2026-12-18 whether to extend Stryker to `scripts/stop-hook/`, the owner
 
 ## What would reopen this
 
-- **Running it in CI, or in the Stop hook:** changed-lines runs that prove fast enough to be [more than a run made by hand](testing-conventions.meta.md#runs-made-only-by-hand). The first full run, on 2026-11-23, took 78 s.
+- **Running it in CI, or in the Stop hook,** only once [the rule that it's run by hand](testing-conventions.meta.md#runs-made-only-by-hand) is reopened, which that entry says how. A faster run isn't enough.
 - **The app,** after oxCrap. On 2026-11-23, #64 named `src/utils/math.ts` and `src/store/seedCodec.ts` first. #94 later moved and split them.

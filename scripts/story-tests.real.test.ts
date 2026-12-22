@@ -67,6 +67,20 @@ test:stories ${JSON.stringify([MENU, TILL])}
     });
   });
 
+  it('fails as the stories do', () => {
+    const cwd = repository();
+    write(cwd, { 'app/[cafe]/Till.tsx': 'export const Till = 2;\n', 'tests-fail': '' });
+
+    expect(runIn(cwd, program)).toStrictEqual({
+      status: 3,
+      stdout: `Running the stories this branch could affect:
+  ${TILL}
+test:stories ${JSON.stringify([TILL])}
+`,
+      stderr: '',
+    });
+  });
+
   it('runs every story for a new file in .storybook/, what its files load, or a package', () => {
     const headed = repository();
     write(headed, { '.storybook/preview-head.html': '<meta name="cafe" />\n' });
@@ -83,7 +97,13 @@ test:stories ${JSON.stringify([MENU, TILL])}
 });
 
 const { scripts } = z
-  .object({ scripts: z.object({ test: z.string(), 'test:stories': z.string() }) })
+  .object({
+    scripts: z.object({
+      test: z.string(),
+      'test:stories': z.string(),
+      'test:stories:changed': z.string(),
+    }),
+  })
   .parse(JSON.parse(readFileSync('package.json', 'utf8')));
 
 describe('package.json', { timeout: 60_000 }, () => {
@@ -102,6 +122,10 @@ describe('package.json', { timeout: 60_000 }, () => {
 
     expect(every).not.toStrictEqual([]);
     expect(files.toSorted()).toStrictEqual(every);
+  });
+
+  it('chooses with this script in npm run test:stories:changed', () => {
+    expect(scripts['test:stories:changed']).toBe('node scripts/story-tests.ts');
   });
 });
 
