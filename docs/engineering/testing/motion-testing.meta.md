@@ -106,15 +106,24 @@ From [#514](https://github.com/DetweilerRyan/split/issues/514), on 2026-12-22. T
 
 - **What it saves:** on 2026-12-22, in the sandbox, `npm test` took 193 s with the motion tests and 42 s without, each started at a load average under 2. **(evidence)**
 - **Who else chooses tests by change:** [Google](https://abseil.io/resources/swe-book/html/ch23.html) runs fast tests before a merge and the rest after. [Chromatic's TurboSnap](https://www.chromatic.com/docs/turbosnap/setup) tests only the stories a change reaches. [Playwright](https://playwright.dev/docs/ci) says of its own `--only-changed`: "This is a heuristic and might miss tests."
-- **Chosen by name, then by nearby imports,** the session's call. The issue asked for names, not imports. But a component's parts, such as the joining screen's rows, have no motion test of their own name. So a change also reaches what the modules that import it reach, while importer and file are in one line of folders. **(house choice)**
+- **A motion test runs when it loads a changed file,** directly or through others, from [#516](https://github.com/DetweilerRyan/split/pull/516)'s review on 2026-12-22. Changes in `src/domain/`, `src/services/`, `src/sync/` and `src/utils/` are the exception. The issue asked for names, not imports, but a component's parts, such as the joining screen's rows, have no motion test of their own name. **(house choice)**
+  - **Option not taken: names, then imports between folders in one line,** as #516 first did. The review found it skipped tests a change broke. The joining screen loads the tap guard through a hook in another folder. With `followOwnPageScroll` broken there, 4 tests failed in two files it didn't choose. It was also hard to predict: `roomSnapshot.ts` chose four files, through a helper of its name, and `math.ts` none. **(evidence)**
+  - **Option not taken: every import, with no exception.** Most motion tests load code from those four folders, and it seldom changes how anything moves. Of the 60 pull requests merged last by 2026-12-22, it would run motion tests for 44, by the issue's count.
   - **Option not taken: a list of which test covers which module.** It goes stale silently when a module is added or renamed.
-  - **Option not taken: following every import.** Code used across the app reaches most motion tests, and seldom changes how anything moves. Of the 60 pull requests merged last by 2026-12-22, it would run motion tests for 44, by the issue's count.
-  - **What the rule taken gives:** 34 of those 60, 14 of them every test. #463 and #408, which changed the room's code and its links, run none. #505, which changed the tap guard's motion test, runs that one. **(evidence)**
+  - **Which folder changed decides, not those the test loads it through.** So a component that a motion test reached only through `src/utils/` would still choose it. No file in the four folders imported a component or a hook on 2026-12-22.
+  - **A test helper in the four folders still chooses the tests that load it.** The issue asks for that, and a helper sets up what those tests check: `scheduler.testing.ts` holds their fake clock.
+  - **Names count only for a deleted file,** since nothing loads one any more.
+- **What it chooses:** motion tests for 39 of those 60 pull requests, every one for 18 of them. Each was tried on its own merged tree, on 2026-12-22, by running the script there against the commit before its first. Four of the 39, #502, #431, #392 and #389, are there only because `tsconfig.json` and the scheduler run them all. On the same trees, the first rule chose some for 35. Older trees held fewer motion tests, so choose fewer. **(evidence)**
+- **What runs every motion test,** beyond the page's styles, the browser tests' setup and Vitest's config:
+  - **`tsconfig.json`,** from the same review. With it broken, rev-dep 3.3.0 stopped following `@/` imports and exited 0: it gave 25 of the joining screen's 54 files. So nothing chosen by imports can be trusted while it changes. **(evidence)**
+  - **`src/utils/scheduler.ts`,** though it's in `src/utils/`. It times what motion tests check, and 8 of the 11 motion test files loaded it on 2026-12-22. **(house choice)**
+  - **What those files load,** such as the plugins `vitest.config.ts` imports from `scripts/`.
+  - **A package in the script's list, when its installed version changes.** Any other change to `package-lock.json` runs none: #457 and #453, which updated `ws` and Vite, needed none. **(house choice)**
+  - A test checks that every file and package named still exists.
 - **What it misses:** these can change what a motion test sees, and choose none. The run on `main` is what catches them.
-  - Code used from across the app, such as `src/domain/` and `src/utils/`.
+  - Code in the four folders.
   - A package outside the script's list, such as Next.js, Vite or the fonts.
-  - A module that no motion test imports from nearby. On 2026-12-22, `pagePlace.ts` and `ShareModal.tsx` were two, and no motion test loaded either.
-- **A package in the script's list runs every motion test only when its installed version changes.** Any other change to `package-lock.json` runs none: #457 and #453, which updated `ws` and Vite, needed none. A test checks that every name in the list, and every shared file, still exists. **(house choice)**
+  - A file no motion test imports, such as a stylesheet other than `app/index.css`. There was none on 2026-12-22.
 - **Coverage is off,** so a motion run never replaces the report oxCrap reads.
 - **`npm test` can't start one again unnoticed.** A tooling test lists the files its script would run, and fails if one is a motion test.
 

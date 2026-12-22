@@ -65,6 +65,7 @@ process.exitCode = require('node:fs').existsSync('motion-fails') ? 3 : 0;`,
     'app/[cafe]/Till.tsx': 'export const Till = 1;\n',
     'app/[cafe]/Till.motion.browser.test.tsx': "import { Till } from './Till';\nTill;\n",
     'app/index.css': '',
+    'tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '@/*': ['./src/*'] } } }),
   });
   commit(cwd, 'base');
   git(cwd, 'checkout', '--quiet', '-b', 'branch');
@@ -82,7 +83,7 @@ function run(cwd: string) {
 
 const NONE = {
   status: 0,
-  stdout: 'No motion test covers what this branch changes.\n',
+  stdout: 'Nothing this branch changes calls for a motion test.\n',
   stderr: '',
 };
 
@@ -101,7 +102,7 @@ ${tests.map((test) => `  ${test}\n`).join('')}test:motion ${JSON.stringify(tests
 function ranAll(because: string) {
   return {
     status: 0,
-    stdout: `Running every motion test: this branch could affect "${because}", which they all use.
+    stdout: `Running every motion test, since this branch changes "${because}", which they all use.
 test:motion []
 `,
     stderr: '',
@@ -112,7 +113,7 @@ const MENU = 'app/[cafe]/Menu.motion.browser.test.tsx';
 const TILL = 'app/[cafe]/Till.motion.browser.test.tsx';
 
 describe('npm run test:motion:changed', () => {
-  it('says so and exits 0, starting no tests, when no motion test covers a change', () => {
+  it('says so and exits 0, starting no tests, when no change calls for a motion test', () => {
     const cwd = repository();
     expect(run(cwd)).toStrictEqual(NONE);
 
@@ -128,9 +129,30 @@ describe('npm run test:motion:changed', () => {
 
     expect(run(cwd)).toStrictEqual(chose(MENU));
 
-    write(cwd, { 'app/[cafe]/Till.testing.ts': 'export {};\n' });
+    const untracked = 'app/[cafe]/Sign.motion.browser.test.tsx';
+    write(cwd, { 'app/[cafe]/Till.tsx': 'export const Till = 2;\n', [untracked]: 'export {};\n' });
 
-    expect(run(cwd)).toStrictEqual(chose(MENU, TILL));
+    expect(run(cwd)).toStrictEqual(chose(MENU, untracked, TILL));
+  });
+
+  // As the joining screen loads the tap guard, through a hook in a third folder (#516's review).
+  it('runs the motion tests that load a primitive through other folders, by the @/ alias', () => {
+    const cwd = repository();
+    write(cwd, {
+      'src/components/ui/press.ts': 'export const press = 1;\n',
+      'app/[cafe]/_row/useSwipe.ts': "export { press } from '@/components/ui/press';\n",
+      'app/[cafe]/places.ts': "export { press as places } from './_row/useSwipe';\n",
+    });
+    commit(cwd, 'adds a primitive');
+    git(cwd, 'branch', '--force', 'main');
+    write(cwd, { 'src/components/ui/press.ts': 'export const press = 2;\n' });
+
+    expect(run(cwd)).toStrictEqual(chose(MENU));
+
+    // rev-dep can't follow the alias without it, so nothing chosen by imports can be trusted.
+    write(cwd, { 'tsconfig.json': '{ broken' });
+
+    expect(run(cwd)).toStrictEqual(ranAll('tsconfig.json'));
   });
 
   it('leaves out what only main changed since the branch left it', () => {
@@ -153,6 +175,14 @@ describe('npm run test:motion:changed', () => {
     rmSync(join(cwd, 'app/[cafe]/CashDesk.tsx'));
 
     expect(run(cwd)).toStrictEqual(chose(TILL));
+  });
+
+  it('doesn’t run a motion test that was deleted', () => {
+    const cwd = repository();
+    write(cwd, { 'app/[cafe]/Till.tsx': 'export const Till = 2;\n' });
+    rmSync(join(cwd, TILL));
+
+    expect(run(cwd)).toStrictEqual(NONE);
   });
 
   it('runs every motion test for a shared file, or a package that could affect them all', () => {
