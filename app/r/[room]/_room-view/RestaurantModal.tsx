@@ -3,9 +3,10 @@ import { CalendarDays, Globe, MapPin, Phone, Utensils } from 'lucide-react';
 import { Sheet } from '@/components/ui/Sheet';
 import type { Locale } from '@/domain/locale/locale';
 import { purchaseTimeText } from '@/domain/receipt/mealInfo';
-import { type LinkHref, mapsLink, phoneLink } from '@/domain/receipt/restaurantLinks';
+import { mapsLink, phoneLink } from '@/domain/receipt/restaurantLinks';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
+import type { LinkHref } from '@/utils/schemas/linkHref';
 
 import { Toast } from './Toast';
 import { UnreadableNote } from './UnreadableNote';
