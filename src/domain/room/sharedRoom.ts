@@ -15,6 +15,7 @@ import {
   participantIdSchema,
   receiptItemFieldsSchema,
   heldRoomMetaSchema,
+  tipsRecordedSchema,
 } from '@/domain/receipt/roomSnapshot';
 import { storedTextSchema } from '@/utils/schemas/storedText';
 import { type DocumentHandle, document, either, link, row, value } from '@/utils/sharedDefinition';
@@ -164,19 +165,6 @@ function addPeople(
     writes.push(room.tables.people.add(id, { colour }, { name: name.trim() }));
   }
   return writes;
-}
-
-/** Each of `fields` that's set, as `store` stores it. */
-function storedFields<T extends object>(
-  fields: Readonly<Partial<T>>,
-  store: <K extends keyof T>(key: K, value: T[K]) => unknown,
-): { readonly [K in keyof T]?: unknown } {
-  const kept: { [K in keyof T]?: unknown } = {};
-  for (const key in fields) {
-    const each = fields[key];
-    if (each !== undefined) kept[key] = store(key, each);
-  }
-  return kept;
 }
 
 /**

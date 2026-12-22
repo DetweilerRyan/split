@@ -1,6 +1,5 @@
 import { assert, describe, expect, it, vi } from 'vitest';
 
-import { zeroAmount } from '@/domain/money/amount';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { createParticipantId, itemIdSchema } from '@/domain/receipt/roomSnapshot';
 import { createRoomId } from '@/domain/room/roomId';
