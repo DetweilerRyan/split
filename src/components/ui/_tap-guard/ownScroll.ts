@@ -79,7 +79,8 @@ export function followOwnScroll(
   function scroll(event: Event) {
     const now = clock.now();
     const target = event.target instanceof Element ? event.target : pageScroller(page);
-    const theirs = holds(steered, target, now) || holds(own, target, now);
+    // Of what they steered, or carrying on their own scroll.
+    const theirs = [steered, own].some((steer) => holds(steer, target, now));
     if (theirs) own = { at: now, scroller: target };
     scrolled(target, theirs);
   }
