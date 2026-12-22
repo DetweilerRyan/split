@@ -61,6 +61,6 @@ const { hostname } = new URL(ticketLink(site, ticket));
 2. Check its form there if it isn't `http:` or `https:`. The parser leaves what follows any other scheme as it's written, a space or a `<` included.
 3. Add what it takes and refuses to [`linkHref.test.ts`](linkHref.test.ts), and a generator for it to [`linkHref.property.test.ts`](linkHref.property.test.ts).
 
-## Changing this module
+## Changing this document
 
 The reasons for what it takes and refuses are in [linkHref.meta.md](linkHref.meta.md). Read it only when changing or questioning the module.
