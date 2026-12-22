@@ -35,8 +35,8 @@ The coordinator's brief for #305 asked for stories of the room view's presentati
 
 ## Run only for a change that could affect them
 
-- **`npm test` and the Stop hook run no story; the definition of done runs those a branch could affect.** The stories render on real time and grow in number with the app, while many changes touch nothing they load. The owner decided it on [#518](https://github.com/DetweilerRyan/split/issues/518), on 2026-12-22: the stories should be "given the same treatment as the motion tests", whose reasons are in [motion testing's sidecar](testing/motion-testing.meta.md#run-only-for-a-change-that-could-affect-them).
-  - **Option not taken: every story in `npm test`,** which needed no check of its own. It ran all of them for every change.
+- **`npm test` and the Stop hook run no story; the definition of done runs those a branch could affect.** The stories render on real time and grow in number with the app, while many changes touch nothing they load. [Motion tests](testing/motion-testing.meta.md#run-only-for-a-change-that-could-affect-them) are treated the same way, for the same reasons.
+  - **Option not taken: every story in `npm test`,** which needs no check of its own. It runs all of them for every change.
   - **Cost: a passing `npm test` says nothing about axe.** The axe checks of a component's states live in the stories. The end-to-end tests scan only the screens a scenario ends on.
   - **Reopen when:** an axe violation reaches `main` that the chosen stories missed.
 - **A story runs when it loads a changed file, in any folder.** A story shows the data it's given, so the domain's and sync's code change what it renders and what axe reads. Motion tests leave out four folders, since that code seldom changes how anything moves.
@@ -57,6 +57,7 @@ The coordinator's brief for #305 asked for stories of the room view's presentati
 
 ## Configuration workarounds
 
+- **The `storybook` project logs each request its test server fails.** On 2026-12-22, 12 of 25 story files failed to load Storybook's own setup file, as in [#227](https://github.com/DetweilerRyan/split/issues/227), and nothing said what the server had answered. The definition of done runs this project, so a failure there should give its reason.
 - **The React Compiler.** `@storybook/nextjs-vite` 11.0.3 ignores `next.config.ts`'s `reactCompiler: true`. So on 2026-12-09, `viteFinal` added `@vitejs/plugin-react` with `babel-plugin-react-compiler`, both already installed.
   - **It came first in the plugin list.** Added last, the framework's own transform turned JSX into calls first. The compiler then skipped every component that calls no hook, such as `AppBar`: the built `AppBar` chunk had no cache checks. Added first, every story chunk had them, on 2026-12-09.
   - **Under Vitest, the plugin ran twice:** once from the root config's plugins, and once from `viteFinal`, which the Vitest addon applies. Compiling twice gave the same output as once, checked on `AppBar.tsx` on 2026-12-09, so only time is lost.

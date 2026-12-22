@@ -1,9 +1,9 @@
 // A Vite plugin that logs each request reaching Vite's middleware that the dev server answers with
 // an error status, cuts off, or closes without answering. Vitest answers its own pages before this
-// runs, so they aren't logged. vitest.config.ts adds it to the browser and motion projects, so when
-// a test file fails to import, as in #227, the log says whether the server answered 404, 500, or
-// not at all. Usage: `plugins: [logFailedRequests()]`, or `logFailedRequests(log)` to send the
-// lines elsewhere.
+// runs, so they aren't logged. vitest.config.ts adds it to the browser, motion and storybook
+// projects, so when a test file fails to import, as in #227, the log says whether the server
+// answered 404, 500, or not at all. Usage: `plugins: [logFailedRequests()]`, or
+// `logFailedRequests(log)` to send the lines elsewhere.
 
 import type { Plugin } from 'vitest/config';
 

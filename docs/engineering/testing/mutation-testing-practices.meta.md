@@ -22,8 +22,8 @@ Why [mutation testing](mutation-testing-practices.md) works the way it does here
     - `incrementalFile` is the option's name.
     - `--incremental` works with `--mutate`: a second run of the same lines reused all 27 of its mutants' results. Incremental mode came in the pull request [stryker-js#3609](https://github.com/stryker-mutator/stryker-js/pull/3609).
     - `--mutate` takes line ranges such as `grade.ts:20-40`.
-- **The agent procedure** follows the owner's three changes, from agentpatterns.ai's evidence:
-  - **Only when someone judges it worthwhile,** on 2026-12-22. [Testing conventions' sidecar](testing-conventions.meta.md#runs-made-only-by-hand) has the reason and the owner's words. Until then, a change to a scope's code called for a run once the definition of done passed.
+- **The agent procedure limits what a run costs, and who judges its survivors:**
+  - **Only when someone judges it worthwhile,** for the reason in [testing conventions' sidecar](testing-conventions.meta.md#runs-made-only-by-hand).
   - **Run it once, last.** [Staged evidence gates](https://agentpatterns.ai/verification/staged-evidence-gates-program-repair/) order checks cheapest first, and [execution budgeting](https://agentpatterns.ai/verification/execution-budgeting-program-repair/) suggests telling an agent a run is "expensive; use sparingly".
   - **Stop after four rounds.** MUTGEN ([arXiv 2506.02954](https://arxiv.org/abs/2506.02954)) reports that mutation scores "tend to converge after the fourth iteration". agentpatterns.ai's summary, "plateaus around four iterations", is its own wording. Further loops "start exercising equivalent mutants the filter missed".
   - **A second judge for equivalence.** The page says "raw mutation output runs at >50% survival rate on rigorous test suites", and advises "a different model, a learned classifier, or human review for equivalence". Meta's ACH ([arXiv 2501.12862](https://arxiv.org/abs/2501.12862)) raised its judge's precision from 0.79 to 0.95 with preprocessing.
@@ -205,5 +205,5 @@ Asked on 2026-12-18 whether to extend Stryker to `scripts/stop-hook/`, the owner
 
 ## What would reopen this
 
-- **Running it in CI, or in the Stop hook,** if the owner reverses [their decision that it's only run by hand](testing-conventions.meta.md#runs-made-only-by-hand), once changed-lines runs prove fast. The first full run, on 2026-11-23, took 78 s.
+- **Running it in CI, or in the Stop hook:** changed-lines runs that prove fast enough to be [more than a run made by hand](testing-conventions.meta.md#runs-made-only-by-hand). The first full run, on 2026-11-23, took 78 s.
 - **The app,** after oxCrap. On 2026-11-23, #64 named `src/utils/math.ts` and `src/store/seedCodec.ts` first. #94 later moved and split them.
