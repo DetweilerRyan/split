@@ -106,7 +106,7 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
 - **Focus:**
   - Focus moves to the sheet's first control when it opens, and returns to what opened it, or to `focusOnClose`, when it closes.
   - The page behind is inert, so focus and taps can't reach it.
-  - Arrow Up, Page Up, Home and Shift+Space never scroll the sheet away, even held, or pressed again, as its content reaches its top. Shift+Space on a button still presses it.
+  - While focus is in its content outside a form field, Arrow Up, Page Up, Home and Shift+Space never scroll the sheet away, even held, or pressed again, as the content reaches its top. Shift+Space on a button still presses it. With a form field focused, such as a checkbox, a radio or a text input, they still can.
 - **Motion:**
   - The sheet enters from the bottom edge and leaves the same way.
   - A swipe follows the finger and carries on with the browser's own momentum, even while the sheet rises or slides away.
