@@ -114,7 +114,7 @@ The owner asked for a fast run ("3 to 5 minutes is way too long for a small repo
   - **Option not taken: none,** which would leave a change to motion unchecked by the CI run someone asked for.
 - **It checks out all history,** since choosing needs the merge base with `origin/main`.
 - **The stories run in the motion tests' job, as steps of their own.** Both play motion on real time in a browser, and need the same image, history and install.
-  - **Option not taken: a job of their own.** It would install everything again for about 20 seconds of tests. On 2026-12-22, the motion job took 197 to 209 s with every motion test and `Definition of done` 380 to 424 s, so the added steps don't lengthen a run. **(evidence)**
+  - **Option not taken: a job of their own.** It would pull the image and install everything again, 34 s, for 32 s of stories. On [run 51186105279](https://github.com/DetweilerRyan/split/actions/runs/51186105279), 2026-12-22, which ran every one of both kinds, the shared job took 242 s and `Definition of done` 353 s. So the stories don't lengthen a run. **(evidence)**
   - **Option not taken: a step in `Definition of done`.** That job is the longest. A story had also failed there on #517's run, beside other browser tests. **(evidence)**
   - **A labelled pull request runs the changed ones, and `main` runs all,** for the motion tests' reasons above.
   - **Cost:** the two share one job result, so a reader opens it to see which failed.
