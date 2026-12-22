@@ -53,6 +53,7 @@ Anyone with a room's link, as before. A phone asks our own server, at `/api/room
 - **Keep to the [service tests](../docs/engineering/testing/service-testing.md) what only Convex shows:**
   - that it checks a pass;
   - that it runs these functions as deployed;
+  - that those read its own clock;
   - that it sends a watching phone each change.
 
 ## What it can't do yet

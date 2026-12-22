@@ -4,23 +4,16 @@ import { type Socket, connect as dial, createServer } from 'node:net';
 import { ConvexClient, ConvexHttpClient } from 'convex/browser';
 import { makeFunctionReference } from 'convex/server';
 import { describe, expect, inject, it as test, vi } from 'vitest';
+import { z } from 'zod';
 
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { itemIdSchema } from '@/domain/receipt/roomSnapshot';
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
 import { roomPassClaims } from '@/domain/room/roomPass';
-import { type RoomEdit, editRoom, showRoom } from '@/domain/room/sharedRoom';
+import { type RoomEdit, editRoom } from '@/domain/room/sharedRoom';
 import { sharedRoomIds } from '@/domain/room/sharedRoomIds';
 import { createSessionUserId } from '@/domain/user/sessionUserId';
-import {
-  type SharedCopy,
-  type Version,
-  compact,
-  emptyCopy,
-  messageFor,
-  receive,
-  versionOf,
-} from '@/utils/sharedDocument';
+import { type SharedCopy, type Version, emptyCopy, messageFor } from '@/utils/sharedDocument';
 import { es256PrivateKeySchema, signJwt } from '@/utils/signJwt';
 
 import { type Here, connectToConvex } from './convexRoomServer';
@@ -293,12 +286,6 @@ describe.concurrent('connectToConvex', () => {
     );
   });
 
-  it('keeps each room apart', async () => {
-    const [server, other] = [connect(newRoomId()), connect(newRoomId())];
-    await server.take(JSON.stringify(messageFor(copyWith('a', ['Ana']), {})));
-    expect(await sent(other)).toEqual({ kind: 'changes', changes: [] });
-  });
-
   it('sends only the changes a copy lacks, however often it was sent them', async () => {
     const server = connect(newRoomId());
     const copy = copyWith('b', ['Cleo'], copyWith('a', ['Ana', 'Bob']));
@@ -309,39 +296,6 @@ describe.concurrent('connectToConvex', () => {
       kind: 'changes',
       changes: [copy.log[1]],
     });
-  });
-
-  it('takes no whole state from a phone, and still takes its changes one by one', async () => {
-    const server = connect(newRoomId());
-    const first = copyWith('a', ['Ana']);
-    await server.take(JSON.stringify(messageFor(first, {})));
-    // A whole state can't be checked against the changes it counts, so only the server sends one.
-    const whole = compact(copyWith('a', ['Bob'], first));
-    await server.take(JSON.stringify(messageFor(whole, {})));
-    expect(await sent(server)).toEqual({ kind: 'changes', changes: first.log });
-
-    const later = copyWith('b', ['Cleo'], first);
-    await server.take(JSON.stringify(messageFor(later, versionOf(first))));
-    expect(await sent(server, versionOf(first))).toEqual({
-      kind: 'changes',
-      changes: later.log.slice(first.log.length),
-    });
-  });
-
-  it('takes no change under a phone id that another browser first sent a change under', async () => {
-    const roomId = newRoomId();
-    const [mine, theirs] = [connect(roomId), connect(roomId, anotherBrowser(roomId))];
-    const first = copyWith('a', ['Ana']);
-    await mine.take(JSON.stringify(messageFor(first, {})));
-    // Another browser sends the phone's next change, forged, beside one under an id of its own.
-    const forged = copyWith('z', ['Zed'], copyWith('a', ['Mallory'], first));
-    await theirs.take(JSON.stringify(messageFor(forged, versionOf(first))));
-    expect(await sent(mine)).toEqual({ kind: 'changes', changes: [first.log[0], forged.log[2]] });
-
-    // The phone's own next change is the one every copy gets, and tabs of one browser share an id.
-    const next = copyWith('a', ['Bob'], first);
-    await mine.take(JSON.stringify(messageFor(next, versionOf(first))));
-    expect(await sent(theirs, { a: 1, z: 1 })).toEqual({ kind: 'changes', changes: [next.log[1]] });
   });
 
   it('takes nothing from a message that names over 100 phones, and doesn’t fail', async () => {
@@ -375,22 +329,6 @@ describe.concurrent('connectToConvex', () => {
       kind: 'changes',
       changes: copy.log.slice(1),
     });
-  });
-
-  it('takes nothing from a message it cannot read, and keeps the room', async () => {
-    const server = connect(newRoomId());
-    const copy = copyWith('a', ['Ana']);
-    await server.take(JSON.stringify(messageFor(copy, {})));
-    for (const broken of ['', '{"kind":', 'null', '{"kind":"whole","state":{"format":999}}']) {
-      await server.take(broken);
-    }
-    const held = receive(emptyCopy(), await sent(server));
-    expect(showRoom(held)).toEqual(showRoom(copy));
-  });
-
-  it("refuses a room id that isn't one", async () => {
-    const notARoom = 'lunch' as RoomId;
-    await expect(connect(notARoom).take('{}')).rejects.toThrow(/"lunch" isn't a room's id\./);
   });
 
   it('gets a new pass before its own ends, and carries on', async () => {
@@ -716,147 +654,6 @@ describe.concurrent("who's in a room", () => {
     );
   });
 
-  it('keeps each room’s list apart, and takes a phone off only its own', async () => {
-    const [roomId, otherId] = [newRoomId(), newRoomId()];
-    const [server, other] = [connect(roomId), connect(otherId)];
-    const lists = watch(roomId);
-    await server.sayHere('a', null);
-    await other.sayHere('b', null);
-    await other.leave('a');
-    await server.sayHere('c', null);
-    await vi.waitFor(() => expect(lists.at(-1)?.map(({ phone }) => phone)).toEqual(['a', 'c']));
-  });
-
-  it('keeps a holder’s phone apart from another holder’s under the same id', async () => {
-    const roomId = newRoomId();
-    const theirPass = anotherBrowser(roomId);
-    const [mine, theirs] = [connect(roomId), connect(roomId, theirPass)];
-    const lists = watch(roomId, 'a');
-    await mine.sayHere('a', null);
-    // The other holder says the same phone id is here, as someone else, and then leaves it.
-    await theirs.sayHere('a', ana);
-    await vi.waitFor(() =>
-      expect(lists.at(-1)).toEqual([
-        { phone: 'a', person: null, mine: true },
-        // Another holder's phone, whose id the list keeps to itself.
-        { phone: null, person: ana },
-      ]),
-    );
-    await theirs.leave('a');
-
-    await vi.waitFor(() =>
-      expect(lists.at(-1)).toEqual([{ phone: 'a', person: null, mine: true }]),
-    );
-  });
-
-  it('gives a phone’s id only to the holder whose phone it is', async () => {
-    const roomId = newRoomId();
-    const theirId = createSessionUserId(() => crypto.randomUUID());
-    const theirs = connect(roomId, async () => ({
-      status: 'issued',
-      token: await passFor(roomId, { sub: theirId }),
-    }));
-    const [mine, seenByThem] = [connect(roomId), watch(roomId, 'watching', theirId)];
-    const seenByMe = watch(roomId);
-    await mine.sayHere('my phone', ana);
-    await mine.sayHere('my other tab', ana);
-    await theirs.sayHere('their phone', null);
-
-    // Someone who learned another's id could try to write as it.
-    await vi.waitFor(() =>
-      expect(
-        seenByThem
-          .at(-1)
-          ?.map(({ phone }) => phone)
-          .toSorted(),
-      ).toEqual([null, null, 'their phone']),
-    );
-    await vi.waitFor(() =>
-      expect(
-        seenByMe
-          .at(-1)
-          ?.map(({ phone }) => phone)
-          .toSorted(),
-      ).toEqual(['my other tab', 'my phone', null]),
-    );
-  });
-
-  it('lets a phone back under its id after it left, though another holder took the id meanwhile', async () => {
-    const roomId = newRoomId();
-    const [mine, theirs] = [connect(roomId), connect(roomId, anotherBrowser(roomId))];
-    const lists = watch(roomId, 'a');
-    await mine.sayHere('a', null);
-    await mine.leave('a');
-    await theirs.sayHere('a', ana);
-
-    await mine.sayHere('a', null);
-    await vi.waitFor(() =>
-      expect(lists.at(-1)).toEqual([
-        { phone: 'a', person: null, mine: true },
-        // Another holder's phone, whose id the list keeps to itself.
-        { phone: null, person: ana },
-      ]),
-    );
-  });
-
-  it('lists at most 8 phones for one holder, not counting any that have gone quiet', async () => {
-    const roomId = newRoomId();
-    const server = connect(roomId);
-    for (let phone = 0; phone < 8; phone++) await server.sayHere(`p${String(phone)}`, null);
-    const quietSince = now();
-
-    await expect(server.sayHere('p8', null)).rejects.toThrow(/at most 8 phones in a room/);
-    await server.sayHere('p7', ana);
-    await server.leave('p0');
-    await server.sayHere('p8', null);
-    await expect(server.sayHere('p9', null)).rejects.toThrow(/at most 8 phones in a room/);
-
-    // Alone in the room, with nobody else to take its quiet phones off.
-    await vi.waitFor(() => expect(now() - quietSince).toBeGreaterThan(26_000), { timeout: 32_000 });
-    await server.sayHere('p9', null);
-    // Every other phone of its own had gone quiet too, and was taken off as this one spoke.
-    const lists = watch(roomId, 'p9');
-    await vi.waitFor(() =>
-      expect(lists.at(-1)).toEqual([{ phone: 'p9', person: null, mine: true }]),
-    );
-  }, 40_000);
-
-  it('always lists a phone to itself, first, however many others are in the room', async () => {
-    const roomId = newRoomId();
-    // 104 phones, from 13 holders.
-    await Promise.all(
-      Array.from({ length: 13 }, async (_, browser) => {
-        const server = connect(roomId, anotherBrowser(roomId));
-        for (let phone = 0; phone < 8; phone++) {
-          await server.sayHere(`b${String(browser).padStart(2, '0')}-${String(phone)}`, null);
-        }
-      }),
-    );
-    const lists = watch(roomId, 'zz');
-    await connect(roomId).sayHere('zz', ana);
-
-    await vi.waitFor(() =>
-      expect(lists.at(-1)?.[0]).toEqual({ phone: 'zz', person: ana, mine: true }),
-    );
-    expect(lists.at(-1)?.length).toBeGreaterThanOrEqual(100);
-    expect(lists.at(-1)?.length).toBeLessThanOrEqual(101);
-    expect(lists.at(-1)?.filter(({ mine }) => mine)).toHaveLength(1);
-  }, 30_000);
-
-  it('puts no more than 200 phones on a room’s list, and still lets those on it speak', async () => {
-    const roomId = newRoomId();
-    const servers = await Promise.all(
-      Array.from({ length: 25 }, async () => {
-        const server = connect(roomId, anotherBrowser(roomId));
-        for (let phone = 0; phone < 8; phone++) await server.sayHere(`p${String(phone)}`, null);
-        return server;
-      }),
-    );
-
-    await expect(connect(roomId).sayHere('one more', null)).rejects.toThrow(/at most 200 phones/);
-    await servers[0]?.sayHere('p0', ana);
-  }, 60_000);
-
   it('says so when the server refuses to take a phone off', async () => {
     const roomId = newRoomId();
     const server = connect(roomId, async () => ({
@@ -874,55 +671,35 @@ describe.concurrent("who's in a room", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
-  it('refuses an id too long to be one', async () => {
-    const server = connect(newRoomId());
-    await server.sayHere('p'.repeat(64), 'q'.repeat(64));
-    await expect(server.sayHere('p'.repeat(65), null)).rejects.toThrow(/at most 64 characters/);
-    await expect(server.sayHere('p', 'q'.repeat(65))).rejects.toThrow(/at most 64 characters/);
-  });
-
-  /** Runs the function Convex runs each hour, as only the deployment's admin may. */
-  async function sweep() {
-    const answer = await fetch(`${inject('convexUrl')}/api/mutation`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Convex ${inject('convexAdminKey')}`,
-      },
-      body: JSON.stringify({ path: 'here:sweep', args: {}, format: 'json' }),
+  /** When the backend has the room's phone as last heard, as only the deployment's admin may read. */
+  async function lastHeard(roomId: RoomId): Promise<number | undefined> {
+    const answer = await fetch(`${inject('convexUrl')}/api/list_snapshot?tableName=heard`, {
+      headers: { authorization: `Convex ${inject('convexAdminKey')}` },
     });
-    expect(await answer.json()).toMatchObject({ status: 'success' });
+    const page = z
+      .object({
+        values: z.array(z.object({ roomId: z.string(), at: z.number() })),
+        hasMore: z.literal(false),
+      })
+      .parse(await answer.json());
+    return page.values.find((row) => row.roomId === roomId)?.at;
   }
 
-  it('takes a phone off once it has been quiet for 25 s, when another speaks, but not one that’s away', async () => {
-    const [roomId, emptyId] = [newRoomId(), newRoomId()];
-    const [server, other] = [connect(roomId), connect(emptyId)];
-    const [lists, emptied] = [watch(roomId), watch(emptyId)];
-    await server.sayHere('quiet', null);
-    await server.sayHere('away', null);
-    await server.sayAway('away');
-    await other.sayHere('last out', null);
-    const quietSince = now();
-    await vi.waitFor(() => expect(now() - quietSince).toBeGreaterThan(12_000), { timeout: 15_000 });
-    await server.sayHere('here', null);
-    await vi.waitFor(() => expect(lists.at(-1)).toHaveLength(3));
-    // Nobody is left to speak in the other room, and the hourly sweep takes nothing off early.
-    await sweep();
-    await vi.waitFor(() => expect(now() - quietSince).toBeGreaterThan(25_500), { timeout: 15_000 });
-    expect(emptied.at(-1)).toHaveLength(1);
-    await server.sayHere('here', null);
-    await vi.waitFor(() =>
-      expect(lists.at(-1)).toEqual([
-        { phone: 'away', person: null, away: true },
-        { phone: 'here', person: null },
-      ]),
-    );
+  it('times a phone by the server’s own clock, and one that’s away by 2 minutes more', async () => {
+    // The unit tests show each rule on a clock they move. This shows the functions Convex runs
+    // read the real one.
+    const roomId = newRoomId();
+    const server = connect(roomId);
+    const before = now();
+    await server.sayHere('a', null);
+    expect(await lastHeard(roomId)).toBeGreaterThan(before - 1_000);
+    expect(await lastHeard(roomId)).toBeLessThan(now() + 1_000);
 
-    // The sweep takes off the last phone of a room nobody speaks in.
-    await sweep();
-    await vi.waitFor(() => expect(emptied.at(-1)).toEqual([]));
-    expect(lists.at(-1)).toHaveLength(2);
-  }, 40_000);
+    await server.sayAway('a');
+    // It goes 25 s after the time stored, so 2 minutes after it said so.
+    expect(await lastHeard(roomId)).toBeGreaterThan(before + 95_000 - 1_000);
+    expect(await lastHeard(roomId)).toBeLessThan(now() + 95_000 + 1_000);
+  });
 
   it('refuses a call of the hourly sweep from a phone', async () => {
     const client = new ConvexHttpClient(inject('convexUrl'));

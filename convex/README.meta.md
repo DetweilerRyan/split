@@ -29,6 +29,11 @@
   - **Option not taken: the service tests alone.** They keep the waits, and their coverage can't count, since a test on real time is no unit test.
   - **Cost:** it's a mock. It enforces none of Convex's limits, runs no cron job, and words its errors differently. It was at version 0.0.76, so its interface may change.
   - **Reopen when:** a rule passes on the mock and fails on Convex.
+- **A service test reads when the backend last heard a phone,** through the export only a deployment's admin may call. The unit tests show each time limit on a clock they move, so what's left to show is that the deployed functions read the real one.
+  - **Option not taken: waiting out the limit.** Two service tests did, 26 s each, on 2026-12-22.
+  - **Cost:** it reads one page of the `heard` table, and fails when a run stores more rows than a page holds.
+- **The service tests keep what only Convex shows:** a pass checked, a watching phone sent each change, two messages taken at once, and that 100 phones' changes and 500 changes fit its limits. The server's own rules moved to the unit tests.
+  - **Cost:** a rule the mock gets wrong would pass. On 2026-12-22 the 14 service tests that moved had each passed on both.
 - **`schema.testing.ts` gives the mock a made-up `_generated` entry.** `convex-test` 0.0.76 finds a project's folder by the code Convex generates there, which this repository doesn't commit.
   - **Cost:** it leans on how the library finds the folder, so an update may break it. Its error then names the `_generated` directory.
 - **A function takes the time as an argument.** `convex-test`'s documentation moves time with Vitest's fake timers, which lint refuses here. `schema.testing.ts` swaps in `here.ts`'s functions built on its own clock.
