@@ -48,20 +48,13 @@ Replace `<n>` with the pull request number, `<branch>` with its branch, and `<na
    git pull --ff-only origin main
    ```
 
-6. **Refresh the mutation baseline of each scope the pull request changed,** oxCrap (`scripts/oxcrap/`) or the Stop hook (`scripts/stop-hook/`). Run its full run in the main checkout, as [mutation testing practices](../engineering/testing/mutation-testing-practices.md#running-it) says.
-
-   ```bash
-   npm run test:mutation             # oxCrap
-   npm run test:mutation:stop-hook   # the Stop hook
-   ```
-
-7. **Check `main`'s CI run** for the merge, once it finishes. Its `Motion tests` job is the only check that runs every motion test after a change. If any job failed, tell the owner, then fix it in a new pull request, or open an issue for it.
+6. **Check `main`'s CI run** for the merge, once it finishes. Its `Motion tests and stories` job is the only check that runs every one of either after a change. If any job failed, tell the owner, then fix it in a new pull request, or open an issue for it.
 
    ```bash
    gh run list --workflow ci.yml --branch main --limit 1
    ```
 
-8. **Verify.** `git branch -a` shows none of the pull request's branches, `git worktree list` doesn't show its worktree, and the [definition-of-done checks](../../AGENTS.md#definition-of-done) pass on `main`.
+7. **Verify.** `git branch -a` shows none of the pull request's branches, `git worktree list` doesn't show its worktree, and the [definition-of-done checks](../../AGENTS.md#definition-of-done) pass on `main`.
 
 ## Never
 

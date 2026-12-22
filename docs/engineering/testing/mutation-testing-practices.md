@@ -2,7 +2,7 @@
 
 ## What mutation testing is
 
-Mutation testing makes small changes to code, such as flipping `<` to `<=` or deleting a statement, and runs the tests against each one. A change no test fails on is a _surviving mutant_. It marks code the tests run but don't check. Here, [Stryker](https://stryker-mutator.io/docs/stryker-js/introduction/) runs it for the scopes [below](#what-it-runs) only, apart from `npm run test:mutation:property-only`, in [Without the property tests](#without-the-property-tests). Stryker runs only locally: it's in neither CI nor the Stop hook.
+Mutation testing makes small changes to code, such as flipping `<` to `<=` or deleting a statement, and runs the tests against each one. A change no test fails on is a _surviving mutant_. It marks code the tests run but don't check. Here, [Stryker](https://stryker-mutator.io/docs/stryker-js/introduction/) runs it for the scopes [below](#what-it-runs) only, apart from `npm run test:mutation:property-only`, in [Without the property tests](#without-the-property-tests). Stryker runs only locally, and only when someone [chooses to run it](testing-conventions.md#runs-to-make-only-by-hand).
 
 ## What it runs
 
@@ -29,12 +29,11 @@ Each **scope** has its own Stryker config, threshold, report and results:
   - **A full run** starts from no results, tests every mutant, and writes the file.
   - **A changed-lines run** reuses its results for mutants whose code and tests haven't changed, and doesn't write it back.
 - **A worktree without one starts its changed-lines runs from the baseline:** `baseline.json` in the same folder under the one `git rev-parse --git-common-dir` names, which every worktree shares. A full run writes it when the scope hasn't changed on the branch, so it describes `main`'s code.
-- **Run a scope's full run on a branch that hasn't changed the scope** at any of these times:
-  - after a pull request that changed the scope merges;
-  - after `npm install`;
-  - when a change to a shared helper or a dependency should be retested.
-
-  Incremental mode only notices changes to mutated files and test files.
+- **Expect the baseline to be missing or stale,** since nothing refreshes it routinely. With neither file, a changed-lines run tests every mutant on the changed lines, which only takes longer.
+- **Before you trust reused results, consider what they can't show.** Incremental mode only notices changes to mutated files and test files. So make the scope's full run first when either of these has changed since the file was written:
+  - an installed package;
+  - a helper the scope's tests or code share with other code.
+- **To refresh the baseline, make a scope's full run on a branch that hasn't changed the scope.**
 
 - **A run scoring below the scope's `thresholds.break`** exits non-zero.
   - **When a full run on `main`'s code scores higher,** raise `break` to that score rounded down, in the pull request that raised it.
@@ -54,9 +53,9 @@ To find the mutants [property testing's rule on property-only mutants](property-
    - **Put the code back.**
 3. **If that check exits 1, add no [example test](testing-conventions.md#which-project-a-test-belongs-in) for the mutant.** Otherwise, apply [property testing's rule on property-only mutants](property-testing.md#writing-one).
 
-## When a scope's code changes
+## When you make a run
 
-1. **Run it once, after the [definition of done](../../../AGENTS.md#definition-of-done) passes.** It's expensive. Don't run it in the middle of a change, or to probe. The runs of `npm run test:mutation:property-only` that step 4 can call for are the one exception.
+1. **Run it once, on finished code.** It's expensive. The runs of `npm run test:mutation:property-only` that step 4 can call for are the one exception.
 2. **Take each survivor in turn:**
    - **Add a test with an assertion that fails on that mutant,** as [testing conventions](testing-conventions.md) and [tooling testing](tooling-testing.md) say. Make it a [property test](property-testing.md#when-to-write-one) where property testing says one is called for.
    - **If it's in a guard for a case that can't happen, delete the guard:** restructure so the type proves the value is there. Keep the guard only when a library's type forces it.

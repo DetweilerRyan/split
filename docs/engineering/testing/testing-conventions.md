@@ -39,7 +39,7 @@ A test that fakes a child component, store or service also follows [Collaboratio
 
 ## Which project a test belongs in
 
-The app's tests use [Vitest](https://vitest.dev/), with seven [projects](https://vitest.dev/guide/projects) in [`vitest.config.ts`](../../../vitest.config.ts). A test's file name decides its project, except for `polyfill`, which reruns tests from `unit`. `npm test` runs five of them. `npm run test:service` runs `service`, which needs Docker, and [Motion testing](motion-testing.md#running-them) says when to run `motion`. Only `unit` and `browser` count towards [CRAP's coverage](crap-testing-practices.md#where-findings-come-from).
+The app's tests use [Vitest](https://vitest.dev/), with seven [projects](https://vitest.dev/guide/projects) in [`vitest.config.ts`](../../../vitest.config.ts). A test's file name decides its project, except for `polyfill`, which reruns tests from `unit`. `npm test` runs four of them. `npm run test:service` runs `service`, which needs Docker. [Motion testing](motion-testing.md#running-them) says when to run `motion`, and [Stories](../stories.md#running-them) when to run `storybook`. Only `unit` and `browser` count towards [CRAP's coverage](crap-testing-practices.md#where-findings-come-from).
 
 Two kinds of test sit outside these projects:
 
@@ -149,6 +149,21 @@ Two kinds of test sit outside these projects:
 3. **Fix the code,** and watch the same test pass.
 
 When you change what an existing test expects, give the reason in the pull request. [Submitting work](../../delivery/submitting-work.md#what-the-description-carries) says how to list it.
+
+## Runs to make only by hand
+
+These runs are tools, not steps of a change:
+
+- a [mutation run](mutation-testing-practices.md#running-it);
+- a [soak of a property](property-testing.md#soaking-a-property);
+- a repeated or loaded run of one test, with [`npm run test:flaky`](motion-testing.md#measuring-how-often-one-fails).
+
+- **Never make one from a hook, a check or CI, or as a routine step of a change.**
+  - Wrong: a mutation run because a branch changes a scope it covers.
+  - Wrong: a soak of each new property before it's committed.
+  - Wrong: loaded runs of each motion test a pull request adds or changes.
+- **Make one when you or the owner judge it worthwhile,** such as for a test seen to flake, or a rule whose tests you doubt.
+- **When you make one, say in the pull request what it ran and what it found.**
 
 ## Kinds of test
 

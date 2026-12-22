@@ -23,6 +23,7 @@ Why [mutation testing](mutation-testing-practices.md) works the way it does here
     - `--incremental` works with `--mutate`: a second run of the same lines reused all 27 of its mutants' results. Incremental mode came in the pull request [stryker-js#3609](https://github.com/stryker-mutator/stryker-js/pull/3609).
     - `--mutate` takes line ranges such as `grade.ts:20-40`.
 - **The agent procedure** follows the owner's three changes, from agentpatterns.ai's evidence:
+  - **Only when someone judges it worthwhile,** on 2026-12-22. [Testing conventions' sidecar](testing-conventions.meta.md#runs-made-only-by-hand) has the reason and the owner's words. Until then, a change to a scope's code called for a run once the definition of done passed.
   - **Run it once, last.** [Staged evidence gates](https://agentpatterns.ai/verification/staged-evidence-gates-program-repair/) order checks cheapest first, and [execution budgeting](https://agentpatterns.ai/verification/execution-budgeting-program-repair/) suggests telling an agent a run is "expensive; use sparingly".
   - **Stop after four rounds.** MUTGEN ([arXiv 2506.02954](https://arxiv.org/abs/2506.02954)) reports that mutation scores "tend to converge after the fourth iteration". agentpatterns.ai's summary, "plateaus around four iterations", is its own wording. Further loops "start exercising equivalent mutants the filter missed".
   - **A second judge for equivalence.** The page says "raw mutation output runs at >50% survival rate on rigorous test suites", and advises "a different model, a learned classifier, or human review for equivalence". Meta's ACH ([arXiv 2501.12862](https://arxiv.org/abs/2501.12862)) raised its judge's precision from 0.79 to 0.95 with preprocessing.
@@ -200,9 +201,9 @@ Asked on 2026-12-18 whether to extend Stryker to `scripts/stop-hook/`, the owner
 ## Where it lives
 
 - **In `docs/engineering/testing/`, moved from `docs/engineering/` on [#154](https://github.com/DetweilerRyan/split/pull/154).** The session advised that `crap.md` stay in engineering, since a CRAP finding is a check on the code that is often fixed by refactoring or a `@crap-allow`, and that mutation testing was the stronger candidate, since it checks how strong the tests are and [property testing](property-testing.md) relies on it to show a property can fail. The owner said: "move mutation testing in this pr" ([recorded](https://github.com/DetweilerRyan/split/pull/154#issuecomment-7175415375)). `crap.md` later moved here too, as `crap-testing-practices.md`, which [testing conventions' sidecar](testing-conventions.meta.md#split-into-documents) records.
-- **Its trigger stays in the engineering index's testing row,** since it fires when a scope's code changes, not only when someone sets out to test.
+- **The indexes send a reader here before a run, not when a scope's code changes,** since [no change calls for a run](testing-conventions.meta.md#runs-made-only-by-hand).
 
 ## What would reopen this
 
-- **Running it in CI, or in the Stop hook,** once changed-lines runs prove fast. The first full run, on 2026-11-23, took 78 s.
+- **Running it in CI, or in the Stop hook,** if the owner reverses [their decision that it's only run by hand](testing-conventions.meta.md#runs-made-only-by-hand), once changed-lines runs prove fast. The first full run, on 2026-11-23, took 78 s.
 - **The app,** after oxCrap. On 2026-11-23, #64 named `src/utils/math.ts` and `src/store/seedCodec.ts` first. #94 later moved and split them.

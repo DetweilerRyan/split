@@ -29,7 +29,7 @@ This folder holds five modules, with no dependencies but Vitest and fast-check:
 
 ## Writing a property a soak can reach
 
-fast-check's per-assertion parameters override its global ones, so **a property that sets its own `numRuns` isn't soaked**, and one that sets its own `seed` isn't replayed. Leave both out of a new property until it has been soaked. Add `numRuns` afterwards if it should run more than fast-check's default of 100 inputs.
+fast-check's per-assertion parameters override its global ones, so **a property that sets its own `numRuns` isn't soaked**, and one that sets its own `seed` isn't replayed. Leave `seed` out of a property. Leave `numRuns` out too, unless every run should try more than fast-check's default of 100 inputs. To soak a property that sets it, take it out for the soak.
 
 A soak says when it couldn't reach a property:
 

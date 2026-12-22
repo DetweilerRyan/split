@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Runs Stryker's mutation testing on the scopes in SCOPES, as
 // docs/engineering/testing/mutation-testing-practices.md says: a full run of one, or only the lines
-// of every scope changed since the merge base with origin/main. It's expensive: run it once, after
-// the definition of done passes. Each worktree keeps its own incremental results file for each scope
-// in git's folder, seeded from a baseline every worktree shares. Why is in
+// of every scope changed since the merge base with origin/main. It's expensive, and only ever run by
+// hand, as testing-conventions.md there says. Each worktree keeps its own incremental results file
+// for each scope in git's folder, seeded from a baseline every worktree shares. Why is in
 // mutation-testing-practices.meta.md.
 //
 // Usage: npm run test:mutation, npm run test:mutation:stop-hook or npm run test:mutation:changed

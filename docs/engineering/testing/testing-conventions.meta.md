@@ -219,6 +219,17 @@ Moved with the rules to [collaboration testing conventions' sidecar](collaborati
 - **Storybook stays Chromium-only, as the session's call on #405,** which named the browser test projects. Its stories render the components the browser project already tests in WebKit.
 - **Reopen when:** WebKit gains an input Playwright can send for a held or dragged finger, or an iPhone check (#394) replaces part of this.
 
+## Runs made only by hand
+
+- **Mutation runs, soaks, and repeated or loaded runs are a judgment call, never a step.** Each is slow, and most changes gain nothing from one. The owner decided each on 2026-12-22:
+  - Repeated and loaded runs, on [#514](https://github.com/DetweilerRyan/split/issues/514): "never run them in automations. only ever run them manually when we have observed issues with flaky tests or by the agents (or my) judgment will run them proactively."
+  - Mutation runs, on [#518](https://github.com/DetweilerRyan/split/issues/518#issuecomment-7969637911): "mutation testing is not to be run automatically. treat it like property soak and flaky testing".
+  - Soaks, on [#518](https://github.com/DetweilerRyan/split/issues/518#issuecomment-7969717505): "yes, make soaks a judgment call and start 454".
+  - **One rule here, not one in each document.** The owner treats the three alike, so a change to one changes them all.
+  - **Option not taken: a mutation run after each change to oxCrap or the Stop hook, and a two-minute soak of each new property.** Both were required until then. Each found gaps that ordinary runs missed, so they stay as tools.
+  - **Cost:** a weak test, or an input a property seldom reaches, can go unnoticed until someone chooses to look.
+  - **Reopen when:** a bug reaches `main` that one of these runs would have caught, more than once.
+
 ## Changed test expectations
 
 The rule that a changed expectation needs a reason in the pull request is owned by [reviewing work](../../delivery/reviewing-work.md#changed-test-expectations); its source is in that document's sidecar.

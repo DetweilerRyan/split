@@ -50,17 +50,18 @@ Its file is `<module>.property.test.ts`, or `<module>.real.property.test.ts` whe
 - **Build constraints into the arbitraries,** such as `fc.integer({ min: 1 })`, rather than filtering inputs out with `fc.pre` or `.filter`. Filtering wastes runs and can leave few inputs that test anything.
 - **Don't write a property that only restates what the generator guarantees,** such as checking that a generated positive number is positive. It passes whatever the code does.
 - **Show a new property can fail.** Break the code it checks, for example by removing a branch or changing a rule, and confirm the property fails. Then put the code back. A property that passes either way tests nothing.
-  - **Mutation testing breaks most of the rules a generator varies for you,** where it runs, as [mutation testing practices](mutation-testing-practices.md) says. A mutant on such a rule that survives means no dimension reaches it. Break by hand only the rules no mutant can undo, such as a call wrapped around a value, which no mutator removes.
+  - **A mutation run breaks most of the rules a generator varies for you,** if you [make one](testing-conventions.md#runs-to-make-only-by-hand) on code [it covers](mutation-testing-practices.md#what-it-runs). A mutant on such a rule that survives means no dimension reaches it. Then break by hand only the rules no mutant can undo, such as a call wrapped around a value, which no mutator removes.
 - **When a property kills a mutant that none of its module's example tests kills, add one to them that kills it.** This holds for a mutant you made by hand and for one Stryker made.
   - **To check a mutant you made by hand, run the module's example tests alone** with `npm run test:examples -- <module path>`. The mutant survives them when it exits 0. It leaves out a service test, which `npm run test:service` runs.
   - **To find Stryker's mutants of this kind,** follow [Without the property tests](mutation-testing-practices.md#without-the-property-tests) in mutation testing practices.
 - **When a review or a mutation run finds a bug a property test missed,** add the dimension that would have caught it. Then confirm the property fails with the fix undone.
-- **Leave `numRuns` and `seed` out of a new property until it has been soaked.** A soak can't reach a property that sets its own.
-- **Keep it fast.** fast-check runs 100 inputs by default. After the soak, raise `numRuns` only for a check that's cheap to run. This is the count CI runs.
+- **Leave `seed` out of a property.** With one, every run is the same, and a replay can't set its own.
+- **Leave `numRuns` out too, unless every run needs more inputs than fast-check's default of 100.** A property that sets it can't be soaked as it stands.
+- **Keep it fast.** Raise `numRuns` only for a check that's cheap to run. This is the count CI runs.
 
-### Soaking a new property
+### Soaking a property
 
-Before you commit a new property, run it for two minutes rather than its usual count, and keep running it until a full run passes. Environment variables set the soak, and [`property-soak`](../../../scripts/property-soak/README.md) reads them. Don't edit the test to soak it.
+A soak runs a property for two minutes rather than its usual count, to find inputs its usual count seldom reaches. It's one of the [runs to make only by hand](testing-conventions.md#runs-to-make-only-by-hand). Environment variables set it, and [`property-soak`](../../../scripts/property-soak/README.md) reads them, so the test needs no edit unless it sets `numRuns`.
 
 1. **Start the soak as a background command,** and keep working until it finishes. For a property under `src/` or `app/`:
 
@@ -72,13 +73,13 @@ Before you commit a new property, run it for two minutes rather than its usual c
 
 2. **Read the result when it finishes.**
    - **`Soak passed:`** gives how many inputs the property ran.
-   - **`Not soaked:`** means the property sets its own `numRuns`. Take it out and soak again.
+   - **`Not soaked:`** means the property sets its own `numRuns`. Take it out, soak again, then put it back.
    - **A failure** prints the shrunk input, the seed and path, and how many tests it took to fail.
 3. **If the soak says the time limit cut shrinking short,** replay the seed and path it gives on that test alone. Use the input that replay shrinks to. The replay command is in [When one fails](#when-one-fails).
 4. **Handle each failure** as [When one fails](#when-one-fails) says.
-5. **Soak it again.**
+5. **Soak it again after a fix,** until a full run passes.
 
-Once a soak passes, say in the pull request how many inputs it ran and what it found.
+Say in the pull request how many inputs it ran.
 
 ### When one fails
 
