@@ -119,7 +119,7 @@ function testsAndCrap(root: string, planned: Plan, work: string, tools: Tools): 
   const { failures, check } = runner(root, tools);
   const { app, tooling } = planned.scored;
   // The app. Coverage comes from the unit project and the browser project in Chromium, as `npm test`
-  // writes it, never from `real` tests or stories.
+  // writes it, never from `real` tests.
   const unit = join(work, 'unit');
   const unitList = join(work, 'unit.json');
   const json = ['--reporter=default', '--reporter=json', `--outputFile.json=${unitList}`];
@@ -135,15 +135,14 @@ function testsAndCrap(root: string, planned: Plan, work: string, tools: Tools): 
     ...(again ? testsIn(root, tools.readJson(unitList)) : []),
   ];
   check(RUNS.beside, besideFiles, { report: browser });
-  check(RUNS.stories, planned.stories);
   // Tooling. oxCrap's own coverage comes from the tooling unit tests only.
   const toolingReport = join(work, 'tooling');
   check(RUNS.toolingUnit, planned.tooling, { report: toolingReport });
   check(RUNS.toolingReal, planned.tooling);
   check(RUNS.toolingBeside, planned.toolingBeside);
 
-  // oxCrap only once every test the stop ran passed, the real tests and stories too, as the owner
-  // decided on #471.
+  // oxCrap only once every test the stop ran passed, the real tests too, as the owner decided on
+  // #471.
   const passed = failures.length === 0;
   const appReport = planned.beside.length > 0 ? browser : unit;
   return {

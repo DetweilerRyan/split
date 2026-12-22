@@ -118,7 +118,6 @@ const UNIT_SHOWN = 'related --run --project unit --coverage.enabled=false --pass
 const REAL = 'related --run --project real --coverage.enabled=false --passWithNoTests';
 const BESIDE =
   'run --project unit --project browser (chromium) --passWithNoTests --coverage.reportsDirectory=<run>/browser';
-const STORIES = 'run --project storybook --coverage.enabled=false --passWithNoTests';
 const TOOLING_UNIT =
   'related --run -c vitest.tooling.config.ts --passWithNoTests --coverage.reportsDirectory=<run>/tooling';
 const TOOLING_REAL = 'related --run -c vitest.tooling-real.config.ts --passWithNoTests';
@@ -433,7 +432,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     expect(result.stderr).toMatch(/^The Stop hook couldn't run: /);
   });
 
-  it('runs the tests, stories and helpers that import a changed test helper, but no motion test', () => {
+  it('runs the tests and helpers that import a changed test helper, but no motion test or story', () => {
     const cwd = repository();
     write(cwd, {
       'src/list/list.testing.ts': 'export const listed = 1;\n',
@@ -455,7 +454,6 @@ describe('stop-hook', { timeout: 60_000 }, () => {
       `${UNIT} ${followed}`,
       `${REAL} ${followed}`,
       `${BESIDE} app/room/Room.browser.test.tsx`,
-      `${STORIES} src/other/Other.stories.tsx`,
     ]);
   });
 
@@ -768,7 +766,7 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     expect(runs(cwd, 'vitest-runs')).toStrictEqual([]);
   });
 
-  it('scores with oxCrap only once every test the stop ran passed, a real test and a story too, and last', () => {
+  it('scores with oxCrap only once every test the stop ran passed, a real test too, and last', () => {
     const cwd = repository();
     write(cwd, {
       'app/card/Card.tsx': 'export {};\n',
@@ -777,16 +775,14 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     commit(cwd, 'a card');
     hook(cwd, { hook_event_name: 'SessionStart', session_id: 'session-1' });
 
-    for (const failing of ['--project real', '--project storybook']) {
-      write(cwd, {
-        'app/card/Card.tsx': `export const failing = '${failing}';\n`,
-        'vitest-fails': failing,
-      });
-      expect(hook(cwd, { stop_hook_active: false, session_id: 'session-1' }).context).toContain(
-        "oxCrap didn't score app/card/Card.tsx, since a test this stop ran fails. It scores it at the next stop whose tests all pass.",
-      );
-      expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
-    }
+    write(cwd, {
+      'app/card/Card.tsx': 'export const failing = 1;\n',
+      'vitest-fails': '--project real',
+    });
+    expect(hook(cwd, { stop_hook_active: false, session_id: 'session-1' }).context).toContain(
+      "oxCrap didn't score app/card/Card.tsx, since a test this stop ran fails. It scores it at the next stop whose tests all pass.",
+    );
+    expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([]);
 
     rmSync(join(cwd, 'vitest-fails'));
     runs(cwd, 'vitest-runs');
@@ -795,7 +791,6 @@ describe('stop-hook', { timeout: 60_000 }, () => {
     expect(runs(cwd, 'vitest-runs')).toStrictEqual([
       `${UNIT} app/card/Card.tsx`,
       `${REAL} app/card/Card.tsx`,
-      `${STORIES} app/card/Card.stories.tsx`,
     ]);
     expect(runs(cwd, 'oxcrap-runs')).toStrictEqual([`${CRAP} app/card/Card.tsx from unit`]);
   });

@@ -52,17 +52,21 @@ const SOURCE = [...APP_SOURCE, ...TOOLING_SOURCE] as const;
 const TEST = /\.test\.tsx?$/;
 
 /** Whether a file is one of `paths` or inside one. */
-function within(paths: readonly string[]) {
+export function within(paths: readonly string[]): (file: string) => boolean {
   return (file: string) => paths.some((path) => file === path || file.startsWith(`${path}/`));
 }
 
-function isStory(file: string) {
+/**
+ * Whether a file holds a component's stories, `<Component>.stories.tsx`. A stop never runs one:
+ * story-tests.ts chooses those a branch needs.
+ */
+export function isStory(file: string): boolean {
   return file.endsWith('.stories.tsx');
 }
 
-/** Whether a file runs in a browser, named to Vitest: a browser test or a story. */
-function inBrowser(file: string) {
-  return /\.browser\.test\.tsx?$/.test(file) || isStory(file);
+/** Whether a file is a browser test, which is named to Vitest. */
+function isBrowserTest(file: string) {
+  return /\.browser\.test\.tsx?$/.test(file);
 }
 
 /**
@@ -78,9 +82,9 @@ export function isHelper(file: string): boolean {
   return within(APP_SOURCE)(file) && /\.testing\.tsx?$/.test(file);
 }
 
-/** Whether a file may import a test helper: a test, a story or another helper, in the app. */
+/** Whether a file is one that may import a test helper and run at a stop: one of the app's tests or helpers. */
 function mayImportHelper(file: string) {
-  return within(APP_SOURCE)(file) && (TEST.test(file) || isStory(file) || isHelper(file));
+  return within(APP_SOURCE)(file) && (TEST.test(file) || isHelper(file));
 }
 
 /** What the plan needs to know of the repository's files, each from its root with `/` separators. */
@@ -101,8 +105,6 @@ export type Plan = {
   readonly unit: readonly string[];
   /** For `vitest run` in the `unit` and `browser` projects. */
   readonly beside: readonly string[];
-  /** For `vitest run` in the `storybook` project. */
-  readonly stories: readonly string[];
   /** For `vitest related` with the tooling unit config, then the tooling real one. */
   readonly tooling: readonly string[];
   /** For `vitest run` with the tooling real config. */
@@ -131,16 +133,16 @@ export function namedAlike(file: string, lookup: Pick<Lookup, 'filesIn'>): reado
 }
 
 /**
- * The tests and stories beside `file`, named for the same module. A test that runs its module as a
- * program doesn't import it, so only its name ties the two.
+ * The tests beside `file`, named for the same module. A test that runs its module as a program
+ * doesn't import it, so only its name ties the two.
  */
 function beside(file: string, lookup: Lookup): readonly string[] {
-  return namedAlike(file, lookup).filter((name) => TEST.test(name) || inBrowser(name));
+  return namedAlike(file, lookup).filter((name) => TEST.test(name));
 }
 
 /**
- * `found`, with the app's tests, stories and test helpers that import one of `helpers`, and those
- * that import such a helper in turn. `vitest related` follows imports only in the Node projects, so
+ * `found`, with the app's tests and test helpers that import one of `helpers`, and those that
+ * import such a helper in turn. `vitest related` follows imports only in the Node projects, so
  * without this a helper's browser tests wouldn't run.
  */
 function importersOf(
@@ -159,9 +161,9 @@ function importersOf(
 export function plan(changed: readonly string[], lookup: Lookup): Plan {
   const existing = changed.filter((file) => lookup.exists(file));
   const helpers = existing.filter(isHelper);
-  // The files to check: each changed file that still exists, the tests and stories beside every
-  // changed one, and those that import a changed test helper, as the owner decided on #464, but no
-  // motion test, as the owner decided on #514.
+  // The files to check: each changed file that still exists, the tests beside every changed one, and
+  // those that import a changed test helper, as the owner decided on #464, but no motion test or
+  // story, as the owner decided on #514 and #518.
   const files = [
     ...new Set([
       ...existing,
@@ -169,25 +171,23 @@ export function plan(changed: readonly string[], lookup: Lookup): Plan {
       ...importersOf(helpers, lookup, new Set(helpers)),
     ]),
   ]
-    .filter((file) => !isMotionTest(file))
+    .filter((file) => !isMotionTest(file) && !isStory(file))
     .toSorted();
-  // Run by name: `vitest related` doesn't narrow a browser project, so a browser test or a story
-  // is named to `vitest run`. So is a test outside the source folders, since `vitest related` runs
-  // every test when given a file named like a Vitest config, as vitest.config.real.test.ts is.
+  // Run by name: `vitest related` doesn't narrow a browser project, so a browser test is named to
+  // `vitest run`. So is a test outside the source folders, since `vitest related` runs every test
+  // when given a file named like a Vitest config, as vitest.config.real.test.ts is.
   const named = files.filter(
-    (file) => inBrowser(file) || (TEST.test(file) && !within(SOURCE)(file)),
+    (file) => isBrowserTest(file) || (TEST.test(file) && !within(SOURCE)(file)),
   );
   // The rest of the source folders' files go to `vitest related`, which runs each test named, and
   // each test that imports a module named.
-  const followed = files.filter((file) => within(SOURCE)(file) && !inBrowser(file));
-  // vitest.config.ts leaves scripts/ out, so nothing there runs in its projects.
-  const appNamed = named.filter((file) => !within(TOOLING_SOURCE)(file));
+  const followed = files.filter((file) => within(SOURCE)(file) && !isBrowserTest(file));
   return {
     unit: followed.filter(within(APP_SOURCE)),
-    beside: appNamed.filter((file) => !isStory(file)),
-    stories: appNamed.filter(isStory),
+    // vitest.config.ts leaves scripts/ out, so nothing there runs in its projects.
+    beside: named.filter((file) => !within(TOOLING_SOURCE)(file)),
     tooling: followed.filter(within(TOOLING_SOURCE)),
-    toolingBeside: named.filter((file) => !within(SOURCE)(file) && !inBrowser(file)),
+    toolingBeside: named.filter((file) => !within(SOURCE)(file) && !isBrowserTest(file)),
     scored: {
       app: existing.filter((file) => lookup.scoredBy(file) === 'app'),
       tooling: existing.filter((file) => lookup.scoredBy(file) === 'tooling'),

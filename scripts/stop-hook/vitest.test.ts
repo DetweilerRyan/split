@@ -43,20 +43,28 @@ describe('argumentsOf', () => {
   });
 
   it('shows every app run, and the tooling unit run, with coverage off', () => {
-    for (const run of [RUNS.unit, RUNS.real, RUNS.beside, RUNS.stories, RUNS.toolingUnit]) {
+    for (const run of [RUNS.unit, RUNS.real, RUNS.beside, RUNS.toolingUnit]) {
       expect(run.args).toContain('--coverage.enabled=false');
     }
   });
 });
 
 describe('RUNS', () => {
-  // The app's config holds the motion project, which a run without `--project` would start.
-  it('names each app run’s projects, none of them the motion tests’', () => {
-    const app = [RUNS.unit, RUNS.real, RUNS.beside, RUNS.stories].map(({ args }) =>
-      args.filter((_, index) => args[index - 1] === '--project'),
+  // The app's config holds the motion and storybook projects, which a run without `--project` would
+  // start. A tooling run names its config instead.
+  it('names every run’s projects or config, none of them the motion tests’ or the stories’', () => {
+    const chosen = Object.values(RUNS).map(({ args }) =>
+      args.filter((_, index) => ['--project', '-c'].includes(args[index - 1] ?? '')),
     );
 
-    expect(app).toStrictEqual([['unit'], ['real'], ['unit', 'browser (chromium)'], ['storybook']]);
+    expect(chosen).toStrictEqual([
+      ['unit'],
+      ['real'],
+      ['unit', 'browser (chromium)'],
+      ['vitest.tooling.config.ts'],
+      ['vitest.tooling-real.config.ts'],
+      ['vitest.tooling-real.config.ts'],
+    ]);
   });
 });
 

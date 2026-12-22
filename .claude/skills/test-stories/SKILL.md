@@ -14,11 +14,12 @@ Each story runs as a test in the `storybook` Vitest project: it fails when it th
 Run the stories from the repository root:
 
 ```sh
-npx vitest run --project storybook --coverage.enabled=false                      # every story
-npx vitest run --project storybook --coverage.enabled=false SeatCounter.stories.tsx  # the story files whose path contains this
+npm run test:stories -- SeatCounter.stories.tsx  # the story files whose path contains this
+npm run test:stories:changed                     # the stories this branch could affect
+npm run test:stories                             # every story
 ```
 
-`npm test` runs them too, with the other projects. While `npm run storybook` runs, the MCP server's `test-run` tool runs them as well.
+`npm test` runs none of them. While `npm run storybook` runs, the MCP server's `test-run` tool runs them as well.
 
 ## When one fails
 
