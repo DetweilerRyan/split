@@ -37,5 +37,5 @@ This folder says how tests are written and checked in this repository. Each docu
 
      A subsection the kind has no rule for points to the conventions rule that applies. A conventions document opens with what it covers, and a practices document with what its check is.
 2. Add a row to the index above, with a "Read when" trigger specific enough that an agent knows whether it applies.
-3. Put its reasons in a `<name>.meta.md` sidecar beside it, or where they already live, as [Reasons live in a `.meta.md` sidecar](../../prose/single-source-of-truth.md#reasons-live-in-a-metamd-sidecar) says. The CRAP document's reasons, for example, live in `scripts/oxcrap/oxcrap.meta.md`. Move its entries out of the sidecar that holds them, and leave a one-line pointer there. Don't give the sidecar an index row.
+3. Put its reasons in a `<name>.meta.md` sidecar beside it, or where they already live, as [Meta sidecars](../../prose/meta-sidecars.md) says. The CRAP document's reasons, for example, live in `scripts/oxcrap/oxcrap.meta.md`. Move its entries out of the sidecar that holds them, and leave a one-line pointer there. Don't give the sidecar an index row.
 4. Keep this index to the table and these steps. Put a rule in a document, not here.

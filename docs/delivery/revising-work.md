@@ -28,7 +28,7 @@ Replace `<n>` with the pull request number.
 
 4. **Keep the description current.** Update the sections in [What the description carries](submitting-work.md#what-the-description-carries) so they describe the pull request as it is now. Keep each piece of feedback given in the session in "Decisions made" until the pull request merges, and say when a later one replaces it. Leave feedback given on GitHub where it was given, with its reply there, and don't copy it into the description.
 
-5. **Record decisions a later session could undo** in the changed document's sidecar, as [Reasons live in a `.meta.md` sidecar](../prose/single-source-of-truth.md#reasons-live-in-a-metamd-sidecar) says.
+5. **Give the reason for a decision a later session could undo or argue again** in the changed file's sidecar, as [Meta sidecars](../prose/meta-sidecars.md#when-a-decision-gets-an-entry) says.
 
 6. **Review your own work again** before pushing, as [Reviewing work](reviewing-work.md) says. Read the whole branch diff, not only the revision: a change made for one comment can break something elsewhere on the branch.
 

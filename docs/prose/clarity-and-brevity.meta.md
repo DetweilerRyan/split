@@ -43,7 +43,8 @@ The reasons for [Clarity and brevity](clarity-and-brevity.md)'s rules.
 
 ## The procedure
 
-- **Steps 1 to 5 and 7 are the review as it ran** on #159: measure with a script, rewrite, compare, fix and measure again, lint, and record.
+- **Steps 1 to 5 are a review that worked,** #159's on 2026-11-26: measure with a script, rewrite, compare, fix and measure again, and lint.
+- **Step 7 puts what the comparison found in the pull request, not the sidecar.** A record of a pass is history, which [Meta sidecars](meta-sidecars.md#what-to-leave-out) leaves out.
 - **Step 6, updating documents that quote a changed bold name,** is new. The review checked that no other document quoted one, and this step makes that check part of the procedure.
 
 ## Options not taken
