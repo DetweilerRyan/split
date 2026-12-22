@@ -114,16 +114,35 @@ export async function openSheetPage({
   return { screen, opener, onClose, onGone, onTapBehind, sheet, heading, close };
 }
 
+/** Rows `from` to `to`, each about 40 px tall. */
+function rowsFrom(from: number, to: number) {
+  return (
+    <ul>
+      {Array.from({ length: to - from + 1 }, (_, index) => (
+        <li key={index} className="py-2">
+          Row {from + index}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Forty rows, taller than the screen. */
-export const rows = (
-  <ul>
-    {Array.from({ length: 40 }, (_, index) => (
-      <li key={index} className="py-2">
-        Row {index + 1}
-      </li>
-    ))}
-  </ul>
-);
+export const rows = rowsFrom(1, 40);
+
+/**
+ * Forty rows with `field` between the tenth and the next, so it shows both with the content at its
+ * top and scrolled 300 px down.
+ */
+export function rowsAround(field: ReactNode) {
+  return (
+    <>
+      {rowsFrom(1, 10)}
+      {field}
+      {rowsFrom(11, 40)}
+    </>
+  );
+}
 
 /** A discard warning whose question the person answers with `answer`, every time. */
 export function discardWarning(answer: boolean) {

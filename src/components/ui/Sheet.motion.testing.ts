@@ -1,6 +1,7 @@
 // What a motion test of a sheet does and waits for on real motion: a finger's drag, which the
 // browser scrolls the sheet for, the end of the browser's own animated scrolling of what the sheet
-// holds, which reduced motion doesn't stop, and a sheet's slide away, held part way. What works on
+// holds, which reduced motion doesn't stop, where a sheet comes to rest and whether it slid on the
+// way, and a sheet's slide away, held part way. What works on
 // simulated time too is in Sheet.testing.tsx.
 
 import { assert, expect, onTestFinished } from 'vitest';
@@ -15,6 +16,82 @@ export function scrollEndsOf(scroller: Element): Promise<void> {
   return new Promise((resolve) => {
     scroller.addEventListener('scrollend', () => resolve(), { once: true });
   });
+}
+
+/**
+ * Waits until the sheet `heading` names is fully open, its dialog scrolled to its end, and gives the
+ * heading's top there. Unlike `untilStill`, it can't take a rise a busy machine has yet to draw for
+ * a sheet that has stopped: WebKit under load can leave one where it is for over 400 ms (#509).
+ */
+export async function untilOpen(heading: Locator) {
+  let top = Number.NaN;
+  await expect
+    .poll(
+      () => {
+        const element = heading.element();
+        const dialog = element.closest('dialog');
+        assert(dialog !== null);
+        top = element.getBoundingClientRect().top;
+        return dialog.scrollHeight - dialog.clientHeight - dialog.scrollTop;
+      },
+      {
+        timeout: 5000,
+        message: 'The sheet never rose fully: its dialog never scrolled to its end.',
+      },
+    )
+    .toBe(0);
+  return top;
+}
+
+/**
+ * Waits until `locator` has stopped moving: in the same place at three reads in a row, 200 ms
+ * apart, and gives its top. Unlike Playwright's own wait for a still element, it doesn't scroll the
+ * element into view, which would stop the sheet mid-rise.
+ */
+export async function untilStill(locator: Locator) {
+  const tops: number[] = [];
+  await expect
+    .poll(
+      () => {
+        tops.push(locator.element().getBoundingClientRect().top);
+        const [a, b, c] = tops.slice(-3);
+        return tops.length >= 3 && a === b && b === c;
+      },
+      {
+        interval: 200,
+        timeout: 5000,
+        message:
+          'It was never in the same place at three reads in a row within 5 s: it never stopped moving, or the machine was too slow to read it three times.',
+      },
+    )
+    .toBe(true);
+  return tops.at(-1);
+}
+
+/** What can say where it is on screen, such as an element. */
+export type Placed = { readonly getBoundingClientRect: () => DOMRect };
+
+/** Whether the heading has slid more than 20 px down from where it was open, at `openTop`. */
+export function slidPast(openTop: number) {
+  return ({ heading }: { readonly heading: Placed }) =>
+    heading.getBoundingClientRect().top > openTop + 20;
+}
+
+/**
+ * Follows the sheet's scrolls from now until the test ends. Returns what says whether it has slid
+ * more than 20 px down from where it was open, at `openTop`, at any of them.
+ */
+export function followSlide(heading: Locator, openTop: number) {
+  const parts = { heading: heading.element() };
+  const past = slidPast(openTop);
+  let slid = false;
+  function scrolled() {
+    slid ||= past(parts);
+  }
+  const listening = { capture: true, passive: true } as const;
+  document.addEventListener('scroll', scrolled, listening);
+  onTestFinished(() => document.removeEventListener('scroll', scrolled, listening));
+  return () => slid;
 }
 
 /**

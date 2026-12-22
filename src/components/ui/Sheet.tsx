@@ -471,20 +471,35 @@ function scrollsUp({ key, shiftKey }: { readonly key: string; readonly shiftKey:
 
 /**
  * What a key that scrolls up, pressed on `target`, scrolls: the dialog itself, when it's pressed
- * outside the sheet's content, or in content already at its top; otherwise the content. A field
- * takes those keys to move its caret or type, and Space presses a button or opens a summary, so
- * they scroll nothing.
+ * outside the sheet's content, or in content already at its top; otherwise the content. A key that
+ * what has focus uses itself, as `usersOf` lists, scrolls nothing.
  */
 function scrolledUpByKey(target: EventTarget, key: string): 'dialog' | Element | null {
   if (!(target instanceof Element)) return null;
-  const takers = key === ' ' ? `${FIELDS}, button, summary` : FIELDS;
-  if (target.closest(takers) !== null) return null;
+  if (target.closest(usersOf(key)) !== null) return null;
   const content = target.closest('[data-sheet-content]');
   return content === null || atTop(content) ? 'dialog' : content;
 }
 
-/** What takes the keys that scroll up for itself, to move its caret or type. */
-const FIELDS = 'input, textarea, select, [contenteditable]';
+/**
+ * A selector for what uses `key`, one that scrolls up, itself: to move its caret, type, or change
+ * its value. A field it leaves out scrolls with the key, so the sheet has to stop it (#509).
+ * `:read-write` is text that can be edited, a number and a date included. Sheet.meta.md says how
+ * the list was measured, and where a listed field can still let a key scroll.
+ */
+function usersOf(key: string) {
+  switch (key) {
+    case 'ArrowUp':
+      return ':read-write, select, [type="range"], [type="radio"]';
+    case 'PageUp':
+      return 'textarea:read-write, [contenteditable]:read-write, select, [type="range"]';
+    case 'Home':
+      return ':read-write:not([type="date"], [type="time"]), select, [type="range"]';
+    default:
+      // Space, which also presses a button and opens a summary.
+      return ':read-write, input:not([readonly], [type="range"]), select, button, summary';
+  }
+}
 
 /** What the sheet uses of its dialog to move it. */
 type SheetScroller = {
