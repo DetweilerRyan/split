@@ -80,15 +80,17 @@ The sheet was built on [#361](https://github.com/DetweilerRyan/split/issues/361)
 - **Shift+Space counts as a key that scrolls up, from #436's review on 2026-12-21.** In content at its top, one press closed the sheet in Chromium and WebKit, since #367; pressed twice from further down, it raced as the other keys did, in Chromium. On a button or a summary, Space presses it, so the sheet leaves Shift+Space to it there. **(evidence)**, from two motion tests that fail without it.
 - **The sheet lists what uses each key, rather than skipping every field, since [#509](https://github.com/DetweilerRyan/split/issues/509) on 2026-12-22.** The list is `usersOf`.
   - **Found:** the sheet skipped every field for these keys, since #367, and many leave them to scrolling. With the content at its top, that closed the sheet. **(evidence)**, from probes of 35 fields and states with each key on 2026-12-22, in Chromium and Playwright's WebKit; #509's pull request has the table. It reached the share sheet's "Room link" input: Page Up and Shift+Space closed it in Chromium, and all four keys did in WebKit.
-  - **How the list was made:** a field is listed for a key it used in any state, and any text that can be edited for Arrow Up, Home and Shift+Space. The other kinds of date, such as a month, weren't measured, and are listed for Home as text is.
-  - **Known limits, where a listed field doesn't use the key in every state.** The sheet still closes, as it did before, for:
-    - Arrow Up on a radio with no group;
-    - Page Up in a text area or editable content with its caret at the start, in Chromium and WebKit;
+  - **How the list was made:** a field is listed for a key it used in any state in both Chromium and WebKit. A `select` is listed for Shift+Space too, which opens its list in Chromium. Text that can be edited is listed for Arrow Up, Home and Shift+Space whatever its kind.
+  - **How far it goes:** of 98 pairs of field and key, the sheet stayed open in 94 in Chromium, 95 in WebKit and 97 in Firefox, against 65, 59 and 84 before. **(evidence)**, from the reviewer's probes on 2026-12-22, which also gave the limits below.
+  - **Known limits: the sheet still closes, as it did before,** with the content at its top. No sheet held any of these on 2026-12-22.
+    - Arrow Up on a radio with no group, in all three browsers, and on the first of a group in WebKit, which doesn't go round to the last.
     - Arrow Up in a `select multiple` on its first option, in Chromium.
-
-    No sheet held any of these on 2026-12-22. **(evidence)**, from the same probes, and the reviewer's of 98 pairs of field and key: the sheet stayed open in 94 in Chromium, 95 in WebKit and 97 in Firefox.
-
-  - **Known limit: read-only text.** With the content at its top, Arrow Up and Home no longer move its caret in Chromium and Firefox, which they did. WebKit never moved it, and scrolled the sheet away instead.
+    - Page Up in a text area or editable content with its caret at the start, in Chromium and WebKit.
+    - Home in a month or `datetime-local` input, in Chromium and WebKit, and in a week, in Chromium.
+    - Inside editable content, a part marked `contenteditable="false"`, on all four keys in all three browsers. So does a field there, on some or all of the keys, in Chromium and WebKit. The list matches the editable content around them.
+  - **Known limits: a key the field used does nothing, with the content at its top,** since the sheet prevents it. Leaving it to the field would let it close the sheet in another browser.
+    - In Firefox, Page Up in a text input of one line, read-only included, in a date, a time and a `datetime-local`, and Home in a date or time.
+    - In Chromium and Firefox, Arrow Up and Home in a read-only text input. WebKit scrolled the sheet away there instead.
   - **Not taken: holding the sheet still while a key is down, and leaving every key to the field.** It needed no list, and was built and reviewed first, on 2026-12-22. WebKit and Firefox then passed the key on to the page behind, so that had to be held too. That took a gutter for its scrollbar, a forced restyle and a listener on the page. A swipe did nothing while a key was held, and Chrome before 144 ignored part of it. The only form field in a shipped sheet was the read-only "Room link", so the session judged that too much for the bug.
 
 ## Taps as it rises and leaves

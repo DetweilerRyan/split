@@ -106,11 +106,13 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
 - **Focus:**
   - Focus moves to the sheet's first control when it opens, and returns to what opened it, or to `focusOnClose`, when it closes.
   - The page behind is inert, so focus and taps can't reach it.
-  - Arrow Up, Page Up, Home and Shift+Space don't scroll the sheet away, even held, or pressed again, as the content reaches its top. What has focus still gets each of them it uses: a text input moves its caret, and a button is pressed. A few fields use a key only sometimes, and there it can still close the sheet:
-    - Arrow Up on a radio with no other in its group;
-    - Page Up in a text area or editable content, with the caret at its start;
-    - Arrow Up in a `select multiple`, on its first option.
-  - In read-only text with the content at its top, Arrow Up and Home don't move the caret.
+  - Arrow Up, Page Up, Home and Shift+Space don't scroll the sheet away, even held, or pressed again, as the content reaches its top. What has focus still gets each of them that it uses in both Chromium and WebKit: a text input moves its caret on Home, and Shift+Space presses a button. There are two exceptions, which [the sidecar](Sheet.meta.md) details by browser:
+    - **A key can still close the sheet,** with the content at its top, in a few places:
+      - Arrow Up on a radio with none before it, or on the first option of a `select multiple`;
+      - Page Up in a text area or editable content, with the caret at its start;
+      - Home in a month, week or `datetime-local` input;
+      - any of the four on something inside editable content that isn't editable text itself.
+    - **A key can do nothing with the content at its top** where only some browsers use it, mostly Firefox. That's Page Up in a text input, Page Up and Home in a date or time, and Arrow Up and Home in read-only text.
 - **Motion:**
   - The sheet enters from the bottom edge and leaves the same way.
   - A swipe follows the finger and carries on with the browser's own momentum, even while the sheet rises or slides away.
@@ -137,7 +139,7 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
 - **Pass the page's status, such as its status banner, through `inFront`.** Don't import an app's own component into `Sheet`, which stays generic, as [code layout](../../../docs/engineering/code-layout.md#where-a-module-goes) says for `src/components/ui/`.
 - **Show one sheet at a time,** as [Feedback and states](../../../docs/user-experience/feedback-and-states.md#controls) says. If another opener is tapped while one sheet is leaving, unmount the leaving one at once, then show the other.
 - **On a page whose sheets hold a field, ask the browser to shrink the page for the keyboard,** with the viewport's `interactiveWidget: 'resizes-content'`. Safari ignores it.
-- **Before putting a new kind of field in a sheet, check `usersOf` in [`Sheet.tsx`](Sheet.tsx),** which lists what uses each key that scrolls up. A field missing from it can't use the key, and one listed wrongly lets the key close the sheet.
+- **Before putting a new kind of field in a sheet, check `usersOf` in [`Sheet.tsx`](Sheet.tsx),** which lists what uses each key that scrolls up. With the content at its top, a field missing from it can't use the key. One listed wrongly lets the key close the sheet.
 - **Give each control inside it a target of at least 44 by 44 CSS pixels.**
 
 ## The principles it serves
@@ -164,7 +166,7 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
 - **[`Sheet.motion.browser.test.tsx`](Sheet.motion.browser.test.tsx)** checks what needs real motion, with real touches sent through Chromium's input; WebKit skips the tests that touch, drag or read the accessibility tree. It covers:
   - opening and closing at once under reduced motion;
   - the keys, in a field too, held or pressed again as the content reaches its top, and the wheel, which the browser scrolls smoothly even under reduced motion;
-  - the swipe, from content a key has scrolled to its top too, a slow drag that settles back, content that scrolls, and the discard question on a swipe;
+  - the swipe, from content a key has scrolled to its top too, even one never let go, a slow drag that settles back, content that scrolls, and the discard question on a swipe;
   - while it slides away: focus on the opener, the sheet out of the accessibility tree, Tab and a tap reaching the page, the page growing, and rising again when `open` returns to `true`, as its opener does, with no tap guard running; and a jump back out of sight mid-rise.
 - **[`Sheet.testing.browser.test.tsx`](Sheet.testing.browser.test.tsx)** checks that `atScrollWhere`, the helper for acting at a point in a slide, and `sheetRises` give up on the test's fake clock.
 - **[`Sheet.testing.motion.browser.test.tsx`](Sheet.testing.motion.browser.test.tsx)** checks `atScrollWhere` on a real clock.
