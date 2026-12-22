@@ -20,3 +20,21 @@
 - **The service tests run Convex's released program,** pinned by SHA-256. Its Docker image, `ghcr.io/get-convex/convex-backend`, refused a pull without an account on 2026-12-17.
   - The CLI needs no Convex account for it: the tests make a key at run time.
   - A deploy to it made no outside request on 2026-12-17, checked by pointing the CLI at a logging proxy.
+
+## Testing a function
+
+- **The functions' rules are unit-tested on `convex-test`, Convex's own mock backend.** Until then their only tests ran on a real backend in real time. On 2026-12-22 the service tests took 162 s, and two waited 26 s each for the 25 s limit on a quiet phone.
+  - **Evidence:** on 2026-12-22, 31 unit tests of `here.ts` and `rooms.ts` ran in under a second. With each of 18 rules broken in turn, a test failed.
+  - **Option not taken: plain functions that take the time, with the handlers left untested.** That tests each rule's arithmetic. The handlers' logic is in their queries and indexes, which it wouldn't run.
+  - **Option not taken: the service tests alone.** They keep the waits, and their coverage can't count, since a test on real time is no unit test.
+  - **Cost:** it's a mock. It enforces none of Convex's limits, runs no cron job, and words its errors differently. It was at version 0.0.76, so its interface may change.
+  - **Reopen when:** a rule passes on the mock and fails on Convex.
+- **`schema.testing.ts` gives the mock a made-up `_generated` entry.** `convex-test` 0.0.76 finds a project's folder by the code Convex generates there, which this repository doesn't commit.
+  - **Cost:** it leans on how the library finds the folder, so an update may break it. Its error then names the `_generated` directory.
+- **A function takes the time as an argument.** `convex-test`'s documentation moves time with Vitest's fake timers, which lint refuses here. `schema.testing.ts` swaps in `here.ts`'s functions built on its own clock.
+  - **Option not taken: stubbing `Temporal.Now`.** It worked in a trial on 2026-12-22, but it replaces a global every module shares.
+- **The tests run in Vitest's `edge-runtime` environment,** which needs `@edge-runtime/vm`, because [Convex's documentation](https://docs.convex.dev/testing/convex-test) asks for it "to better match the Convex runtime".
+  - **What it changed,** on 2026-12-22 under Vitest 5.0.5: it added an `EdgeRuntime` global. `process`, `Buffer` and `node:` imports were still there, so a function that uses one still passes.
+  - **Cost:** `@edge-runtime/vm`'s last release was on 2024-12-02, and it has one maintainer.
+  - **Reopen when:** it stops working with a Vitest update. The same tests passed in the `node` environment on 2026-12-22.
+- **Each handler is a named function,** since oxCrap gave one built inside `hereFunctions` that function's whole complexity: 22, against a limit of 10, on 2026-12-22.

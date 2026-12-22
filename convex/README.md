@@ -2,7 +2,7 @@
 
 The server's copy of each room, on [Convex](https://docs.convex.dev/). It merges what phones send as a [shared document](../src/utils/sharedDocument.readme.md), with the same code the phones run, and relays it. It knows nothing of receipts, so a change to what a room holds needs no change here. It's a spike: no screen uses it.
 
-The [service tests](../docs/engineering/testing/service-testing.md) deploy it to a local backend, and [each preview](../docs/engineering/deployment.md#convex-on-previews) to one of its own. Production has none.
+Its [unit tests](#testing-a-function) run each function on a mock of Convex. The [service tests](../docs/engineering/testing/service-testing.md) deploy it to a local backend, and [each preview](../docs/engineering/deployment.md#convex-on-previews) to one of its own. Production has none.
 
 ## The functions
 
@@ -34,13 +34,26 @@ Anyone with a room's link, as before. A phone asks our own server, at `/api/room
 - **Find a row on the list by its holder and phone together,** never by phone alone. `checkPass` gives the holder, from the pass. One holder lists at most 8, and a room 200.
 - **Store each change with its holder.** It's stored as parsed and written out again, not as the sender's text. `rooms:take` skips a change under a phone id another holder first used. A later check of who wrote what, such as a signature, must be worked out over that form.
 - **Put a function Convex runs by the clock in [`crons.ts`](crons.ts),** and make it internal, so no phone can call it.
-- **Call `checkPass` first in every function a phone can call,** with the room's id it gave. Convex runs a function without a pass too. Then add the function to the service tests' `queries` or `mutations`, which call each with bad passes.
+- **Call `checkPass` first in every function a phone can call,** with the room's id it gave. Convex runs a function without a pass too.
+  - **Then add the function to the service tests' `queries` or `mutations`,** which call each with bad passes.
 - **Deploy the functions before the app,** so the server can read what new phones send. An older server ignores what it can't read, and phones send it again once it's updated. That happens only with a new kind of write or a new stored format.
 - **Name the table in each `ctx.db.get`, `patch`, `replace` and `delete`,** as in `ctx.db.patch('here', id, …)`. Convex's best practices say it will be required.
 - **Store states and changes as JSON text.** Convex refuses some field names, and an item's id may be any text.
 - **Import nothing from Convex's generated code.** `convex/_generated/` isn't committed, so a fresh checkout must type-check without it.
 - **Rename a function only with its name in `convexRoomServer.ts`,** which names each by text.
 - **Never commit a deployment's key or URL.** Follow [Sandbox secrets](../docs/sandbox/secrets.md).
+
+## Testing a function
+
+- **Test a function's rules in a unit test beside it,** `<module>.test.ts`, on the backend [`schema.testing.ts`](schema.testing.ts) gives. It's [convex-test](https://docs.convex.dev/testing/convex-test)'s mock of Convex, holding this folder's functions and tables.
+- **Start the test file with `// @vitest-environment edge-runtime`,** as Convex's documentation asks.
+- **Take the time as an argument,** as `hereFunctions` does, and never read the clock in a handler. A test moves the backend's clock with `advance`.
+- **Write each handler as a named function.** [oxCrap](../docs/engineering/testing/crap-testing-practices.md) scores a named function on its own.
+- **Say who calls with `as`,** which gives a browser with a pass for a room. The mock checks no pass's signature.
+- **Keep to the [service tests](../docs/engineering/testing/service-testing.md) what only Convex shows:**
+  - that it checks a pass;
+  - that it runs these functions as deployed;
+  - that it sends a watching phone each change.
 
 ## What it can't do yet
 

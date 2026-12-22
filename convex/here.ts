@@ -1,6 +1,9 @@
 import {
   type DataModelFromSchemaDefinition,
+  type GenericDatabaseReader,
   type GenericDatabaseWriter,
+  type GenericMutationCtx,
+  type GenericQueryCtx,
   type MutationBuilder,
   type QueryBuilder,
   internalMutationGeneric,
@@ -41,10 +44,6 @@ const MOST_IN_ROOM = 200;
 const MOST_FOR_ONE_PASS = 8;
 /** The longest id a phone or a person may have. Nothing here reads one. */
 const LONGEST_ID = 64;
-
-function now() {
-  return Temporal.Now.instant().epochMilliseconds;
-}
 
 const hereFields = v.object({
   /** The phone's id, or null for a phone of another holder's. */
@@ -93,167 +92,234 @@ async function takeOff(
   if (row !== null) await db.delete('here', row._id);
 }
 
+const sweepAgain = makeFunctionReference<'mutation', Readonly<Record<string, never>>, null>(
+  'here:sweep',
+);
+
+type Phone = { readonly roomId: string; readonly phone: string };
+
+/** The holder's row for the phone on the room's list, or null. */
+async function hereRow(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
+  db: GenericDatabaseReader<DataModel>,
+  owner: string,
+  { roomId, phone }: Phone,
+) {
+  return db
+    .query('here')
+    .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner).eq('phone', phone))
+    .unique();
+}
+
+/** The holder's row of when the phone last spoke, or null. */
+async function heardRow(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
+  db: GenericDatabaseReader<DataModel>,
+  owner: string,
+  { roomId, phone }: Phone,
+) {
+  return db
+    .query('heard')
+    .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner).eq('phone', phone))
+    .unique();
+}
+
 /**
  * The phones in the room, and who each is, or null before it says: the asking phone's own row
  * first, when it's on the list, then up to 100 others. So nobody can crowd a phone off its own
  * list. It reads nothing a phone changes by speaking again, so Convex runs it only when someone
  * comes, goes or says who they are.
  */
-export const list = query({
-  args: { roomId: v.string(), phone: v.string() },
-  returns: v.array(hereFields),
-  handler: async (ctx, { roomId, phone }) => {
-    const owner = await checkPass(ctx.auth, roomId);
-    const mine = await ctx.db
-      .query('here')
-      .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner).eq('phone', phone))
-      .unique();
-    const all = await ctx.db
-      .query('here')
-      .withIndex('by_phone', (q) => q.eq('roomId', roomId))
-      .take(MOST_PHONES);
-    const others = all.filter((each) => each._id !== mine?._id);
-    return [
-      ...(mine === null ? [] : [listed(mine, true, true)]),
-      ...others.map((each) => listed(each, false, each.owner === owner)),
-    ];
-  },
-});
+async function listRoom(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
+  ctx: GenericQueryCtx<DataModel>,
+  { roomId, phone }: Phone,
+) {
+  const owner = await checkPass(ctx.auth, roomId);
+  const mine = await hereRow(ctx.db, owner, { roomId, phone });
+  const all = await ctx.db
+    .query('here')
+    .withIndex('by_phone', (q) => q.eq('roomId', roomId))
+    .take(MOST_PHONES);
+  const others = all.filter((each) => each._id !== mine?._id);
+  return [
+    ...(mine === null ? [] : [listed(mine, true, true)]),
+    ...others.map((each) => listed(each, false, each.owner === owner)),
+  ];
+}
 
 /**
- * Says `phone` is in the room, as `person`, and takes off each phone that has gone quiet. A row
- * belongs to the holder of the pass that made it, and is found by holder and phone together: no
- * other holder can speak for it, take it off, or take its place.
+ * Takes off each phone in the room that was quiet at `at`, but the one speaking. That one stays,
+ * however long it was quiet: taking it off and putting it back would tell every phone the list
+ * had changed. It reads only phones already quiet, so two that speak at once seldom hold each
+ * other up. When they do, Convex runs one of them again.
  */
-export const say = mutation({
-  args: { roomId: v.string(), phone: v.string(), person: v.union(v.string(), v.null()) },
-  returns: v.null(),
-  handler: async (ctx, { roomId, phone, person }) => {
-    const owner = await checkPass(ctx.auth, roomId);
-    if (Math.max(phone.length, person?.length ?? 0) > LONGEST_ID) {
-      throw new Error(
-        `The id of a phone or a person has at most ${String(LONGEST_ID)} characters.`,
-      );
-    }
+async function takeOffQuiet(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
+  db: GenericDatabaseWriter<DataModel>,
+  owner: string,
+  { roomId, phone }: Phone,
+  at: number,
+): Promise<void> {
+  const quiet = await db
+    .query('heard')
+    .withIndex('by_time', (q) => q.eq('roomId', roomId).lt('at', at - GONE_AFTER_MS))
+    .take(MOST_PHONES);
+  for (const gone of quiet) {
+    if (gone.owner === owner && gone.phone === phone) continue;
+    await takeOff(db, gone);
+  }
+}
 
-    // Quiet phones go first, so a holder's own old rows never count against it below. It reads
-    // only phones already quiet, so two that speak at once seldom hold each other up. When they
-    // do, Convex runs one of them again.
-    const quiet = await ctx.db
-      .query('heard')
-      .withIndex('by_time', (q) => q.eq('roomId', roomId).lt('at', now() - GONE_AFTER_MS))
-      .take(MOST_PHONES);
-    for (const gone of quiet) {
-      // The phone speaking stays, however long it was quiet: taking it off and putting it back
-      // would tell every phone the list had changed.
-      if (gone.owner === owner && gone.phone === phone) continue;
-      await takeOff(ctx.db, gone);
-    }
+/** Fails when the room's list has no place for another of the holder's phones. */
+async function checkPlaceFor(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
+  db: GenericDatabaseReader<DataModel>,
+  owner: string,
+  roomId: string,
+): Promise<void> {
+  const mine = await db
+    .query('here')
+    .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner))
+    .take(MOST_FOR_ONE_PASS);
+  if (mine.length === MOST_FOR_ONE_PASS) {
+    throw new Error(`One browser has at most ${String(MOST_FOR_ONE_PASS)} phones in a room.`);
+  }
+  // Someone with the room's link can fill a room, and keep others off its list. Without the
+  // limit they could grow it without end.
+  const room = await db
+    .query('here')
+    .withIndex('by_phone', (q) => q.eq('roomId', roomId))
+    .take(MOST_IN_ROOM);
+  if (room.length === MOST_IN_ROOM) {
+    throw new Error(`A room lists at most ${String(MOST_IN_ROOM)} phones.`);
+  }
+}
 
-    const here = await ctx.db
-      .query('here')
-      .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner).eq('phone', phone))
-      .unique();
-    if (here === null) {
-      const mine = await ctx.db
-        .query('here')
-        .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner))
-        .take(MOST_FOR_ONE_PASS);
-      if (mine.length === MOST_FOR_ONE_PASS) {
-        throw new Error(`One browser has at most ${String(MOST_FOR_ONE_PASS)} phones in a room.`);
-      }
-      // Someone with the room's link can fill a room, and keep others off its list. Without the
-      // limit they could grow it without end.
-      const room = await ctx.db
-        .query('here')
-        .withIndex('by_phone', (q) => q.eq('roomId', roomId))
-        .take(MOST_IN_ROOM);
-      if (room.length === MOST_IN_ROOM) {
-        throw new Error(`A room lists at most ${String(MOST_IN_ROOM)} phones.`);
-      }
-      await ctx.db.insert('here', { roomId, phone, person, owner, away: false });
-    } else if (here.person !== person || here.away === true) {
-      await ctx.db.patch('here', here._id, { person, away: false });
-    }
-
-    const heard = await ctx.db
-      .query('heard')
-      .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner).eq('phone', phone))
-      .unique();
-    if (heard === null) await ctx.db.insert('heard', { roomId, owner, phone, at: now() });
-    else await ctx.db.patch('heard', heard._id, { at: now() });
-    return null;
-  },
-});
+type Said = Phone & { readonly person: string | null };
 
 /**
- * Marks the asking holder's `phone` as away, as when its page is hidden, and keeps it on the list
- * for 2 minutes more without another word. It does nothing when that holder has no such phone
- * there. The phone is back as soon as it says it's here.
+ * Says `phone` is in the room at `at`, as `person`, and takes off each phone that has gone quiet.
+ * A row belongs to the holder of the pass that made it, and is found by holder and phone together:
+ * no other holder can speak for it, take it off, or take its place.
  */
-export const away = mutation({
-  args: { roomId: v.string(), phone: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { roomId, phone }) => {
-    const owner = await checkPass(ctx.auth, roomId);
-    const [here, heard] = await Promise.all([
-      ctx.db
-        .query('here')
-        .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner).eq('phone', phone))
-        .unique(),
-      ctx.db
-        .query('heard')
-        .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner).eq('phone', phone))
-        .unique(),
-    ]);
-    if (here === null || heard === null) return null;
-    if (here.away !== true) await ctx.db.patch('here', here._id, { away: true });
-    // A phone counts as gone `GONE_AFTER_MS` past this time, so this one goes when its 2 minutes end.
-    await ctx.db.patch('heard', heard._id, { at: now() + AWAY_FOR_MS - GONE_AFTER_MS });
-    return null;
-  },
-});
+async function sayHere(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
+  ctx: GenericMutationCtx<DataModel>,
+  { roomId, phone, person }: Said,
+  at: number,
+): Promise<null> {
+  const owner = await checkPass(ctx.auth, roomId);
+  if (Math.max(phone.length, person?.length ?? 0) > LONGEST_ID) {
+    throw new Error(`The id of a phone or a person has at most ${String(LONGEST_ID)} characters.`);
+  }
+  // Quiet phones go first, so a holder's own old rows never count against it below.
+  await takeOffQuiet(ctx.db, owner, { roomId, phone }, at);
 
-const sweepAgain = makeFunctionReference<'mutation', Readonly<Record<string, never>>, null>(
-  'here:sweep',
-);
+  const here = await hereRow(ctx.db, owner, { roomId, phone });
+  if (here === null) {
+    await checkPlaceFor(ctx.db, owner, roomId);
+    await ctx.db.insert('here', { roomId, phone, person, owner, away: false });
+  } else if (here.person !== person || here.away === true) {
+    await ctx.db.patch('here', here._id, { person, away: false });
+  }
+
+  const heard = await heardRow(ctx.db, owner, { roomId, phone });
+  if (heard === null) await ctx.db.insert('heard', { roomId, owner, phone, at });
+  else await ctx.db.patch('heard', heard._id, { at });
+  return null;
+}
 
 /**
- * Takes off each phone that has gone, in any room. A phone is otherwise taken off only when
+ * Marks the asking holder's `phone` as away at `at`, as when its page is hidden, and keeps it on
+ * the list for 2 minutes more without another word. It does nothing when that holder has no such
+ * phone there. The phone is back as soon as it says it's here.
+ */
+async function sayAway(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
+  ctx: GenericMutationCtx<DataModel>,
+  { roomId, phone }: Phone,
+  at: number,
+): Promise<null> {
+  const owner = await checkPass(ctx.auth, roomId);
+  const [here, heard] = await Promise.all([
+    hereRow(ctx.db, owner, { roomId, phone }),
+    heardRow(ctx.db, owner, { roomId, phone }),
+  ]);
+  if (here === null || heard === null) return null;
+  if (here.away !== true) await ctx.db.patch('here', here._id, { away: true });
+  // A phone counts as gone `GONE_AFTER_MS` past this time, so this one goes when its 2 minutes end.
+  await ctx.db.patch('heard', heard._id, { at: at + AWAY_FOR_MS - GONE_AFTER_MS });
+  return null;
+}
+
+/**
+ * Takes off each phone that had gone at `at`, in any room. A phone is otherwise taken off only when
  * another in its room speaks, so the last to leave a room would stay for good. convex/crons.ts runs
  * it each hour.
  */
-export const sweep = internalMutation({
-  args: {},
-  returns: v.null(),
-  handler: async (ctx) => {
-    const gone = await ctx.db
-      .query('heard')
-      .withIndex('by_age', (q) => q.lt('at', now() - GONE_AFTER_MS))
-      .take(MOST_IN_ROOM);
-    for (const each of gone) await takeOff(ctx.db, each);
-    // There may be more than one transaction should take off.
-    if (gone.length === MOST_IN_ROOM) await ctx.scheduler.runAfter(0, sweepAgain, {});
-    return null;
-  },
-});
+async function sweepGone(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
+  ctx: GenericMutationCtx<DataModel>,
+  at: number,
+): Promise<null> {
+  const gone = await ctx.db
+    .query('heard')
+    .withIndex('by_age', (q) => q.lt('at', at - GONE_AFTER_MS))
+    .take(MOST_IN_ROOM);
+  for (const each of gone) await takeOff(ctx.db, each);
+  // There may be more than one transaction should take off.
+  if (gone.length === MOST_IN_ROOM) await ctx.scheduler.runAfter(0, sweepAgain, {});
+  return null;
+}
 
 /**
  * Takes the asking holder's `phone` off the room's list at once, as when its page closes. It does
  * nothing when that holder has no such phone there.
  */
-export const leave = mutation({
-  args: { roomId: v.string(), phone: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { roomId, phone }) => {
-    const owner = await checkPass(ctx.auth, roomId);
-    for (const table of ['here', 'heard'] as const) {
-      const row = await ctx.db
-        .query(table)
-        .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner).eq('phone', phone))
-        .unique();
-      if (row !== null) await ctx.db.delete(table, row._id);
-    }
-    return null;
-  },
-});
+async function leaveRoom(
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
+  ctx: GenericMutationCtx<DataModel>,
+  { roomId, phone }: Phone,
+) {
+  const owner = await checkPass(ctx.auth, roomId);
+  const [here, heard] = await Promise.all([
+    hereRow(ctx.db, owner, { roomId, phone }),
+    heardRow(ctx.db, owner, { roomId, phone }),
+  ]);
+  if (here !== null) await ctx.db.delete('here', here._id);
+  if (heard !== null) await ctx.db.delete('heard', heard._id);
+  return null;
+}
+
+const phoneArgs = { roomId: v.string(), phone: v.string() };
+
+/**
+ * The room's presence functions, reading the time from `now`: milliseconds since 1970. The ones
+ * Convex runs read the server's clock, below. A test passes a clock of its own.
+ */
+export function hereFunctions(now: () => number) {
+  return {
+    list: query({ args: phoneArgs, returns: v.array(hereFields), handler: listRoom }),
+    say: mutation({
+      args: { ...phoneArgs, person: v.union(v.string(), v.null()) },
+      returns: v.null(),
+      handler: async (ctx, said) => sayHere(ctx, said, now()),
+    }),
+    away: mutation({
+      args: phoneArgs,
+      returns: v.null(),
+      handler: async (ctx, phone) => sayAway(ctx, phone, now()),
+    }),
+    sweep: internalMutation({
+      args: {},
+      returns: v.null(),
+      handler: async (ctx) => sweepGone(ctx, now()),
+    }),
+    leave: mutation({ args: phoneArgs, returns: v.null(), handler: leaveRoom }),
+  };
+}
+
+export const { list, say, away, sweep, leave } = hereFunctions(
+  () => Temporal.Now.instant().epochMilliseconds,
+);

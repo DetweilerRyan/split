@@ -156,7 +156,7 @@ export default defineConfig({
   },
   test: {
     // A run with coverage writes coverage/coverage-final.json, which `npm run oxcrap` reads to score
-    // each function in src/ and app/. A run whose tests fail writes no report, and the folder is
+    // each function in src/, app/ and convex/. A run whose tests fail writes no report, and the folder is
     // emptied at the start of each run, so a report never outlives the run that made it.
     coverage: {
       enabled: true,
@@ -167,7 +167,7 @@ export default defineConfig({
       // wider glob would take in the Markdown beside the code, which its parser fails on, printing
       // an error for each file (#423). These are the globs of .oxcraprc.json's `files`, so the
       // report holds what oxCrap scores.
-      include: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
+      include: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}', 'convex/**/*.ts'],
       // Stories aren't tests of themselves, and their project runs with coverage off. Test helpers
       // (`<module>.testing.ts(x)`) are test support code, as tests are, so .oxcraprc.json doesn't
       // score them either.
