@@ -44,7 +44,7 @@ Each **scope** has its own Stryker config, threshold, report and results:
 
 ### The shared document
 
-Run `npm run test:mutation:merge` after changing [`sharedDocument.ts`](../../../src/utils/sharedDocument.readme.md), its private parts or its test kit. It mutates the module and its parts, and runs only their own tests, as [`stryker.merge.config.json`](../../../stryker.merge.config.json) sets. It takes about 5 minutes, and exits non-zero below that file's `thresholds.break`.
+`npm run test:mutation:merge` mutates [`sharedDocument.ts`](../../../src/utils/sharedDocument.readme.md) and its private parts, and runs only their own tests, as [`stryker.merge.config.json`](../../../stryker.merge.config.json) sets. It takes about 5 minutes, and exits non-zero below that file's `thresholds.break`.
 
 - **List the survivors** from its output, which shows each one's change.
 - **Add a test for each survivor that changes what the module does.** Leave the others.
