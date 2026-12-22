@@ -285,6 +285,24 @@ describe('the tap guard', () => {
     expect(onTap).toHaveBeenCalledOnce();
   });
 
+  it('counts a flick’s momentum, long after the finger, as the person’s own scroll', async () => {
+    const onTap = vi.fn();
+    const screen = await render(<List name="bakery" bread="Claim the bread" onTap={onTap} />);
+    const { clock, settled } = guarded();
+    const list = screen.getByTestId('bakery').element();
+    list.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerType: 'touch' }));
+    // The list scrolls on every 200 ms, a second in all, as a flick's momentum carries it.
+    for (const top of [60, 120, 180, 240, 300]) {
+      list.scrollTo({ top, behavior: 'instant' });
+      // oxlint-disable-next-line no-await-in-loop -- Each frame is the guard's to see before the clock moves on.
+      await settled();
+      clock.advance(200);
+    }
+    clock.advance(SCROLL_STOPS_MS - 200);
+    await userEvent.click(screen.getByRole('button', { name: 'Claim the bread' }));
+    expect(onTap).toHaveBeenCalledOnce();
+  });
+
   it('counts a pen the browser takes over to pan as the person’s own scroll', async () => {
     const onTap = vi.fn();
     const screen = await render(<List name="bakery" bread="Claim the bread" onTap={onTap} />);
@@ -517,6 +535,13 @@ describe('followOwnPageScroll', () => {
     screen.getByRole('button', { name: 'Copy the total' }).element().dispatchEvent(input());
     await scrolls();
     expect(own.scrolled()).toBe(false);
+  });
+
+  it('counts a scroll of the page just after ArrowDown on the page', async () => {
+    const { own, scrolls } = await following();
+    document.body.dispatchEvent(key('ArrowDown'));
+    await scrolls();
+    expect(own.scrolled()).toBe(true);
   });
 
   it('counts a scroll of the page just after a pen pans it', async () => {

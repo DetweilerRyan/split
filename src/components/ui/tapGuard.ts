@@ -132,8 +132,9 @@ export type OwnPageScroll = {
   readonly scrolled: () => boolean;
   /**
    * Forgets their scrolls so far, as once the page's scroll has ended: a scroll the page makes
-   * itself after it doesn't carry theirs on. One that starts within 250 ms of their last wheel, pan
-   * or key still counts as theirs, as it would have before, since nothing tells the two apart.
+   * itself after it doesn't carry theirs on. One that starts soon enough after their last wheel,
+   * pan or key to count as theirs, by the rule's window, still counts after `forget()`, just as it
+   * would have without it: nothing tells the page's own scroll from theirs then.
    */
   readonly forget: () => void;
   /** Stops following, and removes everything it set on the page. */
