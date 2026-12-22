@@ -164,9 +164,17 @@ describe('openRoomCopy', () => {
     phone.join('Ana');
     phone.join('Bob');
     phone.edit({
-      kind: 'addItem',
-      item: fries,
-      fields: { name: 'Fries', en: '', eur: zeroAmount },
+      kind: 'seed',
+      seed: receiptSeedSchema.decode({
+        title: 'Trattoria',
+        items: [{ id: fries, name: 'Fries', en: 'Fries', eur: 0 }],
+        total: 0,
+        cardTipEur: 0,
+        cashTipEur: 0,
+        bankUsd: 0,
+        roster: [],
+      }),
+      people: [],
     });
     const before = phone.state().room;
     await vi.waitFor(() => expect(phone.state().synced).toBe(true));

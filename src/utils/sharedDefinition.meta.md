@@ -160,7 +160,7 @@ Fixed:
 - **`either` skipped a write of null** and showed an earlier one, where `readCopy` shows the null. It was the one difference from the old room, in 104 of 3,920 raced states, and only for a null that no honest phone writes.
 - **A value named as something every object inherits,** such as `constructor`, threw when read.
 - **A write a schema reads as `undefined` was taken for no write,** so its resolver was skipped.
-- **A field added to the receipt and never described compiled,** though the room's readme said it wouldn't. `details` and an item's `values` now must cover `RoomMetaFields` and `ItemFields`.
+- **A field added to the receipt and never described compiled,** though the room's readme said it wouldn't. `details` and an item's `values` now must cover `RoomMetaFields` and `ItemFields`. Since #499 took those two types away with the edits they served, only an amount anyone can set, a `ChangeableAmount`, is checked so.
 
 Fixed after it, at the owner's word:
 
@@ -189,7 +189,7 @@ Not fixed, and for the owner:
 - **A list's items were matched by place.** Delete the first item and every item after it was a new, equal object, in what `show` gives. Since fixed: [How a list's items are matched](#how-a-lists-items-are-matched).
 - **What a reader gave wasn't always frozen** where `show` gave something frozen. A part was frozen when it was `show`'s own, and not when a reader rebuilt it. Since fixed: [Everything a reader gives is frozen](#everything-a-reader-gives-is-frozen).
 - **A value that isn't plain, which a `show` step makes, is new on every change.** In the receipt room that's `purchasedAt` and `rateDate`, which hold `Temporal` dates, and `website`, which holds a `URL`, each once it's set. Not fixed here: [A date or a URL](#a-date-or-a-url).
-- **Only the details a person writes are checked as described.** `address`, `phone`, `website`, `purchasedAt`, `mealType` and `exchange` aren't in `RoomMetaFields`, so leaving one out of the description compiles. The comparison with the Yjs room fails on it, until that room goes.
+- **Only the amounts a person can set are checked as described,** which since #499 are the bank charge and the two tips. Leaving any other detail out of the description compiles, and it then shows its fallback.
 - **A value that refers to itself** overflows the stack in the comparison. Nothing read from JSON can.
 
 ## What a third review found
