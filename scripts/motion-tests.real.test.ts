@@ -102,7 +102,7 @@ ${tests.map((test) => `  ${test}\n`).join('')}test:motion ${JSON.stringify(tests
 function ranAll(because: string) {
   return {
     status: 0,
-    stdout: `Running every motion test, since this branch changes "${because}", which they all use.
+    stdout: `Running every motion test, since this branch changes "${because}", which runs them all.
 test:motion []
 `,
     stderr: '',
