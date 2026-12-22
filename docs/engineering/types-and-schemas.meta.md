@@ -36,13 +36,6 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
 
 ## Values with rules
 
-- **A URL is carried as branded text,** the owner's rule, given in a Claude Code session on 2026-12-22: "we should probably just pass around the URL branded string instead of a URL object. we use the URL object to verify and normalize a raw url string and for building urls not not as data that gets passed around".
-  - **It came up on [#493](https://github.com/DetweilerRyan/split/pull/493),** where a document several phones share held a `URL` for a while. Nothing can freeze one, so each read had to hand out a copy. The owner took `URL` out of that document, then out of the app's `Website` type, which had one beside its text. They asked for it as a pull request of its own: "these is a new approach to URLs that's largely independant of this convex and custom crdt work".
-  - **A `URL` makes poor data:** two for one address are never `===`, parsing rewrites what was typed, `structuredClone` and IndexedDB refuse one, React's props from a server component to a client one take no class but a few built-ins, and `JSON.stringify` quietly writes one as text. Checked in Node that day, and against MDN and React's reference.
-  - **No package gives a read-only one that holds when run.** `immurl`, the one candidate, could be changed in place and isn't a `URL`.
-  - **`ReadonlyURL` stays,** for a function that reads a `URL` it was handed, as two end-to-end helpers do.
-  - **`LinkHref` is in `src/utils/schemas/`,** the owner's call that day. The session had first put it beside the restaurant's links, the only code that makes one: "restaurantLinks.ts is clearly not the right home for this new type and schema. it should be in utils". It knows nothing of receipts.
-  - **A link's brand allows only `http:`, `https:` and `tel:`,** so text with it can go in an `<a href>`, and only text the parser writes back the same, so two that link one place are equal.
 - **Asked for by the owner** in a Claude Code session on 2026-11-30. They had noticed that `RestaurantModal` parsed the purchase date. They said: "i'd prefer that all state be fully parsed validated and typed (to prove the validation) as early as possible preferably and by default using zod." Filed as [#183](https://github.com/DetweilerRyan/split/issues/183), whose [rule](https://github.com/DetweilerRyan/split/issues/183#the-rule) this section follows.
 - **Reason:** on 2026-11-30, [#183's survey](https://github.com/DetweilerRyan/split/issues/183#what-the-survey-found) found that schemas mostly stopped at "a string", so values were parsed again later, by different rules.
   - The purchase time was parsed at render by two components.
@@ -79,6 +72,20 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
   - **On 2026-12-01, that generic schema only read.** Its transform ran one way, so a write went through the bare codec.
 - **The never-parse-in-render rule lives in [React](react.md#code-design-principles),** which owns how a component handles values; this document points to it. [`render/no-parse`](../../scripts/lint/render.readme.md) has checked it since 2026-12-01.
 - **What would reopen it:** a free-text field whose raw text the UI can't show. Or an enum-like field whose stored value a person needs to see.
+- **A URL is carried as branded text,** the owner's rule, given in a Claude Code session on 2026-12-22: "we should probably just pass around the URL branded string instead of a URL object. we use the URL object to verify and normalize a raw url string and for building urls not not as data that gets passed around".
+  - **Why a `URL` makes poor data,** checked in Node that day, and against MDN and React's reference:
+    - nothing can freeze one, so whoever is handed one can change it for everyone who holds it;
+    - two for one address are never `===`;
+    - parsing rewrites what was typed;
+    - `structuredClone` and IndexedDB refuse one, and `JSON.stringify` quietly writes one as text;
+    - React's props from a server component to a client one take no class but a few built-ins.
+  - **Option not taken: a read-only `URL` from a package.** On 2026-12-22 `immurl`, the one candidate, could be changed in place when run, and wasn't a `URL`.
+  - **`ReadonlyURL` is for a parameter,** not for data: a function that reads a `URL` it was handed and keeps nothing of it.
+  - **The brand allows only `http:`, `https:` and `tel:`,** the three the app links to. Another scheme in an `href`, such as `javascript:`, can run code.
+  - **It takes only text the parser writes back the same,** so an address isn't carried in a form the parser would rewrite. That is one spelling for each parsed form, not for each page: `/a` and `/%61` both pass, as an independent review of [#511](https://github.com/DetweilerRyan/split/pull/511) found.
+  - **Each browser checks an address with its own parser.** On 2026-12-22 no store held a `LinkHref`: each held the text a person wrote, and each phone worked out the address. Whether two engines write one address alike wasn't compared.
+  - **The website's address is made without a throw,** since one thrown inside a codec's `decode` escapes `safeDecode`, and would stop a room being read. #511's review found no input that made one, over about 19 million addresses in Chromium, WebKit and Firefox.
+  - **What would reopen it:** a `URL` the platform can freeze or compare by value.
 
 ### The environment
 

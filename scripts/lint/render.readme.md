@@ -26,7 +26,7 @@ function RestaurantLink({ website }) {
 
 // ✅ Parsed where it enters, in the store, and passed in decoded
 function RestaurantLink({ website }) {
-  const url = website.kind === 'valid' ? website.value.url : null;
+  const href = website.kind === 'valid' ? website.value.href : null;
 }
 ```
 

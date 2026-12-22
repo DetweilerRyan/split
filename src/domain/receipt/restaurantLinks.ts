@@ -28,7 +28,11 @@ export function parseWebsiteLink(website: string): LinkHref | null {
     !isIpv4Address(url.hostname) &&
     url.username === '' &&
     url.password === '';
-  return isWebsite ? linkHrefSchema.parse(url.href) : null;
+  if (!isWebsite) return null;
+  // Null, not a throw, should a browser's parser ever write an address it then reads another way:
+  // a throw here would stop the room being read, where null only shows the website as unreadable.
+  const href = linkHrefSchema.safeParse(url.href);
+  return href.success ? href.data : null;
 }
 
 /**

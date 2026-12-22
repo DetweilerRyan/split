@@ -112,6 +112,11 @@ describe('websiteSchema', () => {
     expect(() => websiteSchema.encode({ ...other, href })).toThrow();
   });
 
+  it('refuses to encode a website whose text has space around it', () => {
+    const website = websiteSchema.decode('daenzoal29.com');
+    expect(() => websiteSchema.encode({ ...website, text: 'daenzoal29.com ' })).toThrow();
+  });
+
   it('keeps a website line that does not decode as it was written', () => {
     expect(parsedFieldGenericSchema(websiteSchema).parse('info@daenzoal29.com')).toStrictEqual({
       kind: 'invalid',
