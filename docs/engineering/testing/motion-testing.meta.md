@@ -123,7 +123,7 @@ From [#514](https://github.com/DetweilerRyan/split/issues/514), on 2026-12-22. T
 - **What it misses:** these can change what a motion test sees, and choose none. The run on `main` is what catches them.
   - Code in the four folders.
   - A package outside the script's list, such as Next.js, Vite or the fonts.
-  - A file no motion test imports, such as a stylesheet other than `app/index.css`. There was none on 2026-12-22.
+  - A file that isn't TypeScript or JavaScript, even one a motion test loads, unless it's a shared file. rev-dep 3.3.0 lists no CSS, JSON or SVG.
 - **Coverage is off,** so a motion run never replaces the report oxCrap reads.
 - **`npm test` can't start one again unnoticed.** A tooling test lists the files its script would run, and fails if one is a motion test.
 

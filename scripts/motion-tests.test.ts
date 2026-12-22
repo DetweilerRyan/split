@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { changedPackage, type Files, motionTestsFor, PACKAGES } from './motion-tests.ts';
-import { repository } from './stop-hook/select.testing.ts';
-import { isMotionTest } from './stop-hook/select.ts';
+import { holding } from './motion-tests.testing.ts';
+import { changedPackage, motionTestsFor, PACKAGES } from './motion-tests.ts';
 
 /** A café's app: which files it has, and what each imports. */
 const IMPORTS = {
@@ -39,21 +38,6 @@ const MENU = [
   'app/cafe/Menu.specials.motion.browser.test.tsx',
 ] as const;
 const PRESS = 'src/components/ui/press.motion.browser.test.ts';
-
-/** A repository where each file in `imports` imports the files it lists. */
-function holding(imports: Readonly<Record<string, readonly string[]>>): Files {
-  const files = Object.keys(imports);
-  return {
-    ...repository(files),
-    motionTests: files.filter(isMotionTest),
-    loadedBy: (file) => {
-      const loaded = new Set([file]);
-      // A set's loop also visits what's added to it on the way.
-      for (const each of loaded) for (const next of imports[each] ?? []) loaded.add(next);
-      return [...loaded];
-    },
-  };
-}
 
 /** The café's files but those in `gone`. */
 function without(...gone: readonly string[]) {
@@ -121,6 +105,18 @@ describe('motionTestsFor', () => {
     const changed = [PRESS, 'src/domain/price.ts', 'app/cafe/slide.motion.testing.ts'];
 
     expect(motionTestsFor(changed, without())).toStrictEqual(some(MENU[1], PRESS));
+  });
+
+  it('runs those of two deleted modules and an edited one, together', () => {
+    const files = holding({
+      'app/cafe/Bun.motion.browser.test.ts': [],
+      'app/cafe/Cup.motion.browser.test.ts': [],
+      'app/cafe/Tea.motion.browser.test.ts': ['app/cafe/Tea.ts'],
+      'app/cafe/Tea.ts': [],
+    });
+    const changed = ['app/cafe/Bun.ts', 'app/cafe/Cup.ts', 'app/cafe/Tea.ts'];
+
+    expect(motionTestsFor(changed, files)).toStrictEqual(some(...files.motionTests));
   });
 
   it.each([

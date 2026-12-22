@@ -20,7 +20,7 @@ import { command, spawned } from './stop-hook/command.ts';
 import { isHelper, isMotionTest, type Lookup, namedAlike } from './stop-hook/select.ts';
 
 /**
- * The files every motion test depends on. A change to one, or to a file it loads, runs them all.
+ * The files that run every motion test when one, or a file it loads, changes.
  * tsconfig.json is one since rev-dep follows no `@/` import when it can't read it, and says nothing.
  * The scheduler is one since it times what motion tests check.
  */
@@ -181,7 +181,7 @@ function run() {
   const choice = choose(root, base.seen);
   if (choice.kind === 'all') {
     console.log(
-      `Running every motion test, since this branch changes "${choice.because}", which they all use.`,
+      `Running every motion test, since this branch changes "${choice.because}", which runs them all.`,
     );
     return runMotionTests(root, []);
   }

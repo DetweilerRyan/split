@@ -299,7 +299,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 - **Run `npm run test:motion:changed` once, after the definition of done passes.** They're slow, so don't run it in the middle of a change.
 - **Run it again only after a later change to what those tests cover.**
 - **While you write or fix a motion test, run its file alone:** `npm run test:motion -- <file>`.
-- **When a change it chose nothing for could move something, name the motion test yourself.** It chooses each motion test that loads a changed file. But a change to code in `src/domain/`, `src/services/`, `src/sync/` or `src/utils/` chooses none, except to a test helper or the scheduler. [Its script](../../../scripts/motion-tests.ts) lists the files that run them all.
+- **When a change could move something in a motion test it didn't choose, name that test yourself.** It chooses each motion test that loads a changed file. But a change to code in `src/domain/`, `src/services/`, `src/sync/` or `src/utils/` chooses none, except to a test helper or the scheduler. [Its script](../../../scripts/motion-tests.ts) lists the files that run them all.
 - **Say in the pull request which motion tests ran,** or that the command chose none.
 - Wrong: running every motion test for a change that can't affect motion.
 
