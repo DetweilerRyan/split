@@ -148,7 +148,7 @@ const storedCurrencySchema = currencyCodeSchema.catch(defaultCurrencyCode);
 const storedDisplayCurrencySchema = currencyCodeSchema.nullable().catch(null);
 
 /**
- * How a detail that's a date or a URL is read from what's stored, given its codec: from the text
+ * How a detail that's a date is read from what's stored, given its codec: from the text
  * the Yjs room stores, or from the value itself, which a shared document holds.
  */
 type FieldReader = <Out extends z.ZodType>(
@@ -217,7 +217,8 @@ function roomMetaInSchema(code: CurrencyCode, field: FieldReader) {
       title: storedTextSchema('European Receipt'),
       address: storedTextSchema(''),
       phone: parsedFieldGenericSchema(phoneSchema),
-      website: field(websiteSchema),
+      // Text wherever it's stored: nothing can freeze a `URL`, so no document holds one.
+      website: parsedFieldGenericSchema(websiteSchema),
       purchasedAt: field(purchasedAtSchema),
       mealType: storedTextSchema(''),
       // The printed total before tip. A room made before it was stored has none, read as `empty`.
@@ -270,12 +271,12 @@ function roomMetaSchemaReading(field: FieldReader) {
     });
 }
 
-/** The room's details, read from what the Yjs room stores, where a date or a URL is text. */
+/** The room's details, read from what the Yjs room stores, where a date is text. */
 export const roomMetaSchema = roomMetaSchemaReading(fromText);
 
 /**
  * The room's details, read from what a shared document holds. As `roomMetaSchema` reads them, but
- * for the website, the time of purchase and the rate's date: each is held as the value it is, and
+ * for the time of purchase and the rate's date: each is held as the value it is, and
  * as text only when somebody wrote one that didn't read as it.
  */
 export const heldRoomMetaSchema = roomMetaSchemaReading(fromHeld);

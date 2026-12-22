@@ -303,10 +303,7 @@ describe('what phones have already stored', () => {
     }
     const day = { $type: 'Temporal.PlainDate', $value: '2026-12-01' };
     const exchange = { base: 'EUR', currency: 'GBP', rate: 0.85, date: day };
-    const website = {
-      text: 'daenzoal29.com',
-      url: { $type: 'URL', $value: 'https://daenzoal29.com/' },
-    };
+    const website = 'daenzoal29.com';
     const purchasedAt = {
       kind: 'dateTime',
       dateTime: { $type: 'Temporal.PlainDateTime', $value: '2026-12-01T20:15:00' },
@@ -378,7 +375,7 @@ describe('what phones have already stored', () => {
   });
 });
 
-describe('a date or a URL in the room', () => {
+describe('a date in the room, and its website', () => {
   const seed = receiptSeedSchema.decode({
     title: 'Trattoria',
     items: [{ id: 'pain', name: 'Pain', en: 'Bread', eur: 3 }],
@@ -412,21 +409,17 @@ describe('a date or a URL in the room', () => {
     return loadCopy(structuredClone(storable(copy)))!;
   }
 
-  it('holds each as what it is, and stores it as a tagged object', () => {
+  it('holds each date as what it is, stored as a tagged object, and the website as its text', () => {
     const held = readCopy(seeded).values;
 
-    expect(held.website).toStrictEqual({
-      text: 'daenzoal29.com',
-      url: new URL('https://daenzoal29.com/'),
-    });
+    expect(held.website).toBe('daenzoal29.com');
     expect(held.purchasedAt).toStrictEqual(shown.purchasedAt.value);
     expect(held.exchange).toMatchObject({ date: day });
     expect(JSON.stringify(storable(seeded))).toContain(
       '{"$type":"Temporal.PlainDateTime","$value":"2026-12-01T20:15:00"}',
     );
-    expect(JSON.stringify(storable(seeded))).toContain(
-      '{"$type":"URL","$value":"https://daenzoal29.com/"}',
-    );
+    expect(JSON.stringify(storable(seeded))).toContain('"daenzoal29.com"');
+    expect(JSON.stringify(storable(seeded))).not.toContain('"$type":"URL"');
     expect(JSON.stringify(storable(seeded))).toContain(
       '{"$type":"Temporal.PlainDate","$value":"2026-12-01"}',
     );
@@ -495,7 +488,8 @@ describe('a date or a URL in the room', () => {
       {
         kind: 'setValues',
         values: {
-          website: { text: 'a.example', url: new URL('https://b.example/') },
+          // As an earlier version of this branch stored one.
+          website: { text: 'a.example', url: { $type: 'URL', $value: 'https://b.example/' } },
           purchasedAt: later,
           exchange: { base: 'EUR', currency: 'USD', rate: 1.1, date: 7 },
         },
@@ -511,7 +505,7 @@ describe('a date or a URL in the room', () => {
       purchasedAt: { kind: 'invalid', raw: '2026-12-01' },
     });
     expect(showRoom(other)).toMatchObject({
-      website: { kind: 'invalid', raw: '{"text":"a.example","url":"https://b.example/"}' },
+      website: { kind: 'invalid' },
       purchasedAt: { kind: 'invalid', raw: JSON.stringify(later) },
       rateDate: { kind: 'invalid', raw: '7' },
     });

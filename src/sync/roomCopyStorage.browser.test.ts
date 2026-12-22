@@ -52,12 +52,12 @@ describe('createRoomCopyStorage', () => {
     expect(await storedIn(storage, third)).toEqual([undefined]);
   });
 
-  it('stores a date and a URL, and gives back what loads as the same ones', async () => {
+  it('stores a date and a time, and gives back what loads as the same ones', async () => {
     const storage = newStorage();
     const roomId = newRoomId();
     const values = {
       on: Temporal.PlainDate.from('2026-12-19'),
-      at: { site: new URL('https://daenzoal29.com/') },
+      at: { time: Temporal.PlainTime.from('20:15') },
     };
     const copy = record(emptyCopy(), 'phone-a', [{ kind: 'setValues', values }])!;
     await storage.update(roomId, () => storable(copy));

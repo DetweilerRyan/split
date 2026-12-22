@@ -286,7 +286,7 @@ describe.concurrent('connectToConvex', () => {
     );
   });
 
-  it('carries a date and a URL as what they are, and stores each as a tagged object', async () => {
+  it('carries a date as what it is, stored as a tagged object, and a website as its text', async () => {
     const roomId = newRoomId();
     const first = await openPhone(roomId);
     const seed = receiptSeedSchema.decode({

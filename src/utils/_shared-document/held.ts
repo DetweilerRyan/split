@@ -1,5 +1,5 @@
-// What a document can hold besides what JSON can: a date, a time or a URL, as the object it is. A
-// copy in use holds the object. Where a copy leaves, for storage or another copy, `encoded` writes
+// What a document can hold besides what JSON can: a date or a time, as the `Temporal` object it
+// is. A copy in use holds the object. Where a copy leaves, for storage or another copy, `encoded` writes
 // each as a tagged object JSON can hold, and reading one back makes the object again.
 //
 // Every copy, on any version of the app, must read a tag the same way, so a kind here never
@@ -14,7 +14,9 @@ type Kind = {
   readonly read: (text: string) => object;
 };
 
-// Each writes as text that reads back as the same value.
+// Each writes as text that reads back as the same value, and none can be changed once made. A URL
+// isn't one: nothing can freeze a `URL`, so a document holds one as text, which a schema checks
+// and brands.
 const KINDS: readonly Kind[] = [
   {
     type: 'Temporal.PlainDate',
@@ -56,14 +58,9 @@ const KINDS: readonly Kind[] = [
     textOf: (value) => (value instanceof Temporal.Duration ? value.toString() : null),
     read: (text) => Temporal.Duration.from(text),
   },
-  {
-    type: 'URL',
-    textOf: (value) => (value instanceof URL ? value.href : null),
-    read: (text) => new URL(text),
-  },
 ];
 
-/** The tag of `value` and the text it writes as, when it's a date, a time or a URL. */
+/** The tag of `value` and the text it writes as, when it's a date or a time. */
 function tagged(value: object): { readonly $type: string; readonly $value: string } | null {
   for (const { type, textOf } of KINDS) {
     const text = textOf(value);
@@ -79,7 +76,7 @@ export function isPlain(value: object): boolean {
 }
 
 /**
- * The tag and text of `value` when it's a date, a time or a URL, as one line, and null for
+ * The tag and text of `value` when it's a date or a time, as one line, and null for
  * anything else. Two such values are the same one exactly when these match.
  */
 export function heldText(value: unknown): string | null {
@@ -102,19 +99,7 @@ function withParts(value: object, each: (part: unknown) => unknown): unknown {
 }
 
 /**
- * `value` for a caller to hold: with each URL in it, at any depth, as another that says the same.
- * Nothing can freeze a URL, so a caller given the copy's own could change the copy, and a change
- * it had already sent. A date can't be changed, and is given as it is. It's `value` itself when it
- * holds no URL.
- */
-export function lent(value: unknown): unknown {
-  if (typeof value !== 'object' || value === null) return value;
-  if (value instanceof URL) return new URL(value.href);
-  return isPlain(value) ? withParts(value, lent) : value;
-}
-
-/**
- * `value` as JSON can hold it: each date, time or URL in it, at any depth, as an object of its
+ * `value` as JSON can hold it: each date or time in it, at any depth, as an object of its
  * `$type` and its text as `$value`. Store or send this, never the value itself: JSON would write a
  * date as bare text, which reads back as text. It's `value` itself when it holds none.
  */

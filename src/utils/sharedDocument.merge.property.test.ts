@@ -32,7 +32,7 @@ function showShelf(copy: SharedCopy) {
   };
 }
 
-// A date, the text it writes as, another date, and a URL inside an object, among plain values.
+// A date, the text it writes as, another date, and a time inside an object, among plain values.
 const TITLES = [
   'Emma',
   'Ulysses',
@@ -43,7 +43,7 @@ const TITLES = [
   Temporal.PlainDate.from('2026-12-19'),
   '2026-12-19',
   Temporal.PlainDateTime.from('2026-12-19T20:15'),
-  { at: new URL('https://a.example/'), on: [Temporal.PlainDate.from('2026-12-20')] },
+  { at: Temporal.PlainTime.from('20:15'), on: [Temporal.PlainDate.from('2026-12-20')] },
 ];
 
 /** One write, or several made together as one change. */

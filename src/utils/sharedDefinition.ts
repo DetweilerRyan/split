@@ -6,7 +6,6 @@ import {
   type SharedCopy,
   type Write,
   heldText,
-  lent,
   record,
   storedLink,
   storedRows,
@@ -228,10 +227,12 @@ function hasIds(list: readonly unknown[]): boolean {
 }
 
 /**
- * Whether two values are one date, time or URL. The earlier is then kept, though it's another
- * object: a copy read from storage, or sent whole, makes each anew.
+ * Whether two values are one date or time, or two URLs that say the same. The earlier is then
+ * kept, though it's another object: a copy read from storage, or sent whole, makes each date
+ * anew, and a `show` step that makes a `URL` from stored text makes one on every read.
  */
 function isSameHeld(before: unknown, next: unknown): boolean {
+  if (before instanceof URL && next instanceof URL) return before.href === next.href;
   const held = heldText(next);
   return held !== null && held === heldText(before);
 }
@@ -410,7 +411,7 @@ function rowReader(read: ReturnType<typeof valueReader>) {
       id,
       // What a row was given is written once, with the row, so there's nothing to resolve.
       given: mapped<ValueDefs, object>(rowDef.given, (each, name) =>
-        each.shown(Object.hasOwn(given, name) ? [lent(given[name])] : []),
+        each.shown(Object.hasOwn(given, name) ? [given[name]] : []),
       ),
       values: mapped<ValueDefs, object>(rowDef.values, (each, name) =>
         read(each, entryAt(stored.values, name)),

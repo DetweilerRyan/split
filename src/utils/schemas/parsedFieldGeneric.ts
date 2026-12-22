@@ -35,7 +35,7 @@ function rawText(input: unknown): string {
 }
 
 /**
- * Reads a field that a shared document holds as what it is, such as a date or a URL, which `held`
+ * Reads a field that a shared document holds as what it is, such as a date, which `held`
  * checks. Anything else there is `invalid`, so a screen can say that something is there which this
  * app can't read: text, which is never read as one here, or a kind of value a newer app stores.
  */
