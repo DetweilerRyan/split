@@ -355,7 +355,7 @@ describe('what phones have already stored', () => {
       rateDate: { kind: 'valid', value: Temporal.PlainDate.from('2026-12-01') },
       website: {
         kind: 'valid',
-        value: { text: 'daenzoal29.com', url: new URL('https://daenzoal29.com/') },
+        value: { text: 'daenzoal29.com', href: 'https://daenzoal29.com/' },
       },
       purchasedAt: {
         kind: 'valid',
@@ -396,7 +396,7 @@ describe('a date in the room, and its website', () => {
   const shown = {
     website: {
       kind: 'valid',
-      value: { text: 'daenzoal29.com', url: new URL('https://daenzoal29.com/') },
+      value: { text: 'daenzoal29.com', href: 'https://daenzoal29.com/' },
     },
     purchasedAt: {
       kind: 'valid',
