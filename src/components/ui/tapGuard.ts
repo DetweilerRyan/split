@@ -41,12 +41,6 @@ const HOLD_MS = 500;
 const MOVE_PX = 10;
 
 /**
- * How long the page goes without a scroll before the person's own scroll counts as stopped. A
- * guess from the spike (#442), to tune.
- */
-const SCROLL_STOPS_MS = 250;
-
-/**
  * Guards every tap on `win`'s page, timed by `clock`, until `stop`. The app installs one, at its
  * composition root.
  */
@@ -56,7 +50,6 @@ export function installTapGuard(win: TapGuardWindow, clock: TapGuardClock): TapG
   const settling = followSettling(page, clock, win, {
     holdMs: HOLD_MS,
     movePx: MOVE_PX,
-    scrollStopsMs: SCROLL_STOPS_MS,
   });
   const notices = followNotices(page, clock, HOLD_MS);
   // The control the press now down is being ignored on, the pointer pressing it, and whether its
@@ -139,7 +132,8 @@ export type OwnPageScroll = {
   readonly scrolled: () => boolean;
   /**
    * Forgets their scrolls so far, as once the page's scroll has ended: a scroll the page makes
-   * itself after it doesn't carry theirs on.
+   * itself after it doesn't carry theirs on. One that starts within 250 ms of their last wheel, pan
+   * or key still counts as theirs, as it would have before, since nothing tells the two apart.
    */
   readonly forget: () => void;
   /** Stops following, and removes everything it set on the page. */
@@ -157,8 +151,8 @@ export function followOwnPageScroll(
 ): OwnPageScroll {
   let scrolled = false;
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- what the scroll moved, a DOM element.
-  const ownScroll = followOwnScroll(page, clock, SCROLL_STOPS_MS, (own: Element | null) => {
-    if (own !== null && own === pageScroller(page)) scrolled = true;
+  const ownScroll = followOwnScroll(page, clock, (scroller: Element, theirs: boolean) => {
+    if (theirs && scroller === pageScroller(page)) scrolled = true;
   });
   return {
     scrolled: () => scrolled,

@@ -73,7 +73,15 @@ export type PeopleInPlaceOptions = {
    * tells the time of the person's input, to tell their own scroll. Pass the same one on every
    * render.
    */
-  readonly scheduler: Pick<Scheduler, 'after' | 'now'>;
+  readonly scheduler: {
+    /** The time in milliseconds on a monotonic clock, which only measures how long passed. */
+    readonly now: () => number;
+    /**
+     * Calls `done` after `ms` milliseconds, a whole number from 0 to `MAX_DELAY_MS`. Returns a
+     * function that cancels it, if it hasn't run.
+     */
+    readonly after: (ms: number, done: () => void) => () => void;
+  };
   /**
    * What runs a scroll's measurements in its animation frame, as `closeGapsWhenDue` says. Pass the
    * same one on every render.

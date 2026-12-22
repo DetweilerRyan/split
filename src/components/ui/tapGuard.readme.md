@@ -16,7 +16,7 @@ Install it once, at a composition root, with the page's window and the app's sch
 useEffect(() => installTapGuard(window, scheduler).stop, [scheduler]);
 ```
 
-A component needs nothing from it, apart from one marker on a layer. The guard reads the marker, and writes one attribute, `data-tap-held`, which the stylesheet reads:
+A component needs nothing from it, apart from one marker on a layer, unless it asks whether the person scrolled the page themselves, as [Telling the person's own scroll elsewhere](#telling-the-persons-own-scroll-elsewhere) says. The guard reads the marker, and writes one attribute, `data-tap-held`, which the stylesheet reads:
 
 | Marker                    | Put it on                                                                       | What the guard does                                                                                                                                                                                  |
 | :------------------------ | :------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -58,9 +58,9 @@ ownScroll.forget();
 - **A click from the keyboard, a screen reader or a script,** whose `detail` is 0, acts at once.
 - **A held Enter or Space whose repeats reach a control focus moved to** while the key was down are ignored.
 - **When each control settled.** It reads each control's box at every frame while anything may be moving, and at touch-down. Observers and events only wake those reads; its own writes don't. A control is ready once it has stayed still for as long as [Layout and motion](../../../docs/user-experience/layout-and-motion.md#when-a-control-takes-a-tap) asks, after it last appeared, moved, finished fading in, or was uncovered. Until then, it isn't, and nor is anything behind a modal dialog. An animation that never ends, such as a pulse, doesn't count.
-- **The person's own scroll.** A scroll of what they steered, by wheel, by a touch the browser takes over to pan, or by a key that isn't Space on a control or any key in a field, moves nothing in it for the guard, apart from what's in a dialog, which scrolls apart from the page. So does the scroll's momentum. A finger's move alone steers nothing. Any other scroll, such as a sheet rising, moves what it scrolls. While their scroll goes on, a tap does nothing.
+- **The person's own scroll.** A scroll of what they steered, by wheel, by a finger or a pen the browser takes over to pan, or by a key that isn't Space on a control or any key in a field, moves nothing in it for the guard, apart from what's in a dialog, which scrolls apart from the page. So does the scroll's momentum. A finger's or a pen's move alone steers nothing. Any other scroll, such as a sheet rising, moves what it scrolls. While their scroll goes on, a tap does nothing.
 - **View transitions.** While one plays, no control takes a tap. A control that moved in it waits from its end.
-- **The timings,** `HOLD_MS`, `MOVE_PX` and `SCROLL_STOPS_MS` in [`tapGuard.ts`](tapGuard.ts), which are its rules, not settings.
+- **The timings,** `HOLD_MS` and `MOVE_PX` in [`tapGuard.ts`](tapGuard.ts), and `SCROLL_STOPS_MS`, the person's own scroll's window, in [`_tap-guard/ownScroll.ts`](_tap-guard/ownScroll.ts). They're its rules, not settings.
 
 ## Known limits
 

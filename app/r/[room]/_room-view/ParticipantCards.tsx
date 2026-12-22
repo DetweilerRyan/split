@@ -6,7 +6,6 @@ import { rateDateText } from '@/domain/money/rateDate';
 import { type PersonTotal, type ReceiptMath, computeReceiptMath } from '@/domain/receipt/math';
 import { showsCharge } from '@/domain/receipt/receiptTotal';
 import type { Participant, ParticipantId, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
-import type { Scheduler } from '@/utils/scheduler';
 
 import type { AnimationFrames } from './animationFrames';
 import { ShownName } from './ShownName';
@@ -19,7 +18,15 @@ type ParticipantCardsProps = {
   /** The people removed on this phone, whose cards close up rather than leave a gap. */
   readonly removedHere: readonly ParticipantId[];
   /** What times the cards' waits, as `usePeopleInPlace` says. Pass the same one on every render. */
-  readonly scheduler: Pick<Scheduler, 'after' | 'now'>;
+  readonly scheduler: {
+    /** The time in milliseconds on a monotonic clock, which only measures how long passed. */
+    readonly now: () => number;
+    /**
+     * Calls `done` after `ms` milliseconds, a whole number from 0 to `MAX_DELAY_MS`. Returns a
+     * function that cancels it, if it hasn't run.
+     */
+    readonly after: (ms: number, done: () => void) => () => void;
+  };
   /** What times the cards' measurements, as `usePeopleInPlace` says. Pass the same one on every render. */
   readonly frames: AnimationFrames;
 };

@@ -11,6 +11,12 @@ export type Clock = { readonly now: () => number };
 /** Something the person scrolls, and when. */
 type Steer = { readonly at: number; readonly scroller: Element };
 
+/**
+ * The pointers a browser pans with: a finger and a pen. Named rather than "not a mouse", so a
+ * pointer the browser can't name doesn't steer.
+ */
+const PANS: ReadonlySet<string> = new Set(['touch', 'pen']);
+
 /** The keys that scroll what has focus. */
 const SCROLL_KEYS: ReadonlySet<string> = new Set([
   'ArrowUp',
@@ -25,17 +31,25 @@ const SCROLL_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The one window the person's own scroll is timed by, in three ways: how soon after their wheel,
+ * pan or key a scroll must start to be theirs; how long their scroll may pause and still carry on,
+ * as momentum does; and how long the page goes without one before it has stopped, so the guard
+ * takes a tap. The people list's gaps (`usePeopleInPlace.ts`) rest on the first two, through
+ * `followOwnPageScroll`. A guess from the spike (#442), to tune with all three in mind.
+ */
+const SCROLL_STOPS_MS = 250;
+
+/**
  * Follows the person's own scroll on `page`. A scroll is theirs when it scrolls what they steered
- * within `stopsMs` before, or carries on such a scroll, as a flick's momentum does. Calls `scrolled`
- * at every scroll, with what it scrolled if it was theirs, or `null`.
+ * within `SCROLL_STOPS_MS` before, or carries on such a scroll, as a flick's momentum does. Calls
+ * `scrolled` at every scroll, with what it scrolled and whether it was theirs.
  */
 export function followOwnScroll(
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page it watches, a DOM document.
   page: Document,
   clock: Clock,
-  stopsMs: number,
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- what it scrolled, a DOM element.
-  scrolled: (own: Element | null) => void,
+  scrolled: (scroller: Element, theirs: boolean) => void,
 ) {
   let steered: Steer | null = null;
   let own: Steer | null = null;
@@ -49,11 +63,11 @@ export function followOwnScroll(
     steer(event.target);
   }
 
-  // The browser takes a touch over for a pan with a `pointercancel`. A finger's mere move, as in a
-  // tap, scrolls nothing.
+  // The browser takes a finger or a pen over for a pan with a `pointercancel`. Their mere move, as
+  // in a tap, scrolls nothing.
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
   function panned(event: PointerEvent) {
-    if (event.pointerType === 'touch') steer(event.target);
+    if (PANS.has(event.pointerType)) steer(event.target);
   }
 
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
@@ -65,9 +79,9 @@ export function followOwnScroll(
   function scroll(event: Event) {
     const now = clock.now();
     const target = event.target instanceof Element ? event.target : pageScroller(page);
-    const moved = ownScrolled({ steered, own }, target, now, stopsMs);
-    if (moved !== null) own = { at: now, scroller: moved };
-    scrolled(moved);
+    const theirs = holds(steered, target, now) || holds(own, target, now);
+    if (theirs) own = { at: now, scroller: target };
+    scrolled(target, theirs);
   }
 
   const listening = { capture: true, passive: true } as const;
@@ -79,7 +93,7 @@ export function followOwnScroll(
   return {
     /** What the person's own scroll still moves at `now`, or `null`. */
     scrollerAt(now: number): Element | null {
-      return own !== null && now - own.at < stopsMs ? own.scroller : null;
+      return own !== null && now - own.at < SCROLL_STOPS_MS ? own.scroller : null;
     },
     /**
      * Ends the person's own scroll, as once it has ended, so a scroll after it carries nothing on.
@@ -98,28 +112,13 @@ export function followOwnScroll(
 }
 
 /**
- * `target`, if its scroll at `now` is the person's own: of what they `steered`, or carrying on
- * their `own` scroll, within `stopsMs` before. Otherwise `null`.
- */
-function ownScrolled(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- what the person scrolled, DOM elements.
-  { steered, own }: { readonly steered: Steer | null; readonly own: Steer | null },
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
-  target: Element,
-  now: number,
-  stopsMs: number,
-): Element | null {
-  return holds(steered, target, now, stopsMs) || holds(own, target, now, stopsMs) ? target : null;
-}
-
-/**
- * Whether `steer`, within `stopsMs` before `now`, is a scroll of `target` itself. Not of what's
+ * Whether `steer`, within `SCROLL_STOPS_MS` before `now`, is a scroll of `target` itself. Not of what's
  * inside it: the page holds every sheet, and a sheet rising as the page scrolls is no scroll of
  * the person's.
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
-function holds(steer: Steer | null, target: Element, now: number, stopsMs: number): boolean {
-  return steer !== null && now - steer.at < stopsMs && steer.scroller === target;
+function holds(steer: Steer | null, target: Element, now: number): boolean {
+  return steer !== null && now - steer.at < SCROLL_STOPS_MS && steer.scroller === target;
 }
 
 /**
