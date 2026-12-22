@@ -47,15 +47,18 @@ function write(cwd: string, files: Readonly<Record<string, string>>) {
   }
 }
 
+// Who git commits as: a commit, a merge and a rebase each need someone, and a CI runner has nobody.
+const AS_TEST = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com'];
+
 function git(cwd: string, ...args: readonly string[]) {
-  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  const result = spawnSync('git', [...AS_TEST, ...args], { cwd, encoding: 'utf8' });
   if (result.status !== 0) throw new Error(result.stderr);
   return result.stdout;
 }
 
 function commit(cwd: string, message: string) {
   git(cwd, 'add', '.');
-  git(cwd, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', message);
+  git(cwd, 'commit', '-qm', message);
 }
 
 /** A new, empty folder, deleted after the test. */
@@ -618,11 +621,7 @@ function merge(upstream: string, files: Readonly<Record<string, string>>) {
 
 /** Runs `git merge` in `cwd` with `args`, as the test's own user. */
 function gitMerge(cwd: string, ...args: readonly string[]) {
-  return spawnSync(
-    'git',
-    ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'merge', '--quiet', ...args],
-    { cwd, encoding: 'utf8' },
-  );
+  return spawnSync('git', [...AS_TEST, 'merge', '--quiet', ...args], { cwd, encoding: 'utf8' });
 }
 
 const MERGED = { 'src/merged.ts': 'export const merged = 1;\n' };

@@ -64,6 +64,9 @@ function fixture({ withStressNg = true } = {}) {
     PATH: `${join(root, 'bin')}:${process.env.PATH}`,
     TMPDIR: join(root, 'tmp'),
     FIXTURE: root,
+    // Vitest colours what it prints on GitHub, which would split the text the tests look for.
+    FORCE_COLOR: '0',
+    NO_COLOR: '1',
   };
   function read(name: string) {
     return readFileSync(join(root, name), 'utf8');

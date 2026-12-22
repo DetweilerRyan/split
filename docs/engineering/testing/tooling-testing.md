@@ -71,6 +71,9 @@ These apply to tooling tests:
   - Wrong: a new config whose tests run git, with only `property-soak.setup.ts`.
   - **Clear the variables in the test itself when Playwright runs it and it starts git.** Playwright reads no Vitest setup file, so a tool's features don't get this one.
   - **Set a `GIT_*` variable a test needs inside the test.** One set outside it never arrives.
+- **Give a program a test starts what it would otherwise take from the machine.** A CI runner differs from yours, so the test can pass for you and fail there.
+  - **Give git a name and email,** with `-c user.name=… -c user.email=…`, for anything that writes a commit: a commit, a merge or a rebase. A runner has none.
+  - **Set `FORCE_COLOR: '0'` and `NO_COLOR: '1'` when the test reads what the program prints.** Some programs colour their output on GitHub, and the colour codes split the text.
 - **Only `tooling-unit` collects coverage,** of oxCrap's code, into `coverage-tooling/`, for [its CRAP score](crap-testing-practices.md). `tooling-real` collects none.
 
 ### A deep module that's a program
