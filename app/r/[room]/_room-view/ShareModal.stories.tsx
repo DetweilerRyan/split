@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
 
 import { useSheetCaller } from '@/components/ui/Sheet.testing';
+import { linkHrefSchema } from '@/utils/schemas/linkHref';
 
 import { ShareModal } from './ShareModal';
 
@@ -17,7 +18,7 @@ const meta = {
     );
   },
   args: {
-    url: 'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAgS',
+    url: linkHrefSchema.parse('https://split.example/r/XhoMLXs_ShmMbgAAAAAAAgS'),
     open: true,
     onClose: fn(),
     onGone: fn(),
@@ -39,6 +40,8 @@ export const RoomLink: Story = {
 /** A long link, such as a preview's, which makes a denser code. */
 export const LongLink: Story = {
   args: {
-    url: 'https://split-git-feature-branch-preview.example/r/PyuMHp1KT2uOKnxdGwqePwY',
+    url: linkHrefSchema.parse(
+      'https://split-git-feature-branch-preview.example/r/PyuMHp1KT2uOKnxdGwqePwY',
+    ),
   },
 };

@@ -65,8 +65,8 @@ describe('mapsLink', () => {
 
 describe('phoneLink', () => {
   it('calls the number with only its digits and its leading +', () => {
-    expect(phoneLink('+39 06 581 2260')).toBe('tel:+39065812260');
-    expect(phoneLink('(06) 581-2260')).toBe('tel:065812260');
+    expect(phoneLink(phoneSchema.decode('+39 06 581 2260'))).toBe('tel:+39065812260');
+    expect(phoneLink(phoneSchema.decode('(06) 581-2260'))).toBe('tel:065812260');
   });
 });
 

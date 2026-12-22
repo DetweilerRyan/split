@@ -2,13 +2,14 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn, waitFor } from 'storybook/test';
 
 import { whenTakesTaps } from '@/components/ui/tapGuard';
+import { linkHrefSchema } from '@/utils/schemas/linkHref';
 
 import { InviteCard } from './InviteCard';
 
 const meta = {
   component: InviteCard,
   args: {
-    url: 'https://split.example/r/trattoria-luigi-7f3k',
+    url: linkHrefSchema.parse('https://split.example/r/trattoria-luigi-7f3k'),
     onShare: fn(),
     shortLinkKeeps: 8,
   },

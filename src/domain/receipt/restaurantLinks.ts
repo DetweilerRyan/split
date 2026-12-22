@@ -109,6 +109,6 @@ export function mapsLink(restaurant: string, address: string): LinkHref {
 }
 
 /** A link that calls the receipt's phone number, keeping only its digits and a leading `+`. */
-export function phoneLink(phone: string): LinkHref {
+export function phoneLink(phone: Phone): LinkHref {
   return linkHrefSchema.parse(new URL(`tel:${phone.replace(/[^\d+]/g, '')}`).href);
 }

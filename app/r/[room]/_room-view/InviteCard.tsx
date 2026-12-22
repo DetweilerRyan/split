@@ -3,12 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 
 import { mergeClasses } from '@/utils/mergeClasses';
 import { qrSvgPath } from '@/utils/qr';
+import type { LinkHref } from '@/utils/schemas/linkHref';
 
 import { shortRoomLink } from './shortRoomLink';
 
 type InviteCardProps = {
   /** The room's link, which the code holds. */
-  readonly url: string;
+  readonly url: LinkHref;
   /** Opens the share dialog, with the code and the link to copy. */
   readonly onShare: () => void;
   /** How many characters of the link's room segment, after `/r/`, the shortened link shows. */

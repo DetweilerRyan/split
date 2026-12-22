@@ -3,6 +3,7 @@ import {
   PARTICIPANT_ID_PREFIX,
   parseParticipantId,
 } from '@/domain/receipt/roomSnapshot';
+import { type LinkHref, linkHrefSchema } from '@/utils/schemas/linkHref';
 
 import { type RoomId, roomIdFromUuid, roomUuid } from './roomId';
 
@@ -72,6 +73,15 @@ function uuidOf(encoded: string): string {
 
 export function roomPath(roomId: RoomId): string {
   return `/r/${encodeRoomId(roomId)}`;
+}
+
+/**
+ * The room's link on the site at `origin`, such as `https://split.example`: what a person shares
+ * to bring someone in. It throws when `origin` isn't a site's, which only a root that passed a
+ * wrong one can cause.
+ */
+export function roomLink(origin: string, roomId: RoomId): LinkHref {
+  return linkHrefSchema.parse(new URL(roomPath(roomId), origin).href);
 }
 
 /**

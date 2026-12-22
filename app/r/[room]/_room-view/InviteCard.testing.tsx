@@ -4,10 +4,12 @@
 import { vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 
+import { linkHrefSchema } from '@/utils/schemas/linkHref';
+
 import { InviteCard } from './InviteCard';
 
 /** The room's link. */
-export const url = 'https://split.example/r/trattoria-luigi-7f3k';
+export const url = linkHrefSchema.parse('https://split.example/r/trattoria-luigi-7f3k');
 
 /** The card for `url`, and the `onShare` it calls. */
 export async function renderCard() {

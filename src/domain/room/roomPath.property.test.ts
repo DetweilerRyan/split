@@ -4,7 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
 
 import { roomIdSchema } from './roomId';
-import { decodePersonSegment, decodeRoomSegment, encodePersonId, encodeRoomId } from './roomPath';
+import {
+  decodePersonSegment,
+  decodeRoomSegment,
+  encodePersonId,
+  encodeRoomId,
+  parseRoomPath,
+  roomLink,
+} from './roomPath';
 
 /** The characters base64url writes, in the order of the values they stand for. */
 const base64url = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -166,6 +173,29 @@ describe('person URL segments', () => {
 
         expect(segment).toMatch(/^[\w-]{22}$/);
         expect(decodePersonSegment(segment)).toBe(id);
+      }),
+    );
+  });
+});
+
+describe('roomLink', () => {
+  /** A site's origin, as `location.origin` gives it: a scheme, a host, and sometimes a port. */
+  const origin = fc
+    .webUrl({ validSchemes: ['http', 'https'], authoritySettings: { withPort: true } })
+    .map((url) => new URL(url).origin);
+
+  it('links to the room it was given, on the site it was given, and nowhere else', () => {
+    fc.assert(
+      fc.property(origin, roomId, (site, id) => {
+        const link = new URL(roomLink(site, id));
+        expect(link.origin).toBe(site);
+        expect(parseRoomPath(link.pathname)).toBe(id);
+        expect([link.search, link.hash, link.username, link.password]).toStrictEqual([
+          '',
+          '',
+          '',
+          '',
+        ]);
       }),
     );
   });

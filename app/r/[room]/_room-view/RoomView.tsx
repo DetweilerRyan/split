@@ -15,6 +15,7 @@ import {
   personPath,
   roomPageOf,
 } from '@/domain/room/roomPath';
+import type { LinkHref } from '@/utils/schemas/linkHref';
 
 import type { JoiningRoom, Remembering } from './_joining-screen/JoiningScreen';
 import { joiningRoom } from './joiningRoom';
@@ -81,7 +82,7 @@ export type RoomSlots = {
     readonly peopleHref: string;
   }) => ReactNode;
   /** The card that invites the table in with the room's code and link. */
-  readonly invite: (props: { readonly url: string; readonly onShare: () => void }) => ReactNode;
+  readonly invite: (props: { readonly url: LinkHref; readonly onShare: () => void }) => ReactNode;
   /** The receipt's items: how much is unclaimed, and the items to claim. */
   readonly items: (props: {
     readonly you: Participant;
@@ -154,7 +155,7 @@ export type RoomSlots = {
   ) => ReactNode;
   readonly shareModal: (
     props: DialogProps & {
-      readonly url: string;
+      readonly url: LinkHref;
       readonly onCopy: () => void;
     },
   ) => ReactNode;

@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 
+import { linkHrefSchema } from '@/utils/schemas/linkHref';
+
 import { ShareModal } from './ShareModal';
 
-const url = 'https://split.example/r/XhoMLXs_ShmMbgAAAAAAAwy';
+const url = linkHrefSchema.parse('https://split.example/r/XhoMLXs_ShmMbgAAAAAAAwy');
 
 async function renderModal(props: Partial<Parameters<typeof ShareModal>[0]> = {}) {
   const handlers = { onClose: vi.fn(), onCopy: vi.fn() };
