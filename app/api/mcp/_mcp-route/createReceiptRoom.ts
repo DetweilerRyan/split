@@ -2,7 +2,8 @@ import type { CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
-import { roomPath } from '@/domain/room/roomPath';
+import { roomLink } from '@/domain/room/roomPath';
+import { linkHrefSchema } from '@/utils/schemas/linkHref';
 
 /**
  * What the tool needs to make a room: create it, write the receipt in, and delete it if the write
@@ -35,7 +36,9 @@ export const receiptRoomToolDescription =
 
 /** What the `create_receipt_room` tool gives back besides its text: the new room's link. */
 export const receiptRoomOutputSchema = z.object({
-  roomUrl: z.url().describe('The new room. Anyone with this link can open it and claim items.'),
+  roomUrl: linkHrefSchema.describe(
+    'The new room. Anyone with this link can open it and claim items.',
+  ),
 });
 
 const LINK_INTRO = 'Receipt room link (anyone with it can open it): ';
@@ -79,7 +82,7 @@ export async function createReceiptRoom(
       `The receipt could not be written into a new room: ${reason(error)}${await deleted(provisioner, roomId)} ${TRY_AGAIN}`,
     );
   }
-  const roomUrl = `${origin}${roomPath(roomId)}`;
+  const roomUrl = roomLink(origin, roomId);
   return {
     content: [{ type: 'text', text: `${LINK_INTRO}${roomUrl}\n${COPY_EXACTLY}` }],
     structuredContent: { roomUrl },

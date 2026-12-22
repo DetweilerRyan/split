@@ -6,6 +6,7 @@ import { userEvent } from 'vitest/browser';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { qrSvgPath } from '@/utils/qr';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+import { linkHrefSchema } from '@/utils/schemas/linkHref';
 
 import { unquoted } from '../../../packagedFonts';
 import { RoomBar } from './_app-bar/RoomBar';
@@ -121,7 +122,9 @@ describe('InviteCard', () => {
   });
 
   it('fits its link in the card on a 320px phone, cutting a long one with an ellipsis', async () => {
-    const long = 'https://split-the-bill-with-everyone-at-the-table.example.com/r/3f9c2a1e7b6d4c0a';
+    const long = linkHrefSchema.parse(
+      'https://split-the-bill-with-everyone-at-the-table.example.com/r/3f9c2a1e7b6d4c0a',
+    );
     const screen = await render(
       <div style={{ width: 320, paddingInline: 16 }}>
         <InviteCard url={long} onShare={vi.fn()} shortLinkKeeps={8} />
@@ -223,7 +226,7 @@ describe('InviteCard', () => {
     const screen = await render(
       <div style={{ width: 390, paddingInline: 16 }}>
         <InviteCard
-          url="https://split.detweiler.me/r/3f9c2a1e7b6d4c0a9e8f"
+          url={linkHrefSchema.parse('https://split.detweiler.me/r/3f9c2a1e7b6d4c0a9e8f')}
           onShare={vi.fn()}
           shortLinkKeeps={8}
         />
@@ -237,7 +240,7 @@ describe('InviteCard', () => {
     const screen = await render(
       <div style={{ width: 320, paddingInline: 16 }}>
         <InviteCard
-          url="https://split.detweiler.me/r/3f9c2a1e7b6d4c0a9e8f"
+          url={linkHrefSchema.parse('https://split.detweiler.me/r/3f9c2a1e7b6d4c0a9e8f')}
           onShare={vi.fn()}
           shortLinkKeeps={8}
         />

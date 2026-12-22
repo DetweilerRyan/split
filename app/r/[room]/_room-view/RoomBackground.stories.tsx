@@ -6,6 +6,7 @@ import type { WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
 import { theTable, useSimulatedTable } from '@/sync/whoIsHere.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
+import { linkHrefSchema } from '@/utils/schemas/linkHref';
 
 import { RoomBar } from './_app-bar/RoomBar';
 import { InviteCard } from './InviteCard';
@@ -14,6 +15,8 @@ import { ReceiptHeading } from './ReceiptHeading';
 import { RoomBackground } from './RoomBackground';
 import { RoomItems } from './RoomItems';
 import { fakeViewerLocale } from './viewerLocale.testing';
+
+const inviteLink = linkHrefSchema.parse('https://split.example/r/trattoria-luigi-7f3k');
 
 const alexandria = participantNamed('Alexandria', 0);
 const bea = participantNamed('Bea', 1);
@@ -83,11 +86,7 @@ function RoomTop({ start }: RoomTopProps) {
           onDetails={actions.onDetails}
         />
         <div className="page-column mb-2">
-          <InviteCard
-            url="https://split.example/r/trattoria-luigi-7f3k"
-            onShare={actions.onShare}
-            shortLinkKeeps={8}
-          />
+          <InviteCard url={inviteLink} onShare={actions.onShare} shortLinkKeeps={8} />
         </div>
         <main className="page-column">
           <RoomItems store={store} you={alexandria} panel={null} />

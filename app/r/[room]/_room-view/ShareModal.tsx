@@ -2,11 +2,12 @@ import { Copy } from 'lucide-react';
 
 import { Sheet } from '@/components/ui/Sheet';
 import { qrSvgPath } from '@/utils/qr';
+import type { LinkHref } from '@/utils/schemas/linkHref';
 
 import { Toast } from './Toast';
 
 type ShareModalProps = {
-  readonly url: string;
+  readonly url: LinkHref;
   /** Whether the sheet is up; `Sheet` says how it opens and closes. */
   readonly open: boolean;
   readonly onClose: () => void;

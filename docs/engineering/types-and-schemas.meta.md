@@ -81,10 +81,7 @@ Why the rules in [types and schemas](types-and-schemas.md) are as they are, and 
     - React's props from a server component to a client one take no class but a few built-ins.
   - **Option not taken: a read-only `URL` from a package.** On 2026-12-22 `immurl`, the one candidate, could be changed in place when run, and wasn't a `URL`.
   - **`ReadonlyURL` is for a parameter,** not for data: a function that reads a `URL` it was handed and keeps nothing of it.
-  - **The brand allows only `http:`, `https:` and `tel:`,** the three the app links to. Another scheme in an `href`, such as `javascript:`, can run code.
-  - **It takes only text the parser writes back the same,** so an address isn't carried in a form the parser would rewrite. That is one spelling for each parsed form, not for each page: `/a` and `/%61` both pass, as an independent review of [#511](https://github.com/DetweilerRyan/split/pull/511) found.
-  - **Each browser checks an address with its own parser.** On 2026-12-22 no store held a `LinkHref`: each held the text a person wrote, and each phone worked out the address. Whether two engines write one address alike wasn't compared.
-  - **The website's address is made without a throw,** since one thrown inside a codec's `decode` escapes `safeDecode`, and would stop a room being read. #511's review found no input that made one, over about 19 million addresses in Chromium, WebKit and Firefox.
+  - **What the brand takes and refuses, and why,** is in [`linkHref`'s sidecar](../../src/utils/schemas/linkHref.meta.md).
   - **What would reopen it:** a `URL` the platform can freeze or compare by value.
 
 ### The environment

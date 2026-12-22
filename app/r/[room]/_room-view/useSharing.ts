@@ -1,7 +1,7 @@
 import { buildExportText } from '@/domain/receipt/exportText';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
-import { roomPath } from '@/domain/room/roomPath';
+import { roomLink } from '@/domain/room/roomPath';
 
 import { useViewerLocale } from './viewerLocale';
 
@@ -23,7 +23,7 @@ export function useSharing(
   origin: string,
 ) {
   const { locale } = useViewerLocale();
-  const url = `${origin}${roomPath(roomId)}`;
+  const url = roomLink(origin, roomId);
 
   function copyLink() {
     void clipboard?.writeText(url).then(() => showToast('Room link copied.'));

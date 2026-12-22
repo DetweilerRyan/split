@@ -13,6 +13,7 @@ import {
   parseRoomPath,
   peoplePath,
   personPath,
+  roomLink,
   roomPageOf,
   roomPath,
 } from './roomPath';
@@ -99,6 +100,21 @@ describe('room paths', () => {
     expect(parseRoomPath('/r')).toBeNull();
     expect(parseRoomPath(`/r/${segment}/b`)).toBeNull();
     expect(parseRoomPath('/r/%E0%A4%A')).toBeNull();
+  });
+});
+
+describe('roomLink', () => {
+  it.each([
+    ['https://split.example', `https://split.example/r/${segment}`],
+    ['http://localhost:3000', `http://localhost:3000/r/${segment}`],
+    // A preview's own address keeps a shared link on that preview.
+    ['https://split-git-branch.vercel.app', `https://split-git-branch.vercel.app/r/${segment}`],
+  ])('links to the room on the site at %s', (origin, link) => {
+    expect(roomLink(origin, roomId)).toBe(link);
+  });
+
+  it.each(['', 'null', 'split.example', '/r'])('throws for %j, which is no site', (origin) => {
+    expect(() => roomLink(origin, roomId)).toThrow();
   });
 });
 
