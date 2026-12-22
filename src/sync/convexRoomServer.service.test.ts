@@ -6,7 +6,6 @@ import { makeFunctionReference } from 'convex/server';
 import { describe, expect, inject, it as test, vi } from 'vitest';
 import { z } from 'zod';
 
-import { zeroAmount } from '@/domain/money/amount';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { itemIdSchema } from '@/domain/receipt/roomSnapshot';
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
