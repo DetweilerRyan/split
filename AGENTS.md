@@ -28,12 +28,13 @@ The quality bars stay: the definition of done below, and every testing rule.
 | [`docs/engineering/`](docs/engineering/README.md)                              | Before writing or changing code or tests, or adding a dependency. Read the index, then each procedure whose "Read when" matches.                                                                         |
 | [`docs/prose/single-source-of-truth.md`](docs/prose/single-source-of-truth.md) | Before writing, moving, or reviewing documentation, skill files, config comments, or issue and pull request text.                                                                                        |
 | [`docs/prose/clarity-and-brevity.md`](docs/prose/clarity-and-brevity.md)       | Before writing or rewriting instructions an agent will follow, or when asked to review a document for clarity or brevity.                                                                                |
+| [`docs/prose/meta-sidecars.md`](docs/prose/meta-sidecars.md)                   | Before adding to, editing or reviewing a `.meta.md` sidecar.                                                                                                                                             |
 | [`docs/sandbox/secrets.md`](docs/sandbox/secrets.md)                           | When a task needs a credential for a service, or an authenticated request is refused in a sandbox.                                                                                                       |
 | [Stop hook README](scripts/stop-hook/README.md)                                | Before changing the Claude Code Stop hook, or proposing a change to what it runs. Its "Goal" says what belongs in a stop.                                                                                |
 | [Sandbox kit README](.sbx-kits/splitsmart/README.md)                           | Before starting, changing, or troubleshooting the Docker Sandbox.                                                                                                                                        |
 | [Dev container README](.devcontainer/README.md)                                | Before opening, changing, or troubleshooting the VS Code dev container.                                                                                                                                  |
 
-A document's `<name>.meta.md` sidecar holds its reasons and sources. Read a sidecar only when changing or questioning that document's rules, never to follow them.
+A file's `.meta.md` sidecar holds the reasons behind it. Read a sidecar only when changing or questioning that file, never to follow it. Where a sidecar and its file disagree on what the file does, trust the file.
 
 ## Boundaries
 

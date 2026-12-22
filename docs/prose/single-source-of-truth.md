@@ -50,37 +50,25 @@ A **rules document** is any document that isn't a sidecar: the documents under `
 - **Make up an example's names, and never take an example from the codebase,** except a fact the code owns, as [rule 4](#rules) says. Write it about something the app doesn't have, so no code change makes it stale.
 - **A tool's own documentation describes the tool's code.** A script's README names its files and options, since they're what it documents.
 - **The README describes what the app is and does,** as its row in the table above says.
-- **Describe the code in a sidecar only as a dated historical claim,** such as "On 2026-01-15, `VoucherList` declared its own props". A dated claim records what was true then, so it can't drift.
-  - **Put the date in the sentence,** or on a heading or list the claim sits under.
-  - **Leave an undated description of the code out of a sidecar.**
+- **Describe the code in a sidecar only as [Meta sidecars](meta-sidecars.md#evidence) says.**
 - **Avoid linking an issue or pull request from a rules document or a skill.** To point at open gaps, link a label's issues.
-- **Link an issue or pull request from a sidecar wherever it's evidence for the sidecar's reasons:** a decision, a finding, a measurement, a review or an option not taken.
 
 ## Reasons live in a `.meta.md` sidecar
 
-A document says what to do, clearly enough to follow without reading anything else. Why it says so lives in a sidecar beside it, named for the document with `.meta` before the extension: `testing-conventions.meta.md` beside `testing-conventions.md`.
+A document says what to do, clearly enough to follow without reading anything else. Why it says so lives in a sidecar beside it.
 
 - **The document holds instructions only.** No citations, quotations, cases or rejected options, beyond a clause where a rule would be unclear without one. An agent following the document never needs to open its sources.
-- **The sidecar holds, for each rule worth explaining:** the reason, the sources with their dates, the case or decision behind it with a link to where it was made, the options not taken, and what would reopen it.
-- **A decision goes in the sidecar when a later session could undo it without knowing it was chosen,** such as a rule the owner decided or an option tried and rejected. A choice the code makes plain needs no entry.
-- **The document links to its sidecar once,** in a final "Changing this document" section, and says to read it only when changing or questioning a rule there.
-- **A sidecar never gets an index row** and isn't linked from `AGENTS.md`. The index points to instructions; the sidecar is for whoever changes them.
-- **A sidecar holds no instructions.** If a line in a sidecar tells the reader what to do, move it to the document.
-- **A config file or a script can have a sidecar too.**
-  - **Naming:** replace the extension with `.meta.md`, as for a document: `scripts/check-unused-steps.meta.md` beside `scripts/check-unused-steps.ts`. A name that is all extension keeps it whole: `.gplintrc.meta.md` beside `.gplintrc`.
-  - **When to use one:** keep a comment in the file when a sentence says why. Use the sidecar when the reasons need sources, cases or options not taken.
-  - **Linking:** the file's header comment links to its sidecar once, and says to read it only when changing or questioning the file. A module with a [usage document](#a-modules-usage-document-is-modulereadmemd) links that instead, and the usage document links the sidecar.
-- **Record a decision in the sidecar before the work that carries it is called done.** A pull request is where a decision is made, not where it's kept.
+- **Follow [Meta sidecars](meta-sidecars.md) before adding to or editing a sidecar.** It says what one holds, what it leaves out, and how to name and link it.
 
 ## A module's usage document is `<module>.readme.md`
 
 A module may have a usage document beside it, for what its header comment can't hold.
 
-- **Naming:** replace the module's extension with `.readme.md`, as for a sidecar: `taxRules.readme.md` beside `taxRules.ts`, with its sidecar `taxRules.meta.md`. Wrong: `taxRules.md` beside `taxRules.ts`.
+- **Naming:** replace the module's extension with `.readme.md`, as [for a sidecar](meta-sidecars.md#naming-and-linking): `taxRules.readme.md` beside `taxRules.ts`, with its sidecar `taxRules.meta.md`. Wrong: `taxRules.md` beside `taxRules.ts`.
 - **Contents:** what problem the module solves, how to use it, and the rules for its callers. Its reasons go in the module's sidecar, as for any document.
 - **It describes its own module's code,** as [a tool's own documentation](#referencing-code) does.
 - **Linking from the module:** the module's header or doc comment points to its usage document, and not to its sidecar.
-- **Linking the sidecar:** the usage document links it as [any document links its sidecar](#reasons-live-in-a-metamd-sidecar).
+- **Linking the sidecar:** the usage document links it as [any document links its sidecar](meta-sidecars.md#naming-and-linking).
 - **A folder's overview stays `README.md`.** Use `<module>.readme.md` only for one module's usage.
 
 ## Facts, not text

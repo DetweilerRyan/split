@@ -38,7 +38,7 @@ A rewrite for brevity changes words, never rules. Check each rule against its ol
 - **A qualifier that moved to another subject,** such as one that described one item coming to describe the whole list.
 - **An instruction that now contradicts its neighbour,** often because a description was made an imperative.
 
-Put each rule's old meaning back in its new words. Change a rule's meaning only when the owner asks, and record the change in the document's sidecar, as [Single source of truth](single-source-of-truth.md#reasons-live-in-a-metamd-sidecar) says.
+Put each rule's old meaning back in its new words. Change a rule's meaning only when the owner asks, and give the reason in the document's sidecar, as [Meta sidecars](meta-sidecars.md) says.
 
 ## Reviewing a document
 
@@ -48,10 +48,7 @@ Put each rule's old meaning back in its new words. Change a rule's meaning only 
 4. **Fix what the comparison finds,** then measure again.
 5. **Run `npm run lint`,** which checks links and anchors.
 6. **Update any document that quotes a bold rule name you changed.** Find them with `git grep -n "<name>"`.
-7. **Record the pass in the document's sidecar:**
-   - who asked;
-   - what changed;
-   - what the comparison found.
+7. **Say in the pull request what the comparison found.**
 
 ## Changing this document
 

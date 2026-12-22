@@ -16,17 +16,9 @@ The reasons for [Single source of truth](single-source-of-truth.md)'s rules. The
 - **Tool documentation is exempt.** A script's README is about that script's code.
 - **No description of the code's current state, and gaps in issues,** as the owner decided on 2026-12-10, in the session behind [#353](https://github.com/DetweilerRyan/split/pull/353): "making these claims about whats in the code too often results in a very large driftable surface area in teh docs. i don't want the docs to have to be updated every time we make routine changes to the code." **(house choice)**
   - **Why issues:** an issue closes when the gap does, so the document needs no edit when the code catches up.
-  - **Sidecars changed too.** They had been exempt, since their history recorded the code of its time. Paths and class names in them drift the same way, so a code check kept only its date and what was found. **Superseded** on 2026-12-11 by dated historical claims, below.
   - **Merged with "referencing code",** since both stop a document copying what the code holds. The module a procedure uses, such as a script to run, still counts as the point.
-- **Few issue links,** as the owner asked on 2026-12-10, in the same session: "i'd also avoid linking to issues too often from the docs in the repo". Issues close, and a number says nothing on its own. **Superseded for sidecars** on 2026-12-11 by the next bullet; rules documents and skills still follow it.
-- **Sidecars may link issues and pull requests as evidence,** as the owner decided on 2026-12-11, on [#362](https://github.com/DetweilerRyan/split/pull/362#issuecomment-7627217176): "it's ok for sidecars to reference issues and prs in github. it helps leave an evidence trail for future retrospectives." **(house choice)**
-  - **What changed:** from 2026-12-10, a sidecar linked one only where it was a decision's source, once per decision. #362's sweep removed the other links, then restored them.
-  - **Why rules documents still avoid them:** a rules document is followed, not audited, so a link there is only something to drift. A sidecar is read to question a rule, when the trail is the point.
-  - **What still stays out of sidecars:** undated descriptions of the code, as the next decision says.
-- **A sidecar describes the code only as a dated historical claim,** as the owner decided on 2026-12-11, on [#362](https://github.com/DetweilerRyan/split/pull/362#issuecomment-7627245666): "make sure that all references to code state in meta sidecars are dated historical claims so that they cannot drift". **(house choice)**
-  - **Why dated:** a claim that says when it was true stays true when the code changes, so the sidecar needs no edit. An undated one reads as today's state, and drifts.
-  - **What changed:** from 2026-12-10, a sidecar's code check named no file, line or class. A dated claim may name them now, since the date keeps it from drifting. #362 restored the descriptions its first sweep removed where they were evidence, as dated claims.
-  - **Rules documents and skills still describe no code,** since they're followed as today's instructions, and a date there would leave the reader to work out what still holds.
+- **Few issue links in rules documents and skills.** Issues close, and a number says nothing on its own.
+- **What a sidecar may say of the code, and what it may link,** has its reasons in [Meta sidecars' sidecar](meta-sidecars.meta.md#evidence).
 - **What the sweep on #171 kept as generic rules:** facts a removed example had carried. Examples are the `readOnly` hazard of a served JSON Schema, and the "within one module" condition on keeping a `switch`. An independent comparison found each of these when it was first cut.
 - **Reopen when:** a rule can't be followed without naming more code, or a catalogue comes back because readers needed it.
 
