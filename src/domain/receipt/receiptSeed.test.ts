@@ -539,9 +539,9 @@ describe('receiptSeedSchema', () => {
       rateDate: '2026-11-30',
       rate: 1.08,
     });
-    expect(
-      decoded.website !== undefined && decoded.website !== '' && decoded.website.url.href,
-    ).toBe('https://daenzoal29.com/');
+    expect(decoded.website !== undefined && decoded.website !== '' && decoded.website.href).toBe(
+      'https://daenzoal29.com/',
+    );
     expect(decoded.phone).toBe('+39 06 1234');
     expect(
       decoded.purchasedAt !== undefined &&

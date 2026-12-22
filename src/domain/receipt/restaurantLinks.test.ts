@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parsedFieldGenericSchema } from '@/utils/schemas/parsedFieldGeneric';
 
 import {
+  linkHrefSchema,
   mapsLink,
   parseWebsiteLink,
   phoneLink,
@@ -12,13 +13,13 @@ import {
 
 describe('parseWebsiteLink', () => {
   it('links a bare domain over https', () => {
-    expect(parseWebsiteLink('daenzoal29.com')?.href).toBe('https://daenzoal29.com/');
-    expect(parseWebsiteLink('daenzoal29.com/menu')?.href).toBe('https://daenzoal29.com/menu');
+    expect(parseWebsiteLink('daenzoal29.com')).toBe('https://daenzoal29.com/');
+    expect(parseWebsiteLink('daenzoal29.com/menu')).toBe('https://daenzoal29.com/menu');
   });
 
   it('links an http or https URL as written', () => {
-    expect(parseWebsiteLink('http://daenzoal29.com/menu')?.href).toBe('http://daenzoal29.com/menu');
-    expect(parseWebsiteLink('HTTPS://DaEnzoAl29.com')?.href).toBe('https://daenzoal29.com/');
+    expect(parseWebsiteLink('http://daenzoal29.com/menu')).toBe('http://daenzoal29.com/menu');
+    expect(parseWebsiteLink('HTTPS://DaEnzoAl29.com')).toBe('https://daenzoal29.com/');
   });
 
   it.each([
@@ -51,13 +52,34 @@ describe('parseWebsiteLink', () => {
     ['a domain whose name is digits', '123.com', 'https://123.com/'],
     ['a domain whose name reads as a number', '1e3.com', 'https://1e3.com/'],
   ])('links %s, which names no IP address', (_kind, website, href) => {
-    expect(parseWebsiteLink(website)?.href).toBe(href);
+    expect(parseWebsiteLink(website)).toBe(href);
+  });
+});
+
+describe('linkHrefSchema', () => {
+  it.each(['https://daenzoal29.com/', 'http://a.example/menu?x=1#top', 'tel:+39065812260'])(
+    'takes %j, an address a person can follow, as it is',
+    (href) => {
+      expect(linkHrefSchema.parse(href)).toBe(href);
+    },
+  );
+
+  it.each([
+    ['another scheme', 'javascript:alert(1)'],
+    ['data', 'data:text/html,hello'],
+    ['a scheme that only starts like one', 'telnet://a.example/'],
+    ['text that isn’t a URL', 'daenzoal29.com'],
+    ['one the parser would write another way', 'HTTPS://DaEnzoAl29.com'],
+    ['one with no path, which the parser adds', 'https://daenzoal29.com'],
+    ['one with a space around it', ' https://daenzoal29.com/ '],
+  ])('refuses %s', (_, text) => {
+    expect(linkHrefSchema.safeParse(text).success).toBe(false);
   });
 });
 
 describe('mapsLink', () => {
   it('searches Google Maps for the restaurant at its address', () => {
-    expect(mapsLink('Trattoria Da Enzo', 'Via dei Vascellari 29, Rome').href).toBe(
+    expect(mapsLink('Trattoria Da Enzo', 'Via dei Vascellari 29, Rome')).toBe(
       'https://www.google.com/maps/search/?api=1&query=Trattoria+Da+Enzo+Via+dei+Vascellari+29%2C+Rome',
     );
   });
@@ -65,15 +87,15 @@ describe('mapsLink', () => {
 
 describe('phoneLink', () => {
   it('calls the number with only its digits and its leading +', () => {
-    expect(phoneLink('+39 06 581 2260').href).toBe('tel:+39065812260');
-    expect(phoneLink('(06) 581-2260').href).toBe('tel:065812260');
+    expect(phoneLink('+39 06 581 2260')).toBe('tel:+39065812260');
+    expect(phoneLink('(06) 581-2260')).toBe('tel:065812260');
   });
 });
 
 describe('websiteSchema', () => {
   it('decodes a bare domain as its text, linked over https', () => {
     const website = websiteSchema.decode('daenzoal29.com');
-    expect({ text: website.text, href: website.url.href }).toStrictEqual({
+    expect({ text: website.text, href: website.href }).toStrictEqual({
       text: 'daenzoal29.com',
       href: 'https://daenzoal29.com/',
     });
@@ -81,7 +103,7 @@ describe('websiteSchema', () => {
 
   it('trims the text it keeps', () => {
     const website = websiteSchema.decode('  HTTP://DaEnzoAl29.com/menu \n');
-    expect({ text: website.text, href: website.url.href }).toStrictEqual({
+    expect({ text: website.text, href: website.href }).toStrictEqual({
       text: 'HTTP://DaEnzoAl29.com/menu',
       href: 'http://daenzoal29.com/menu',
     });
@@ -106,10 +128,10 @@ describe('websiteSchema', () => {
     );
   });
 
-  it('refuses to encode a website whose URL is not the one its text links to', () => {
-    const { url } = websiteSchema.decode('daenzoal29.com');
+  it('refuses to encode a website whose address is not the one its text links to', () => {
+    const { href } = websiteSchema.decode('daenzoal29.com');
     const other = websiteSchema.decode('example.com');
-    expect(() => websiteSchema.encode({ ...other, url })).toThrow();
+    expect(() => websiteSchema.encode({ ...other, href })).toThrow();
   });
 
   it('keeps a website line that does not decode as it was written', () => {

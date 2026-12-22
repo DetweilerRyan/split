@@ -3,10 +3,9 @@ import { CalendarDays, Globe, MapPin, Phone, Utensils } from 'lucide-react';
 import { Sheet } from '@/components/ui/Sheet';
 import type { Locale } from '@/domain/locale/locale';
 import { purchaseTimeText } from '@/domain/receipt/mealInfo';
-import { mapsLink, phoneLink } from '@/domain/receipt/restaurantLinks';
+import { type LinkHref, mapsLink, phoneLink } from '@/domain/receipt/restaurantLinks';
 import type { RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
-import type { ReadonlyURL } from '@/utils/types/readonlyURL';
 
 import { Toast } from './Toast';
 import { UnreadableNote } from './UnreadableNote';
@@ -30,7 +29,7 @@ type DetailRow = {
   readonly icon: typeof MapPin;
   readonly label: string;
   readonly value: string;
-  readonly link: ReadonlyURL | null;
+  readonly link: LinkHref | null;
   /** What the value should have been, such as "website", when it's text that didn't decode. */
   readonly unreadable: string | null;
 };
@@ -70,8 +69,8 @@ function detailRows(details: RestaurantDetails, locale: Locale) {
     });
   }
   if (website.kind === 'valid') {
-    const { text, url } = website.value;
-    rows.push({ icon: Globe, label: 'Website', value: text, link: url, unreadable: null });
+    const { text, href } = website.value;
+    rows.push({ icon: Globe, label: 'Website', value: text, link: href, unreadable: null });
   } else if (website.kind === 'invalid') {
     rows.push({
       icon: Globe,
@@ -122,7 +121,7 @@ export function RestaurantModal({
                 {link !== null ? (
                   <a
                     className="inline-flex min-h-11 items-center text-indigo-600 underline"
-                    href={link.href}
+                    href={link}
                     target="_blank"
                     rel="noopener noreferrer"
                   >

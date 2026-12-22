@@ -2,14 +2,45 @@
 
 import { z } from 'zod';
 
-import type { ReadonlyURL } from '@/utils/types/readonlyURL';
+// A link is carried as text, never as a `URL`: a `URL` is made here to check an address, to write
+// it as a browser reads it, or to build one, and its `href` is what leaves.
+
+/** `text` as the URL parser writes it, or null when it isn't a URL. */
+function normalised(text: string): string | null {
+  try {
+    // `URL.parse` would do without the try, but Safari only has it from 18.
+    return new URL(text).href;
+  } catch {
+    return null;
+  }
+}
+
+/** The schemes a link a person follows may have. `javascript:` and `data:` aren't among them. */
+const LINK_SCHEMES: readonly string[] = ['http:', 'https:', 'tel:'];
+
+function isLinkHref(text: string): boolean {
+  return normalised(text) === text && LINK_SCHEMES.some((scheme) => text.startsWith(scheme));
+}
 
 /**
- * The receipt's website as a link: an `http:` or `https:` URL as written, or a bare domain such as
+ * The address of a link a person can follow, as the text an `<a href>` takes: an `http:`, `https:`
+ * or `tel:` URL, written as the URL parser writes it. Make a `URL` of it where its parts are
+ * needed.
+ */
+export const linkHrefSchema = z
+  .string()
+  .refine(isLinkHref, { error: 'must be an http, https or tel URL, as the URL parser writes it' })
+  .brand<'LinkHref'>();
+
+/** A link's address, checked. Only `linkHrefSchema` makes one. */
+export type LinkHref = z.infer<typeof linkHrefSchema>;
+
+/**
+ * The address of the receipt's website: an `http:` or `https:` URL as written, or a bare domain such as
  * `daenzoal29.com` over https. `null` for anything else a receipt's website line might hold, such as
  * an email address, another scheme, a note, or an IP address, as digits alone, such as `12345`, read.
  */
-export function parseWebsiteLink(website: string): ReadonlyURL | null {
+export function parseWebsiteLink(website: string): LinkHref | null {
   let url: URL;
   try {
     // `URL.parse` would do without the try, but Safari only has it from 18.
@@ -25,7 +56,7 @@ export function parseWebsiteLink(website: string): ReadonlyURL | null {
     !isIpv4Address(url.hostname) &&
     url.username === '' &&
     url.password === '';
-  return isWebsite ? url : null;
+  return isWebsite ? linkHrefSchema.parse(url.href) : null;
 }
 
 /**
@@ -37,36 +68,27 @@ function isIpv4Address(hostname: string): boolean {
 }
 
 /** Whether `website` is the website its text links to, with its text trimmed. */
-function linksItsText({
-  text,
-  url,
-}: {
-  readonly text: string;
-  readonly url: ReadonlyURL;
-}): boolean {
-  return text === text.trim() && parseWebsiteLink(text)?.href === url.href;
+function linksItsText({ text, href }: { readonly text: string; readonly href: LinkHref }): boolean {
+  return text === text.trim() && parseWebsiteLink(text) === href;
 }
 
 /**
  * The restaurant's website, decoded from the receipt's website line, trimmed, as `parseWebsiteLink`
- * reads it. It keeps the text as written beside its URL, and encodes back to that text, so a
+ * reads it. It keeps the text as written beside its link's address, and encodes back to that text, so a
  * website the receipt prints as `daenzoal29.com` is stored and shown that way.
  */
 export const websiteSchema = z.codec(
   z.string(),
   z
-    .object({
-      text: z.string(),
-      url: z.custom<ReadonlyURL>((url) => url instanceof URL),
-    })
+    .object({ text: z.string(), href: linkHrefSchema })
     .readonly()
     .refine(linksItsText)
     .brand<'Website'>(),
   {
     decode: (written, payload) => {
       const text = written.trim();
-      const url = parseWebsiteLink(text);
-      if (url !== null) return { text, url };
+      const href = parseWebsiteLink(text);
+      if (href !== null) return { text, href };
       payload.issues.push({
         code: 'custom',
         input: written,
@@ -103,14 +125,14 @@ export const phoneSchema = z.codec(
 export type Phone = z.infer<typeof phoneSchema>;
 
 /** A Google Maps search for the restaurant, by its name and the address on the receipt. */
-export function mapsLink(restaurant: string, address: string): ReadonlyURL {
+export function mapsLink(restaurant: string, address: string): LinkHref {
   const url = new URL('https://www.google.com/maps/search/');
   url.searchParams.set('api', '1');
   url.searchParams.set('query', `${restaurant} ${address}`);
-  return url;
+  return linkHrefSchema.parse(url.href);
 }
 
 /** A link that calls the receipt's phone number, keeping only its digits and a leading `+`. */
-export function phoneLink(phone: string): ReadonlyURL {
-  return new URL(`tel:${phone.replace(/[^\d+]/g, '')}`);
+export function phoneLink(phone: string): LinkHref {
+  return linkHrefSchema.parse(new URL(`tel:${phone.replace(/[^\d+]/g, '')}`).href);
 }
