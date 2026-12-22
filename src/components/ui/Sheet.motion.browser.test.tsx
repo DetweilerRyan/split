@@ -266,6 +266,7 @@ describe('Sheet as it moves', () => {
 
   it.each([
     ['Arrow Up in a checkbox', 'checkbox', '{ArrowUp}'],
+    ['Page Up in a text input', 'text', '{PageUp}'],
     ['Home in a date', 'date', '{Home}'],
     ['Home in a time', 'time', '{Home}'],
     ['Shift+Space in a range', 'range', '{Shift>}[Space]{/Shift}'],
@@ -300,6 +301,27 @@ describe('Sheet as it moves', () => {
       const scrolledUp = scrollEndsOf(sheet.getByRole('region', { name: title }).element());
       await userEvent.keyboard('{Home}');
       await scrolledUp;
+      await drag(sheet.getByText('Row 5', { exact: true }), 400);
+      await expect.element(sheet).not.toBeInTheDocument();
+      expect(onClose).toHaveBeenCalledOnce();
+    },
+  );
+
+  // Not in WebKit: it drags a finger through `cdp()`, which only Chromium has, and Playwright's
+  // WebKit can only tap.
+  it.skipIf(server.browser === 'webkit')(
+    'closes on a swipe down from its content once focus has left it, though the key that scrolled it never comes up',
+    async () => {
+      const { sheet, onClose } = await openSheet({ content: rows });
+      await scrollContentDown(sheet);
+      const content = sheet.getByRole('region', { name: title }).element();
+      assert(content instanceof HTMLElement);
+      onTestFinished(() => userEvent.keyboard('{/Home}'));
+      await userEvent.keyboard('{Home>}');
+      // Not by its `scrollend`, which Chromium holds back until the key is let go.
+      await expect.poll(() => content.scrollTop).toBe(0);
+      // As when the window loses focus, after which the page never hears the key let go.
+      content.blur();
       await drag(sheet.getByText('Row 5', { exact: true }), 400);
       await expect.element(sheet).not.toBeInTheDocument();
       expect(onClose).toHaveBeenCalledOnce();
