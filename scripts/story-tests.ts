@@ -30,17 +30,32 @@ export const STORIES: Suite = {
   sharedFolders: ['.storybook'],
   // None: a story shows what the domain, sync and services give it.
   quietFolders: [],
-  // Those that render the page, `next` for its own copy of React, those that make its styles, the
-  // accessibility rules, Storybook, and those that drive the browser and set its version.
+  // Those that render the page, `next` for its own copy of React; those that make its data, its
+  // styles and its fonts; those that build it; the accessibility rules; Storybook; and those that
+  // drive the browser and set its version.
   packages: [
     'babel-plugin-react-compiler',
+    'lucide-react',
     'next',
+    'qrcode-generator',
     'react',
     'react-dom',
+    'temporal-polyfill',
+    'yjs',
+    'zod',
+    'zod-temporal',
+    '@fontsource/fraunces',
+    '@fontsource/jetbrains-mono',
+    '@fontsource/plus-jakarta-sans',
     '@tailwindcss/postcss',
+    'postcss',
+    'tailwind-merge',
     'tailwindcss',
+    '@vitejs/plugin-react',
+    'vite',
     'axe-core',
     '@storybook/addon-a11y',
+    '@storybook/addon-mcp',
     '@storybook/addon-vitest',
     '@storybook/nextjs-vite',
     'storybook',

@@ -130,7 +130,17 @@ describe('the stories', () => {
 });
 
 describe('a package whose version changes', () => {
-  it.each(['next', 'axe-core', 'storybook', 'react'])('runs every story, for %s', (name) => {
+  it.each([
+    'react',
+    'lucide-react',
+    'tailwind-merge',
+    'temporal-polyfill',
+    '@fontsource/fraunces',
+    'vite',
+    '@vitejs/plugin-react',
+    'axe-core',
+    'storybook',
+  ])('runs every story, for %s', (name) => {
     const [before, after] = [lockfile({ [name]: '1.0.0' }), lockfile({ [name]: '1.0.1' })];
 
     expect(changedPackage(STORIES.packages, before, after)).toBe(name);

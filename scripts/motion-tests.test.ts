@@ -166,9 +166,12 @@ describe('a package whose version changes', () => {
     expect(changedPackage(MOTION.packages, before, after)).toBe('react');
   });
 
-  it.each(['next', 'axe-core', 'storybook'])('runs none for %s, which runs every story', (name) => {
-    const [before, after] = [lockfile({ [name]: '1.0.0' }), lockfile({ [name]: '1.0.1' })];
+  it.each(['next', 'vite', 'axe-core', 'storybook'])(
+    'runs none for %s, which runs every story',
+    (name) => {
+      const [before, after] = [lockfile({ [name]: '1.0.0' }), lockfile({ [name]: '1.0.1' })];
 
-    expect(changedPackage(MOTION.packages, before, after)).toBeUndefined();
-  });
+      expect(changedPackage(MOTION.packages, before, after)).toBeUndefined();
+    },
+  );
 });

@@ -86,12 +86,18 @@ process.exitCode = require('node:fs').existsSync('tests-fail') ? 3 : 0;`,
   return cwd;
 }
 
-/** Runs `program` in `cwd`, and gives its exit status and what it and its npm script printed. */
-export function runIn(cwd: string, program: string) {
+/**
+ * Runs `program` in `cwd`, and gives its exit status and what it and its npm script printed. The
+ * programs in the folder `fakes`, if any, stand in for the machine's of the same names.
+ */
+export function runIn(cwd: string, program: string, fakes?: string) {
   const { status, stdout, stderr } = spawnSync(process.execPath, [program], {
     cwd,
     encoding: 'utf8',
-    env: UNCOLOURED,
+    env: {
+      ...UNCOLOURED,
+      PATH: [...(fakes === undefined ? [] : [fakes]), process.env.PATH].join(delimiter),
+    },
   });
   return { status, stdout, stderr };
 }
