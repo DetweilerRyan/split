@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page, type Locator } from 'vitest/browser';
 
+import { fakePageRest } from '@/components/ui/pageRest.testing';
 import { defaultCurrencyCode } from '@/domain/money/currency';
 import {
   type RoomMeta,
@@ -11,7 +12,6 @@ import {
   roomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';
 import { personIdFor, storedDetails } from '@/domain/receipt/roomSnapshot.testing';
-import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { ParticipantCards } from './ParticipantCards';
 import { fakeViewerLocale } from './viewerLocale.testing';
@@ -76,17 +76,9 @@ function dinnerWith(
 const dinner = dinnerWith();
 
 async function renderCards(snapshot: RoomSnapshot, locale = 'en-US') {
-  const screen = await render(
-    <ParticipantCards
-      snapshot={snapshot}
-      removedHere={[]}
-      scheduler={fakeScheduler()}
-      frames={window}
-    />,
-    {
-      wrapper: fakeViewerLocale({ locale }).wrapper,
-    },
-  );
+  const screen = await render(<ParticipantCards snapshot={snapshot} />, {
+    wrapper: fakeViewerLocale({ locale, within: fakePageRest().wrapper }).wrapper,
+  });
   const region = screen.getByRole('region', { name: 'Per-person totals' });
   function card(name: string) {
     return region.getByRole('article').filter({ has: page.getByRole('heading', { name }) });

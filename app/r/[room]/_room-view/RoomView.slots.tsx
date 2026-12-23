@@ -14,7 +14,6 @@ import type { PageConnection } from './_people/PageBar';
 import { PeoplePage } from './_people/PeoplePage';
 import { PersonPage } from './_people/PersonPage';
 import { WhoHadTheMeal } from './_people/WhoHadTheMeal';
-import type { AnimationFrames } from './animationFrames';
 import type { Clock, RateFetcher } from './exchangeRateState';
 import { InviteCard } from './InviteCard';
 import { ParticipantCards } from './ParticipantCards';
@@ -52,8 +51,6 @@ export type RoomSlotsDeps = {
   readonly rateFetcher: RateFetcher;
   readonly now: Clock;
   readonly scheduler: Scheduler;
-  /** What times the lists of people's measurements in the page's animation frames. */
-  readonly frames: AnimationFrames;
 };
 
 /**
@@ -64,7 +61,7 @@ export type RoomSlotsDeps = {
  * phones a full room holds.
  */
 export function roomSlots(roomId: RoomId, deps: RoomSlotsDeps, config: RoomSlotsConfig): RoomSlots {
-  const { store, scheduler, frames } = deps;
+  const { store, scheduler } = deps;
   const tipAndRateDeps: TipAndRateDeps = { store, rateFetcher: deps.rateFetcher, now: deps.now };
   /** The room's connection, as a people page's bar shows it, timed as the room's bar is. */
   function connectionOf(whoIsHere: WhoIsHereLetIn): PageConnection {
@@ -80,7 +77,7 @@ export function roomSlots(roomId: RoomId, deps: RoomSlotsDeps, config: RoomSlots
     items: (props) => <RoomItems {...props} store={store} />,
     tipAndRate: (props) => <TipAndRate {...props} deps={tipAndRateDeps} />,
     summary: (props) => <ReceiptSummary {...props} />,
-    people: (props) => <ParticipantCards {...props} scheduler={scheduler} frames={frames} />,
+    people: (props) => <ParticipantCards {...props} />,
     whoHadTheMeal: (props) => <WhoHadTheMeal {...props} />,
     chooser: (props) => <ChooseWhoYouAre {...props} />,
     peoplePage: ({ whoIsHere, ...props }) => (
@@ -105,9 +102,7 @@ export function roomSlots(roomId: RoomId, deps: RoomSlotsDeps, config: RoomSlots
     restaurantModal: (props) => <RestaurantModal {...props} roomId={roomId} />,
     shareModal: (props) => <ShareModal {...props} />,
     toast: <Toast over="thePage" />,
-    joining: (props) => (
-      <JoiningScreen {...props} scheduler={scheduler} frames={frames} config={config.joining} />
-    ),
+    joining: (props) => <JoiningScreen {...props} scheduler={scheduler} config={config.joining} />,
     full: <RoomFull config={config.full} className="mx-auto max-w-xl" />,
   };
 }

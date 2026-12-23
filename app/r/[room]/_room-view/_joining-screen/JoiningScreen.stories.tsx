@@ -6,7 +6,6 @@ import { type Participant, roomMetaSchema } from '@/domain/receipt/roomSnapshot'
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
-import { fakeAnimationFrames } from '../animationFrames.testing';
 import { fakeViewerLocale } from '../viewerLocale.testing';
 import { JoiningScreen, type JoiningRoom, type ReceiptToJoin } from './JoiningScreen';
 
@@ -56,13 +55,11 @@ const meta = {
     ),
   ],
   args: {
-    roomAnswered: true,
     room: { status: 'online', receipt, people: [alice, bob, carol], hereNow: [] },
     rememberedName: null,
     onJoinAs: fn(),
     onJoinWithNewName: fn(),
     scheduler,
-    frames: fakeAnimationFrames(),
     config: {
       refusalGapMs: 100,
       progressAfterMs: 400,
@@ -733,9 +730,8 @@ export const SomeoneLandsAbove: Story = {
 const removed = fakeScheduler();
 
 /**
- * Someone on another phone removes Bob: his name fades out, and the room it leaves stays, so
- * Carol's name doesn't move under a finger about to tap it. Tapping outside the names, or
- * a scroll once it ends, closes it, sliding Carol's name up. Rerun the story to watch it again.
+ * Someone on another phone removes Bob: his name fades out, and Carol's slides up to close the
+ * room it leaves. Rerun the story to watch it again.
  */
 export const SomeoneRemoved: Story = {
   render: (args) => (
@@ -745,31 +741,6 @@ export const SomeoneRemoved: Story = {
     await letItArrive(removed);
     await waitFor(() => expect(canvas.queryByRole('button', { name: 'Bob' })).toBeNull());
     await expect(canvas.getByRole('button', { name: 'Carol' })).toBeVisible();
-  },
-};
-
-/** The `SomeoneRemovedOffTheScreen` story's own scheduler. */
-const removedOffTheScreen = fakeScheduler();
-
-/**
- * On a small phone, with a list longer than the screen, someone on another phone removes Mateus,
- * the last name, which is off the screen: the room he leaves closes at once, since nobody can see
- * it, so the page ends with Lucía's name.
- */
-export const SomeoneRemovedOffTheScreenSmallPhone: Story = {
-  render: (args) => (
-    <ChangingRoom
-      {...args}
-      before={[alice, bob, carol, ...theRestOfTheTable]}
-      after={[alice, bob, carol, ...theRestOfTheTable.slice(0, -1)]}
-      arrives={removedOffTheScreen}
-    />
-  ),
-  globals: smallPhone,
-  play: async ({ canvas, canvasElement }) => {
-    await letItArrive(removedOffTheScreen);
-    await waitFor(() => expect(canvas.queryByRole('button', { name: 'Mateus' })).toBeNull());
-    await waitFor(() => expect(canvasElement.querySelector('[data-gap]')).toBeNull());
   },
 };
 

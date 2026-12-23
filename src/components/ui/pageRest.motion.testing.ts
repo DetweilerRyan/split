@@ -1,12 +1,11 @@
-// What a motion test of a list `usePeopleInPlace` lays out waits for on real time: a window long
-// enough for the list's animations to play, and the end of the browser's own animated scrolling,
-// held off for as long as a test needs. What works on simulated time too is in
-// usePeopleInPlace.testing.ts.
+// What a motion test of what waits for a page at rest needs on real time: a window long enough for a
+// list's animations to play, and the end of the browser's own animated scrolling, held off for as
+// long as a test needs. What works on simulated time too is in pageRest.page.testing.ts.
 
 import { assert, expect, onTestFinished } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { scrollStarts } from './usePeopleInPlace.testing';
+import { scrollStarts } from './pageRest.page.testing';
 
 /** Long enough for any of the list's animations to start and finish. */
 export const SETTLES_MS = 600;
