@@ -2030,6 +2030,7 @@
         "src/domain/room/roomPass.ts",
         "src/domain/user/sessionUserId.ts",
         "src/utils/_shared-document/cell.ts",
+        "src/utils/_shared-document/held.ts",
         "src/utils/_shared-document/listOrder.ts",
         "src/utils/_shared-document/stamp.ts",
         "src/utils/_shared-document/state.ts",
