@@ -54,7 +54,7 @@ The reasons for [the shared document](sharedDocument.readme.md). The sources beh
 - **At most 64 phones in one change.** A hostile phone could leave thousands of writes of one value, each under a new id. Without the cap, the next write would be too large to record. With it, each write clears up to 64.
 - **No cap on how many writes a cell keeps.** Say it's two, and one copy holds writes 5, 6 and 7, so it drops 5. Then write 8 replaces 6 and 7, and that copy holds only 8. A copy that heard 8 before 5 holds both.
   - **Cost:** a hostile phone can grow a document without end, as it could by adding rows.
-- **Different writes that share a stamp pick the larger as JSON with sorted keys,** so storage that reorders keys changes nothing.
+- **Different writes that share a stamp pick the larger as stored, in JSON with sorted keys,** so storage that reorders keys changes nothing.
 - **Two changes under one phone id and number leave copies different for good.** Each copy takes the one it hears first, and their versions then match, so neither asks again. [Kleppmann](https://martin.kleppmann.com/papers/bft-crdt-papoc22.pdf) describes it in section 2.3.1. A whole-state merge makes them agree, by dropping both writes. Phone ids are random and never reused, so this needs a bug or a hostile phone.
 
 ## What a hostile phone can't do
@@ -112,6 +112,63 @@ On 2026-12-18 an independent review of [#461](https://github.com/DetweilerRyan/s
 - **A stamp is a list,** `[phone, seq, write]`, since one is stored with every value. A change's own stamp stays an object, as there's one for each change.
 - **Option not taken: numbering phones and rows,** as Automerge does, which would save about a third more. Each copy would number them its own way, so equal copies would no longer look equal.
 - **Option not taken: compressing the room.** It saves about 90%, but Convex's runtime has no `CompressionStream`, so it needs a library. It can be added later, where a room is stored.
+
+## Dates and times
+
+- **A copy in use holds a date or a time as what it is,** and an encoder runs wherever a copy leaves. Held as text, the receipt room made each anew on every change, so a reader gave a new object each time, as [#492](https://github.com/DetweilerRyan/split/issues/492) says. It's a preference for a document holding a value as what it is.
+  - **Option not taken: a codec on each value in a description,** with the engine still storing JSON. It leaves the engine and the stored format as they were.
+- **The stored form is EJSON's:** an object of `$type` and `$value`. Meteor's EJSON and MongoDB's Extended JSON both tag a value this way.
+- **Every `Temporal` type is held.** The receipt room uses two, and a table of eight is no harder to keep than one of two. An older app keeps a kind it lacks, so adding one later is safe too.
+- **Format 4.** The layout is format 3's. But an app on format 3 shows a tagged object where this one shows a date, and the receipt room read a date as text, so each would misread the other's room. Old rooms are let go, as alpha allows.
+
+### What's read as a date
+
+- **A tag this app doesn't know is kept, where EJSON throws.** #470's rule 2 asks an older app to keep what it can't read and pass it on. The tagged object stays a plain object in the copy, and goes out as it came. Automerge keeps an unknown scalar the same way.
+  - **Option not taken: refusing the change.** A change is taken whole or not at all, so refusing one tag would hold back every later change from its phone, and anyone with the room's link could do that to a room.
+  - **Option not taken yet: keeping it, and asking the person to update.** The engine would have to tell a newer app's kind from junk, and no screen shows it.
+- **Only text written just as its kind writes it is read.** `20261219` is a date to `Temporal.PlainDate.from`, and would go back out as `2026-12-19`. Two copies would then store one change differently, and where two writes share a stamp they could keep different ones. So such text stays a plain object, as an older app keeps it.
+  - **Reading then writing gives back what came in,** but for a known tag sent with `$value` before `$type`, which goes out the other way round. Merging sorts keys, so that changes nothing.
+  - **Option not taken: reading whatever `Temporal` accepts.** That's the difference above.
+  - **Option not taken: reading that, and keeping the text it came as.** Every value would carry two things through the engine.
+- **A plain object that would read back as a date is refused by `record`,** where EJSON escapes one. `record` already refuses whatever storage wouldn't give back as written, and nothing honest writes such an object.
+  - **Option not taken: escaping one.** It adds a second shape every phone must agree on, which itself needs escaping. It can be added later, as a tag older apps would keep.
+  - **Option not taken: taking it, and letting it read back as a date.** A caller wouldn't get back what it wrote.
+- **Only in the ISO calendar.** On 2026-12-21 a date in the Hebrew calendar was a date on a phone with `Temporal` built in and a plain object on the polyfill, which says "Unknown calendar hebrew; might need temporal-polyfill/full". Both phones were honest and up to date, and showed different things. A calendar shows in a date's text as `[u-ca=…]`, so it's told from the text, the same on every phone. Automerge's and Convex's stored dates have no calendar either.
+  - **Option not taken: leaving it to the readme.** The two phones above would still differ.
+  - **Option not taken: the polyfill's full build on every iPhone.** It's a larger download for a calendar no screen shows.
+  - **Gap:** a time zone's name can still read on one phone and not another, where browsers differ.
+- **The kinds are a fixed list here, and no caller adds one.** A kind decides whether two values are the same one, so every phone must hold the same list.
+  - **Option not taken: kinds a caller registers by name,** as EJSON's `addType` and superjson's `registerCustom` do. A list filled in from outside depends on what each phone has loaded.
+  - **Option not taken yet: kinds a description declares.** Nothing needs a kind of its own.
+  - **Reopen when:** something does. A description that declares its kinds avoids a list shared by the whole app.
+- **A URL is held as text, not as a `URL`.** Nothing can freeze a `URL`, and everything that reads a copy shares its values. [The types guide's sidecar](../../docs/engineering/types-and-schemas.meta.md#values-with-rules) has why one makes poor data anywhere.
+  - **Option not taken: holding a `URL`, and lending a copy of it on each read.** A lent one that was changed still showed on that phone, since readers of one description share what they give.
+
+### Comparing and measuring a value
+
+- **Values are compared as stored.** `JSON.stringify` calls a date's `toJSON`, which gives bare text. Where two writes share a stamp, a date and the text it writes as would tie, and each copy would keep the one it saw first.
+- **A value is read after its depth is checked,** inside `valueSchema`. Reading goes through every part, and a message 20,000 lists deep would run out of stack before the check.
+- **A value's size is that of its stored form,** so a limit means the same on every copy.
+
+### Where a copy leaves
+
+- **There's one function, `storable`.** `messageFor` calls it, so a message is ready for JSON. A caller calls it on what it stores.
+  - **Cost:** it goes through the whole copy each time one is stored or sent whole. It gives back the same objects where nothing in them is held this way, so it copies only around a date.
+- **An edge takes only what `storable` gave, by its type.** `Stored<T>` is `T` with a mark only `storable` gives. `RoomCopyStorage` takes it, and so does the one function that writes JSON in `convex/rooms.ts`.
+  - **Why:** a copy can't be given to JSON or a device's storage as it is, and two of the three ways it fails are silent. `JSON.stringify` writes a date as bare text: the value comes back as text, and what's built on it shows its fallback. `structuredClone` throws for a built-in `Temporal` value. For the polyfill's it gives an empty object and throws nothing, so on an iPhone a date stored as it is would be lost without a word.
+  - **Evidence:** the type found a mistake the day it was added. The browser test of IndexedDB stored copies as they were.
+  - **Option not taken yet: a provider that owns storing and sending.** It would wrap two edges of a few lines each. Peer to peer adds a third, which is when one would earn its place.
+  - **Cost:** `JSON.stringify` itself still takes anything.
+- **Yjs's providers are a model for where a copy leaves, and not for what's encoded.** They carry binary updates without reading them, and a `Y.Map` holds only what JSON can and bytes.
+- **A copy in use isn't an edge.** [The types guide](../../docs/engineering/types-and-schemas.md#codecs) says an edge holds a value's encoded form, and a copy's edges are what `storable` gives. The guide says so in one line that points here.
+  - **Option not taken: leaving that line out.** A session that read only the guide would turn a date to text before writing it.
+
+### What it costs the server
+
+- **The server needs `Temporal`.** `convex/rooms.ts` imports the polyfill first. Without it `held.ts` still loads, since it names `Temporal` only when it reads or writes a value. `receive` would then take no change that holds an object, as if it couldn't read it, and `storable` would throw.
+- **Reading a tag costs more than reading text,** most on the polyfill, which the server and iPhones use. On 2026-12-21 a 978 KiB state of 20,000 `Temporal.Duration` tags took 751 ms to load, where the same state took 10 ms before a tag was read. Only a hostile phone makes one, and one can already stop a room's writes by filling it to Convex's limit. [#506](https://github.com/DetweilerRyan/split/issues/506) has the remedy: a write that never loads the room.
+  - **Option not taken: a server that merges without reading values.** It gives the engine two ways in.
+  - **Option not taken: a limit on the tags in one value.** It doesn't bound a state's.
 
 ## Measurements
 
