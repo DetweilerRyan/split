@@ -41,7 +41,8 @@ async function renderScreen(room: JoiningRoom = online, rememberedName: string |
   const handlers = { onJoinAs: vi.fn(), onJoinWithNewName: vi.fn() };
   // It stands still until a test lets the refusal's gap pass.
   const scheduler = fakeScheduler();
-  const { wrapper } = fakeViewerLocale({ within: fakePageRest().wrapper });
+  const pageRest = fakePageRest();
+  const { wrapper } = fakeViewerLocale({ within: pageRest.wrapper });
   /** The screen showing `shown`, with the same handlers, scheduler and config each time. */
   function screenOf(shown: JoiningRoom) {
     return (
@@ -67,6 +68,7 @@ async function renderScreen(room: JoiningRoom = online, rememberedName: string |
   }
   return {
     screen,
+    pageRest,
     joinWith,
     ...handlers,
     gapPasses: () => scheduler.advance(REFUSAL_GAP_MS),
@@ -108,14 +110,18 @@ describe('JoiningScreen', () => {
   });
 
   it("says no one's on the receipt once everyone is removed, in place of the names", async () => {
-    const { screen, show } = await renderScreen();
+    const { screen, show, pageRest } = await renderScreen();
+    const names = screen.getByRole('region', { name: 'Or choose your name on the receipt' });
+    const nobody = "No one's on this receipt yet, so you'll be the first.";
+    // The names are still there while a finger is down, so their heading is too.
+    pageRest.touched();
     await show({ ...online, people: [] });
-    await expect
-      .element(screen.getByText("No one's on this receipt yet, so you'll be the first."))
-      .toBeVisible();
-    await expect
-      .element(screen.getByRole('heading', { name: 'Or choose your name on the receipt' }))
-      .not.toBeInTheDocument();
+    await expect.element(names.getByRole('button', { name: 'Bob', exact: true })).toBeVisible();
+
+    pageRest.letGo();
+
+    await expect.element(screen.getByText(nobody)).toBeVisible();
+    await expect.element(names).not.toBeInTheDocument();
     await expect.element(screen.getByRole('list')).not.toBeInTheDocument();
   });
 

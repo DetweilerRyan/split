@@ -1,6 +1,7 @@
 import {
   type ComponentProps,
   type ReactNode,
+  ViewTransition,
   useEffect,
   useId,
   useRef,
@@ -8,7 +9,7 @@ import {
   type SubmitEvent,
 } from 'react';
 
-import { AnimatedList } from '@/components/ui/AnimatedList';
+import { useShownItems } from '@/components/ui/useShownItems';
 import { purchaseDayText } from '@/domain/receipt/mealInfo';
 import {
   type Participant,
@@ -709,39 +710,48 @@ type NameListProps = {
 };
 
 /**
- * The names on the receipt to choose from, animated as others join and leave (#397), or, with none
- * yet, that you'll be the first.
+ * The names on the receipt to choose from, or, with none yet, that you'll be the first. As others
+ * join and leave, `useShownItems` says who shows, and each `<ViewTransition>` plays it (#397).
  */
-function NameList({ people, presence, sameName, onJoinAs }: NameListProps) {
+function NameList({ people: newest, presence, sameName, onJoinAs }: NameListProps) {
   const headingId = useId();
+  const people = useShownItems(newest);
+  const empty = people.length === 0;
   return (
-    <section
-      aria-labelledby={people.length === 0 ? undefined : headingId}
-      className="flex flex-col"
-    >
-      <AnimatedList
-        as="ul"
-        className="flex flex-col gap-2"
-        items={people}
-        heading={
-          <h2 id={headingId} className="mb-2.5 text-sm font-bold text-slate-700">
-            Or choose your name on the receipt
-          </h2>
-        }
-        whenEmpty={
+    <section aria-labelledby={empty ? undefined : headingId} className="flex flex-col">
+      {empty ? (
+        <ViewTransition key="nobody" default="none" enter="list-row-enter" exit="list-row-exit">
           <p className="text-[15px] text-slate-600">
             No one's on this receipt yet, so you'll be the first.
           </p>
-        }
-        renderItem={(person) => (
-          <NameRow
-            person={person}
-            here={hereOf(presence, person)}
-            sameName={person.id === sameName?.id}
-            onChoose={() => onJoinAs(person.id)}
-          />
-        )}
-      />
+        </ViewTransition>
+      ) : (
+        <ViewTransition key="names" default="none" enter="list-row-enter" exit="list-row-exit">
+          <h2 id={headingId} className="mb-2.5 text-sm font-bold text-slate-700">
+            Or choose your name on the receipt
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {people.map((person) => (
+              <ViewTransition
+                key={person.id}
+                default="none"
+                enter="list-row-enter"
+                exit="list-row-exit"
+                update="list-row-move"
+              >
+                <li>
+                  <NameRow
+                    person={person}
+                    here={hereOf(presence, person)}
+                    sameName={person.id === sameName?.id}
+                    onChoose={() => onJoinAs(person.id)}
+                  />
+                </li>
+              </ViewTransition>
+            ))}
+          </ul>
+        </ViewTransition>
+      )}
     </section>
   );
 }

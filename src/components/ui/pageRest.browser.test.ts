@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import { server, userEvent } from 'vitest/browser';
 
@@ -194,6 +194,30 @@ describe('a press', () => {
       expect(atRest()).toBe(true);
     });
 
+    it('ends as the last of two on something that has left the page lifts', () => {
+      const { clock, button, atRest } = following();
+      const [one, two] = [1, 2].map(
+        (identifier) => new Touch({ identifier, target: button, clientX: 5, clientY: 5 }),
+      );
+      assert(one !== undefined && two !== undefined);
+      /** One finger's event, leaving `down` on the button, wherever that is now. */
+      function sends(type: 'touchstart' | 'touchend', ...down: readonly Touch[]) {
+        const touches = [...down];
+        button.dispatchEvent(
+          new TouchEvent(type, { bubbles: true, touches, targetTouches: touches }),
+        );
+      }
+      sends('touchstart', one);
+      sends('touchstart', one, two);
+      button.remove();
+      sends('touchend', two);
+      clock.advance(1000);
+      expect(atRest()).toBe(false);
+      sends('touchend');
+      clock.advance(150);
+      expect(atRest()).toBe(true);
+    });
+
     it('goes on while it moves, though the browser takes its pointer over to scroll', async () => {
       const { clock, button, atRest } = following();
       let taken = false;
@@ -230,7 +254,7 @@ describe('a scroll of the page', () => {
     onTestFinished(() => window.removeEventListener('scrollend', hold, true));
     await pageScrolls(10);
     await expect.poll(() => ended).toBe(true);
-    clock.advance(60_000);
+    clock.advance(999);
     expect(atRest()).toBe(false);
     window.removeEventListener('scrollend', hold, true);
     document.dispatchEvent(new Event('scrollend'));
@@ -310,8 +334,12 @@ describe('subscribing', () => {
     expect(one).not.toHaveBeenCalled();
     expect(two).toHaveBeenCalledOnce();
     expect(pageRest.atRest()).toBe(false);
-    stopTwo();
     touch(document.body, 'touchend', 0);
+    document.dispatchEvent(new Event('scroll'));
+    expect(clock.pending()).toBe(2);
+    stopTwo();
+    expect(clock.pending()).toBe(0);
+    touch(document.body, 'touchstart', 1);
     expect(clock.pending()).toBe(0);
     onTestFinished(pageRest.subscribe(two));
     expect(pageRest.atRest()).toBe(true);

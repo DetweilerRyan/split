@@ -1,6 +1,6 @@
-import { useId } from 'react';
+import { ViewTransition, useId } from 'react';
 
-import { AnimatedList } from '@/components/ui/AnimatedList';
+import { useShownItems } from '@/components/ui/useShownItems';
 import { formatRate } from '@/domain/money/amount';
 import { type CurrencyCode, formatMoney } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
@@ -112,7 +112,51 @@ function PersonCard({ name, number, totals, snapshot, math }: PersonCardProps) {
   );
 }
 
-/** Each person's card, in the room's order, animated as people join and leave (#397). */
+/** A person on the bill, with what makes up their part. */
+type PersonOnBill = Pick<Participant, 'id' | 'name' | 'number'> & { readonly totals: PersonTotal };
+
+type CardsProps = Pick<PersonCardProps, 'snapshot' | 'math'> & {
+  readonly people: readonly PersonOnBill[];
+};
+
+/**
+ * The cards of `people`, in order, or for a screen reader, that there are none. As others join and
+ * leave, `useShownItems` says whose shows, and each `<ViewTransition>` plays it (#397). Apart from
+ * `ParticipantCards`, which makes `people`, since the hook needs the same ones as it settles.
+ */
+function Cards({ people: newest, snapshot, math }: CardsProps) {
+  const people = useShownItems(newest);
+  return (
+    <>
+      {people.length === 0 && <p className="sr-only">Nobody's on the bill yet.</p>}
+      <div className="flex flex-col gap-3">
+        {people.map(({ id, name, number, totals }) => (
+          <ViewTransition
+            key={id}
+            default="none"
+            enter="list-row-enter"
+            exit="list-row-exit"
+            update="list-row-move"
+          >
+            {/* React counts a rounded element beside one that moved as changed, since it may clip
+                what it holds, so the row React measures is this square box. */}
+            <div>
+              <PersonCard
+                name={name}
+                number={number}
+                totals={totals}
+                snapshot={snapshot}
+                math={math}
+              />
+            </div>
+          </ViewTransition>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Each person's card, in the room's order, and the rate their totals are converted at. */
 export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
   const { locale } = useViewerLocale();
   const math = computeReceiptMath(snapshot);
@@ -126,15 +170,7 @@ export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
       <h2 id={headingId} className="mb-3 font-extrabold text-slate-900">
         Per-person totals
       </h2>
-      <AnimatedList
-        as="div"
-        className="flex flex-col gap-3"
-        items={people}
-        whenEmpty={<p className="sr-only">Nobody's on the bill yet.</p>}
-        renderItem={({ name, number, totals }) => (
-          <PersonCard name={name} number={number} totals={totals} snapshot={snapshot} math={math} />
-        )}
-      />
+      <Cards people={people} snapshot={snapshot} math={math} />
       {math.displayCurrency !== null && math.effectiveRate !== null && (
         <p className="mt-3 text-xs text-slate-500">
           Rate: 1 {math.currency} = {formatRate(math.effectiveRate, locale)} {math.displayCurrency}{' '}

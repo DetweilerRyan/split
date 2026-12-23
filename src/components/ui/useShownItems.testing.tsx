@@ -1,12 +1,12 @@
-// What tests of an `AnimatedList` share: a list of people with what changes it, and what a motion
+// What tests of `useShownItems` share: a list of people with what changes it, and what a motion
 // test reads of what the list plays, from the animations animations.motion.testing.ts records.
 
-import { type ReactNode, use, useSyncExternalStore } from 'react';
+import { type ReactNode, ViewTransition, use, useSyncExternalStore } from 'react';
 import { render } from 'vitest-browser-react';
 
 import type { Played } from '@/utils/animations.testing';
 
-import { AnimatedList } from './AnimatedList';
+import { useShownItems } from './useShownItems';
 
 /** The names of the animations `played` that faded a row in or out. */
 export function fades(played: readonly Played[]) {
@@ -32,10 +32,69 @@ export function manyGuests(...gone: readonly string[]) {
   return guests(...ids.filter((id) => !gone.includes(id)));
 }
 
+/** A guest's row. */
+function GuestRow({
+  guest: { id, owes },
+  onTap,
+}: {
+  readonly guest: Guest;
+  readonly onTap: (id: string) => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={id}
+      className="min-h-14 w-full rounded-2xl border"
+      onClick={() => onTap(id)}
+    >
+      {id} owes {owes}
+    </button>
+  );
+}
+
+/** The guests under a heading, or that there are none, drawn as useShownItems.readme.md says. */
+export function GuestList({
+  guests: newest,
+  onTap,
+}: {
+  readonly guests: readonly Guest[];
+  readonly onTap: (id: string) => void;
+}) {
+  const shown = useShownItems(newest);
+  return (
+    <section>
+      {shown.length === 0 ? (
+        <ViewTransition key="nobody" default="none" enter="list-row-enter" exit="list-row-exit">
+          <p>No one’s here yet.</p>
+        </ViewTransition>
+      ) : (
+        <ViewTransition key="guests" default="none" enter="list-row-enter" exit="list-row-exit">
+          <h2>Who’s here</h2>
+          <ul className="flex flex-col gap-2">
+            {shown.map((guest) => (
+              <ViewTransition
+                key={guest.id}
+                default="none"
+                enter="list-row-enter"
+                exit="list-row-exit"
+                update="list-row-move"
+              >
+                <li>
+                  <GuestRow guest={guest} onTap={onTap} />
+                </li>
+              </ViewTransition>
+            ))}
+          </ul>
+        </ViewTransition>
+      )}
+    </section>
+  );
+}
+
 /**
- * A list on the page, first of `first`: a button for each guest, under a heading. `show` changes who's
- * on it as the room's store does, from outside React, so it isn't a transition. `beside` shows after
- * it.
+ * A list on the page, first of `first`: a button for each guest, drawn by `GuestList`. `show`
+ * changes who's on it as the room's store does, from outside React, so it isn't a transition.
+ * `beside` shows after it.
  */
 export async function renderList(
   first: readonly Guest[],
@@ -57,30 +116,11 @@ export async function renderList(
       readers.delete(changed);
     };
   }
-  function row({ id, owes }: Guest) {
-    return (
-      <button
-        type="button"
-        aria-label={id}
-        className="min-h-14 w-full rounded-2xl border"
-        onClick={() => onTap(id)}
-      >
-        {id} owes {owes}
-      </button>
-    );
-  }
   function Guests() {
     const listed = useSyncExternalStore(subscribe, () => items);
     return (
       <>
-        <AnimatedList
-          as="ul"
-          className="flex flex-col gap-2"
-          items={listed}
-          heading={<h2>Who’s here</h2>}
-          whenEmpty={<p>No one’s here yet.</p>}
-          renderItem={row}
-        />
+        <GuestList guests={listed} onTap={onTap} />
         {beside}
       </>
     );

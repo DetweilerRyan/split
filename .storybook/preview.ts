@@ -26,7 +26,7 @@ function TapGuarded({ children }: { readonly children: ReactNode }) {
 
 /**
  * Tells a story's lists when the page is at rest, as the room's root tells the room's
- * (src/components/ui/AnimatedList.readme.md).
+ * (src/components/ui/useShownItems.readme.md).
  */
 const pageRest = createPageRest(document, createScheduler(window));
 

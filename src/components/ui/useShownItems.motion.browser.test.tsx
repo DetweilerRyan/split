@@ -5,27 +5,39 @@ import { commands, server, userEvent } from 'vitest/browser';
 
 import { animationsWithin, recordAnimations } from '@/utils/animations.motion.testing';
 import { millisecondsOf, settled, stopsOf, tokenOf } from '@/utils/animations.testing';
-import { createScheduler } from '@/utils/scheduler';
+import { type Scheduler, createScheduler } from '@/utils/scheduler';
+import { fakeScheduler } from '@/utils/scheduler.testing';
 
-import { AnimatedList } from './AnimatedList';
-import { fades, guests, manyGuests, moves, opening, renderList } from './AnimatedList.testing';
 import { createPageRest } from './pageRest';
 import { SETTLES_MS, holdTheScroll, scrollEnds } from './pageRest.motion.testing';
 import { liftTheFinger, onAPhone, putAFingerOn } from './pageRest.page.testing';
 import { providing } from './pageRest.testing';
 import { CallerOfSheet, sheetRises } from './Sheet.testing';
+import {
+  GuestList,
+  fades,
+  guests,
+  manyGuests,
+  moves,
+  opening,
+  renderList,
+} from './useShownItems.testing';
 
-// What only a browser shows of an `AnimatedList`: that each kind of change plays, that the place
-// someone is reading keeps still, and that the real page holds a change back. When a change shows is
-// in _animated-list/whenToShow.test.ts, and what counts as at rest in pageRest.browser.test.ts.
+// What only a browser shows of a list `useShownItems` gives its rows: that each kind of change
+// plays, that the place someone is reading keeps still, and that the real page holds a change back.
+// When a change shows is in _shown-items/shownItems.test.ts, and what counts as at rest in
+// pageRest.browser.test.ts.
 
-/** A list on the page as the app has it: following the real page, on real time. */
+/** A list on the page as the app has it: following the real page, on real time unless told not. */
 function renderRealList(
   first: Parameters<typeof renderList>[0],
-  beside?: Parameters<typeof renderList>[1]['beside'],
+  {
+    scheduler = createScheduler(window),
+    ...rest
+  }: Omit<Parameters<typeof renderList>[1], 'wrapper'> & { readonly scheduler?: Scheduler } = {},
 ) {
-  const pageRest = createPageRest(document, createScheduler(window));
-  return renderList(first, { wrapper: providing(pageRest), beside });
+  const pageRest = createPageRest(document, scheduler);
+  return renderList(first, { wrapper: providing(pageRest), ...rest });
 }
 
 /** Presses the mouse on the page, or lets it go, as an event the page hears before this returns. */
@@ -84,6 +96,19 @@ describe('a change to who’s listed', () => {
     expect(listed()).toStrictEqual(['Dana', 'Alice', 'Carol', 'Eve']);
   });
 
+  it('starts no view transition as only what a row says changes', async () => {
+    const { rowOf, show } = await renderRealList(guests('Alice', 'Bob'));
+    const starting = vi.spyOn(document, 'startViewTransition');
+    onTestFinished(() => starting.mockRestore());
+
+    const played = animationsWithin(SETTLES_MS);
+    show([{ id: 'Alice', owes: '$5' }, ...guests('Bob')]);
+
+    await expect.element(rowOf('Alice')).toHaveTextContent('Alice owes $5');
+    expect(await played).toStrictEqual([]);
+    expect(starting).not.toHaveBeenCalled();
+  });
+
   it('under reduced motion fades who’s added in, fast, and moves the rows below at once', async () => {
     await commands.emulateReducedMotion(true);
     onTestFinished(() => commands.emulateReducedMotion(false));
@@ -100,6 +125,9 @@ describe('a change to who’s listed', () => {
 });
 
 describe('a list’s first appearance', () => {
+  /** What the list reads with Alice and Bob on it. */
+  const BOTH = 'Who’s hereAlice owes $0Bob owes $0';
+
   /**
    * A list that first shows as each test says, on a React root of the test's own, as the app has:
    * `render`, from vitest-browser-react, waits for what's suspended.
@@ -113,14 +141,7 @@ describe('a list’s first appearance', () => {
       place.remove();
     });
     const Rest = providing(createPageRest(document, createScheduler(window)));
-    const list = (
-      <AnimatedList
-        as="ul"
-        items={guests('Alice', 'Bob')}
-        whenEmpty={null}
-        renderItem={({ id }) => id}
-      />
-    );
+    const list = <GuestList guests={guests('Alice', 'Bob')} onTap={() => {}} />;
     const { Opening, open } = opening();
     return {
       list,
@@ -141,7 +162,7 @@ describe('a list’s first appearance', () => {
     const played = animationsWithin(SETTLES_MS);
     put(list);
     expect(await played).toStrictEqual([]);
-    expect(text()).toBe('AliceBob');
+    expect(text()).toBe(BOTH);
   });
 
   it('plays nothing as it takes the place of something else, in a transition or not', async () => {
@@ -150,12 +171,12 @@ describe('a list’s first appearance', () => {
     await expect.poll(text, { message: 'The page never opened.' }).toBe('Opening');
     const played = animationsWithin(3 * SETTLES_MS);
     put(list);
-    await expect.poll(text, { message: 'The list never showed.' }).toBe('AliceBob');
+    await expect.poll(text, { message: 'The list never showed.' }).toBe(BOTH);
     put(<p>Opening</p>);
     await expect.poll(text, { message: 'The list never left.' }).toBe('Opening');
     startTransition(() => put(list));
     expect(await played).toStrictEqual([]);
-    expect(text()).toBe('AliceBob');
+    expect(text()).toBe(BOTH);
   });
 
   it('plays nothing as a Suspense boundary reveals it', async () => {
@@ -165,7 +186,7 @@ describe('a list’s first appearance', () => {
     const played = animationsWithin(2 * SETTLES_MS);
     open();
     expect(await played).toStrictEqual([]);
-    expect(text()).toBe('AliceBob');
+    expect(text()).toBe(BOTH);
   });
 });
 
@@ -196,8 +217,19 @@ describe('a press that lands as a change plays', () => {
     const recording = recordAnimations();
     show(guests('Alice', 'Bob', 'Carol'));
     await expect.element(rowOf('Carol')).toBeInTheDocument();
-    show(guests('Dana', 'Alice', 'Bob', 'Carol'));
+    // Holds the first change as it plays, until the press lands on the second, already due.
+    function playing() {
+      return document.getAnimations().filter(({ playState }) => playState === 'running');
+    }
+    await expect
+      .poll(() => playing().length, { message: 'Carol’s row never started to fade in.' })
+      .toBeGreaterThan(0);
+    const held = playing();
+    held.forEach((animation) => animation.pause());
+    show([...guests('Dana', 'Alice', 'Bob'), { id: 'Carol', owes: '$5' }]);
+    await expect.element(rowOf('Carol')).toHaveTextContent('Carol owes $5');
     mouse('pointerdown');
+    held.forEach((animation) => animation.play());
 
     await animationsWithin(SETTLES_MS);
     expect(listed()).toStrictEqual(['Alice', 'Bob', 'Carol']);
@@ -212,7 +244,8 @@ describe('a press that lands as a change plays', () => {
 describe('on a page someone is using', () => {
   it('waits for the page’s scroll to end', async () => {
     await onAPhone();
-    const { listed, show } = await renderRealList(manyGuests());
+    // Its clock stands still, so only the browser ends the scroll, however slow the machine.
+    const { listed, show } = await renderRealList(manyGuests(), { scheduler: fakeScheduler() });
     const scroll = holdTheScroll(100);
     await scroll.held();
     const recording = recordAnimations();
@@ -231,6 +264,58 @@ describe('on a page someone is using', () => {
     const slides = moves(recording.stop());
     expect(slides.length).toBeGreaterThan(0);
     expect(slides.filter(({ at }) => at < endedAt)).toStrictEqual([]);
+  });
+
+  // Either leaves the page shorter than where it's scrolled to, so its last `scroll` event comes
+  // after the browser has said the scroll ended, and nothing comes after that.
+  it.each([
+    [
+      'what’s above it goes',
+      // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element, which it changes.
+      (list: HTMLElement) => {
+        list.style.paddingTop = '0';
+      },
+    ],
+    [
+      'it’s hidden, as the room is behind another page, and shown again',
+      // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element, which it changes.
+      (list: HTMLElement) => {
+        list.hidden = true;
+      },
+    ],
+  ])('shows later changes though the page was scrolling as %s', async (_, cutShort) => {
+    await onAPhone();
+    const { screen, listed, show } = await renderRealList(manyGuests());
+    screen.container.style.paddingTop = '2000px';
+    const jumped = scrollEnds();
+    window.scrollTo({ top: 1800, behavior: 'instant' });
+    await jumped;
+    // Counts, and reads nothing: laying the page out here would turn WebKit's scroll anchoring off.
+    let heard = 0;
+    function scrolled() {
+      if (heard === 0) cutShort(screen.container);
+      heard += 1;
+    }
+    document.addEventListener('scroll', scrolled);
+    onTestFinished(() => document.removeEventListener('scroll', scrolled));
+    // Each browser loses the end of one kind of scroll here, and not of the other.
+    if (server.browser === 'webkit') window.scrollBy({ top: 200, behavior: 'smooth' });
+    else await userEvent.wheel(document.body, { delta: { y: 200 } });
+    await expect
+      .poll(() => heard > 1 && window.scrollY < 1000, {
+        message: 'The page never said it came back within its new end.',
+      })
+      .toBe(true);
+    screen.container.hidden = false;
+
+    show([...manyGuests(), ...guests('Alice')]);
+
+    await expect
+      .poll(listed, {
+        timeout: 3000,
+        message: 'Alice never came: the list still waits for the scroll to end.',
+      })
+      .toContain('Alice');
   });
 
   // Not in WebKit: it holds a finger down through `cdp()`, which only Chromium has, and Playwright's
@@ -252,19 +337,20 @@ describe('on a page someone is using', () => {
   it('waits for a sheet to slide away and go', async () => {
     let gone = false;
     const risen = sheetRises({ scheduler: createScheduler(window) });
-    const { screen, listed, show } = await renderRealList(
-      guests('Alice', 'Bob', 'Carol'),
-      <CallerOfSheet
-        title="Remove Bob?"
-        applies="nothing"
-        onClose={() => show(guests('Alice', 'Carol'))}
-        onGone={() => {
-          gone = true;
-        }}
-      >
-        <p>Bob’s claims go too.</p>
-      </CallerOfSheet>,
-    );
+    const { screen, listed, show } = await renderRealList(guests('Alice', 'Bob', 'Carol'), {
+      beside: (
+        <CallerOfSheet
+          title="Remove Bob?"
+          applies="nothing"
+          onClose={() => show(guests('Alice', 'Carol'))}
+          onGone={() => {
+            gone = true;
+          }}
+        >
+          <p>Bob’s claims go too.</p>
+        </CallerOfSheet>
+      ),
+    });
     await risen;
     const early: boolean[] = [];
     const looking = new MutationObserver(() => early.push(!gone && listed().length === 2));

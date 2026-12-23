@@ -212,10 +212,10 @@ html {
   }
 }
 
-/* The rows of an `AnimatedList`, as React's <ViewTransition> animates them: one added fades in, one
-   removed fades out, both with the default effects spring, and the rows that move to make room, or
-   to close up, slide with the default spatial spring. A row whose content changes as it moves
-   crossfades with the effects spring. */
+/* The rows of a list drawn from `useShownItems`, as React's <ViewTransition> animates them: one
+   added fades in, one removed fades out, both with the default effects spring, and the rows that
+   move to make room, or to close up, slide with the default spatial spring. A row whose content
+   changes as it moves crossfades with the effects spring. */
 /* Only what a <ViewTransition> names animates, so the rest of the page never crossfades, and taps
    and scrolls pass through a view transition to the page while it plays: otherwise the browser's
    overlay takes them, and a scroll would stall until the rows had moved. */
@@ -252,7 +252,7 @@ html {
    named, so a view transition captures it too, and draws it above the rows, as the page does: the
    browser draws the captured parts in the page's own order, above everything else. Each shows as it
    is now, and plays nothing. Sheets are in the browser's top layer, which a view transition draws
-   over too, so a list waits for its sheet to go before it plays, as AnimatedList.readme.md says. */
+   over too, so a list waits for its sheet to go before it plays, as useShownItems.readme.md says. */
 ::view-transition-group(room-bar),
 ::view-transition-group(connection-note),
 ::view-transition-group(toast),

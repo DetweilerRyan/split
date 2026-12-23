@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { guests, renderList } from './AnimatedList.testing';
 import { fakePageRest } from './pageRest.testing';
+import { guests, renderList } from './useShownItems.testing';
 
-// What an `AnimatedList` shows, and what waits, on a page the test puts at rest or doesn't. When a
-// change shows is in _animated-list/whenToShow.test.ts, and what plays, in the motion test.
+// What a list shows of what it's given, and what waits, on a page the test puts at rest or doesn't.
+// When a change shows is in _shown-items/shownItems.test.ts, and what plays, in the motion test.
 
-describe('AnimatedList', () => {
+describe('useShownItems', () => {
   it('holds a change to who’s listed until the page is at rest', async () => {
     const page = fakePageRest();
     const { listed, rowOf, show } = await renderList(guests('Alice', 'Bob'), page);
@@ -50,7 +50,14 @@ describe('AnimatedList', () => {
     await expect.element(nobody).toBeVisible();
     await expect.element(heading).not.toBeInTheDocument();
     await expect.element(screen.getByRole('list')).not.toBeInTheDocument();
+
+    page.touched();
     show(guests('Alice'));
+    show(guests('Alice'));
+    expect(listed()).toStrictEqual([]);
+    await expect.element(nobody).toBeVisible();
+    await expect.element(heading).not.toBeInTheDocument();
+    page.letGo();
     await expect.element(heading).toBeVisible();
     await expect.element(nobody).not.toBeInTheDocument();
     await expect.element(screen.getByRole('list')).toBeVisible();
