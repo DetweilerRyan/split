@@ -4,7 +4,7 @@
 
 A test of a module that calls a third-party service from the app's server, run against a local copy of that service. Its file is `<module>.service.test.ts`, beside the module it covers. It runs in Vitest's `service` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) says.
 
-- **`npm run test:service` runs it, and `npm test` doesn't.** The copy runs in Docker, which the dev container lacks.
+- **`npm test` and the Stop hook run none.** The copy runs in Docker, which the dev container lacks. [Running them](#running-them) says which command to use.
 - **[`app/service-tests.global-setup.ts`](../../../app/service-tests.global-setup.ts) starts each service's local copy** before the tests and stops it after. Liveblocks' copy, for example, is its [dev server](https://liveblocks.io/docs/tools/dev-server). CI runs the copy as a service instead, and names it in an environment variable.
 
 ## How the conventions apply
@@ -36,6 +36,23 @@ Write one for each module that calls a third-party service from the app's server
 - **Give each test its own state in the service,** such as a new room id. The copy keeps everything until it stops, so tests mustn't depend on each other or on an earlier run.
 - **Read what the module wrote through the service's own client,** not through the module under test.
 - **Test a timeout against a local server that never answers.** The copy always answers.
+
+### Running them
+
+The [definition of done](../../../AGENTS.md#definition-of-done) runs the first of these commands:
+
+| Command                        | What it runs                                                                                     |
+| :----------------------------- | :----------------------------------------------------------------------------------------------- |
+| `npm run test:service:changed` | The service tests this branch could affect, uncommitted changes included. With none, it says so. |
+| `npm run test:service`         | Every service test, or only the files you name after `--`.                                       |
+
+- **With none to run, the first starts no copy of a service,** so it needs no Docker.
+- **While you write or fix a service test, run its file alone:** `npm run test:service -- <file>`.
+- **When a change could alter what a service is sent, or how it answers, and chose no test, name that test yourself.** It chooses each service test that loads a changed file, in any folder. [Its script](../../../scripts/service-tests.ts) lists what runs them all, the setup that starts each copy among them.
+  - **A test that doesn't load the code it checks needs that code named in the script,** such as functions the setup deploys to the copy. Add its folder to the script's `sharedFolders` with the test.
+- Wrong: running every service test for a change that no service test loads.
+
+[CI](../ci.md) runs every one, on a pull request too.
 
 ### When one fails
 

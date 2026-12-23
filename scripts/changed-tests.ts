@@ -1,6 +1,6 @@
 // Chooses and runs the tests of one kind that this branch's changes could affect: the changes since
 // the merge base with origin/main, uncommitted ones included. Each kind that npm test leaves out is
-// a `Suite`, in a script of its own: motion-tests.ts and story-tests.ts.
+// a `Suite`, in a script of its own: motion-tests.ts, story-tests.ts and service-tests.ts.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases.
 
 import { spawnSync } from 'node:child_process';

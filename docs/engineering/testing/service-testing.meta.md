@@ -17,6 +17,25 @@ The reasons for [Service testing](service-testing.md)'s rules.
   - Martin Fowler's [Contract Test](https://martinfowler.com/bliki/ContractTest.html) says contract tests against a real service "need not be run as part of your regular deployment pipeline". On 2026-12-11, this repository ran them in CI's Definition of done job, since a local copy makes them fast and reliable.
   - Liveblocks' [dev server documentation](https://liveblocks.io/docs/tools/dev-server) suggests running tests against it. Its [CI guide](https://liveblocks.io/docs/guides/how-to-set-up-continuous-integration-ci-testing) runs it as a GitHub Actions service, as `ci.yml` did on 2026-12-11.
 
+## Run only for a change that could affect them
+
+- **The definition of done runs only the service tests a branch could affect,** so each kind of test `npm test` leaves out is run the same way. With none, the command starts no copy of a service.
+  - **It saves little today.** On 2026-12-23, `npm run test:service` took about 3 s here: one file, 15 tests.
+  - **It doesn't free the definition of done from Docker.** The end-to-end tests and the workflow lint need it too.
+  - **Option not taken: every service test for every branch.** It's cheap while there's one service. With a second, on [#448](https://github.com/DetweilerRyan/split/pull/448), they took 29 s on 2026-12-23.
+- **It chooses as [motion tests and stories](motion-testing.meta.md#run-only-for-a-change-that-could-affect-them) are chosen,** by what each test loads, through the same code. No folder is left out: a service test checks what its module sends, wherever that's worked out.
+- **What runs every service test:**
+  - **The setup that starts each copy, and what it loads,** which is where a copy's image and version are named.
+  - **`tsconfig.json` and `vitest.config.ts`,** for the reasons the motion tests' sidecar gives.
+  - **`@liveblocks/node`, `vitest`, `yjs` and `zod`, when the installed version changes.** They're the service's client, what runs the tests, and what the module under test makes its requests with and reads the answers with. The list is a preference for few runs over catching every package a test loads.
+- **What it misses:** these can change what a service test sees, and choose none.
+  - **Code a test checks without loading it.** No test did on 2026-12-23. [#448](https://github.com/DetweilerRyan/split/pull/448)'s tests of the Convex functions would: its setup deploys them.
+  - **CI's own copy of a service,** which `ci.yml` names apart from the setup's.
+  - **A package outside the list.**
+- **CI runs every service test, on a pull request too.** It catches what choosing misses, and costs seconds there: the job already runs the service for the end-to-end tests.
+  - **Option not taken: the chosen ones on a pull request,** as for motion tests and stories. That needs the job to fetch all of the repository's history to find the merge base, to save about 3 s.
+  - **Reopen when:** the service tests take long enough in CI to matter.
+
 ## The name
 
 - **`.service.`** names what the test reaches, as `.real.` names what a real test runs ([real testing reasons](real-testing.meta.md#the-real-project)). The owner took it from the options offered on #242.
