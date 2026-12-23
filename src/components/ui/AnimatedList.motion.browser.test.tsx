@@ -1,7 +1,7 @@
 import { type ReactNode, Suspense, startTransition } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { commands, server } from 'vitest/browser';
+import { commands, server, userEvent } from 'vitest/browser';
 
 import { animationsWithin, recordAnimations } from '@/utils/animations.motion.testing';
 import { millisecondsOf, settled, stopsOf, tokenOf } from '@/utils/animations.testing';
@@ -13,7 +13,7 @@ import { createPageRest } from './pageRest';
 import { SETTLES_MS, holdTheScroll, scrollEnds } from './pageRest.motion.testing';
 import { liftTheFinger, onAPhone, putAFingerOn } from './pageRest.page.testing';
 import { providing } from './pageRest.testing';
-import { CallerOfSheet } from './Sheet.testing';
+import { CallerOfSheet, sheetRises } from './Sheet.testing';
 
 // What only a browser shows of an `AnimatedList`: that each kind of change plays, that the place
 // someone is reading keeps still, and that the real page holds a change back. When a change shows is
@@ -176,7 +176,7 @@ describe('a press that lands as a change plays', () => {
     const start = document.startViewTransition.bind(document);
     const starting = vi.spyOn(document, 'startViewTransition').mockImplementation((change) => {
       const transition = start(change);
-      mouse('pointerdown');
+      void transition.updateCallbackDone.then(() => mouse('pointerdown'));
       return transition;
     });
     onTestFinished(() => starting.mockRestore());
@@ -251,6 +251,7 @@ describe('on a page someone is using', () => {
 
   it('waits for a sheet to slide away and go', async () => {
     let gone = false;
+    const risen = sheetRises({ scheduler: createScheduler(window) });
     const { screen, listed, show } = await renderRealList(
       guests('Alice', 'Bob', 'Carol'),
       <CallerOfSheet
@@ -264,7 +265,7 @@ describe('on a page someone is using', () => {
         <p>Bob’s claims go too.</p>
       </CallerOfSheet>,
     );
-    await expect.element(screen.getByRole('dialog', { name: 'Remove Bob?' })).toBeInTheDocument();
+    await risen;
     const early: boolean[] = [];
     const looking = new MutationObserver(() => early.push(!gone && listed().length === 2));
     looking.observe(screen.container, { childList: true, subtree: true });
@@ -272,10 +273,7 @@ describe('on a page someone is using', () => {
 
     // Closing the sheet removes Bob, as the tap that confirms it does.
     const recording = recordAnimations();
-    screen
-      .getByRole('dialog', { name: 'Remove Bob?' })
-      .element()
-      .dispatchEvent(new Event('cancel', { cancelable: true }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     await expect.poll(listed).toStrictEqual(['Alice', 'Carol']);
     await settled();

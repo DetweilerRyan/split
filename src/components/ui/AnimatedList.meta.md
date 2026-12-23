@@ -25,9 +25,6 @@ Why [`AnimatedList`](AnimatedList.readme.md) and `pageRest` are built as they ar
 ## When the page is at rest
 
 - **It comes from the root through a context.** It's a fact about the page, and every screen between would otherwise pass on a scheduler it doesn't use.
-- **It's told in a task of its own, and the list keeps it in state.** React renders what a touch changes at once, and drops the animation of a view transition the browser hasn't started yet.
-  - **Option not taken: `useSyncExternalStore`.** It always renders at once.
-  - **Cost:** a change to a store in those same few milliseconds, such as a claim, still drops the animation. The rows then jump.
 - **Fingers are counted from touch events, and pens and mice from pointer events.** The browser cancels a finger's pointer as it starts to scroll, with the finger still down. A pen may send no touch events at all ([#512](https://github.com/DetweilerRyan/split/issues/512)).
 - **A press ends at its click, or 150 ms after the lift when none comes.** A change that showed between the two could move a row out from under the tap. A drag makes no click, and nor does a tap the tap guard stops.
 - **The same 150 ms ends a scroll where the browser has no `scrollend`,** as Safari hasn't before 26.2. A longer wait only delays the change.
