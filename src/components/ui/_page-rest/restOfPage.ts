@@ -28,8 +28,11 @@ const SCROLL_ENDS_MS = { unsaid: 150, said: 1000 } as const;
 type PageNow = {
   /** How many fingers are on the screen. */
   readonly fingers: number;
-  /** The pens and mice now pressed, by their pointers' ids. */
-  readonly pressed: readonly number[];
+  /**
+   * The pen or mouse pressed last, by its pointer's id, until it lifts. Only one is kept, so a pen
+   * whose lift the page never hears is forgotten at the next press.
+   */
+  readonly pressed: number | null;
   /** Whether everything has lifted, but the tap it made may not have landed yet. */
   readonly tapLanding: boolean;
   readonly scrolling: boolean;
@@ -52,7 +55,7 @@ export type PageEvent =
 /** A page nothing is happening on. */
 const stillPage: PageNow = {
   fingers: 0,
-  pressed: [],
+  pressed: null,
   tapLanding: false,
   scrolling: false,
   covered: false,
@@ -64,14 +67,11 @@ function pageAfter(page: PageNow, event: PageEvent): PageNow {
     case 'fingers':
       return withHands(page, { fingers: event.down, pressed: page.pressed });
     case 'pressed':
-      return withHands(page, {
-        fingers: page.fingers,
-        pressed: [...page.pressed.filter((pointer) => pointer !== event.pointer), event.pointer],
-      });
+      return withHands(page, { fingers: page.fingers, pressed: event.pointer });
     case 'letGo':
       return withHands(page, {
         fingers: page.fingers,
-        pressed: page.pressed.filter((pointer) => pointer !== event.pointer),
+        pressed: page.pressed === event.pointer ? null : page.pressed,
       });
     case 'tapLanded':
       return { ...page, tapLanding: false };
@@ -95,7 +95,7 @@ function withHands(page: PageNow, hands: Pick<PageNow, 'fingers' | 'pressed'>): 
 
 /** Whether a finger, a pen or a mouse presses the page. */
 function isPressed({ fingers, pressed }: Pick<PageNow, 'fingers' | 'pressed'>): boolean {
-  return fingers > 0 || pressed.length > 0;
+  return fingers > 0 || pressed !== null;
 }
 
 /**

@@ -114,6 +114,23 @@ describe('a press that ends', () => {
     expect(page.atRest()).toBe(true);
   });
 
+  it('is over when a later press lifts, though an earlier pen’s lift was never heard', () => {
+    const page = stillPage();
+    page.happens({ kind: 'pressed', pointer: 3 }, { kind: 'pressed', pointer: 4 });
+    page.happens({ kind: 'letGo', pointer: 4 }, { kind: 'tapLanded' });
+    expect(page.atRest()).toBe(true);
+  });
+
+  it('follows only the later of a mouse and a pen pressed together', () => {
+    const page = stillPage();
+    const [mouse, pen] = [1, 3];
+    page.happens({ kind: 'pressed', pointer: mouse }, { kind: 'pressed', pointer: pen });
+    page.happens({ kind: 'letGo', pointer: mouse }, { kind: 'tapLanded' });
+    expect(page.atRest()).toBe(false);
+    page.happens({ kind: 'letGo', pointer: pen }, { kind: 'tapLanded' });
+    expect(page.atRest()).toBe(true);
+  });
+
   it('expects no tap from a pointer that never pressed, such as a mouse passing over', () => {
     const page = stillPage();
     page.happens({ kind: 'letGo', pointer: 1 });

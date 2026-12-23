@@ -76,14 +76,20 @@ function dinnerWith(
 const dinner = dinnerWith();
 
 async function renderCards(snapshot: RoomSnapshot, locale = 'en-US') {
+  const pageRest = fakePageRest();
   const screen = await render(<ParticipantCards snapshot={snapshot} />, {
-    wrapper: fakeViewerLocale({ locale, within: fakePageRest().wrapper }).wrapper,
+    wrapper: fakeViewerLocale({ locale, within: pageRest.wrapper }).wrapper,
   });
   const region = screen.getByRole('region', { name: 'Per-person totals' });
   function card(name: string) {
     return region.getByRole('article').filter({ has: page.getByRole('heading', { name }) });
   }
-  return { region, card };
+  return {
+    region,
+    card,
+    pageRest,
+    show: (next: RoomSnapshot) => screen.rerender(<ParticipantCards snapshot={next} />),
+  };
 }
 
 /** Each line a person reads on a card, as written. */
@@ -154,6 +160,20 @@ describe('ParticipantCards', () => {
   it('tells screen readers there are no participants while there are none', async () => {
     const { region } = await renderCards({ ...dinner, participants: [] });
     await expect.element(region.getByText("Nobody's on the bill yet.")).toBeInTheDocument();
+  });
+
+  it('says there are none only once the last card has gone', async () => {
+    const { region, card, pageRest, show } = await renderCards(dinner);
+    const nobody = region.getByText("Nobody's on the bill yet.");
+    pageRest.touched();
+    await show({ ...dinner, participants: [] });
+    await expect.element(card('Ryan')).toBeVisible();
+    await expect.element(nobody).not.toBeInTheDocument();
+
+    pageRest.letGo();
+
+    await expect.element(nobody).toBeInTheDocument();
+    await expect.element(card('Ryan')).not.toBeInTheDocument();
   });
 
   it('says nothing of participants once there are some', async () => {

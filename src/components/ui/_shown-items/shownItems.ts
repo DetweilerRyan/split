@@ -6,8 +6,8 @@ type Identified = { readonly id: string };
 
 /**
  * The items a list is to show next: the `newest`, once the page is `atRest`, and until then those
- * it has `listed` already. So a change not drawn yet, as while another plays, waits too once a
- * finger lands, and someone added and then removed meanwhile never shows.
+ * it has `listed` already. So a change React hasn't started to draw, as while another plays, waits
+ * too once a finger lands, and someone added and then removed meanwhile never shows.
  *
  * Only a change to which items are listed, or to their order, is one: what an item says isn't.
  * Returns `due`, the items due before, when nothing changes.

@@ -42,6 +42,21 @@ describe('useShownItems', () => {
     expect(onTap).toHaveBeenCalledExactlyOnceWith('Alice');
   });
 
+  it('keeps what a row last said while a change waited, once its item goes too', async () => {
+    const page = fakePageRest();
+    const { listed, rowOf, show } = await renderList(guests('Alice', 'Bob'), page);
+    page.touched();
+    show(guests('Alice', 'Bob', 'Carol'));
+    show([{ id: 'Alice', owes: '$5' }, ...guests('Bob', 'Carol')]);
+    await expect.element(rowOf('Alice')).toHaveTextContent('Alice owes $5');
+
+    show([{ id: 'Bob', owes: '$3' }, ...guests('Carol')]);
+
+    await expect.element(rowOf('Bob')).toHaveTextContent('Bob owes $3');
+    await expect.element(rowOf('Alice')).toHaveTextContent('Alice owes $5');
+    expect(listed()).toStrictEqual(['Alice', 'Bob']);
+  });
+
   it('keeps its heading, and says no one’s listed, by who shows, not by who’s to come', async () => {
     const page = fakePageRest();
     const { screen, listed, show } = await renderList([], page);

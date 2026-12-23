@@ -29,7 +29,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - **it acts or reads mid-movement,** such as a tap on the page while a sheet slides away;
   - **it relies on the browser's own animated scrolling,** after a key, the wheel or a finger, with the snapping that follows, which reduced motion doesn't stop;
   - **it times a real clock,** such as a helper's own timeout.
-- **Keep a test that checks only the outcome in the module's other browser test.** Do so even when motion produces the outcome, such as a gap held until the person scrolls, as long as the outcome shows under reduced motion.
+- **Keep a test that checks only the outcome in the module's other browser test.** Do so even when motion produces the outcome, such as a removed row that stays until the person lifts their finger, as long as the outcome shows under reduced motion.
 - **Checking only the outcome doesn't make a test a motion test.** Under reduced motion, the browser project's test has no animation to wait for: the outcome has shown once it's there.
 
   ```ts
@@ -41,13 +41,15 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   });
 
   // ✅ In VoucherList.browser.test.tsx: it checks only where the vouchers end up
-  it('keeps the next voucher in place until the person scrolls', async () => {});
+  it('keeps a redeemed voucher in place while a finger is down', async () => {});
 
   // ✅ In VoucherList.browser.test.tsx: under reduced motion, it checks only where the vouchers end up
-  it('closes the gap a redeemed voucher left at a tap', async () => {
+  it('closes up over a redeemed voucher once the finger lifts', async () => {
+    page.touched();
+    redeemElsewhere('SPRING10');
+    page.letGo();
     await expect.element(screen.getByText('SPRING10')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('heading', { name: 'Vouchers' }));
-    await expect.poll(() => voucherTop('AUTUMN5')).toBe(120);
+    expect(voucherTop('AUTUMN5')).toBe(120);
   });
 
   // ❌ In VoucherList.browser.test.tsx: it records animations, so it belongs in the motion file
@@ -56,7 +58,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   });
 
   // ❌ In VoucherList.motion.browser.test.tsx: it checks only the outcome, so it belongs in the other file
-  it('keeps the next voucher in place until the person scrolls', async () => {});
+  it('keeps a redeemed voucher in place while a finger is down', async () => {});
 
   // ✅ In VoucherList.motion.browser.test.tsx: it taps mid-slide, which reduced motion would skip
   it('lets a tap through to the voucher below as the redeemed one slides away', async () => {});
