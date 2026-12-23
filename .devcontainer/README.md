@@ -50,7 +50,7 @@ The container is for editing, reviewing agents' worktrees and the quick checks. 
 
 - **In the container:** `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run test:motion`, `npm run test:motion:changed`, `npm run test:stories`, `npm run test:stories:changed`, `npm run test:tooling`, `npm run oxcrap`, `npm run build`, `npm run build-storybook` and `npm run check:entry-imports`.
 - **Storybook's dev server, `npm run storybook`, runs in the sandbox,** where `sbx port publish` reaches it, as [Stories](../docs/engineering/stories.md#viewing-them) says.
-- **In the sandbox:** `npm run test:e2e` and `npm run test:service`, which start Liveblocks' dev server in Docker, `npm run test:service:changed`, which does when it chooses a test, and `npm run lint:workflows`, which runs zizmor's and actionlint's images. Open a terminal there with **Remote-SSH: Connect to Host…** and `<name>.sbx`, without reopening in the container. Agents and CI run it too.
+- **In the sandbox:** `npm run test:e2e` and `npm run test:service`, which start Liveblocks' dev server in Docker, and `npm run lint:workflows`, which runs zizmor's and actionlint's images. `npm run test:service:changed` starts the dev server too, when it chooses a test. Open a terminal there with **Remote-SSH: Connect to Host…** and `<name>.sbx`, without reopening in the container. Agents and CI run it too.
 
 ## Troubleshooting
 

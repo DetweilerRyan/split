@@ -26,8 +26,8 @@ export const SERVICE: Suite = {
   sharedFolders: [],
   // None: a service test checks what its module sends a service, wherever that's worked out.
   quietFolders: [],
-  // Each service's own client, what the modules make their requests with and read its answers
-  // with, and what runs the tests.
+  // The service's own client, what its module reads the answers with, what its test builds a
+  // document with, and what runs the tests.
   packages: ['@liveblocks/node', 'vitest', 'yjs', 'zod'],
 };
 

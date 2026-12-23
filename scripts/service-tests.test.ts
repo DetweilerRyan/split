@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { afterDeleting, holding, lockfile } from './changed-tests.testing.ts';
 import { changedPackage, type Files, testsFor } from './changed-tests.ts';
-import { SERVICE } from './service-tests.ts';
+import { isServiceTest, SERVICE } from './service-tests.ts';
 
 /** A café's app, which calls a till service and a stock service: its files, and what each imports. */
 const IMPORTS = {
   'app/api/_stock/stock.service.test.ts': ['app/api/_stock/stock.ts', 'src/sync/orders.testing.ts'],
-  'app/api/_stock/stock.ts': ['src/utils/retry.ts'],
+  'app/api/_stock/stock.ts': ['src/services/rates.ts', 'src/utils/retry.ts'],
   'app/api/_till/till.service.test.ts': ['app/api/_till/till.ts'],
   'app/api/_till/till.test.ts': ['app/api/_till/till.ts'],
   'app/api/_till/till.ts': ['src/domain/price.ts', 'src/env.ts', 'src/utils/retry.ts'],
@@ -19,6 +19,7 @@ const IMPORTS = {
   'src/components/ui/Drawer.tsx': [],
   'src/domain/price.ts': [],
   'src/env.ts': [],
+  'src/services/rates.ts': [],
   'src/sync/orders.testing.ts': ['src/sync/orders.ts'],
   'src/sync/orders.ts': [],
   'src/utils/retry.ts': [],
@@ -44,6 +45,22 @@ function some(...tests: readonly string[]) {
   return { kind: 'some', tests };
 }
 
+describe('a service test', () => {
+  it.each([TILL, STOCK, 'src/sync/room.service.test.ts'])('is %s', (file) => {
+    expect(isServiceTest(file)).toBe(true);
+  });
+
+  it.each([
+    'app/api/_till/till.test.ts',
+    'app/api/_till/till.service.ts',
+    'app/api/_till/till.service.testing.ts',
+    'app/api/_till/till.service.test.md',
+    'app/service-tests.global-setup.ts',
+  ])('is not %s', (file) => {
+    expect(isServiceTest(file)).toBe(false);
+  });
+});
+
 describe('the service tests', () => {
   it.each([
     ['the module one covers', 'app/api/_till/till.ts', [TILL]],
@@ -52,6 +69,7 @@ describe('the service tests', () => {
     // A service test checks what these make its module send, so no folder is left out.
     ['a domain rule', 'src/domain/price.ts', [TILL]],
     ['the settings its module reads', 'src/env.ts', [TILL]],
+    ['a service the app calls', 'src/services/rates.ts', [STOCK]],
     ['sync code', 'src/sync/orders.ts', [STOCK]],
     ['a utility two modules share', 'src/utils/retry.ts', [STOCK, TILL]],
   ])('run where they load it, for %s', (_, changed, tests) => {
