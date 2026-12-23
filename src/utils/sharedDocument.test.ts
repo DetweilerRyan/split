@@ -1,87 +1,205 @@
 import { describe, expect, it } from 'vitest';
 
-import { decoded, encoded } from './_shared-document/held';
-import { compareOwn, compareStamps, later, writeKey } from './_shared-document/stamp';
+import { type SharedCopy, record, writtenIn } from './_shared-document/copy';
+import { decoded, encoded, heldText } from './_shared-document/held';
 import {
-  type SharedCopy,
-  type Write,
+  type Heard,
+  competingIn,
+  plainCompeting,
+  saidBy,
+} from './_shared-document/plainDocument.testing';
+import { compareOwn, compareStamps, later, writeKey } from './_shared-document/stamp';
+import { type Entry, nodeAt } from './_shared-document/state';
+import type { Path, Write } from './_shared-document/write';
+import {
   compact,
   emptyCopy,
-  joinCopies,
   isReadable,
+  joinCopies,
   loadCopy,
   messageFor,
   missing,
-  readCopy,
-  heldText,
   readVersion,
   receive,
-  record,
   storable,
-  storedLink,
-  storedRows,
   versionOf,
-  writtenIn,
 } from './sharedDocument';
 
 // What sharedDocument.merge.property.test.ts doesn't reach: what `record` refuses, messages no
-// honest phone sends, large documents, and what's already stored on phones.
+// honest phone sends, large documents, and what's already stored on phones. Its document is a
+// bookshelf, written as `record` takes it, with no description: a list of books, each with a
+// title and a set of who has read it, and the shelf's own values beside the list.
 
-function addBook(id: string, values: Readonly<Record<string, unknown>> = {}): Write {
-  return { kind: 'addRow', table: 'books', id, given: {}, values };
+function bookAt(id: string): Path {
+  return ['books', [id]];
+}
+
+function titleOf(id: string): Path {
+  return [...bookAt(id), 'title'];
+}
+
+/** A reader of a book: a member of the set inside the list's item. */
+function readerAt(book: string, reader: string): Path {
+  return [...bookAt(book), 'readBy', [reader]];
+}
+
+/** Puts a book in the list after the one `after` names, or first for null. */
+function addBook(id: string, after: string | null): Write {
+  return { kind: 'add', path: bookAt(id), after };
 }
 
 function setTitle(id: string, title: unknown): Write {
-  return { kind: 'setRow', table: 'books', id, values: { title } };
+  return { kind: 'set', path: titleOf(id), value: title };
 }
 
 function removeBook(id: string): Write {
-  return { kind: 'removeRow', table: 'books', id };
+  return { kind: 'remove', path: bookAt(id) };
+}
+
+/** Puts a reader in a book's set, which gives its members no place. */
+function addReader(book: string, reader: string): Write {
+  return { kind: 'add', path: readerAt(book, reader) };
+}
+
+function removeReader(book: string, reader: string): Write {
+  return { kind: 'remove', path: readerAt(book, reader) };
+}
+
+function setRoom(room: unknown): Write {
+  return { kind: 'set', path: ['room'], value: room };
+}
+
+/** `copy` once `phone` has made `writes` together, as one change. */
+function made(copy: SharedCopy, phone: string, writes: readonly Write[]): SharedCopy {
+  const after = record(copy, phone, writes);
+  if (after === null) throw new Error('The change was refused.');
+  return after;
 }
 
 /** `copy` once `phone` has made each write as a change of its own. */
 function written(copy: SharedCopy, phone: string, writes: readonly Write[]): SharedCopy {
-  return writes.reduce((before, write) => {
-    const after = record(before, phone, [write]);
-    if (after === null) throw new Error(`The ${write.kind} was refused.`);
-    return after;
-  }, copy);
+  return writes.reduce((before, write) => made(before, phone, [write]), copy);
 }
 
+/** What `record` makes of writes its types refuse, as a caller with no types might give them. */
+function recordAny(copy: SharedCopy, phone: string, writes: readonly unknown[]): SharedCopy | null {
+  return record(copy, phone, writes as readonly Write[]);
+}
+
+/** The whole state, as a copy that dropped its log sends it. */
+function whole(copy: SharedCopy) {
+  return messageFor(compact(copy), {});
+}
+
+/** The writes `copy` holds of the value at `path`, none of which has replaced another. */
+function cellAt(copy: SharedCopy, path: Path) {
+  return nodeAt(copy.state.root, path)?.cell ?? [];
+}
+
+/** The value `copy` shows at `path`: of the writes it holds there, the one every copy picks. */
+function shown(copy: SharedCopy, path: Path): unknown {
+  return saidBy(copy).values.get(JSON.stringify(path));
+}
+
+/** What `copy` shows at each place at or beneath `path`, by the place. */
+function shownBeneath(copy: SharedCopy, path: Path): Readonly<Record<string, unknown>> {
+  // A place's name starts with its path, less the bracket that ends it.
+  const start = JSON.stringify(path).slice(0, -1);
+  return Object.fromEntries([...saidBy(copy).values].filter(([place]) => place.startsWith(start)));
+}
+
+/** The place where `copy` says whether the entry at `path` is in. */
+function hereOf(path: Path): string {
+  return `${JSON.stringify(path)} here`;
+}
+
+/** Whether the entry at `path` is in. */
+function isIn(copy: SharedCopy, path: Path): boolean {
+  return saidBy(copy).values.get(hereOf(path)) === true;
+}
+
+/** What `copy` stores of a book: its place, whether it's in, and what it holds. */
+function bookEntry(copy: SharedCopy, id: string): Entry | undefined {
+  return nodeAt(copy.state.root, ['books'])?.entries?.[`id:${id}`];
+}
+
+/** Every book the shelf has held, in or out, in list order. */
+function placed(copy: SharedCopy): readonly string[] {
+  return saidBy(copy).orders.get(JSON.stringify(['books'])) ?? [];
+}
+
+/** The books that are in, in list order. */
 function books(copy: SharedCopy): readonly string[] {
-  return readCopy(copy)
-    .rows('books')
-    .map(({ id }) => id);
+  const { values, orders } = saidBy(copy);
+  const listed = orders.get(JSON.stringify(['books'])) ?? [];
+  return listed.filter((id) => values.get(hereOf(bookAt(id))) === true);
 }
 
-const shelf = written(emptyCopy(), 'a', [addBook('emma', { title: 'Emma' }), addBook('dune')]);
+function title(copy: SharedCopy, id: string): unknown {
+  return shown(copy, titleOf(id));
+}
+
+// Emma, with her title, then Dune after her: two changes by one phone.
+const shelf = made(made(emptyCopy(), 'a', [addBook('emma', null), setTitle('emma', 'Emma')]), 'a', [
+  addBook('dune', 'emma'),
+]);
+
+/** A path of `steps` steps, by turns a record's part and an entry. */
+function pathOf(steps: number): Path {
+  return Array.from({ length: steps }, (_, step) => (step % 2 === 0 ? 'in' : ['k']));
+}
 
 describe('record', () => {
-  it('makes several writes as one change, each new row after the one before it', () => {
-    const copy = record(shelf, 'a', [addBook('it'), removeBook('dune'), addBook('kim')])!;
+  it('makes several writes as one change, each new item after the one it names', () => {
+    const copy = made(shelf, 'a', [
+      addBook('it', 'dune'),
+      removeBook('dune'),
+      addBook('kim', 'it'),
+    ]);
 
     expect(books(copy)).toStrictEqual(['emma', 'it', 'kim']);
     expect(copy.log).toHaveLength(3);
   });
 
-  it('lets a change write to a row it adds', () => {
-    const copy = record(shelf, 'a', [addBook('it'), setTitle('it', 'It')])!;
+  it('lets a change write to an item it adds', () => {
+    const copy = made(shelf, 'a', [addBook('it', 'dune'), setTitle('it', 'It')]);
 
-    expect(readCopy(copy).rows('books').at(-1)?.values).toStrictEqual({ title: 'It' });
+    expect(books(copy)).toStrictEqual(['emma', 'dune', 'it']);
+    expect(title(copy, 'it')).toBe('It');
   });
 
-  it('lets a change write to one row twice, and keeps the last', () => {
-    const copy = record(shelf, 'a', [setTitle('dune', 'One'), setTitle('dune', 'Two')])!;
+  it('lets a change write to one value twice, and keeps the last', () => {
+    const copy = made(shelf, 'a', [setTitle('dune', 'One'), setTitle('dune', 'Two')]);
 
-    expect(readCopy(copy).rows('books')[1]?.values).toStrictEqual({ title: 'Two' });
+    expect(cellAt(copy, titleOf('dune'))).toStrictEqual([{ value: 'Two', at: ['a', 3, 1] }]);
   });
 
-  it('lets a change write to rows it leaves in place after removing one', () => {
-    const copy = record(shelf, 'a', [removeBook('emma'), setTitle('dune', 'Dune')])!;
+  it('lets a change write to items it leaves in place after removing one', () => {
+    const copy = made(shelf, 'a', [removeBook('emma'), setTitle('dune', 'Dune')]);
 
-    expect(readCopy(copy).rows('books')).toStrictEqual([
-      { id: 'dune', given: {}, values: { title: 'Dune' } },
-    ]);
+    expect(books(copy)).toStrictEqual(['dune']);
+    expect(title(copy, 'dune')).toBe('Dune');
+  });
+
+  it('writes a value three levels down, and leaves all above it as it was', () => {
+    const note: Path = [...readerAt('emma', 'ana'), 'note'];
+    const copy = made(shelf, 'b', [{ kind: 'set', path: note, value: 'Twice' }]);
+
+    const copies = [
+      copy,
+      receive(shelf, messageFor(copy, versionOf(shelf))),
+      receive(shelf, whole(copy)),
+      loadCopy(JSON.parse(JSON.stringify(storable(copy))))!,
+    ];
+    for (const each of copies) {
+      expect(nodeAt(each.state.root, note)).toStrictEqual({
+        cell: [{ value: 'Twice', at: ['b', 1, 0] }],
+      });
+    }
+    expect(books(copy)).toStrictEqual(['emma', 'dune']);
+    expect(title(copy, 'emma')).toBe('Emma');
+    // Nothing put the reader in: a value inside an entry says nothing of the entry.
+    expect(isIn(copy, readerAt('emma', 'ana'))).toBe(false);
   });
 
   it('takes a value exactly at the limit', () => {
@@ -90,31 +208,66 @@ describe('record', () => {
     expect(record(shelf, 'a', [setTitle('emma', 'x'.repeat(9_999))])).toBeNull();
   });
 
-  const toReader = { table: 'readers', id: 'ana' };
-  it.each<readonly [string, readonly Write[]]>([
-    ['to add a row that is there', [addBook('emma')]],
-    ['to add one row twice', [addBook('it'), addBook('it')]],
-    ['to write to a row that isn’t there', [setTitle('it', 'It')]],
-    ['to remove a row that isn’t there', [removeBook('it')]],
-    ['to write to a row it removes', [removeBook('emma'), setTitle('emma', 'It')]],
-    [
-      'to link a row that isn’t there',
-      [
-        {
-          kind: 'setLink',
-          link: 'read',
-          from: { table: 'books', id: 'emma' },
-          to: toReader,
-          value: true,
-        },
-      ],
-    ],
+  it('takes a path of twelve steps, the most there are, to a value or to an entry', () => {
+    const value = made(emptyCopy(), 'a', [{ kind: 'set', path: pathOf(12), value: 'deep' }]);
+    const entry = made(emptyCopy(), 'a', [{ kind: 'add', path: [...pathOf(11), ['last']] }]);
+
+    expect(shown(value, pathOf(12))).toBe('deep');
+    expect(isIn(entry, [...pathOf(11), ['last']])).toBe(true);
+    for (const copy of [value, entry]) {
+      // What was taken is stored, loaded and sent whole as it is.
+      expect(loadCopy(JSON.parse(JSON.stringify(storable(copy))))).toStrictEqual(copy);
+      expect(receive(emptyCopy(), whole(copy)).state).toStrictEqual(copy.state);
+    }
+  });
+
+  it('takes an id of 200 characters, the longest there is', () => {
+    const id = 'x'.repeat(200);
+
+    expect(books(made(shelf, 'a', [addBook(id, 'dune')]))).toStrictEqual(['emma', 'dune', id]);
+  });
+
+  it('takes 5,000 writes in a change, the most there are', () => {
+    const copy = made(
+      shelf,
+      'a',
+      Array.from({ length: 5_000 }, (_, n) => setRoom(n)),
+    );
+
+    expect(cellAt(copy, ['room'])).toStrictEqual([{ value: 4_999, at: ['a', 3, 4_999] }]);
+  });
+
+  it.each<readonly [string, readonly unknown[]]>([
     ['no writes', []],
-    ['an id that’s blank', [addBook('')]],
+    ['an id that’s blank', [addBook('', null)]],
+    ['an id longer than any is', [addBook('x'.repeat(201), null)]],
+    ['more writes than a change holds', Array.from({ length: 5_001 }, () => setRoom('Hall'))],
+    ['a path one step longer than any is', [{ kind: 'set', path: pathOf(13), value: 'deep' }]],
+    [
+      'a path one step longer than any is, to an entry',
+      [{ kind: 'add', path: [...pathOf(12), ['last']] }],
+    ],
+    ['to add what isn’t an entry', [{ kind: 'add', path: ['books'], after: null }]],
+    ['to remove what isn’t an entry', [{ kind: 'remove', path: titleOf('emma') }]],
+    ['to remove the document', [{ kind: 'remove', path: [] }]],
+    [
+      'a step to two entries at once',
+      [{ kind: 'set', path: ['books', ['emma', 'dune']], value: 1 }],
+    ],
+    ['a step that’s neither a name nor an entry', [{ kind: 'set', path: ['books', 7], value: 1 }]],
+    ['a part whose name isn’t one', [{ kind: 'set', path: ['a b'], value: 1 }]],
+    ['a part named as every object’s parent is', [{ kind: 'set', path: ['__proto__'], value: 1 }]],
+    ['a place that isn’t an id', [{ kind: 'add', path: bookAt('it'), after: 7 }]],
+    ['a kind of write it doesn’t know', [{ kind: 'move', path: bookAt('emma'), after: null }]],
+    [
+      'a kind of write only an older app made, which has no path',
+      [{ kind: 'setValues', values: { room: 'Hall' } }],
+    ],
+    ['a write with a part it doesn’t know', [{ ...setRoom('Hall'), locale: 'fr' }]],
     ['a value JSON can’t hold', [setTitle('emma', BigInt(1))]],
     [
       'a value JSON leaves out, beside ones it holds',
-      [{ kind: 'setValues', values: { room: 'Hall', floor: undefined } }],
+      [setRoom({ name: 'Hall', floor: undefined })],
     ],
     ['a number JSON can’t hold', [setTitle('emma', Number.NaN)]],
     ['a value JSON leaves out of a list', [setTitle('emma', ['Emma', undefined])]],
@@ -128,54 +281,315 @@ describe('record', () => {
       'a list JSON turns to something else',
       [setTitle('emma', Object.assign([1], { toJSON: () => ({ 0: 1 }) }))],
     ],
-    [
-      'a row given a value JSON leaves out',
-      [{ ...addBook('it'), given: { by: undefined, in: 1815 } } as Write],
-    ],
-    ['a value whose name isn’t one', [{ kind: 'setValues', values: { 'a b': 1 } }]],
-    ['every write when it refuses one', [addBook('it'), setTitle('kim', 'Kim')]],
+    ['every write when it refuses one', [addBook('it', 'dune'), setTitle('it', undefined)]],
   ])('refuses %s', (_what, writes) => {
-    expect(record(shelf, 'a', writes)).toBeNull();
-  });
-
-  it('refuses to add a row again once it’s removed', () => {
-    expect(record(written(shelf, 'a', [removeBook('emma')]), 'b', [addBook('emma')])).toBeNull();
+    expect(recordAny(shelf, 'a', writes)).toBeNull();
   });
 
   it.each(['', '__proto__', 'a phone'])('refuses a phone whose id is "%s"', (phone) => {
-    expect(record(shelf, phone, [addBook('it')])).toBeNull();
+    expect(record(shelf, phone, [addBook('it', 'dune')])).toBeNull();
   });
 
-  it.each(['constructor', '__proto__', 'toString'])('takes a row whose id is %s', (id) => {
-    const copy = loadCopy(JSON.parse(JSON.stringify(written(shelf, 'a', [addBook(id)]))))!;
+  it.each(['constructor', '__proto__', 'toString'])('takes an entry whose id is %s', (id) => {
+    const copy = loadCopy(
+      JSON.parse(JSON.stringify(made(shelf, 'a', [addBook(id, 'dune'), setTitle(id, 'Named')]))),
+    )!;
 
     expect(books(copy)).toStrictEqual(['emma', 'dune', id]);
-    expect(record(copy, 'a', [addBook(id)])).toBeNull();
+    expect(title(copy, id)).toBe('Named');
+    expect(books(made(copy, 'b', [removeBook(id)]))).toStrictEqual(['emma', 'dune']);
+    // One never written isn't found by accident.
+    expect(bookEntry(shelf, id)).toBeUndefined();
+    expect(nodeAt(shelf.state.root, bookAt(id))).toBeUndefined();
   });
+
+  it.each(['constructor', 'toString', 'hasOwnProperty'])(
+    'takes a part named %s, as every object has one',
+    (name) => {
+      const inBook: Path = [...bookAt('emma'), name];
+      const copy = loadCopy(
+        JSON.parse(
+          JSON.stringify(
+            made(shelf, 'a', [
+              { kind: 'set', path: [name], value: 'Wren' },
+              { kind: 'set', path: inBook, value: 'Austen' },
+            ]),
+          ),
+        ),
+      )!;
+
+      expect(shown(copy, [name])).toBe('Wren');
+      expect(shown(copy, inBook)).toBe('Austen');
+      expect(shown(made(copy, 'b', [{ kind: 'set', path: [name], value: 'Hooke' }]), [name])).toBe(
+        'Hooke',
+      );
+      // One never written isn't found by accident.
+      expect(nodeAt(shelf.state.root, [name])).toBeUndefined();
+      expect(nodeAt(shelf.state.root, inBook)).toBeUndefined();
+    },
+  );
 });
 
 describe('what a change leaves alone', () => {
   it('stays the same object, so a screen can tell what changed', () => {
-    const before = shelf.state.tables.books!;
-    const after = written(shelf, 'b', [setTitle('dune', 'Dune')]).state.tables.books!;
+    const before = nodeAt(shelf.state.root, ['books'])!.entries!;
+    const after = nodeAt(written(shelf, 'b', [setTitle('dune', 'Dune')]).state.root, [
+      'books',
+    ])!.entries!;
 
     expect(after['id:emma']).toBe(before['id:emma']);
     expect(after['id:dune']).not.toBe(before['id:dune']);
   });
 });
 
-describe('what a removal leaves', () => {
-  it('is nothing the row held, nor any link to it', () => {
-    const read: Write = {
-      kind: 'setLink',
-      link: 'read',
-      from: { table: 'books', id: 'emma' },
-      to: { table: 'books', id: 'dune' },
-      value: 'a secret link',
-    };
-    const copy = compact(written(shelf, 'a', [read, removeBook('emma')]));
+describe('an item added to a list', () => {
+  // Emma, Dune and Kim, each put after the one before it, all by one phone.
+  const three = made(shelf, 'a', [addBook('kim', 'dune')]);
+  const PHONES = [
+    ['a phone whose id sorts before the others’', '0'],
+    ['the phone that added the others', 'a'],
+    ['a phone whose id sorts after the others’', 'z'],
+  ] as const;
 
-    expect(JSON.stringify(copy)).not.toMatch(/Emma|a secret link/);
+  // Items put after the same one list by stamp, phone first, each with all that follow it. So a
+  // place says where an item goes only among those: nothing puts one first, as #528 records.
+  it.each([
+    ['0', ['it', 'emma', 'dune', 'kim']],
+    ['a', ['emma', 'dune', 'kim', 'it']],
+    ['z', ['emma', 'dune', 'kim', 'it']],
+  ] as const)(
+    'lists one put after none among the others put after none, by phone: from phone %s',
+    (phone, listed) => {
+      const copy = made(three, phone, [addBook('it', null)]);
+
+      expect(books(copy)).toStrictEqual(listed);
+    },
+  );
+
+  it.each(PHONES)('goes after the item it names, added by %s', (_who, phone) => {
+    const listed = books(made(three, phone, [addBook('it', 'emma')]));
+
+    expect(listed.toSorted()).toStrictEqual(['dune', 'emma', 'it', 'kim']);
+    expect(listed.indexOf('it')).toBeGreaterThan(listed.indexOf('emma'));
+  });
+
+  it.each(PHONES)('goes last when it names the last item, added by %s', (_who, phone) => {
+    const copy = made(three, phone, [addBook('it', 'kim')]);
+
+    expect(books(copy)).toStrictEqual(['emma', 'dune', 'kim', 'it']);
+  });
+});
+
+describe('an entry taken out', () => {
+  // Emma, read by Ana, who left a note.
+  const read = made(shelf, 'a', [
+    addReader('emma', 'ana'),
+    { kind: 'set', path: [...readerAt('emma', 'ana'), 'note'], value: 'a secret note' },
+  ]);
+
+  it.each([
+    // Its removal is its fourth change, and the other phone's its first.
+    ['the phone that wrote it all', 'a', 4],
+    ['a phone that had heard it all', 'b', 1],
+  ])(
+    'leaves nothing it held, nor any entry of a collection inside it, taken out by %s',
+    (_who, phone, seq) => {
+      const copy = compact(made(read, phone, [removeBook('emma')]));
+
+      expect(JSON.stringify(copy)).not.toMatch(/Emma|ana|a secret note/);
+      expect(bookEntry(copy, 'emma')).toStrictEqual({
+        placed: { after: null, at: ['a', 1, 0] },
+        here: [{ value: false, at: [phone, seq, 0] }],
+      });
+      expect(books(copy)).toStrictEqual(['dune']);
+    },
+  );
+
+  it('keeps the place of each item of a list inside it, and nothing else of the list', () => {
+    const notes: Path = [...bookAt('emma'), 'notes'];
+    const noted = made(shelf, 'a', [
+      { kind: 'add', path: [...notes, ['n1']], after: null },
+      { kind: 'set', path: [...notes, ['n1'], 'text'], value: 'a secret note' },
+    ]);
+    const copy = compact(made(noted, 'b', [removeBook('emma')]));
+
+    expect(JSON.stringify(copy)).not.toMatch(/Emma|a secret note/);
+    // A place is never replaced, so an item put after this one still finds it.
+    expect(bookEntry(copy, 'emma')).toStrictEqual({
+      placed: { after: null, at: ['a', 1, 0] },
+      here: [{ value: false, at: ['b', 1, 0] }],
+      node: {
+        parts: { notes: { entries: { 'id:n1': { placed: { after: null, at: ['a', 3, 0] } } } } },
+      },
+    });
+  });
+
+  it('replaces what its phone had heard inside it, and nothing else', () => {
+    // One phone takes Emma out, and another names her and gives her a reader, neither hearing
+    // the other.
+    const out = made(read, 'b', [removeBook('emma')]);
+    const named = made(read, 'c', [setTitle('emma', 'Emma!'), addReader('emma', 'bob')]);
+    const both = receive(out, messageFor(named, versionOf(out)));
+
+    expect(books(both)).toStrictEqual(['dune']);
+    // What the other phone wrote stays stored inside the entry, which is out.
+    expect(shownBeneath(both, bookAt('emma'))).toStrictEqual({
+      [hereOf(bookAt('emma'))]: false,
+      [JSON.stringify(titleOf('emma'))]: 'Emma!',
+      [hereOf(readerAt('emma', 'bob'))]: true,
+    });
+    expect(cellAt(both, titleOf('emma'))).toStrictEqual([{ value: 'Emma!', at: ['c', 1, 0] }]);
+  });
+
+  it('replaces what was written inside it earlier in the same change, and not what’s written after', () => {
+    const copy = made(shelf, 'b', [
+      setTitle('emma', 'Before'),
+      removeBook('emma'),
+      setTitle('emma', 'After'),
+    ]);
+
+    expect(bookEntry(copy, 'emma')).toStrictEqual({
+      placed: { after: null, at: ['a', 1, 0] },
+      here: [{ value: false, at: ['b', 1, 1] }],
+      node: { parts: { title: { cell: [{ value: 'After', at: ['b', 1, 2] }] } } },
+    });
+    expect(books(copy)).toStrictEqual(['dune']);
+    // A copy that takes the change, or the whole state, holds the same.
+    expect(receive(shelf, messageFor(copy, versionOf(shelf))).state).toStrictEqual(copy.state);
+    expect(receive(shelf, whole(copy)).state).toStrictEqual(copy.state);
+  });
+
+  it('replaces what its own change wrote inside it just before, where the change writes nothing after', () => {
+    const copy = made(shelf, 'b', [setTitle('emma', 'Before'), removeBook('emma')]);
+
+    // By stamp, not by the change's number, which the two writes share.
+    expect(bookEntry(copy, 'emma')).toStrictEqual({
+      placed: { after: null, at: ['a', 1, 0] },
+      here: [{ value: false, at: ['b', 1, 1] }],
+    });
+    expect(receive(shelf, messageFor(copy, versionOf(shelf))).state).toStrictEqual(copy.state);
+  });
+
+  const emma = bookAt('emma');
+  it.each<readonly [string, readonly Write[], Readonly<Record<string, unknown>>]>([
+    [
+      'a write inside it',
+      [setTitle('emma', 'Emma!')],
+      { [hereOf(emma)]: false, [JSON.stringify(titleOf('emma'))]: 'Emma!' },
+    ],
+    [
+      'an entry put in inside it',
+      [addReader('emma', 'bob')],
+      { [hereOf(emma)]: false, [hereOf(readerAt('emma', 'bob'))]: true },
+    ],
+    [
+      'an entry taken out inside it',
+      [removeReader('emma', 'ana')],
+      { [hereOf(emma)]: false, [hereOf(readerAt('emma', 'ana'))]: false },
+    ],
+    ['another removal of it', [removeBook('emma')], { [hereOf(emma)]: false }],
+    // The phone that adds it had heard all it held, and its id sorts after the remover's.
+    ['an add of it', [{ kind: 'add', path: emma }], { [hereOf(emma)]: true }],
+  ])(
+    'ends the same on every copy, by changes or by a whole state, when it races %s',
+    (_what, other, left) => {
+      const [out, raced] = [made(read, 'b', [removeBook('emma')]), made(read, 'c', other)];
+      const merged = [
+        receive(out, messageFor(raced, versionOf(out))),
+        receive(raced, messageFor(out, versionOf(raced))),
+        receive(out, whole(raced)),
+        receive(raced, whole(out)),
+        receive(receive(emptyCopy(), whole(raced)), whole(out)),
+      ];
+
+      for (const copy of merged) {
+        expect(copy.state).toStrictEqual(merged[0]!.state);
+        expect(shownBeneath(copy, emma)).toStrictEqual(left);
+      }
+    },
+  );
+
+  it('starts again when a phone that heard the removal adds it: nothing it held is left', () => {
+    const out = made(read, 'b', [removeBook('emma')]);
+    const back = made(out, 'c', [{ kind: 'add', path: bookAt('emma') }]);
+
+    expect(books(back)).toStrictEqual(['emma', 'dune']);
+    expect(bookEntry(back, 'emma')).toStrictEqual({
+      placed: { after: null, at: ['a', 1, 0] },
+      here: [{ value: true, at: ['c', 1, 0] }],
+    });
+  });
+
+  it('starts again with what was written inside it by a phone that hadn’t heard the removal', () => {
+    const named = made(read, 'c', [setTitle('emma', 'Emma!')]);
+    const back = made(made(read, 'b', [removeBook('emma')]), 'd', [
+      { kind: 'add', path: bookAt('emma') },
+    ]);
+    const both = receive(back, messageFor(named, versionOf(back)));
+
+    expect(shownBeneath(both, bookAt('emma'))).toStrictEqual({
+      [hereOf(bookAt('emma'))]: true,
+      [JSON.stringify(titleOf('emma'))]: 'Emma!',
+    });
+  });
+
+  it('is replaced, with all it held, by an add from a phone that had heard it', () => {
+    // The book is in. A phone that adds it again says it starts again.
+    const again = made(read, 'b', [{ kind: 'add', path: bookAt('emma') }]);
+
+    expect(bookEntry(again, 'emma')).toStrictEqual({
+      placed: { after: null, at: ['a', 1, 0] },
+      here: [{ value: true, at: ['b', 1, 0] }],
+    });
+  });
+
+  // An entry's place is the first in stamp order, phone first. So a list's `insert` gives one
+  // put back no place: a second, from a phone whose id sorts first, takes the entry's place.
+  it.each([
+    [
+      'keeps its place when given another by a phone whose id sorts after',
+      'z',
+      ['emma', 'dune', 'kim'],
+    ],
+    // Emma is now after Kim, who is after Dune, who is after Emma: a ring, which lists last.
+    ['takes another place given by a phone whose id sorts before', '0', ['dune', 'kim', 'emma']],
+  ] as const)('%s its first phone’s', (_what, phone, listed) => {
+    const three = made(shelf, 'a', [addBook('kim', 'dune')]);
+    const out = made(three, 'a', [removeBook('emma')]);
+    const back = made(out, phone, [addBook('emma', 'kim')]);
+
+    expect(placed(out)).toStrictEqual(['emma', 'dune', 'kim']);
+    expect(books(back)).toStrictEqual(listed);
+  });
+
+  it('holds no write that a later one inside it had heard replaced, when the removal between them is lost', () => {
+    // Each phone has heard all before it. One names Emma, one takes her out, one puts her back,
+    // and one names her again.
+    const named = made(shelf, 'z', [setTitle('emma', 'Old')]);
+    const out = made(named, 'd', [removeBook('emma')]);
+    const back = made(out, 'e', [{ kind: 'add', path: bookAt('emma') }]);
+    const renamed = made(back, 'f', [setTitle('emma', 'New')]);
+    const [first, second, naming, removal, putting, renaming] = renamed.log;
+    const heard: readonly Heard[] = [
+      { change: first!, knew: {} },
+      { change: second!, knew: { a: 1 } },
+      { change: naming!, knew: versionOf(shelf) },
+      { change: removal!, knew: versionOf(named) },
+      { change: putting!, knew: versionOf(out) },
+      { change: renaming!, knew: versionOf(back) },
+    ];
+    // A copy is sent every change but the removal, which the putting back waits for.
+    const partial = receive(emptyCopy(), {
+      kind: 'changes',
+      changes: [first, second, naming, putting, renaming],
+    });
+    const counted = versionOf(partial);
+    const taken = heard.filter(({ change: { at } }) => (counted[at.phone] ?? 0) >= at.seq);
+
+    // The last to name her had heard the first title, and heard it replaced. So of the changes
+    // the copy has taken, it holds the writes that none of them had heard and replaced, and no
+    // other: the first title isn't left beside the last.
+    expect(competingIn(partial)).toStrictEqual(plainCompeting(taken));
   });
 });
 
@@ -190,10 +604,29 @@ describe('receive', () => {
     ['no word of what it replaces', { at, writes: good.writes }],
     ['a tick, as stamps had before format 3', { ...good, at: { ...at, tick: 1 } }],
     ['a phone that isn’t one', { ...good, at: { ...at, phone: '__proto__' } }],
-    ['a kind of write it doesn’t know', { at, saw: {}, writes: [{ kind: 'moveRow', id: 'emma' }] }],
+    ['a kind of write it doesn’t know', { at, saw: {}, writes: [{ kind: 'move', path: [] }] }],
+    [
+      'a kind of write only an older app made',
+      {
+        at,
+        saw: {},
+        writes: [{ kind: 'setRow', table: 'books', id: 'emma', values: { title: 'x' } }],
+      },
+    ],
     [
       'a field it doesn’t know',
       { at, saw: {}, writes: [{ ...setTitle('emma', 'x'), locale: 'fr' }] },
+    ],
+    ['an add of what isn’t an entry', { ...good, writes: [{ kind: 'add', path: ['books'] }] }],
+    ['a removal of the document', { ...good, writes: [{ kind: 'remove', path: [] }] }],
+    [
+      'a path longer than any is',
+      { ...good, writes: [{ kind: 'set', path: pathOf(13), value: 1 }] },
+    ],
+    ['an entry with no id', { ...good, writes: [{ kind: 'add', path: ['books', ['']] }] }],
+    [
+      'a place that isn’t an id',
+      { ...good, writes: [{ kind: 'add', path: bookAt('it'), after: 7 }] },
     ],
   ])('takes the rest of a message that has %s in place of a change', (_what, bad) => {
     const next = {
@@ -215,41 +648,54 @@ describe('receive', () => {
     expect(versionOf(receive(early, { kind: 'changes', changes: [good, second] })).b).toBe(2);
   });
 
-  it('keeps a write that comes before the row it’s about, and shows it once the row does', () => {
-    const [add, , title] = written(shelf, 'a', [setTitle('emma', 'Emma!')]).log;
-    const early = { at: { phone: 'b', seq: 1 }, saw: {}, writes: title!.writes };
-    const copy = receive(emptyCopy(), { kind: 'changes', changes: [early] });
+  it('keeps a write that comes before the item it’s inside, and shows it once the item does', () => {
+    const [add] = shelf.log;
+    const copy = receive(emptyCopy(), { kind: 'changes', changes: [good] });
 
     expect(books(copy)).toStrictEqual([]);
-    expect(
-      readCopy(receive(copy, { kind: 'changes', changes: [add] })).rows('books')[0]?.values,
-    ).toStrictEqual({ title: 'Emma!' });
+    expect(title(copy, 'emma')).toBe('Emma!');
+    const listed = receive(copy, { kind: 'changes', changes: [add] });
+    expect(books(listed)).toStrictEqual(['emma']);
+    // Neither phone had heard the other's title, so the one whose id sorts last shows.
+    expect(title(listed, 'emma')).toBe('Emma!');
   });
 
-  it('keeps a row as it was first added, whichever add comes first', () => {
-    function adding(phone: string) {
-      const row = { ...addBook('kim'), given: { by: phone }, after: null };
-      return { at: { phone, seq: 1 }, saw: {}, writes: [row] };
+  it('keeps an item where it was first placed, whichever add comes first', () => {
+    function adding(phone: string, after: string | null) {
+      return { at: { phone, seq: 1 }, saw: {}, writes: [addBook('kim', after)] };
     }
     // Neither phone had heard the other, so neither was first: the first in stamp order is kept.
-    const adds = [adding('early'), adding('late')];
+    const adds = [adding('early', 'emma'), adding('late', 'dune')];
 
     for (const changes of [adds, adds.toReversed()]) {
-      const copy = receive(emptyCopy(), { kind: 'changes', changes });
-      expect(readCopy(copy).rows('books')[0]?.given).toStrictEqual({ by: 'early' });
+      const copy = receive(shelf, { kind: 'changes', changes });
+      expect(bookEntry(copy, 'kim')?.placed).toStrictEqual({ after: 'emma', at: ['early', 1, 0] });
+      expect(books(copy)).toStrictEqual(['emma', 'dune', 'kim']);
     }
   });
 
   it('changes nothing when a whole state isn’t one this app can read', () => {
     const { state } = shelf;
+    const cell = [{ value: 'x', at: ['a', 1, 0] }];
     const messages = [
-      { kind: 'whole', state: { ...state, format: 2 } },
+      { kind: 'whole', state: { ...state, format: 4 } },
+      { kind: 'whole', state: { ...state, format: 6 } },
       { kind: 'whole', state: { ...state, tick: 9 } },
       { kind: 'whole', state: { ...state, more: {} } },
       { kind: 'whole', state: { ...state, version: { a: 2 ** 53 } } },
-      ...['not a link', '[ "books","emma","books","dune"]', '["books","emma"]'].map((key) => ({
+      // What format 4 held, under this format's number.
+      { kind: 'whole', state: { format: 5, version: state.version, tables: {}, links: {} } },
+      {
         kind: 'whole',
-        state: { ...state, links: { read: { [key]: [{ value: 1, at: ['b', 1, 0] }] } } },
+        state: { format: 5, version: state.version, values: {}, tables: {}, links: {} },
+      },
+      ...['emma', 'id:', ' id:emma', 'ID:emma'].map((key) => ({
+        kind: 'whole',
+        state: { ...state, root: { entries: { [key]: { here: cell } } } },
+      })),
+      ...['a b', 'Room', '9', '', '__proto__'].map((name) => ({
+        kind: 'whole',
+        state: { ...state, root: { parts: { [name]: { cell } } } },
       })),
       { kind: 'delta', state },
       undefined,
@@ -260,31 +706,37 @@ describe('receive', () => {
       expect(receive(shelf, message)).toBe(shelf);
     });
     expect(isReadable({ kind: 'whole', state })).toBe(true);
+    expect(
+      isReadable({ kind: 'whole', state: { ...state, root: { parts: { room: { cell } } } } }),
+    ).toBe(true);
   });
 
-  it('lets a phone make many writes of one value in a change, the last of which shows', () => {
-    const copy = shelf;
+  it('lets a phone make many writes of one value, the last of which shows', () => {
     const titles = ['1', '2', '3', '4', '5', '6', '7', '8', 'Last but one', 'Last'];
     const after = written(
-      copy,
+      shelf,
       'c',
-      titles.map((title) => setTitle('emma', title)),
+      titles.map((each) => setTitle('emma', each)),
     );
 
-    expect(readCopy(after).rows('books')[0]?.values).toStrictEqual({ title: 'Last' });
+    expect(cellAt(after, titleOf('emma'))).toStrictEqual([{ value: 'Last', at: ['c', 10, 0] }]);
   });
 
-  it('lists a row a hostile phone puts after itself', () => {
-    const self = { at, saw: {}, writes: [{ ...addBook('kim'), after: 'kim' }] };
+  it('lists an item a hostile phone puts after itself', () => {
+    const self = { at, saw: {}, writes: [addBook('kim', 'kim')] };
 
-    expect(books(receive(shelf, { kind: 'changes', changes: [self] }))).toContain('kim');
+    expect(books(receive(shelf, { kind: 'changes', changes: [self] }))).toStrictEqual([
+      'emma',
+      'dune',
+      'kim',
+    ]);
   });
 
-  it('lists every row when a hostile phone puts the first after the last', () => {
+  it('lists every item when a hostile phone puts the first after the last', () => {
     const ring = {
       at: { phone: '0', seq: 1 },
       saw: {},
-      writes: [{ ...addBook('emma'), after: 'dune' }],
+      writes: [addBook('emma', 'dune')],
     };
 
     expect(books(receive(shelf, { kind: 'changes', changes: [ring] })).toSorted()).toStrictEqual([
@@ -293,9 +745,9 @@ describe('receive', () => {
     ]);
   });
 
-  it('lists rows a hostile phone puts in a ring last, and the same in whatever order they come', () => {
+  it('lists items a hostile phone puts in a ring last, and the same in whatever order they come', () => {
     function adding(phone: string, id: string, after: string | null) {
-      return { at: { phone, seq: 1 }, saw: {}, writes: [{ ...addBook(id), after }] };
+      return { at: { phone, seq: 1 }, saw: {}, writes: [addBook(id, after)] };
     }
     // `x` and `y` are each put after the other. `kim` is honest, and put after `dune`.
     const changes = [adding('p', 'x', 'y'), adding('q', 'y', 'x'), adding('r', 'kim', 'dune')];
@@ -306,9 +758,9 @@ describe('receive', () => {
     }
   });
 
-  it('lists rows put after the same one by phone, never by which came first', () => {
+  it('lists items put after the same one by phone, never by which came first', () => {
     function adding(phone: string, id: string) {
-      return { at: { phone, seq: 1 }, saw: {}, writes: [{ ...addBook(id), after: 'emma' }] };
+      return { at: { phone, seq: 1 }, saw: {}, writes: [addBook(id, 'emma')] };
     }
     const changes = [adding('z', 'last'), adding('b', 'first'), adding('m', 'middle')];
 
@@ -319,9 +771,9 @@ describe('receive', () => {
     }
   });
 
-  it('lists a row put after one in a ring last too, the same in whatever order they come', () => {
+  it('lists an item put after one in a ring last too, the same in whatever order they come', () => {
     function adding(phone: string, id: string, after: string | null) {
-      return { at: { phone, seq: 1 }, saw: {}, writes: [{ ...addBook(id), after }] };
+      return { at: { phone, seq: 1 }, saw: {}, writes: [addBook(id, after)] };
     }
     const changes = [
       adding('p', 'x', 'y'),
@@ -338,21 +790,16 @@ describe('receive', () => {
     }
   });
 
-  it('lists a row only once the row it was put after has arrived', () => {
+  it('lists an item only once the item it was put after has arrived', () => {
     function adding(seq: number, id: string, after: string) {
-      return { at: { phone: 'p', seq }, saw: {}, writes: [{ ...addBook(id), after }] };
+      return { at: { phone: 'p', seq }, saw: {}, writes: [addBook(id, after)] };
     }
     const [first, second] = [adding(1, 'kim', 'dune'), adding(2, 'it', 'kim')];
-    // A whole state may hold a row without the one before it, which then waits.
+    // A whole state may hold an item without the one before it, which then waits.
     const copy = receive(emptyCopy(), { kind: 'changes', changes: [first, second] });
 
     expect(books(copy)).toStrictEqual([]);
-    expect(books(receive(shelf, messageFor(compact(copy), {})))).toStrictEqual([
-      'emma',
-      'dune',
-      'kim',
-      'it',
-    ]);
+    expect(books(receive(shelf, whole(copy)))).toStrictEqual(['emma', 'dune', 'kim', 'it']);
   });
 
   describe('when two phones wrongly use one id, so two writes share a stamp', () => {
@@ -360,7 +807,7 @@ describe('receive', () => {
       return receive(emptyCopy(), { kind: 'changes', changes: [{ at, saw: {}, writes }] });
     }
     function bothWays(a: SharedCopy, b: SharedCopy): readonly SharedCopy[] {
-      return [receive(a, messageFor(compact(b), {})), receive(b, messageFor(compact(a), {}))];
+      return [receive(a, whole(b)), receive(b, whole(a))];
     }
 
     it('keeps the same value on every copy, whatever order storage keeps its keys in', () => {
@@ -368,10 +815,9 @@ describe('receive', () => {
         { x: 2, y: 1 },
         { y: 1, x: 2 },
       ].map((room) =>
-        bothWays(
-          receiving({ kind: 'setValues', values: { room } }),
-          receiving({ kind: 'setValues', values: { room: { x: 3, y: 0 } } }),
-        ).map((copy) => readCopy(copy).values.room),
+        bothWays(receiving(setRoom(room)), receiving(setRoom({ x: 3, y: 0 }))).map((copy) =>
+          shown(copy, ['room']),
+        ),
       );
 
       expect(new Set(kept.flat().map((room) => (room as { readonly x: number }).x)).size).toBe(1);
@@ -379,39 +825,52 @@ describe('receive', () => {
 
     it('drops what each wrote that the other didn’t, and every copy still loads, the same', () => {
       const [one, two] = bothWays(
-        receiving({ kind: 'setValues', values: { room: 'Hall' } }),
-        receiving({ kind: 'setValues', values: { shelf: 'Top' } }),
+        receiving(setRoom('Hall')),
+        receiving({ kind: 'set', path: ['shelf'], value: 'Top' }),
       );
 
       expect(one!.state).toStrictEqual(two!.state);
+      expect(one!.state.root).toStrictEqual({});
       expect(loadCopy(one)).toStrictEqual(one);
     });
 
-    it('keeps the same first add of a row on every copy', () => {
+    it('keeps the same first place of an item on every copy', () => {
       const [one, two] = bothWays(
-        receiving({ ...addBook('emma'), given: { by: 'one' }, after: null }),
-        receiving({ ...addBook('emma'), given: { by: 'two' }, after: null }),
+        receiving(addBook('emma', null)),
+        receiving(addBook('emma', 'dune')),
       );
 
       expect(one!.state).toStrictEqual(two!.state);
+      expect(placed(one!)).toStrictEqual(placed(two!));
     });
 
-    it('lists two rows in the same order on every copy', () => {
+    it('keeps the same word of whether an entry is in on every copy', () => {
       const [one, two] = bothWays(
-        receiving({ ...addBook('emma'), after: null }),
-        receiving({ ...addBook('dune'), after: null }),
+        receiving(addReader('emma', 'ana')),
+        receiving(removeReader('emma', 'ana')),
       );
 
-      expect(books(one!)).toStrictEqual(['dune', 'emma']);
-      expect(books(two!)).toStrictEqual(['dune', 'emma']);
+      expect(one!.state).toStrictEqual(two!.state);
+      expect(
+        nodeAt(one!.state.root, [...bookAt('emma'), 'readBy'])?.entries?.['id:ana']?.here,
+      ).toHaveLength(1);
+      expect(loadCopy(one)).toStrictEqual(one);
+    });
+
+    it('places two items in the same order on every copy', () => {
+      const [one, two] = bothWays(
+        receiving(addBook('emma', null)),
+        receiving(addBook('dune', null)),
+      );
+
+      expect(one!.state).toStrictEqual(two!.state);
+      expect(placed(one!)).toStrictEqual(['dune', 'emma']);
+      expect(placed(two!)).toStrictEqual(['dune', 'emma']);
     });
   });
 });
 
 describe('what a broken or hostile phone sends', () => {
-  function setRoom(room: unknown): Write {
-    return { kind: 'setValues', values: { room } };
-  }
   function change(
     phone: string,
     seq: number,
@@ -426,7 +885,21 @@ describe('what a broken or hostile phone sends', () => {
       emptyCopy(),
     );
   }
-  const wholeState = { format: 4, version: { a: 1 }, tables: {}, links: {} };
+  /** A whole state that holds `root`, from a copy that has heard one change, or those of `version`. */
+  function wholeWith(root: object, version: Readonly<Record<string, number>> = { a: 1 }) {
+    return { kind: 'whole', state: { format: 5, version, root } };
+  }
+  /** `inside`, at the end of `steps` steps, as `pathOf` takes them. */
+  function nested(steps: number, inside: object): object {
+    return pathOf(steps).reduceRight<object>(
+      (held, step) =>
+        typeof step === 'string'
+          ? { parts: { in: held } }
+          : { entries: { 'id:k': { node: held } } },
+      inside,
+    );
+  }
+  const written1 = { value: 'x', at: ['a', 1, 0] };
 
   it('leaves copies the same whichever of a phone’s changes another phone saw, in either order', () => {
     const first = change('a', 1, {}, 'first');
@@ -437,8 +910,8 @@ describe('what a broken or hostile phone sends', () => {
     expect(one.state).toStrictEqual(two.state);
     // The phone's own later change stays beside the one that hadn't heard it. Neither was last,
     // so the one from the phone whose id sorts last shows.
-    expect(one.state.values.room?.map(({ value }) => value)).toStrictEqual(['second', 'between']);
-    expect(readCopy(one).values.room).toBe('between');
+    expect(cellAt(one, ['room']).map(({ value }) => value)).toStrictEqual(['second', 'between']);
+    expect(shown(one, ['room'])).toBe('between');
   });
 
   it('keeps the later of two writes of one value in one change', () => {
@@ -447,103 +920,221 @@ describe('what a broken or hostile phone sends', () => {
       writes: [setRoom('one'), setRoom('two')],
     });
 
-    expect(copy.state.values.room).toStrictEqual([{ value: 'two', at: ['a', 1, 1] }]);
+    expect(cellAt(copy, ['room'])).toStrictEqual([{ value: 'two', at: ['a', 1, 1] }]);
   });
 
   it.each<readonly [string, object]>([
     [
       'a write from a change its version doesn’t count',
-      { room: [{ value: 'x', at: ['z', 9, 0] }] },
+      { parts: { room: { cell: [{ value: 'x', at: ['z', 9, 0] }] } } },
     ],
-    ['a write numbered past what its version counts', { room: [{ value: 'x', at: ['a', 2, 0] }] }],
-    ['a write stamped as before format 3', { room: [{ value: 'x', at: [1, 'a', 1, 0] }] }],
+    [
+      'a write numbered past what its version counts',
+      { parts: { room: { cell: [{ value: 'x', at: ['a', 2, 0] }] } } },
+    ],
+    [
+      'a write stamped as before format 3',
+      { parts: { room: { cell: [{ value: 'x', at: [1, 'a', 1, 0] }] } } },
+    ],
     [
       'two writes by one phone',
+      { parts: { room: { cell: [written1, { value: 'y', at: ['a', 1, 1] }] } } },
+    ],
+    ['a value with no writes', { parts: { room: { cell: [] } } }],
+    [
+      'an entry said to be in by a change its version doesn’t count',
+      { entries: { 'id:emma': { here: [{ value: true, at: ['z', 1, 0] }] } } },
+    ],
+    [
+      'an entry said to be in by a change numbered past what its version counts',
+      { entries: { 'id:emma': { here: [{ value: true, at: ['a', 2, 0] }] } } },
+    ],
+    [
+      'an entry said to be in and out by one phone',
       {
-        room: [
-          { value: 'x', at: ['a', 1, 0] },
-          { value: 'y', at: ['a', 1, 1] },
-        ],
+        entries: {
+          'id:emma': {
+            here: [
+              { value: true, at: ['a', 1, 0] },
+              { value: false, at: ['a', 1, 1] },
+            ],
+          },
+        },
       },
     ],
-  ])('takes nothing from a whole state with %s', (_what, values) => {
-    const message = { kind: 'whole', state: { ...wholeState, values } };
+    [
+      'an entry placed by a change its version doesn’t count',
+      { entries: { 'id:emma': { placed: { after: null, at: ['z', 1, 0] } } } },
+    ],
+    [
+      'an entry placed by a change numbered past what its version counts',
+      { entries: { 'id:emma': { placed: { after: null, at: ['a', 2, 0] } } } },
+    ],
+    [
+      'an entry placed after an id that isn’t one',
+      { entries: { 'id:emma': { placed: { after: '', at: ['a', 1, 0] } } } },
+    ],
+    [
+      'an entry three levels down said to be in by a change its version doesn’t count',
+      nested(3, { entries: { 'id:ana': { here: [{ value: true, at: ['z', 1, 0] }] } } }),
+    ],
+    ['a part that holds nothing', { parts: { room: {} } }],
+    [
+      'a part that holds nothing, beside one that holds a value',
+      { parts: { room: { cell: [written1] }, shelf: {} } },
+    ],
+    ['no parts where it says it has some', { parts: {} }],
+    ['no entries where it says it has some', { entries: {} }],
+    ['an entry that holds nothing', { entries: { 'id:emma': {} } }],
+    ['an entry that holds a node with nothing in it', { entries: { 'id:emma': { node: {} } } }],
+    ['a part that holds nothing, three levels down', nested(3, { parts: { note: {} } })],
+    ['a node with a part no node has', { parts: { room: { cell: [written1] } }, values: {} }],
+    [
+      'an entry with a part no entry has',
+      { entries: { 'id:emma': { here: [{ value: true, at: ['a', 1, 0] }], removed: false } } },
+    ],
+    [
+      'an entry as format 4 held a row',
+      {
+        entries: {
+          'id:emma': {
+            added: { after: null, given: {}, at: ['a', 1, 0] },
+            values: {},
+            removed: false,
+          },
+        },
+      },
+    ],
+  ])('takes nothing from a whole state with %s', (_what, root) => {
+    const message = wholeWith(root);
 
     expect(isReadable(message)).toBe(false);
     expect(receive(shelf, message)).toBe(shelf);
     expect(loadCopy({ state: message.state, log: [], compacted: {} })).toBeNull();
   });
 
+  it('takes a whole state whose every part is one a copy could hold', () => {
+    const root = {
+      parts: {
+        room: { cell: [written1] },
+        books: {
+          entries: {
+            'id:emma': {
+              placed: { after: null, at: ['a', 1, 1] },
+              here: [{ value: true, at: ['a', 1, 1] }],
+              node: nested(3, {
+                entries: { 'id:ana': { here: [{ value: false, at: ['a', 1, 2] }] } },
+              }),
+            },
+          },
+        },
+      },
+    };
+    const message = wholeWith(root);
+
+    expect(isReadable(message)).toBe(true);
+    expect(receive(emptyCopy(), message).state).toStrictEqual(message.state);
+    expect(loadCopy({ state: message.state, log: [], compacted: {} })?.state).toStrictEqual(
+      message.state,
+    );
+  });
+
   it.each([
     ['blank', ''],
     ['too long', 'x'.repeat(201)],
   ])(
-    'takes nothing from a whole state with a row whose id is %s, which no write could name',
+    'takes nothing from a whole state with an entry whose id is %s, which no write could name',
     (_what, id) => {
-      function withRow(rowId: string) {
-        const row = {
-          added: { after: null, given: {}, at: ['a', 1, 0] },
-          values: {},
-          removed: false,
-        };
-        const state = { ...wholeState, values: {}, tables: { books: { [`id:${rowId}`]: row } } };
-        return { kind: 'whole', state };
+      function withEntry(entryId: string) {
+        return wholeWith({
+          parts: {
+            books: { entries: { [`id:${entryId}`]: { here: [{ value: true, at: ['a', 1, 0] }] } } },
+          },
+        });
       }
 
-      expect(isReadable(withRow(id))).toBe(false);
-      expect(receive(shelf, withRow(id))).toBe(shelf);
-      expect(isReadable(withRow('x'.repeat(200)))).toBe(true);
+      expect(isReadable(withEntry(id))).toBe(false);
+      expect(receive(shelf, withEntry(id))).toBe(shelf);
+      expect(isReadable(withEntry('x'.repeat(200)))).toBe(true);
     },
   );
 
-  it('takes nothing from a whole state whose writes aren’t earliest first, or whose row was added by a change it doesn’t count', () => {
+  it('takes nothing from a whole state whose writes aren’t earliest first, or whose item was placed by a change it doesn’t count', () => {
     const [early, late] = [
       { value: 'x', at: ['a', 1, 0] },
       { value: 'y', at: ['b', 1, 0] },
     ];
     const version = { a: 1, b: 1 };
-    const sorted = { ...wholeState, version, values: { room: [early, late] } };
-    const unsorted = { ...wholeState, version, values: { room: [late, early] } };
-    const row = {
-      added: { after: null, given: {}, at: ['z', 1, 0] },
-      values: {},
-      removed: false,
-    };
-    const unknownRow = { ...wholeState, values: {}, tables: { books: { 'id:kim': row } } };
+    const sorted = wholeWith({ parts: { room: { cell: [early, late] } } }, version);
+    const unsorted = wholeWith({ parts: { room: { cell: [late, early] } } }, version);
+    const unknownItem = wholeWith({
+      parts: { books: { entries: { 'id:kim': { placed: { after: null, at: ['z', 1, 0] } } } } },
+    });
 
-    expect(receive(emptyCopy(), { kind: 'whole', state: sorted }).state.values).toStrictEqual(
-      sorted.values,
+    expect(receive(emptyCopy(), sorted).state.root).toStrictEqual(sorted.state.root);
+    expect(receive(shelf, unsorted)).toBe(shelf);
+    expect(receive(shelf, unknownItem)).toBe(shelf);
+  });
+
+  it('takes a whole state nested twelve steps deep, the most a path takes, and nothing from one deeper', () => {
+    const entry = { entries: { 'id:last': { here: [{ value: true, at: ['a', 1, 0] }] } } };
+    const taken = [wholeWith(nested(12, { cell: [written1] })), wholeWith(nested(11, entry))];
+    const refused = [
+      wholeWith(nested(13, { cell: [written1] })),
+      // An entry is a step, so one inside the deepest node is a step too far.
+      wholeWith(nested(12, entry)),
+      wholeWith(nested(12, { cell: [written1], parts: { more: { cell: [written1] } } })),
+      // Deep enough to run out of stack, were it walked before its depth is checked.
+      wholeWith(nested(5_000, { cell: [written1] })),
+    ];
+
+    for (const message of taken) {
+      expect(isReadable(message)).toBe(true);
+      expect(receive(emptyCopy(), message).state).toStrictEqual(message.state);
+    }
+    for (const message of refused) {
+      expect(isReadable(message)).toBe(false);
+      expect(receive(shelf, message)).toBe(shelf);
+      expect(loadCopy({ state: message.state, log: [], compacted: {} })).toBeNull();
+    }
+  });
+
+  it('holds no part named as every object’s parent is, whatever a whole state says', () => {
+    // As JSON gives it, the name is a key like any other.
+    const state: unknown = JSON.parse(
+      '{"format":5,"version":{"z":1},"root":{"parts":{"__proto__":{"cell":[{"value":"x","at":["z",1,0]}]},"room":{"cell":[{"value":"Hall","at":["z",1,0]}]}}}}',
     );
-    expect(receive(shelf, { kind: 'whole', state: unsorted })).toBe(shelf);
-    expect(receive(shelf, { kind: 'whole', state: unknownRow })).toBe(shelf);
+    const copy = receive(shelf, { kind: 'whole', state });
+
+    expect(Object.keys(copy.state.root.parts ?? {})).not.toContain('__proto__');
+    expect(Object.getPrototypeOf(copy.state.root.parts)).toBe(Object.prototype);
+    expect(loadCopy(JSON.parse(JSON.stringify(storable(copy))))).toStrictEqual(copy);
+    expect(books(copy)).toStrictEqual(['emma', 'dune']);
   });
 
   it('can still be changed by every phone after a whole state that claims a change it doesn’t hold', () => {
     const before = written(emptyCopy(), 'a', [setRoom('Hall')]);
-    const copy = receive(before, {
-      kind: 'whole',
-      state: { ...wholeState, version: { a: 1, evil: 1 }, values: {} },
-    });
+    const copy = receive(before, wholeWith({}, { a: 1, evil: 1 }));
 
     // A copy that has heard a change and holds nothing of it has replaced it: the value is gone.
-    expect(readCopy(copy).values).toStrictEqual({});
-    expect(readCopy(written(copy, 'b', [setRoom('Study')])).values.room).toBe('Study');
+    expect(copy.state.root).toStrictEqual({});
+    expect(shown(written(copy, 'b', [setRoom('Study')]), ['room'])).toBe('Study');
   });
 
   it('refuses a value nested too deep to merge, and takes one at the limit', () => {
-    function nested(depth: number): unknown {
+    function nestedValue(depth: number): unknown {
       return Array.from({ length: depth }).reduce<unknown>((inner) => [inner], '[{"');
     }
 
-    expect(record(shelf, 'a', [setRoom(nested(32))])).not.toBeNull();
-    expect(record(shelf, 'a', [setRoom(nested(33))])).toBeNull();
-    expect(record(shelf, 'a', [setRoom({ a: { b: nested(31) } })])).toBeNull();
-    const deep = { at: { phone: 'z', seq: 1 }, saw: {}, writes: [setRoom(nested(4_900))] };
+    expect(record(shelf, 'a', [setRoom(nestedValue(32))])).not.toBeNull();
+    expect(record(shelf, 'a', [setRoom(nestedValue(33))])).toBeNull();
+    expect(record(shelf, 'a', [setRoom({ a: { b: nestedValue(31) } })])).toBeNull();
+    const deep = { at: { phone: 'z', seq: 1 }, saw: {}, writes: [setRoom(nestedValue(4_900))] };
     expect(receive(shelf, { kind: 'changes', changes: [deep] })).toBe(shelf);
   });
 
   it('counts how deep a value nests, not how many lists it holds or what its text says', () => {
-    function nested(depth: number): unknown {
+    function nestedValue(depth: number): unknown {
       return Array.from({ length: depth }).reduce<unknown>((inner) => [inner], 0);
     }
     function taken(room: unknown): boolean {
@@ -558,11 +1149,24 @@ describe('what a broken or hostile phone sends', () => {
     expect(taken(`"${'{'.repeat(40)}`)).toBe(true);
     expect(taken(`\\"${'['.repeat(40)}`)).toBe(true);
     // Lists after text that ends in a quote or a backslash still count.
-    expect(taken(['"', nested(31)])).toBe(true);
-    expect(taken(['"', nested(32)])).toBe(false);
-    expect(taken(['\\', nested(32)])).toBe(false);
-    expect(taken(['\\"', nested(32)])).toBe(false);
-    expect(taken({ a: nested(32) })).toBe(false);
+    expect(taken(['"', nestedValue(31)])).toBe(true);
+    expect(taken(['"', nestedValue(32)])).toBe(false);
+    expect(taken(['\\', nestedValue(32)])).toBe(false);
+    expect(taken(['\\"', nestedValue(32)])).toBe(false);
+    expect(taken({ a: nestedValue(32) })).toBe(false);
+  });
+
+  it('counts a value’s depth from the value, however deep the path to it', () => {
+    function nestedValue(depth: number): unknown {
+      return Array.from({ length: depth }).reduce<unknown>((inner) => [inner], 0);
+    }
+
+    expect(
+      record(shelf, 'a', [{ kind: 'set', path: pathOf(12), value: nestedValue(32) }]),
+    ).not.toBeNull();
+    expect(
+      record(shelf, 'a', [{ kind: 'set', path: pathOf(12), value: nestedValue(33) }]),
+    ).toBeNull();
   });
 
   it('tells writes apart, and puts them in one order: by phone, then change, then place', () => {
@@ -572,7 +1176,7 @@ describe('what a broken or hostile phone sends', () => {
       ['a', 3, 1],
       ['a', 2, 0],
     ] as const;
-    expect(new Set(stamps.map((at) => writeKey(at))).size).toBe(4);
+    expect(new Set(stamps.map((stamp) => writeKey(stamp))).size).toBe(4);
     expect(compareOwn(['a', 2, 0], ['a', 1, 5])).toBeGreaterThan(0);
     expect(compareOwn(['a', 1, 5], ['a', 2, 0])).toBeLessThan(0);
     expect(compareOwn(['a', 2, 0], ['a', 2, 1])).toBeLessThan(0);
@@ -590,13 +1194,32 @@ describe('what a broken or hostile phone sends', () => {
     const changes = Array.from({ length: 6_000 }, (_, n) => change(`p${String(n)}`, 1, {}, n));
     const started = performance.now();
     const flooded = receive(emptyCopy(), { kind: 'changes', changes });
-    const merged = receive(flooded, messageFor(compact(flooded), {}));
+    const merged = receive(flooded, whole(flooded));
     const after = written(merged, 'z', [setRoom('Mine')]);
     const took = performance.now() - started;
 
-    expect(flooded.state.values.room).toHaveLength(6_000);
-    expect(readCopy(after).values.room).toBe('Mine');
+    expect(cellAt(flooded, ['room'])).toHaveLength(6_000);
+    expect(shown(after, ['room'])).toBe('Mine');
     // It took over 20 s when each write was compared with every other.
+    expect(took).toBeLessThan(4_000);
+  });
+
+  it('takes out an entry that thousands of phones wrote inside, in well under a second', () => {
+    const changes = Array.from({ length: 6_000 }, (_, n) => ({
+      at: { phone: `p${String(n)}`, seq: 1 },
+      saw: {},
+      writes: [setTitle('emma', n), addReader('emma', `r${String(n)}`)],
+    }));
+    const started = performance.now();
+    const flooded = receive(shelf, { kind: 'changes', changes });
+    const merged = receive(flooded, whole(flooded));
+    const after = written(merged, 'z', [removeBook('emma')]);
+    const took = performance.now() - started;
+
+    expect(cellAt(flooded, titleOf('emma'))).toHaveLength(6_001);
+    expect(books(after)).toStrictEqual(['dune']);
+    // The removal replaces 64 phones' writes, of the 6,000 that each wrote a title and a reader.
+    expect(cellAt(after, titleOf('emma'))).toHaveLength(6_001 - 64);
     expect(took).toBeLessThan(4_000);
   });
 
@@ -609,7 +1232,7 @@ describe('what a broken or hostile phone sends', () => {
     const copy = receive(emptyCopy(), { kind: 'changes', changes });
 
     expect(Object.keys(versionOf(copy))).toHaveLength(count);
-    expect(copy.state.values.room).toStrictEqual([{ value: 0, at: ['p0', 1, 0] }]);
+    expect(cellAt(copy, ['room'])).toStrictEqual([{ value: 0, at: ['p0', 1, 0] }]);
     expect(performance.now() - started).toBeLessThan(4_000);
   });
 
@@ -650,64 +1273,63 @@ describe('what a broken or hostile phone sends', () => {
   }, 120_000);
 
   it('takes a message as it would be once stored, whatever JSON leaves out of it', () => {
-    const change = {
-      at: { phone: 'b', seq: 1 },
-      saw: {},
-      writes: [{ kind: 'setValues', values: { room: 'Hall', floor: undefined } }],
+    const message = {
+      kind: 'changes',
+      changes: [
+        {
+          at: { phone: 'b', seq: 1 },
+          saw: {},
+          writes: [{ kind: 'set', path: ['room'], value: { name: 'Hall', floor: undefined } }],
+        },
+      ],
     };
-    const message = { kind: 'changes', changes: [change] };
     const taken = receive(emptyCopy(), message);
 
-    expect(readCopy(taken).values).toStrictEqual({ room: 'Hall' });
+    expect(shown(taken, ['room'])).toStrictEqual({ name: 'Hall' });
     expect(taken).toStrictEqual(receive(emptyCopy(), JSON.parse(JSON.stringify(message))));
   });
 
   it('gives null, and doesn’t throw, for a value JSON can’t hold, written or loaded', () => {
     expect(record(shelf, 'a', [setRoom(undefined)])).toBeNull();
-    expect(
-      record(shelf, 'a', [{ kind: 'setRow', table: 'books', id: 'emma', values: {} }]),
-    ).toBeNull();
+    expect(recordAny(shelf, 'a', [{ kind: 'set', path: ['room'] }])).toBeNull();
     for (const value of [BigInt(10), () => 1, Symbol('s')]) {
       expect(record(shelf, 'a', [setRoom(value)])).toBeNull();
-      const stored = { ...wholeState, values: { room: [{ value, at: ['a', 1, 0] }] } };
+      const stored = wholeWith({ parts: { room: { cell: [{ value, at: ['a', 1, 0] }] } } }).state;
       expect(loadCopy({ state: stored, log: [], compacted: {} })).toBeNull();
     }
   });
 
   it('stops a phone editing under an id whose numbers a whole state has used up, and no other', () => {
-    const used = { ...wholeState, version: { a: Number.MAX_SAFE_INTEGER }, values: {} };
-    const copy = receive(shelf, { kind: 'whole', state: used });
+    const copy = receive(shelf, wholeWith({}, { a: Number.MAX_SAFE_INTEGER }));
 
     // The phone must take a new id, as it does when its page reloads.
     expect(record(copy, 'a', [setRoom('Hall')])).toBeNull();
-    expect(readCopy(written(copy, 'b', [setRoom('Hall')])).values.room).toBe('Hall');
+    expect(shown(written(copy, 'b', [setRoom('Hall')]), ['room'])).toBe('Hall');
   });
 
   it('ends different on two copies that take a whole state and a change which disagree', () => {
     // Known and accepted while the server sends every whole state: sharedDocument.meta.md says why.
-    const lying = {
-      ...wholeState,
-      version: { b: 1 },
-      values: { t: [{ value: 'x', at: ['b', 1, 0] }] },
-    };
+    const lying = wholeWith(
+      { parts: { t: { cell: [{ value: 'x', at: ['b', 1, 0] }] } } },
+      { b: 1 },
+    );
     const told = {
       kind: 'changes',
       changes: [
         {
           at: { phone: 'b', seq: 1 },
           saw: {},
-          writes: [{ kind: 'setValues', values: { u: 'y' } }],
+          writes: [{ kind: 'set', path: ['u'], value: 'y' }],
         },
       ],
     };
-    const whole = { kind: 'whole', state: lying };
     const [one, two] = [
-      receive(receive(emptyCopy(), told), whole),
-      receive(receive(emptyCopy(), whole), told),
+      receive(receive(emptyCopy(), told), lying),
+      receive(receive(emptyCopy(), lying), told),
     ];
 
     expect(versionOf(one)).toStrictEqual(versionOf(two));
-    expect([readCopy(one).values, readCopy(two).values]).toStrictEqual([{}, { t: 'x' }]);
+    expect([shownBeneath(one, []), shownBeneath(two, [])]).toStrictEqual([{}, { '["t"]': 'x' }]);
   });
 
   it('takes one of two changes a phone numbered alike, and a change that waits for itself never', () => {
@@ -718,17 +1340,17 @@ describe('what a broken or hostile phone sends', () => {
     );
 
     expect(versionOf(copy)).toStrictEqual({ a: 1 });
-    expect(readCopy(copy).values.room).toBe('one');
+    expect(shown(copy, ['room'])).toBe('one');
   });
 });
 
 describe('writes of one value made at once', () => {
   function titled(copy: SharedCopy) {
-    return readCopy(copy).rows('books')[0]?.values.title;
+    return title(copy, 'emma');
   }
   /** How many writes of Emma's title `copy` holds. */
   function competing(copy: SharedCopy): number {
-    return copy.state.tables.books?.['id:emma']?.values.title?.length ?? 0;
+    return cellAt(copy, titleOf('emma')).length;
   }
   function phoneName(n: number): string {
     return `p${String(n).padStart(3, '0')}`;
@@ -753,10 +1375,10 @@ describe('writes of one value made at once', () => {
     const both = flooded(2);
     const after = written(both, 'c', [setTitle('emma', 'Settled')]);
 
-    for (const message of [messageFor(compact(both), {}), messageFor(both, {})]) {
+    for (const message of [whole(both), messageFor(both, {})]) {
       expect(receive(after, message).state).toStrictEqual(after.state);
     }
-    expect(receive(both, messageFor(compact(after), {})).state).toStrictEqual(after.state);
+    expect(receive(both, whole(after)).state).toStrictEqual(after.state);
   });
 
   it('never stop the next write, however many there are, and go 64 phones at a time', () => {
@@ -769,9 +1391,7 @@ describe('writes of one value made at once', () => {
     expect([crowd, once, twice, thrice].map(competing)).toStrictEqual([150, 87, 23, 1]);
     expect([once, twice, thrice].map(titled)).toStrictEqual(['Once', 'Twice', 'Thrice']);
     // Those last in stamp order go first, so what's left beside a new write is the first of them.
-    const left = twice.state.tables.books?.['id:emma']?.values.title?.map(
-      ({ at: [phone] }) => phone,
-    );
+    const left = cellAt(twice, titleOf('emma')).map(({ at: [phone] }) => phone);
     expect(left).toContain('p000');
     expect(left).not.toContain('p149');
   });
@@ -786,6 +1406,44 @@ describe('writes of one value made at once', () => {
 
     expect(titled(once)).not.toBe('Mine');
     expect([competing(thrice), titled(thrice)]).toStrictEqual([1, 'Mine']);
+  });
+
+  it('go 64 phones at a time when the entry they’re inside is taken out', () => {
+    // Emma's own phone, and the 150 that each named her, have a write inside her entry.
+    const crowd = flooded(150);
+    const once = written(crowd, 'zoe', [removeBook('emma')]);
+    const twice = written(once, 'zoe', [removeBook('emma')]);
+    const thrice = written(twice, 'zoe', [removeBook('emma')]);
+
+    expect([crowd, once, twice, thrice].map(competing)).toStrictEqual([150, 86, 22, 0]);
+    // The first phone's word that she's in stays until a removal has heard it. Zoe's own word,
+    // from the phone whose id sorts last, is the one that shows.
+    expect([once, twice, thrice].map((copy) => bookEntry(copy, 'emma')?.here)).toStrictEqual([
+      [
+        { value: true, at: ['a', 1, 0] },
+        { value: false, at: ['zoe', 1, 0] },
+      ],
+      [
+        { value: true, at: ['a', 1, 0] },
+        { value: false, at: ['zoe', 2, 0] },
+      ],
+      [{ value: false, at: ['zoe', 3, 0] }],
+    ]);
+    expect([once, twice, thrice].map(books)).toStrictEqual([['dune'], ['dune'], ['dune']]);
+  });
+
+  it('may leave an entry in after its removal while over 64 are left inside it, until it has taken them out', () => {
+    // '0' sorts before Emma's own phone, whose word that she's in shows until a removal hears it.
+    const crowd = flooded(150);
+    const once = written(crowd, '0', [removeBook('emma')]);
+    const thrice = written(once, '0', [removeBook('emma'), removeBook('emma')]);
+
+    expect(books(once)).toStrictEqual(['emma', 'dune']);
+    expect(books(thrice)).toStrictEqual(['dune']);
+    expect(bookEntry(thrice, 'emma')).toStrictEqual({
+      placed: { after: null, at: ['a', 1, 0] },
+      here: [{ value: false, at: ['0', 3, 0] }],
+    });
   });
 
   const at = { phone: 'b', seq: 1 };
@@ -829,72 +1487,56 @@ describe('writes of one value made at once', () => {
 });
 
 describe('what a description reads', () => {
-  function row(id: string): Write {
-    return {
-      kind: 'addRow',
-      table: 't',
-      id,
-      given: {},
-      values: { n: id },
-    };
-  }
-  function link(value: unknown): Write {
-    return {
-      kind: 'setLink',
-      link: 'l',
-      from: { table: 't', id: 'a' },
-      to: { table: 't', id: 'b' },
-      value,
-    };
-  }
-
-  it('lists a table’s stored rows in list order, less those removed, and none for no table', () => {
-    const copy = written(emptyCopy(), 'p', [
-      row('a'),
-      row('b'),
-      row('c'),
-      { kind: 'removeRow', table: 't', id: 'b' },
-    ]);
-
-    expect(storedRows(copy, 't').map(({ id }) => id)).toStrictEqual(['a', 'c']);
-    expect(storedRows(copy, 't')[0]?.row.values.n?.map(({ value }) => value)).toStrictEqual(['a']);
-    expect(storedRows(copy, 'other')).toStrictEqual([]);
-  });
-
-  it('keeps a stored row the same object until it changes', () => {
-    const before = written(emptyCopy(), 'p', [row('a'), row('b')]);
-    const after = written(before, 'p', [
-      { kind: 'setRow', table: 't', id: 'b', values: { n: 'x' } },
-    ]);
-
-    expect(storedRows(after, 't')[0]?.row).toBe(storedRows(before, 't')[0]?.row);
-    expect(storedRows(after, 't')[1]?.row).not.toBe(storedRows(before, 't')[1]?.row);
-  });
-
-  it('gives a link’s writes, and nothing for one never set', () => {
-    const copy = written(emptyCopy(), 'p', [row('a'), row('b'), link(true)]);
-    const [from, to] = [
-      { table: 't', id: 'a' },
-      { table: 't', id: 'b' },
+  function item(id: string, after: string | null): readonly Write[] {
+    return [
+      { kind: 'add', path: ['t', [id]], after },
+      { kind: 'set', path: ['t', [id], 'n'], value: id },
     ];
+  }
 
-    expect(storedLink(copy, 'l', from, to)?.map(({ value }) => value)).toStrictEqual([true]);
-    expect(storedLink(copy, 'l', to, from)).toBeUndefined();
-    expect(storedLink(copy, 'none', from, to)).toBeUndefined();
+  it('finds the node at a path, and none where nothing is stored', () => {
+    const copy = written(emptyCopy(), 'p', [
+      ...item('a', null),
+      ...item('b', 'a'),
+      { kind: 'remove', path: ['t', ['b']] },
+    ]);
+    const { root } = copy.state;
+
+    expect(nodeAt(root, [])).toBe(root);
+    expect(nodeAt(root, ['t', ['a'], 'n'])).toStrictEqual({
+      cell: [{ value: 'a', at: ['p', 2, 0] }],
+    });
+    expect(Object.keys(nodeAt(root, ['t'])?.entries ?? {})).toStrictEqual(['id:a', 'id:b']);
+    // An entry that was taken out holds no node, though it keeps its place.
+    expect(nodeAt(root, ['t', ['b']])).toBeUndefined();
+    expect(nodeAt(root, ['t', ['c']])).toBeUndefined();
+    expect(nodeAt(root, ['t', ['a'], 'other'])).toBeUndefined();
+    expect(nodeAt(root, ['other'])).toBeUndefined();
+    expect(nodeAt(root, ['other', ['a'], 'n'])).toBeUndefined();
+  });
+
+  it('keeps a stored node the same object until it changes', () => {
+    const before = written(emptyCopy(), 'p', [...item('a', null), ...item('b', 'a')]);
+    const after = written(before, 'p', [{ kind: 'set', path: ['t', ['b'], 'n'], value: 'x' }]);
+
+    expect(nodeAt(after.state.root, ['t', ['a']])).toBe(nodeAt(before.state.root, ['t', ['a']]));
+    expect(nodeAt(after.state.root, ['t', ['b']])).not.toBe(
+      nodeAt(before.state.root, ['t', ['b']]),
+    );
   });
 
   it('puts writes made at once in every copy’s order, so the last is the one shown', () => {
-    const base = written(emptyCopy(), 'p', [row('a'), row('b')]);
-    const [z, b] = [written(base, 'z', [link('from z')]), written(base, 'b', [link('from b')])];
-    const [from, to] = [
-      { table: 't', id: 'a' },
-      { table: 't', id: 'b' },
+    // Two phones say at once whether Ana has read Emma.
+    const [z, b] = [
+      written(shelf, 'z', [addReader('emma', 'ana')]),
+      written(shelf, 'b', [removeReader('emma', 'ana')]),
     ];
 
     for (const copy of [receive(z, messageFor(b, {})), receive(b, messageFor(z, {}))]) {
-      const cell = storedLink(copy, 'l', from, to);
-      expect(cell === undefined ? [] : writtenIn(cell)).toStrictEqual(['from b', 'from z']);
-      expect(readCopy(copy).link('l', from, to)).toBe('from z');
+      const here = nodeAt(copy.state.root, [...bookAt('emma'), 'readBy'])?.entries?.['id:ana']
+        ?.here;
+      expect(here === undefined ? [] : writtenIn(here)).toStrictEqual([false, true]);
+      expect(isIn(copy, readerAt('emma', 'ana'))).toBe(true);
     }
   });
 });
@@ -902,7 +1544,7 @@ describe('what a description reads', () => {
 describe('joinCopies', () => {
   /** `copy` as one that took it whole holds it: with no log, and `upTo` of each phone compacted. */
   function tookWhole(copy: SharedCopy): SharedCopy {
-    return receive(emptyCopy(), messageFor(compact(copy), {}));
+    return receive(emptyCopy(), whole(copy));
   }
   /** What a server that holds `held` is sent by `copy`, and ends with. */
   function sentTo(held: SharedCopy, copy: SharedCopy) {
@@ -919,16 +1561,16 @@ describe('joinCopies', () => {
     // The server holds the shelf, and is sent the one change, not a whole state it would refuse.
     const { kind, after } = sentTo(shelf, joined);
     expect(kind).toBe('changes');
-    expect(readCopy(after).rows('books')[0]?.values).toStrictEqual({ title: 'Emma!' });
+    expect(title(after, 'emma')).toBe('Emma!');
   });
 
   it('keeps what each of two tabs holds unsent, in either order', () => {
     const loaded = tookWhole(shelf);
     const left = written(loaded, 'b', [setTitle('emma', 'Left')]);
-    const right = written(written(loaded, 'c', [addBook('kim')]), 'c', [setTitle('kim', 'Kim')]);
+    const right = written(loaded, 'c', [addBook('kim', 'dune'), setTitle('kim', 'Kim')]);
 
     for (const joined of [joinCopies(left, right), joinCopies(right, left)]) {
-      expect(joined.state).toStrictEqual(receive(left, messageFor(compact(right), {})).state);
+      expect(joined.state).toStrictEqual(receive(left, whole(right)).state);
       expect(joined.compacted).toStrictEqual({ a: 2 });
       expect(joined.log.map(({ at }) => `${at.phone} ${String(at.seq)}`).toSorted()).toStrictEqual([
         'b 1',
@@ -941,7 +1583,7 @@ describe('joinCopies', () => {
   });
 
   it('keeps each change once, and each phone’s in the order it made them', () => {
-    const more = written(shelf, 'a', [addBook('kim'), addBook('it')]);
+    const more = written(shelf, 'a', [addBook('kim', 'dune'), addBook('it', 'kim')]);
     // One holds the phone's first two changes, the other its last three.
     const early = receive(emptyCopy(), { kind: 'changes', changes: more.log.slice(0, 2) });
     const late = { ...more, log: more.log.slice(1), compacted: { a: 1 } };
@@ -953,7 +1595,7 @@ describe('joinCopies', () => {
   });
 
   it('gives up a phone’s earlier changes when the other’s begin past where they end', () => {
-    const more = written(shelf, 'a', [addBook('kim'), addBook('it')]);
+    const more = written(shelf, 'a', [addBook('kim', 'dune'), addBook('it', 'kim')]);
     // One holds only the first change, the other only the fourth: the middle two are in neither.
     const early = receive(emptyCopy(), { kind: 'changes', changes: more.log.slice(0, 1) });
     const late = { ...more, log: more.log.slice(3), compacted: { a: 3 } };
@@ -980,7 +1622,7 @@ describe('isReadable', () => {
   it('says no to a change a newer app made, and takes it once this app knows it', () => {
     const message = {
       kind: 'changes',
-      changes: [...shelf.log, { at, saw: {}, writes: [{ kind: 'moveRow' }] }],
+      changes: [...shelf.log, { at, saw: {}, writes: [{ kind: 'move' }] }],
     };
 
     expect(isReadable(message)).toBe(false);
@@ -1001,7 +1643,7 @@ describe('versions', () => {
   });
 
   it('sends its own unsent changes one by one after it merges a whole state', () => {
-    const other = compact(written(emptyCopy(), 'b', [addBook('kim')]));
+    const other = compact(written(emptyCopy(), 'b', [addBook('kim', null)]));
     const copy = receive(shelf, messageFor(other, {}));
 
     expect(messageFor(copy, versionOf(other))).toStrictEqual({
@@ -1012,23 +1654,23 @@ describe('versions', () => {
   });
 
   it('keeps only the changes it can still send once a whole state brings later ones', () => {
-    const later = compact(written(shelf, 'a', [addBook('kim')]));
-    const mine = written(shelf, 'c', [addBook('it')]);
+    const more = compact(written(shelf, 'a', [addBook('kim', 'dune')]));
+    const mine = written(shelf, 'c', [addBook('it', 'dune')]);
 
-    expect(receive(mine, messageFor(later, {})).log).toStrictEqual(mine.log.slice(-1));
+    expect(receive(mine, messageFor(more, {})).log).toStrictEqual(mine.log.slice(-1));
   });
 });
 
 describe('a document that lasts', () => {
-  it('lists ten thousand rows, each after the last, without running out of stack', () => {
-    const writes = Array.from({ length: 5_000 }, (_, n) => n);
+  it('lists ten thousand items, each after the last, without running out of stack', () => {
+    const ids = Array.from({ length: 10_000 }, (_, n) => `b${String(n)}`);
     const copy = [0, 5_000].reduce(
       (before, from) =>
-        record(
+        made(
           before,
           'a',
-          writes.map((n) => addBook(`b${String(from + n)}`)),
-        )!,
+          ids.slice(from, from + 5_000).map((id, n) => addBook(id, ids[from + n - 1] ?? null)),
+        ),
       emptyCopy(),
     );
 
@@ -1052,13 +1694,31 @@ describe('a document that lasts', () => {
       shelf,
     );
 
-    expect(copy.state.tables.books?.['id:emma']?.values.title).toHaveLength(1);
+    expect(cellAt(copy, titleOf('emma'))).toHaveLength(1);
+  });
+
+  it('stays the same size however often phones take an entry out and put it back in turn', () => {
+    const copy = Array.from({ length: 40 }, (_, n) => `p${String(n % 4)}`).reduce(
+      (before, phone, n) =>
+        written(before, phone, [
+          n % 2 === 0 ? removeBook('emma') : addBook('emma', 'dune'),
+          setTitle('emma', n),
+        ]),
+      shelf,
+    );
+
+    // The last phone put her back, then named her: each replaced all it had heard.
+    expect(bookEntry(copy, 'emma')).toStrictEqual({
+      placed: { after: null, at: ['a', 1, 0] },
+      here: [{ value: true, at: ['p3', 19, 0] }],
+      node: { parts: { title: { cell: [{ value: 39, at: ['p3', 20, 0] }] } } },
+    });
   });
 });
 
 describe('what phones have already stored', () => {
-  // Never edit this copy. If it no longer loads, phones lose what they stored: read "Change how a
-  // document is stored" in sharedDocument.readme.md.
+  // Never edit these copies. Each is as a phone stored it under a format this app has had: read
+  // "Change how a document is stored" in sharedDocument.readme.md.
   const at = { phone: 'a', seq: 1, write: 0 };
   const storedByFormat1 = {
     state: {
@@ -1144,32 +1804,132 @@ describe('what phones have already stored', () => {
     expect(loadCopy({ ...storedByFormat4, state: { ...state, format: 3 } })).toBeNull();
   });
 
-  it('still loads, and says the same', () => {
-    const copy = loadCopy(storedByFormat4)!;
-    const view = readCopy(copy);
+  it('reads no copy from format 4, which held values, tables of rows, and links', () => {
+    const { state } = storedByFormat4;
 
-    expect(storable(copy)).toStrictEqual(storedByFormat4);
-    expect(view.values).toStrictEqual({
-      opened: Temporal.PlainDate.from('2026-12-19'),
-      room: 'Study',
-    });
-    expect(view.rows('books')).toStrictEqual([
-      { id: 'emma', given: { by: 'Austen' }, values: { title: 'Emma' } },
-    ]);
-    expect(view.link('read', { table: 'books', id: 'emma' }, { table: 'readers', id: 'ana' })).toBe(
-      true,
-    );
-    expect(view.link('read', { table: 'books', id: 'it' }, { table: 'readers', id: 'ana' })).toBe(
-      undefined,
-    );
+    expect(loadCopy(storedByFormat4)).toBeNull();
+    // Nor as this format, by its number alone, or with nothing in its log or its state.
+    expect(loadCopy({ ...storedByFormat4, state: { ...state, format: 5 } })).toBeNull();
+    expect(loadCopy({ ...storedByFormat4, log: [] })).toBeNull();
+    expect(
+      loadCopy({
+        ...storedByFormat4,
+        state: { format: 5, version: state.version, values: {}, tables: {}, links: {} },
+        log: [],
+      }),
+    ).toBeNull();
+    expect(
+      loadCopy({ ...storedByFormat4, state: { format: 5, version: state.version, root: {} } }),
+    ).toBeNull();
   });
 
-  it.each([null, undefined, 'a copy', {}, { ...storedByFormat4, more: 1 }])(
-    'reads no copy from %j',
-    (value) => {
-      expect(loadCopy(value)).toBeNull();
+  const storedByFormat5 = {
+    state: {
+      format: 5,
+      version: { a: 3, b: 2 },
+      root: {
+        parts: {
+          opened: {
+            cell: [
+              { value: { $type: 'Temporal.PlainDate', $value: '2026-12-19' }, at: ['a', 2, 0] },
+            ],
+          },
+          // Two phones named the room at once.
+          room: {
+            cell: [
+              { value: 'Hall', at: ['a', 1, 0] },
+              { value: 'Study', at: ['b', 1, 0] },
+            ],
+          },
+          books: {
+            entries: {
+              'id:emma': {
+                placed: { after: null, at: ['a', 1, 1] },
+                here: [{ value: true, at: ['a', 1, 1] }],
+                node: {
+                  parts: {
+                    title: { cell: [{ value: 'Emma', at: ['a', 1, 2] }] },
+                    readBy: { entries: { 'id:ana': { here: [{ value: true, at: ['b', 2, 0] }] } } },
+                  },
+                },
+              },
+              // Taken out by a phone that hadn't heard it was named.
+              'id:dune': {
+                placed: { after: 'emma', at: ['a', 1, 3] },
+                here: [{ value: false, at: ['a', 3, 0] }],
+                node: { parts: { title: { cell: [{ value: 'Dune', at: ['b', 2, 1] }] } } },
+              },
+            },
+          },
+        },
+      },
     },
-  );
+    log: [
+      {
+        at: { phone: 'b', seq: 2 },
+        saw: { a: 1 },
+        writes: [
+          { kind: 'add', path: ['books', ['emma'], 'readBy', ['ana']] },
+          { kind: 'set', path: ['books', ['dune'], 'title'], value: 'Dune' },
+        ],
+      },
+      {
+        at: { phone: 'a', seq: 3 },
+        saw: {},
+        writes: [{ kind: 'remove', path: ['books', ['dune']] }],
+      },
+    ],
+    compacted: { a: 2, b: 1 },
+  };
+
+  it('still loads a copy from format 5, and says the same', () => {
+    const copy = loadCopy(storedByFormat5)!;
+
+    expect(storable(copy)).toStrictEqual(storedByFormat5);
+    expect(shown(copy, ['opened'])).toStrictEqual(Temporal.PlainDate.from('2026-12-19'));
+    expect(heldText(shown(copy, ['opened']))).toBe('Temporal.PlainDate 2026-12-19');
+    expect(shown(copy, ['room'])).toBe('Study');
+    expect(placed(copy)).toStrictEqual(['emma', 'dune']);
+    expect(books(copy)).toStrictEqual(['emma']);
+    expect(shownBeneath(copy, ['books'])).toStrictEqual({
+      [hereOf(bookAt('emma'))]: true,
+      [JSON.stringify(titleOf('emma'))]: 'Emma',
+      [hereOf(readerAt('emma', 'ana'))]: true,
+      [hereOf(bookAt('dune'))]: false,
+      [JSON.stringify(titleOf('dune'))]: 'Dune',
+    });
+    expect(copy.log).toStrictEqual(storedByFormat5.log);
+    expect(copy.compacted).toStrictEqual({ a: 2, b: 1 });
+  });
+
+  it('says the same once a copy it loaded is stored and loaded again, and goes on from there', () => {
+    const copy = loadCopy(storedByFormat5)!;
+    const again = loadCopy(JSON.parse(JSON.stringify(storable(copy))))!;
+
+    expect(storable(again)).toStrictEqual(storedByFormat5);
+    expect(again).toStrictEqual(copy);
+    // A phone that has heard it all puts Dune back, and its title is gone with what it held.
+    const back = made(again, 'c', [{ kind: 'add', path: bookAt('dune') }]);
+    expect(books(back)).toStrictEqual(['emma', 'dune']);
+    expect(title(back, 'dune')).toBeUndefined();
+    expect(back.log.at(-1)).toStrictEqual({
+      at: { phone: 'c', seq: 1 },
+      saw: { a: 3, b: 2 },
+      writes: [{ kind: 'add', path: ['books', ['dune']] }],
+    });
+  });
+
+  it.each([
+    null,
+    undefined,
+    'a copy',
+    {},
+    { ...storedByFormat5, more: 1 },
+    { ...storedByFormat5, log: storedByFormat4.log },
+    { state: storedByFormat5.state },
+  ])('reads no copy from %j', (value) => {
+    expect(loadCopy(value)).toBeNull();
+  });
 });
 
 describe('a date or a time', () => {
@@ -1184,6 +1944,9 @@ describe('a date or a time', () => {
     ['Temporal.ZonedDateTime', Temporal.ZonedDateTime.from('2026-12-19T20:15+01:00[Europe/Paris]')],
     ['Temporal.Duration', Temporal.Duration.from('P1DT2H')],
   ];
+  function setHeld(value: unknown): Write {
+    return { kind: 'set', path: ['held'], value };
+  }
   /** What `copy` gives another copy, as the text that crosses to it. */
   function sent(copy: SharedCopy): unknown {
     return JSON.parse(JSON.stringify(messageFor(copy, {})));
@@ -1196,58 +1959,61 @@ describe('a date or a time', () => {
   it.each(HELD)(
     'holds a %s as what it is: where it’s written, on another phone, and after a reload',
     (type, value) => {
-      const copy = written(emptyCopy(), 'a', [{ kind: 'setValues', values: { held: value } }]);
-      const shown = [
+      const copy = written(emptyCopy(), 'a', [setHeld(value)]);
+      const copies = [
         copy,
         receive(emptyCopy(), sent(copy)),
         reloaded(copy),
         reloaded(compact(copy)),
       ];
 
-      for (const each of shown) {
-        const read = readCopy(each).values.held;
+      for (const each of copies) {
+        const read = shown(each, ['held']);
         expect(read).toStrictEqual(value);
+        expect(heldText(read)).toBe(heldText(value));
         expect(Object.getPrototypeOf(read)).toBe(Object.getPrototypeOf(value));
       }
-      expect(storable(copy).state.values.held?.[0]?.value).toStrictEqual({
+      expect(cellAt(storable(copy), ['held'])[0]?.value).toStrictEqual({
         $type: type,
         $value: heldText(value)?.slice(type.length + 1),
       });
     },
   );
 
-  it('holds one inside a list or an object, in a row, and on a link', () => {
+  it('holds one inside a list or an object, in a list’s item, and inside a set’s member', () => {
     const inside = { on: day, at: [Temporal.PlainTime.from('20:15'), { deep: [day] }] };
-    const emma = { table: 'books', id: 'emma' };
-    const ana = { table: 'readers', id: 'ana' };
+    const due: Path = [...bookAt('emma'), 'due'];
+    const readOn: Path = [...readerAt('emma', 'ana'), 'on'];
     const copy = written(emptyCopy(), 'a', [
-      { kind: 'setValues', values: { inside } },
-      { kind: 'addRow', table: 'books', id: 'emma', given: { on: day }, values: { due: day } },
-      { kind: 'addRow', table: 'readers', id: 'ana', given: {}, values: {} },
-      { kind: 'setLink', link: 'read', from: emma, to: ana, value: day },
+      { kind: 'set', path: ['inside'], value: inside },
+      addBook('emma', null),
+      { kind: 'set', path: due, value: day },
+      addReader('emma', 'ana'),
+      { kind: 'set', path: readOn, value: day },
     ]);
 
     for (const each of [copy, receive(emptyCopy(), sent(copy)), reloaded(copy)]) {
-      const view = readCopy(each);
-      expect(view.values).toStrictEqual({ inside });
-      expect(view.rows('books')).toStrictEqual([
-        { id: 'emma', given: { on: day }, values: { due: day } },
-      ]);
-      expect(view.link('read', emma, ana)).toStrictEqual(day);
+      expect(shown(each, ['inside'])).toStrictEqual(inside);
+      expect(heldText(shown(each, due))).toBe('Temporal.PlainDate 2026-12-19');
+      expect(heldText(shown(each, readOn))).toBe('Temporal.PlainDate 2026-12-19');
+      expect(books(each)).toStrictEqual(['emma']);
+      expect(isIn(each, readerAt('emma', 'ana'))).toBe(true);
     }
   });
 
   it('sends and stores nothing but what JSON holds, and the copy itself when it holds no such value', () => {
-    const copy = written(shelf, 'a', [{ kind: 'setValues', values: { on: day, list: [day] } }]);
+    const copy = written(shelf, 'a', [
+      { kind: 'set', path: ['on'], value: day },
+      { kind: 'set', path: ['list'], value: [day] },
+    ]);
     const kept = storable(copy);
 
     expect(JSON.parse(JSON.stringify(kept))).toStrictEqual(kept);
     expect(JSON.parse(JSON.stringify(messageFor(copy, {})))).toStrictEqual(messageFor(copy, {}));
-    expect(JSON.parse(JSON.stringify(messageFor(compact(copy), {})))).toStrictEqual(
-      messageFor(compact(copy), {}),
-    );
+    expect(JSON.parse(JSON.stringify(whole(copy)))).toStrictEqual(whole(copy));
     expect(storable(shelf)).toBe(shelf);
-    expect(storable(copy).state.tables).toBe(copy.state.tables);
+    // The part of the copy that holds no date is the same object, stored.
+    expect(nodeAt(storable(copy).state.root, ['books'])).toBe(nodeAt(copy.state.root, ['books']));
   });
 
   it.each([
@@ -1272,20 +2038,14 @@ describe('a date or a time', () => {
   ])('keeps %s as it came, and passes it on', (_, tagged) => {
     const message = {
       kind: 'changes',
-      changes: [
-        {
-          at: { phone: 'z', seq: 1 },
-          saw: {},
-          writes: [{ kind: 'setValues', values: { held: tagged } }],
-        },
-      ],
+      changes: [{ at: { phone: 'z', seq: 1 }, saw: {}, writes: [setHeld(tagged)] }],
     };
     const copy = receive(emptyCopy(), message);
     const next = receive(emptyCopy(), sent(copy));
 
-    expect(readCopy(copy).values).toStrictEqual({ held: tagged });
-    expect(readCopy(next).values).toStrictEqual({ held: tagged });
-    expect(readCopy(reloaded(next)).values).toStrictEqual({ held: tagged });
+    expect(shown(copy, ['held'])).toStrictEqual(tagged);
+    expect(shown(next, ['held'])).toStrictEqual(tagged);
+    expect(shown(reloaded(next), ['held'])).toStrictEqual(tagged);
     expect(storable(next).state).toStrictEqual(storable(copy).state);
   });
 
@@ -1302,20 +2062,20 @@ describe('a date or a time', () => {
     ];
 
     for (const value of refused) {
-      expect(record(emptyCopy(), 'a', [{ kind: 'setValues', values: { held: value } }])).toBeNull();
+      expect(record(emptyCopy(), 'a', [setHeld(value)])).toBeNull();
+      // Wherever in the document it's written.
+      expect(
+        record(emptyCopy(), 'a', [{ kind: 'set', path: [...bookAt('emma'), 'due'], value }]),
+      ).toBeNull();
     }
-    expect(
-      record(emptyCopy(), 'a', [
-        { kind: 'setValues', values: { held: { $type: 'Later', $value: 1 } } },
-      ]),
-    ).not.toBeNull();
+    expect(record(emptyCopy(), 'a', [setHeld({ $type: 'Later', $value: 1 })])).not.toBeNull();
   });
 
   it('takes an object of no class with a date in it, and gives it back', () => {
     const bare: unknown = Object.assign(Object.create(null), { a: [day] });
-    const copy = record(emptyCopy(), 'a', [{ kind: 'setValues', values: { held: bare } }]);
+    const copy = record(emptyCopy(), 'a', [setHeld(bare)]);
 
-    expect(readCopy(copy!).values.held).toStrictEqual({ a: [day] });
+    expect(shown(copy!, ['held'])).toStrictEqual({ a: [day] });
   });
 
   it('refuses a value whose text reads back as another, so none is stored as a plain object', () => {
@@ -1330,10 +2090,8 @@ describe('a date or a time', () => {
     ];
 
     for (const value of odd) {
-      expect(record(emptyCopy(), 'a', [{ kind: 'setValues', values: { held: value } }])).toBeNull();
-      expect(
-        record(emptyCopy(), 'a', [{ kind: 'setValues', values: { held: [value] } }]),
-      ).toBeNull();
+      expect(record(emptyCopy(), 'a', [setHeld(value)])).toBeNull();
+      expect(record(emptyCopy(), 'a', [setHeld([value])])).toBeNull();
     }
   });
 
@@ -1343,7 +2101,7 @@ describe('a date or a time', () => {
     const state = {
       ...emptyCopy().state,
       version: { a: 1 },
-      values: { held: [{ value: deep, at: ['a', 1, 0] }] },
+      root: { parts: { held: { cell: [{ value: deep, at: ['a', 1, 0] }] } } },
     };
     const inUse = { ...emptyCopy(), state };
 
@@ -1360,11 +2118,9 @@ describe('a date or a time', () => {
     const long = Array.from({ length: 200 }, () => day);
 
     for (const value of [deep, deeper, long]) {
-      expect(record(emptyCopy(), 'a', [{ kind: 'setValues', values: { held: value } }])).toBeNull();
+      expect(record(emptyCopy(), 'a', [setHeld(value)])).toBeNull();
     }
-    expect(
-      record(emptyCopy(), 'a', [{ kind: 'setValues', values: { held: long.slice(0, 100) } }]),
-    ).not.toBeNull();
+    expect(record(emptyCopy(), 'a', [setHeld(long.slice(0, 100))])).not.toBeNull();
   });
 
   it('tells a date from the text it writes as, whichever comes first, where two writes share a stamp', () => {
@@ -1383,20 +2139,25 @@ describe('a date or a time', () => {
   });
 
   it('gives the same from copies that took a date and other writes in any order', () => {
-    const one = written(emptyCopy(), 'a', [{ kind: 'setValues', values: { on: day } }]);
-    const two = written(emptyCopy(), 'b', [{ kind: 'setValues', values: { on: '2026-12-19' } }]);
-    const three = written(emptyCopy(), 'c', [
-      { kind: 'setValues', values: { on: Temporal.PlainDate.from('2026-12-20') } },
-    ]);
+    function setOn(value: unknown): Write {
+      return { kind: 'set', path: ['on'], value };
+    }
+    const one = written(emptyCopy(), 'a', [setOn(day)]);
+    const two = written(emptyCopy(), 'b', [setOn('2026-12-19')]);
+    const three = written(emptyCopy(), 'c', [setOn(Temporal.PlainDate.from('2026-12-20'))]);
     const ab = receive(receive(one, sent(two)), sent(three));
     const ba = receive(receive(three, sent(two)), sent(one));
-    const whole = receive(emptyCopy(), sent(compact(ab)));
+    const all = receive(emptyCopy(), sent(compact(ab)));
 
     expect(storable(ab).state).toStrictEqual(storable(ba).state);
-    expect(storable(whole).state).toStrictEqual(storable(ab).state);
-    expect(readCopy(ab).values).toStrictEqual(readCopy(ba).values);
-    expect(writtenIn(ab.state.values.on!)).toStrictEqual(writtenIn(ba.state.values.on!));
-    expect(writtenIn(ab.state.values.on!)).toHaveLength(3);
+    expect(storable(all).state).toStrictEqual(storable(ab).state);
+    expect(shown(ab, ['on'])).toStrictEqual(shown(ba, ['on']));
+    expect(writtenIn(cellAt(ab, ['on'])).map(heldText)).toStrictEqual([
+      'Temporal.PlainDate 2026-12-19',
+      null,
+      'Temporal.PlainDate 2026-12-20',
+    ]);
+    expect(writtenIn(cellAt(ba, ['on']))).toStrictEqual(writtenIn(cellAt(ab, ['on'])));
   });
 
   it('reads back what it encoded, and encodes back what it read', () => {

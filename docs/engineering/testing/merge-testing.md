@@ -44,26 +44,26 @@ describeMerging<ShelfEdit, Shelf>('a bookshelf', {
 
 ### When to write one
 
-- **Write one for each module that describes a shared document, or calls `record`.** `npm run lint` fails without it ([`check-merge-tests.ts`](../../../scripts/check-merge-tests.ts)).
+- **Write one for each module that describes a shared document,** which is each that imports `shared`. `npm run lint` fails without it ([`check-merge-tests.ts`](../../../scripts/check-merge-tests.ts)).
 - **It plays honest phones only.** What a broken or hostile phone can send is tested in [`sharedDocument.hostile.property.test.ts`](../../../src/utils/sharedDocument.hostile.property.test.ts), for the shared document itself.
 - **Put other checks in `<module>.test.ts`:** which edits are refused, and a stored copy that must still load.
 
 ### Writing one
 
-- **`opening`:** give two of each kind of row, so phones have something to race on.
-- **`edits`:** give one entry for each kind of edit. Use `pick` to choose among what the phone shows, and `fresh` in a new row's id.
+- **`opening`:** give two of each kind of list item, so phones have something to race on.
+- **`edits`:** give one entry for each kind of edit. Use `pick` to choose among what the phone shows, and `fresh` in a new item's id.
   - **Write a value as given, not as a toggle of what's shown.** Two phones that show the same would toggle alike, and never disagree.
   - **Offer few values to choose from,** some of them blank or odd.
 - **`always`:** a rule every copy keeps at every moment, even after a broken phone writes junk.
-- **`settled`:** a rule that needs to know what was done. `made` lists every edit, in the order phones made them. Of edits to one value made at once, none is last: ask `shownOf` which one shows. For example, each item has the price it was last given.
+- **`settled`:** a rule that needs to know what was done. `made` lists every edit, in the order phones made them. Of edits to one value made at once, none is last: ask `shownOf` which one shows. For example, each item has the price it was last given. For a part that resolves its own way, as a set does, ask `unreplacedOf` for all of them.
 - **Check a rule against `made`, not against another copy.** A merge that's wrong the same way everywhere still agrees with itself.
 
 ### When one fails
 
 - **Read the test's name first.** It says which promise broke, and a broken rule of yours is named in the error.
-- **When only your rule fails,** look at your module's actions and its `show` step, or at the rule.
-- **When a promise fails and only your module changed,** look for `show` using something that isn't in the copy, such as the clock.
-- **When "makes every kind of edit, race and fault" fails,** make the edits it names easier to reach. Give fewer values to pick from, or a row more in `opening`. Don't lower its 5%.
+- **When only your rule fails,** look at your module's actions and its `select`, or at the rule.
+- **When a promise fails and only your module changed,** look for a `select` or a resolver using something that isn't in the copy, such as the clock.
+- **When "makes every kind of edit, race and fault" fails,** make the edits it names easier to reach. Give fewer values to pick from, or an item more in `opening`. Don't lower its 5%.
 - **Otherwise follow [When one fails](property-testing.md#when-one-fails).**
 
 ## Changing this document

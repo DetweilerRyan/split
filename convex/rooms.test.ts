@@ -185,7 +185,7 @@ describe('what the server takes from a phone', () => {
       const changes = Array.from({ length: phones }, (_, n) => ({
         at: { phone: `p${String(n)}`, seq: 1 },
         saw: {},
-        writes: [{ kind: 'setValues', values: { title: n } }],
+        writes: [{ kind: 'set', path: ['title'], value: n }],
       }));
       return JSON.stringify({ kind: 'changes', changes });
     }

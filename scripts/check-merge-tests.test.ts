@@ -5,7 +5,7 @@ import { type Code, problems } from './check-merge-tests.ts';
 const file = 'src/domain/trip/sharedTrip.ts';
 const builds: Code = {
   file,
-  text: "import {\n  type SharedCopy,\n  readCopy,\n  record,\n} from '@/utils/sharedDocument';\n",
+  text: "import {\n  type SharedCopy,\n  type Writes,\n  shared,\n} from '@/utils/sharedDocument';\n",
 };
 const test: Code = {
   file: 'src/domain/trip/sharedTrip.merge.property.test.ts',
@@ -13,9 +13,9 @@ const test: Code = {
 };
 
 describe('problems', () => {
-  it('names a module that changes a shared document with no merge test beside it', () => {
+  it('names a module that describes a shared document with no merge test beside it', () => {
     expect(problems([builds])).toStrictEqual([
-      `${file} changes a shared document, but src/domain/trip/sharedTrip.merge.property.test.ts doesn't call describeMerging. Add it as docs/engineering/testing/merge-testing.md says.`,
+      `${file} describes a shared document, but src/domain/trip/sharedTrip.merge.property.test.ts doesn't call describeMerging. Add it as docs/engineering/testing/merge-testing.md says.`,
     ]);
   });
 
@@ -29,33 +29,31 @@ describe('problems', () => {
 
   it.each([
     ['only syncs copies', "import { receive, versionOf } from '@/utils/sharedDocument';"],
-    ['imports another `record`', "import { record } from './tape';"],
+    ['imports another `shared`', "import { shared } from './tape';"],
+    ['only reads a description’s types', "import type { Infer } from '@/utils/sharedDocument';"],
+    [
+      'names a type with the word in it',
+      "import { type SharedCopy, type shared_ } from '@/utils/sharedDocument';",
+    ],
   ])('passes a module that %s', (_what, text) => {
     expect(problems([{ file, text }])).toStrictEqual([]);
   });
 
-  it.each([
-    ['by name', "import {\n  document,\n  row,\n} from '@/utils/sharedDefinition';"],
-    ['as a namespace', "import * as shared from '@/utils/sharedDefinition';"],
-  ])('names a module that describes a shared document %s, with no merge test', (_how, text) => {
+  it('names a module that describes a shared document as a namespace, with no merge test', () => {
+    const text = "import * as doc from '@/utils/sharedDocument';";
+
     expect(problems([{ file, text }])).toHaveLength(1);
     expect(problems([{ file, text }, test])).toStrictEqual([]);
   });
 
-  it('passes a module that only reads a description’s types', () => {
-    const text = "import type { InferShown } from '@/utils/sharedDefinition';";
+  it('passes the shared document’s own module, and no other beside it', () => {
+    const text = "import { type SharedCopy, shared } from './sharedDocument';";
 
-    expect(problems([{ file, text }])).toStrictEqual([]);
-  });
-
-  it('passes the shared document’s own modules, which record changes for others', () => {
-    const text = "import { type SharedCopy, record } from './sharedDocument';";
-
-    expect(problems([{ file: 'src/utils/sharedDefinition.ts', text }])).toStrictEqual([]);
+    expect(problems([{ file: 'src/utils/sharedDocument.ts', text }])).toStrictEqual([]);
     expect(problems([{ file: 'src/utils/sharedOther.ts', text }])).toHaveLength(1);
   });
 
-  it('passes a test that records changes of its own', () => {
+  it('passes a test that describes a document of its own', () => {
     expect(problems([{ ...builds, file: 'src/sync/roomCopyStore.test.ts' }])).toStrictEqual([]);
   });
 

@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
+import { shownIn } from './_shared-document/cell';
 import {
   type MergeSubject,
   type Recorded,
@@ -9,17 +10,21 @@ import {
   heardBy,
   shownOf,
   shuffled,
+  unreplacedOf,
   simulatePhones,
   stored,
 } from './_shared-document/phones.testing';
 import {
   competingIn,
+  ordersIn,
   plainCompeting,
   plainDocument,
   saidBy,
 } from './_shared-document/plainDocument.testing';
 import { type Plan, type Step, at, junks, plans, spoiled } from './_shared-document/plans.testing';
 import { racesIn, racesPossible } from './_shared-document/races.testing';
+import { nodeAt } from './_shared-document/state';
+import type { Path } from './_shared-document/write';
 import {
   type SharedCopy,
   type SyncMessage,
@@ -28,7 +33,6 @@ import {
   emptyCopy,
   messageFor,
   missing,
-  readCopy,
   receive,
   versionOf,
 } from './sharedDocument';
@@ -39,6 +43,19 @@ import {
 
 export type { Draw, MergeSubject, Settled } from './_shared-document/phones.testing';
 
+// What a broken, hostile or newer phone does, which no description lets a caller do: a test of
+// what one built on a shared document shows then.
+
+/** `copy` once `phone` has made `writes`, which no description checked. Null when no copy would take them. */
+export { record as recordRaw } from './_shared-document/copy';
+export type { Path, Write } from './_shared-document/write';
+
+/** The value `copy` stores at `path`, as its last write there says, or undefined when it stores none. */
+export function storedAt(copy: SharedCopy, path: Path): unknown {
+  const cell = nodeAt(copy.state.root, path)?.cell;
+  return cell === undefined ? undefined : shownIn(cell);
+}
+
 /** Checks each rule, and names the one that's broken. */
 function checkRules<T>(rules: Readonly<Record<string, (value: T) => void>>, value: T): void {
   Object.entries(rules).forEach(([rule, check]) => {
@@ -48,12 +65,6 @@ function checkRules<T>(rules: Readonly<Record<string, (value: T) => void>>, valu
       throw new Error(`This rule is broken: ${rule}`, { cause: error });
     }
   });
-}
-
-function rowIds(copy: SharedCopy, table: string): readonly string[] {
-  return readCopy(copy)
-    .rows(table)
-    .map(({ id }) => id);
 }
 
 /** The whole state, as a copy that dropped its log sends it. */
@@ -84,25 +95,39 @@ function checkSends(from: SharedCopy, to: SharedCopy): void {
 }
 
 function checkOrderKept(before: SharedCopy, after: SharedCopy): void {
-  Object.keys(before.state.tables).forEach((table) => {
-    const now = rowIds(after, table);
-    const then = rowIds(before, table).filter((id) => now.includes(id));
-    expect(now.filter((id) => then.includes(id))).toStrictEqual(then);
+  const orders = ordersIn(after);
+  ordersIn(before).forEach((then, list) => {
+    const now = orders.get(list) ?? [];
+    const kept = then.filter((id) => now.includes(id));
+    expect(now.filter((id) => kept.includes(id))).toStrictEqual(kept);
   });
 }
 
-function checkListedLast(
+function checkPlaced(
   before: SharedCopy,
   after: SharedCopy,
   { change }: Recorded<unknown, unknown>,
 ): void {
+  /** For each list, the new entries the change put after the last its phone held, as written. */
+  const putLast = new Map<string, readonly string[]>();
   change.writes.forEach((write) => {
-    if (write.kind !== 'addRow') return;
-    const now = rowIds(after, write.table);
-    // Less any row the same change removed.
-    const then = rowIds(before, write.table).filter((id) => now.includes(id));
-    expect(now.slice(0, then.length)).toStrictEqual(then);
-    expect(now).toContain(write.id);
+    const last = write.path.at(-1);
+    if (write.kind !== 'add' || write.after === undefined || typeof last !== 'object') return;
+    const list = JSON.stringify(write.path.slice(0, -1));
+    const then = ordersIn(before).get(list) ?? [];
+    // One the list has held keeps the place it had.
+    if (then.includes(last[0])) return;
+    const now = ordersIn(after).get(list) ?? [];
+    expect(now).toContain(last[0]);
+    if (write.after !== null)
+      expect(now.indexOf(last[0])).toBeGreaterThan(now.indexOf(write.after));
+    if (write.after === (then.at(-1) ?? null)) {
+      putLast.set(list, [...(putLast.get(list) ?? []), last[0]]);
+    }
+  });
+  // Put after the last its phone held, they're last, in the order they were written.
+  putLast.forEach((ids, list) => {
+    expect((ordersIn(after).get(list) ?? []).slice(-ids.length)).toStrictEqual(ids);
   });
 }
 
@@ -143,10 +168,10 @@ function rareIn(
     const waits = takeSome(room, seed).waits ? [WAITING] : [];
     return new Set([...room.reached, ...racesIn(room), ...waits]);
   });
-  const writes = rooms.flatMap(({ made }) => made.flatMap(({ change }) => change.writes));
+  const changes = rooms.flatMap(({ made }) => made.map(({ change }) => change.writes));
   const wanted = new Set([
     ...kinds.map((kind) => `an edit of kind ${kind}`),
-    ...racesPossible(writes),
+    ...racesPossible(changes),
     ...FAULTS,
     WAITING,
   ]);
@@ -190,15 +215,7 @@ export function describeMerging<Edit extends { readonly kind: string }, Shown>(
 
   function checkCompeting(before: Room, after: Room): void {
     changedBy(before, after).forEach((copy) => {
-      const expected = plainCompeting(heardBy(copy, after));
-      const held = competingIn(copy);
-      held.forEach((writes, place) => expect(writes, place).toStrictEqual(expected.get(place)));
-      // Only a removal hides a value, and `says what each phone’s edits come to` checks which it hides.
-      const { tables } = copy.state;
-      const anyRemoved = Object.values(tables).some((rows) =>
-        Object.values(rows).some(({ removed }) => removed),
-      );
-      if (!anyRemoved) expect(held.size).toBe(expected.size);
+      expect(competingIn(copy)).toStrictEqual(plainCompeting(heardBy(copy, after)));
     });
   }
 
@@ -234,6 +251,8 @@ export function describeMerging<Edit extends { readonly kind: string }, Shown>(
       shown: show(server),
       made,
       shownOf: (writes) => shownOf(made.filter(({ edit }) => writes(edit)))?.edit,
+      unreplacedOf: (writes) =>
+        unreplacedOf(made.filter(({ edit }) => writes(edit))).map(({ edit }) => edit),
     });
   }
 
@@ -275,15 +294,15 @@ export function describeMerging<Edit extends { readonly kind: string }, Shown>(
       fc.assert(fc.property(plans, fc.nat(), (plan, seed) => checkSome(run(plan), seed)));
     });
 
-    it('never changes the order of two rows a copy already lists', () => {
+    it('never changes the order of two entries a copy already has in a list', () => {
       checkSteps(checkAllOrdersKept);
     });
 
-    it('lists a new row after every row its phone listed', () => {
+    it('puts a new entry after the one it names, and last when that was its phone’s last', () => {
       checkSteps((before, after) => {
         const made = after.made[before.made.length];
         if (made === undefined) return;
-        checkListedLast(at(before.copies, made.by), at(after.copies, made.by), made);
+        checkPlaced(at(before.copies, made.by), at(after.copies, made.by), made);
       });
     });
 

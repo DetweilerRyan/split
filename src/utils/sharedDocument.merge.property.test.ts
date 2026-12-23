@@ -1,34 +1,72 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 
-import {
-  type SharedCopy,
-  type Write,
-  compact,
-  emptyCopy,
-  messageFor,
-  readCopy,
-  receive,
-  record,
-} from './sharedDocument';
+import { type SharedCopy, record } from './_shared-document/copy';
+import { saidBy } from './_shared-document/plainDocument.testing';
+import type { Path, Write } from './_shared-document/write';
+import { compact, emptyCopy, messageFor, receive } from './sharedDocument';
 import { describeMerging } from './sharedDocument.testing';
 
-// The shared document's own promises, over a document that uses every kind of write: a bookshelf,
-// whose values are its details, and whose links say which reader has read which book.
+// The shared document's own promises, over a document that uses every kind of write, made as
+// `record` takes them, with no description: a bookshelf. Its details are values, its books a list
+// whose items each hold a title, and a set of who has read the book.
 
-function showShelf(copy: SharedCopy) {
-  const view = readCopy(copy);
-  const books = view.rows('books');
-  const readers = view.rows('readers');
+const READERS = ['ana', 'bob'] as const;
+
+function bookAt(id: string): Path {
+  return ['books', [id]];
+}
+
+function readerAt(book: string, reader: string): Path {
+  return [...bookAt(book), 'readBy', [reader]];
+}
+
+type AddWrite = Extract<Write, { readonly kind: 'add' }>;
+type SetWrite = Extract<Write, { readonly kind: 'set' }>;
+
+function addBook(id: string, after: string | null): AddWrite {
+  return { kind: 'add', path: bookAt(id), after };
+}
+
+function setTitle(id: string, title: unknown): SetWrite {
+  return { kind: 'set', path: [...bookAt(id), 'title'], value: title };
+}
+
+type Shelf = {
+  readonly details: { readonly room: unknown; readonly shelf: unknown };
+  /** Every book the shelf has held, in or out, in list order. */
+  readonly order: readonly string[];
+  /** The books that are in. */
+  readonly books: readonly {
+    readonly id: string;
+    readonly title: unknown;
+    readonly readBy: readonly string[];
+  }[];
+  /** The books that were taken out. */
+  readonly removed: readonly string[];
+};
+
+/** What `copy` holds, read from what's stored at each place. */
+function showShelf(copy: SharedCopy): Shelf {
+  const { values, orders } = saidBy(copy);
+  function isIn(entry: Path): boolean {
+    return values.get(`${JSON.stringify(entry)} here`) === true;
+  }
+  const order = orders.get(JSON.stringify(['books'])) ?? [];
   return {
-    details: view.values,
-    books,
-    readers,
-    read: books.flatMap(({ id }) =>
-      readers.map((reader) =>
-        view.link('read', { table: 'books', id }, { table: 'readers', id: reader.id }),
-      ),
-    ),
+    details: {
+      room: values.get(JSON.stringify(['room'])),
+      shelf: values.get(JSON.stringify(['shelf'])),
+    },
+    order,
+    books: order
+      .filter((id) => isIn(bookAt(id)))
+      .map((id) => ({
+        id,
+        title: values.get(JSON.stringify([...bookAt(id), 'title'])),
+        readBy: READERS.filter((reader) => isIn(readerAt(id, reader))),
+      })),
+    removed: order.filter((id) => !isIn(bookAt(id))),
   };
 }
 
@@ -46,65 +84,73 @@ const TITLES = [
   { at: Temporal.PlainTime.from('20:15'), on: [Temporal.PlainDate.from('2026-12-20')] },
 ];
 
+/** Where a book may be put: after the last the shelf has held, first, or after any it has held. */
+function places({ order }: Shelf): readonly (string | null)[] {
+  return [order.at(-1) ?? null, null, ...order];
+}
+
 /** One write, or several made together as one change. */
 type ShelfEdit = Write | { readonly kind: 'together'; readonly writes: readonly Write[] };
 
-describeMerging<ShelfEdit, ReturnType<typeof showShelf>>('a bookshelf', {
+describeMerging<ShelfEdit, Shelf>('a bookshelf', {
   edit: (copy, phone, edit) => record(copy, phone, edit.kind === 'together' ? edit.writes : [edit]),
   show: showShelf,
   opening: [
-    { kind: 'setValues', values: { room: 'Hall' } },
+    { kind: 'set', path: ['room'], value: 'Hall' },
     {
-      kind: 'addRow',
-      table: 'books',
-      id: 'b1',
-      given: { by: 'Austen' },
-      values: { title: 'Emma' },
+      kind: 'together',
+      writes: [
+        addBook('b1', null),
+        setTitle('b1', 'Emma'),
+        { kind: 'add', path: readerAt('b1', 'ana') },
+      ],
     },
-    { kind: 'addRow', table: 'books', id: 'b2', given: {}, values: { title: 'Dune' } },
-    { kind: 'addRow', table: 'readers', id: 'r1', given: {}, values: { name: 'Ana' } },
-    { kind: 'addRow', table: 'readers', id: 'r2', given: {}, values: { name: 'Bob' } },
+    { kind: 'together', writes: [addBook('b2', 'b1'), setTitle('b2', 'Dune')] },
   ],
   edits: {
-    setValues: ({ pick }) => ({
-      kind: 'setValues',
-      values: { [pick(['room', 'shelf'])]: pick(TITLES) },
-    }),
-    addRow: ({ pick, fresh }) => ({
-      kind: 'addRow',
-      table: pick(['books', 'readers']),
-      id: `row-${String(fresh)}`,
-      given: { by: pick(TITLES) },
-      values: { title: pick(TITLES) },
-    }),
-    setRow: ({ shown, pick }) => {
-      const table = pick(['books', 'readers'] as const);
-      const values = { title: pick(TITLES) };
-      return { kind: 'setRow', table, id: pick(shown[table]).id, values };
+    // A detail of the shelf, or a book's title.
+    set: ({ shown, pick }) =>
+      pick(['title', 'detail']) === 'title'
+        ? setTitle(pick(shown.books).id, pick(TITLES))
+        : { kind: 'set', path: [pick(['room', 'shelf'])], value: pick(TITLES) },
+    // A reader of a book, which has no place; a new book, in a place; or a book that was taken
+    // out, again. That one names no place, so it keeps the one it had: a place a phone names for
+    // an item that has one may move the item, which sharedDocument.test.ts shows.
+    add: ({ shown, pick, fresh }) => {
+      const what = pick(['reader', 'book', 'again']);
+      if (what === 'reader') {
+        return { kind: 'add', path: readerAt(pick(shown.books).id, pick(READERS)) };
+      }
+      if (what === 'again') return { kind: 'add', path: bookAt(pick(shown.removed)) };
+      return addBook(`book-${String(fresh)}`, pick(places(shown)));
     },
-    removeRow: ({ shown, pick }) => {
-      const table = pick(['books', 'readers'] as const);
-      return { kind: 'removeRow', table, id: pick(shown[table]).id };
+    // A reader, whether or not the phone shows them, or a book with all it holds.
+    remove: ({ shown, pick }) => {
+      const book = pick(shown.books).id;
+      return {
+        kind: 'remove',
+        path: pick(['reader', 'book']) === 'reader' ? readerAt(book, pick(READERS)) : bookAt(book),
+      };
     },
-    setLink: ({ shown, pick }) => ({
-      kind: 'setLink',
-      link: 'read',
-      from: { table: 'books', id: pick(shown.books).id },
-      to: { table: 'readers', id: pick(shown.readers).id },
-      value: pick([true, false]),
-    }),
     together: ({ shown, pick, fresh }) => {
-      const id = `row-${String(fresh)}`;
+      const id = `book-${String(fresh)}`;
       const old = pick(shown.books).id;
       return {
         kind: 'together',
         writes: [
-          { kind: 'setValues', values: { room: pick(TITLES) } },
-          { kind: 'addRow', table: 'books', id, given: {}, values: { title: 'First' } },
-          { kind: 'setRow', table: 'books', id, values: { title: pick(TITLES) } },
-          { kind: 'addRow', table: 'books', id: `${id}-next`, given: {}, values: {} },
-          { kind: 'setValues', values: { room: pick(TITLES) } },
-          { kind: 'removeRow', table: 'books', id: old },
+          { kind: 'set', path: ['room'], value: pick(TITLES) },
+          // Put after none, and the next after it. Neither names the last the shelf has held:
+          // the kit takes a book put after that one to end last, which only one of a change can.
+          addBook(id, null),
+          setTitle(id, 'First'),
+          setTitle(id, pick(TITLES)),
+          { kind: 'add', path: readerAt(id, pick(READERS)) },
+          addBook(`${id}-next`, id),
+          { kind: 'set', path: ['room'], value: pick(TITLES) },
+          // The removal replaces the title written before it, and not the one after.
+          setTitle(old, pick(TITLES)),
+          { kind: 'remove', path: bookAt(old) },
+          setTitle(old, pick(TITLES)),
         ],
       };
     },
@@ -113,19 +159,20 @@ describeMerging<ShelfEdit, ReturnType<typeof showShelf>>('a bookshelf', {
   settled: {},
 });
 
-// The kit gives every row an id of its own, as an app's random ids do. A phone that breaks that
-// rule may move a row, but never hide one, or leave two copies different.
-it('lists every row once, the same everywhere, when phones add the same ids in any order', () => {
+// The kit gives every book an id of its own, as an app's random ids do. A phone that breaks that
+// rule may move a book, but never hide one, or leave two copies different.
+it('lists every item once, the same everywhere, when phones add the same ids in any order', () => {
   const ids = ['a', 'b', 'c', 'd', 'e'];
   const order = fc.shuffledSubarray(ids, { minLength: ids.length });
   fc.assert(
     fc.property(fc.array(order, { minLength: 2, maxLength: 4 }), (orders) => {
       const copies = orders.map((added, phone) =>
-        added.reduce<SharedCopy>((copy, id) => {
-          const given = { by: `phone ${String(phone)}` };
-          const row = { kind: 'addRow', table: 'books', id, given, values: {} } as const;
-          return record(copy, `phone-${String(phone)}`, [row])!;
-        }, emptyCopy()),
+        added.reduce<SharedCopy>(
+          // Each after the last its phone added, as a phone that lists them puts a new one.
+          (copy, id, index) =>
+            record(copy, `phone-${String(phone)}`, [addBook(id, added[index - 1] ?? null)])!,
+          emptyCopy(),
+        ),
       );
       const merged = copies.map((copy, phone) =>
         copies.reduce(

@@ -12,8 +12,8 @@ How to keep data that several phones change offline and merge later. [Sync](sync
 ## Design the data
 
 - **Write what the person meant,** such as "Ana claims the fries", not "toggle this claim". It then means the same against any copy.
-- **Choose a piece for each thing** from [What a document holds](../../src/utils/sharedDocument.readme.md#what-a-document-holds).
-- **Record what the person saw when it matters to the result.** For example, a person's row keeps the colour their phone picked.
+- **Choose a part for each thing** from [Describing a document](../../src/utils/sharedDocument.readme.md#describing-a-document).
+- **Record what the person saw when it matters to the result.** For example, a person keeps the colour their phone picked.
 - **Decide what people see when two changes race, and say so in the module's README.**
 - **Keep a rule that limits a total, such as a seat count, on a server.** For any other rule about the whole document, show the problem, such as claims that exceed the total.
 - **Never read the clock or a random number to decide a merge.** Copies would disagree.

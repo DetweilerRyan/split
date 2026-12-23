@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 
-import type { Change } from './write';
+import type { Change, Path } from './write';
 
 // What the phones do in each run of a merge test: which edits each makes, and how they sync.
 
@@ -151,17 +151,17 @@ export function spoiled(
     next += 1;
     return chance === 0 ? instead : value;
   }
-  function spoilAll(values: Readonly<Record<string, unknown>>) {
-    return Object.fromEntries(Object.entries(values).map(([name, value]) => [name, spoil(value)]));
+  /** `path` with the key of the entry it ends at spoiled. */
+  function spoilKey(path: Path): unknown {
+    const last = path.at(-1);
+    return typeof last === 'object' ? [...path.slice(0, -1), [spoil(last[0])]] : path;
   }
   return {
     ...change,
     writes: change.writes.map((write) => ({
       ...write,
-      ...('values' in write ? { values: spoilAll(write.values) } : {}),
-      ...('given' in write ? { given: spoilAll(write.given) } : {}),
-      ...('value' in write ? { value: spoil(write.value) } : {}),
-      ...(write.kind === 'addRow' ? { id: spoil(write.id) } : {}),
+      ...(write.kind === 'set' ? { value: spoil(write.value) } : {}),
+      ...(write.kind === 'add' ? { path: spoilKey(write.path) } : {}),
     })),
   };
 }

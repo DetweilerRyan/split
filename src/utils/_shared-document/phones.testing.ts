@@ -40,13 +40,19 @@ export type Settled<Edit, Shown> = {
    * the same one. Undefined when it takes none.
    */
   readonly shownOf: (writes: (edit: Edit) => boolean) => Edit | undefined;
+  /**
+   * Of the edits `writes` takes, which must all write one same thing, those no other of them
+   * replaced: more than one only when phones made them without hearing each other. For a rule
+   * about a part that resolves such edits its own way, as a set does.
+   */
+  readonly unreplacedOf: (writes: (edit: Edit) => boolean) => readonly Edit[];
 };
 
-/** Which of `made`, all of which write one same value, a document shows, as `Settled` says. */
-export function shownOf<Edit, Shown>(
+/** Those of `made`, all of which write one same thing, that no other of them replaced. */
+export function unreplacedOf<Edit, Shown>(
   made: readonly Recorded<Edit, Shown>[],
-): Recorded<Edit, Shown> | undefined {
-  const unreplaced = made.filter(
+): readonly Recorded<Edit, Shown>[] {
+  return made.filter(
     ({ change: { at } }) =>
       !made.some(
         (other) =>
@@ -56,8 +62,14 @@ export function shownOf<Edit, Shown>(
             : (other.knew[at.phone] ?? 0) >= at.seq),
       ),
   );
+}
+
+/** Which of `made`, all of which write one same value, a document shows, as `Settled` says. */
+export function shownOf<Edit, Shown>(
+  made: readonly Recorded<Edit, Shown>[],
+): Recorded<Edit, Shown> | undefined {
   // Last by phone id, which is how every copy picks among writes that none replaced.
-  return unreplaced.toSorted((a, b) => (a.change.at.phone > b.change.at.phone ? -1 : 1))[0];
+  return unreplacedOf(made).toSorted((a, b) => (a.change.at.phone > b.change.at.phone ? -1 : 1))[0];
 }
 
 export type MergeSubject<Edit extends { readonly kind: string }, Shown> = {

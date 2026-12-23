@@ -9,7 +9,8 @@
   "mutate": [
     "src/utils/sharedDocument.ts",
     "src/utils/_shared-document/*.ts",
-    "!src/utils/_shared-document/*.testing.ts"
+    "!src/utils/_shared-document/*.testing.ts",
+    "!src/utils/_shared-document/*.test.ts"
   ],
   "disableTypeChecks": false,
   "concurrency": 8,

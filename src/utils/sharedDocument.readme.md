@@ -1,82 +1,220 @@
 # Shared document
 
-[`sharedDocument.ts`](sharedDocument.ts) holds data that many phones change offline, as copies that merge as equals. Any copy can sync with any other, phone to phone or through a server. It solves the hard parts once: order, races, deletions, syncing and compacting. It knows nothing of what the data means.
+[`sharedDocument.ts`](sharedDocument.ts) holds data that many phones change offline, as copies that merge as equals. Any copy can sync with any other, phone to phone or through a server. A caller describes its document by composing parts, as a zod schema is composed, and gets from the description:
 
-Build on it through a [shared definition](sharedDefinition.readme.md), as [`sharedRoom.ts`](../domain/room/sharedRoom.readme.md) does: describe what the document holds, the actions that change it, and what a copy shows. A definition's actions make their changes with `record`, below. `readCopy` is for tests.
+- **typed reads** that need no further check, with the same object for whatever didn't change;
+- **actions,** the only way to change the document, each on the part it changes;
+- **a merge** it never writes: each part brings its own.
 
-## What a document holds
+[`sharedRoom.ts`](../domain/room/sharedRoom.readme.md) is built this way.
 
-Choose one of these for each thing the data needs:
-
-| Piece           | Merge rule                                                     | Example                         |
-| :-------------- | :------------------------------------------------------------- | :------------------------------ |
-| **A value**     | A write replaces those its phone had heard                     | The receipt's title             |
-| **A row**       | Removed for good. New rows list after those their phone listed | A person, an item               |
-| **A row value** | As a value, for each value on its own                          | An item's price                 |
-| **A row given** | One add wins, and it never changes                             | A person's colour               |
-| **A link**      | As a value, for each pair of rows                              | Whether a person claims an item |
-
-- **Store values that only make sense together as one value.** For example, a currency and its rate are one object, so a merge never mixes two phones' halves.
-- **Store values that people change separately as separate values.** For example, each tip, and the bank charge.
-- **Use a link, not a list of ids,** so two people can claim one item at once.
-- **Write a date or a time as the object it is:** any `Temporal` type, on its own or inside a list or an object. It reads back as one that equals it. Never turn one to text first. Anything else must be what JSON can hold.
-- **Write a URL as text.** `record` refuses a `URL`, since nothing can freeze one. Check and brand the text with a schema, such as `z.httpUrl().brand<'Href'>()`, and make a `URL` of it where its parts are needed.
-- **Only a date in the ISO calendar is held.** `record` refuses one in another, and a tag that names a calendar stays a plain object on every phone. The polyfill, which iPhones and the server use, knows few others. Show a date in someone's own calendar where it's shown.
-- **Keep to what every phone's browser reads,** for a time zone. A phone that can't read a value's text keeps it as a plain tagged object, and what's built on it shows its fallback there.
-- **`record` refuses a value whose text doesn't read back as the same value,** such as a month and day made with a year of its own.
-
-### When two phones write one value at once
-
-Neither phone had heard the other, so neither write was last. Every copy shows the same one, from the phone whose id sorts last, and keeps the other until a phone that has heard both writes again. So a copy never loses a write that nobody has seen and replaced. For now nothing outside this module can see the other: `readCopy` gives one value.
-
-Rows that phones add after the same row at once list in the order of their phones' ids.
-
-## How to use it
+## Describing a document
 
 ```ts
-const phone = record(emptyCopy(), phoneId, [
-  { kind: 'addRow', table: 'books', id: 'emma', given: {}, values: { title: 'Emma' } },
-]);
-if (phone !== null) {
-  const server = receive(emptyCopy(), messageFor(phone, {}));
-  readCopy(server).rows('books'); // Emma, as the phone lists her
-}
+import { type Infer, shared } from '@/utils/sharedDocument';
+
+const person = shared.record({
+  name: shared.string().min(1).fallback('Friend'),
+  colour: shared.number().int().min(0).max(7).fallback(0),
+});
+
+const room = shared
+  .record({
+    title: shared.string().fallback('Receipt'),
+    people: shared.list(person),
+    paid: shared.set(shared.string()),
+  })
+  .actions((room, read) => ({
+    join: (id: string, name: string) =>
+      name.trim() === ''
+        ? null
+        : room.people.insert(id, { name, colour: read().people.length % 8 }),
+  }));
+
+type Room = Infer<typeof room>; // { title: string; people: readonly { id: string; value: … }[]; paid: readonly string[] }
 ```
 
-- **Change a copy with `record`.** Its writes happen together, or not at all. It gives `null` when one can't be made, such as a write to a removed row, one that sets nothing, or one with a value JSON wouldn't keep exactly, such as `undefined`, a `Date` or a `Map`.
+Any part goes inside any other, and none knows where it sits, so one part can be used in any number of places.
+
+| Part                          | Holds                                       | When phones write it at once                                  |
+| :---------------------------- | :------------------------------------------ | :------------------------------------------------------------ |
+| **A value**, such as `string` | One value, replaced whole                   | Every write is kept, and the part's resolver picks one        |
+| **`record`**                  | A fixed shape of named parts                | Each part merges on its own                                   |
+| **`list`**                    | Parts in an order, each under an id         | Both items stay, in the order of their phones' ids            |
+| **`set`**                     | Text, numbers, true or false, with no order | Both members stay                                             |
+| An entry put in and taken out | A list's item, or a set's member            | The collection's resolver picks: in for a set, out for a list |
+
+- **Store values that only make sense together as one value.** For example, a currency and its rate are one object, so a merge never mixes two phones' halves.
+- **Store values that people change separately as separate parts.**
+- **Name a record's part in up to 40 letters and digits, the first a lower-case letter.** `shared.record` throws for any other, where the description is made.
+- **Use a set of ids, not a list written whole,** so two people can each add one at once.
+- **Don't write the types.** `Infer<typeof room>` gives what a description shows.
+- **Write a merge test beside the module,** as [Merge testing](../../docs/engineering/testing/merge-testing.md) says. `npm run lint` fails without one.
+
+### A value
+
+| Part                                                      | Takes                                          |
+| :-------------------------------------------------------- | :--------------------------------------------- |
+| `shared.string()`, with `.min`, `.max`, `.regex`          | Text, of a length or a pattern                 |
+| `shared.number()`, with `.int`, `.min`, `.max`            | A number, never `NaN` or an infinity           |
+| `shared.boolean()`                                        | True or false                                  |
+| `shared.literal('a', 'b', null)`                          | One of the values named                        |
+| `shared.plainDate()` and the other seven `Temporal` kinds | That kind of date or time, in the ISO calendar |
+| `shared.unknown()`                                        | Anything a document can hold, unchecked        |
+
+Each has these, to say after its checks and in this order. The type check refuses 1 or 2 after 3 or 4:
+
+1. **`.brand<Brand>()`,** to read it as a branded type. Give it a function, `.brand((text) => linkHrefSchema.safeParse(text).data ?? null)`, for a brand with rules of its own. A value earns the brand when the function gives one, and shows as what it gave.
+2. **`.nullable()`,** to take null too.
+3. **`.fallback(value)`,** for what shows when no write passes the checks, or none was made. Without one that's `undefined`.
+4. **`.resolve(pick)`,** to choose among writes made at once.
+
+- **A value that fails its checks is never shown, and stays stored.** Any phone may write anything, and a newer app may write what this one can't read.
+- **A write that fails the checks is refused.** An action gives `null`, and nothing changes.
+- **Use `unknown` only where a check needs another part,** such as an amount whose limits depend on the room's currency. Check it in the `select` of the part that holds both.
+- **Write a date or a time as the object it is,** never as text. It reads back as one that equals it. Inside an `unknown` value, one can sit in a list or an object.
+- **Write a URL as text,** with a brand that checks it. A document refuses a `URL`, since nothing can freeze one.
+
+### How a value resolves
+
+Neither of two phones that wrote without hearing each other wrote last. Every write stays until a phone that has heard them writes again, and a resolver chooses which to show.
+
+- **`shared.either` is the default.** It gives the write from the phone whose id sorts last, which is no better than chance.
+- **Write your own where one answer is right:** the larger, the longer, true if any is.
+- **It gets only writes that pass the checks,** at least one, in an order every copy shares. The order says nothing of which was written first.
+- **Give the same answer for the same values, and read nothing else:** no clock, no random number, no other part.
+- **What it gives shows as it is.** A sum of numbers that each passed a `.max` may be over it.
+
+Resolving changes what's shown and never what's stored.
+
+### A list or a set
+
+```ts
+room.on(copy, phone).people.insert('ana', { name: 'Ana' }); // last
+room.on(copy, phone).people.at('ana').name.set('Anna');
+room.on(copy, phone).people.remove('ana');
+room.on(copy, phone).paid.add('ana');
+```
+
+- **A list shows `{ id, value }` for each item,** in order. Give `shared.list(item, ids)` a value part to check and brand its ids.
+- **A new item goes last,** after any the list has held. Its place never changes: nothing puts an item at a chosen place, or moves one.
+- **A set shows its members in an order that never changes,** which isn't the order of numbers. `1` and `'1'` are two members.
+- **A set's `add` and `remove` always write,** even for a member that's in or out already, so each counts against a write made at once. A list's `insert` and `remove` refuse those.
+- **Taking an entry out replaces what the phone had heard of it,** and frees it. What another phone wrote there without hearing of the removal stays stored.
+- **Which wins, in or out, is the collection's resolver,** given true for each write that put the entry in and false for each that took it out. What was written inside a removed entry counts as putting it in.
+  - **`shared.addWins`** is a set's: the entry stays in. It then shows only what was written without hearing of the removal, and the rest shows its fallbacks.
+  - **`shared.removeWins`** is a list's: the entry stays out.
+  - Say otherwise with `.resolve(…)`, before any `.select` or `.actions`.
+- **An entry put back in starts again:** it holds nothing its phone had heard there. A list's item goes back in its first place.
+- **An action on an entry that's out refuses,** and so does one on anything inside it.
+
+### What a part shows: `select`
+
+`.select(pick)` gives a part that shows what `pick` makes of what it showed. Use it for what has one right way to be seen, whatever the screen: a check that needs two parts, the number in "Bob 2", or a reference to something that's gone.
+
+```ts
+const seen = room.select(({ people, paid, ...rest }) => ({
+  ...rest,
+  people: people.map(({ id, value }) => ({ id, ...value, hasPaid: paid.includes(id) })),
+}));
+```
+
+- **Hide a reference to what's gone in the `select` of the part that holds both.** A set of ids may name an entry that was taken out, or one a phone hasn't heard of yet. Nothing removes it for you.
+- **Write it as a plain function of what it's given.** Build the whole result each time, and keep nothing between calls. A clock or a random number would show differently on two phones.
+- **Leave one screen's question,** such as what one person owes, to that screen's code.
+- **Give each item of a list an `id` of its own,** text or a number, that no other item in the list has. A reader then matches each item with the one that had its id before.
+- **Give a tree: no object in two places, and none that holds itself.**
+- **Say `.select` after `.actions`** when the actions need the part's own reads: `read` gives what the part showed when `.actions` was said.
+
+### What changes a part: actions
+
+Each part comes with the actions that write it: `set` on a value; `insert`, `remove` and `at` on a list; `add` and `remove` on a set; and each named part on a record. `.actions((part, read) => ({ … }))` adds more beside them, or replaces one of the same name.
+
+- **An action gives the writes it makes, or `null` to refuse.** Build one from the part's own actions, and join several with `shared.together(…)`, which gives `null` if any refused.
+- **Call one with `.on(copy, phone)`:** it gives the copy after, or `null` with nothing changed when the action refused or wrote nothing. Every write of one action happens together, or none does.
+- **An action reads the copy as it was before its own writes.** Two inserts of one id in one action both pass the list's check, so keep ids apart yourself.
+- **Treat an action's check as a courtesy to the person, not a rule the data keeps.** Two phones can each pass a check and merge into something neither would allow, and a phone on another version checks differently. What holds after a merge is each value's checks and fallback.
+- **Copies send what an action wrote, never the action.** So an action can read anything, and needn't give the same writes twice.
+
+## Reading
+
+```ts
+const read = room.reader(); // one for each open document, kept while it's open
+const shown = read(copy);
+```
+
+- **Make one reader for each open document,** and give it each copy the document comes to. `room.read(copy)` reads once.
+- **Compare by identity to tell what changed.** Read the same copy twice and the result is the same object. After a change, each list, item and plain object is the same object as before unless what it shows differs.
+- **That holds however the copy was made:** by an edit, a change from another phone, a whole state, or a copy loaded from storage. A reader compares what it reads with what it gave before.
+- **A date or a time that's the same one is kept.** Any other value that isn't a plain list or a plain object, such as a `Map`, is compared by identity alone. Plain means made by a literal or JSON: no class, no getter, and nothing but its items or its own listed keys.
+- **What a reader gives can't be changed.** Every list and plain object in it is frozen, at any depth, and so is what a `select` gave, and a fallback. A change throws.
+- **A value an `unknown` part shows is frozen where the copy holds it.** A copy is never changed in place, so nothing notices but whoever gave `loadCopy` that object.
+
+## Syncing and storing a copy
+
+```ts
+const server = receive(emptyCopy(), messageFor(phone, {}));
+```
+
 - **Make a new random phone id each time a copy is loaded, and never store it.** Two changes with one id and number leave copies different for good.
 - **Make another when `versionOf` counts more changes under the id than this load made.** Someone else has used it. [`openRoomCopy`](../sync/roomCopyStore.ts) does both.
-- **Make each row's id once, at random, where the row is added.**
-- **Make both with [`createShortId`](shortId.ts).** A document repeats its ids in every link and every value, so long ones double its size.
-- **Keep the room's id beside one of these wherever rooms meet,** such as in a table across rooms. They're unique only within one room.
+- **Make each entry's id once, at random, where it's added,** with [`createShortId`](shortId.ts). A document repeats an id wherever it's named, so a long one costs each time.
+- **Keep the document's id beside one of these wherever documents meet,** such as in a table across rooms. They're unique only within one.
 - **Sync two copies** by giving `receive` what `messageFor(other, versionOf(mine))` returns. It never throws, whatever arrives.
 - **Join two copies the same device made with `joinCopies`,** such as a tab's and the one another tab stored, or load the stored one with `loadCopy` alone. Never `receive` one as a message: a whole state forgets which changes were unsent, and the server takes none from a phone.
 - **Ask the person to update when `isReadable(message)` is false.** A newer app sent it. Nothing is lost: the updated app asks for it again.
-- **Parse every value `readCopy` gives, with a fallback.** Any phone may have written anything there.
-- **Store the whole copy, as `storable(copy)` gives it,** never the copy itself. JSON would write a date as bare text, and a device's storage throws for a built-in one and stores the polyfill's as an empty object. `loadCopy` reads it back, and gives `null` for one this app can't read, so leave it stored.
-- **Take `Stored<…>` wherever a copy, or a part of one, leaves:** a storage's parameter, or a function that writes JSON. Only `storable` and `messageFor` give one, so handing over the copy itself fails the type check. It catches the plain mistake only: a stored copy spread with a part of a live one still passes.
+- **Store the whole copy, as `storable(copy)` gives it,** never the copy itself. JSON would write a date as bare text. `loadCopy` reads it back, and gives `null` for one this app can't read, so leave it stored.
+- **Take `Stored<…>` wherever a copy, or a part of one, leaves:** a storage's parameter, or a function that writes JSON. Only `storable` and `messageFor` give one.
 - **Send what `messageFor` gives as it is.** It's ready for JSON, and `receive` reads it back.
-- **Test what you build with `describeMerging`,** as [Merge testing](../../docs/engineering/testing/merge-testing.md) says. `npm run lint` fails without it.
+- **A copy keeps whatever it's sent that it can merge,** described or not. A server needs no description, and an older app passes on what a newer one wrote.
+
+## When two versions of the app share a document
+
+- **A part this app doesn't describe is kept and passed on,** and not shown.
+- **A part another app holds as another kind shows as though nothing were there:** a list where this app has a value, say. Both stay stored, and each app shows its own.
+- **Renaming a part, or changing its kind, has no support yet.** [#528](https://github.com/DetweilerRyan/split/issues/528) has the plan. Until then, break old documents [while the project is in alpha](../../AGENTS.md#project-stage), or add the new part under a new name and read both in a `select`.
 
 ## What it can't do
 
 - **Keep a rule about the whole document,** such as a cap on a total. Phones that can't hear each other can't keep it. Show the problem instead.
 - **Merge text two people type together.** It keeps one of the two texts.
-- **Check a whole state against the changes it counts.** It's trusted, so take one only from the room's server, as `convex/rooms.ts` does of phones. That must change before phones sync with no server: [the sidecar](sharedDocument.meta.md#whole-states-are-trusted) says how.
+- **Put a list's item at a chosen place, or move one.** [#528](https://github.com/DetweilerRyan/split/issues/528) has why.
+- **Check a whole state against the changes it counts.** It's trusted, so take one only from the document's server, as `convex/rooms.ts` does of phones. That must change before phones sync with no server: [the sidecar](sharedDocument.meta.md#whole-states-are-trusted) says how.
 - **Say who made a change.** Any phone can write under any id, and one that lies can erase values. [The sidecar](sharedDocument.meta.md#what-one-still-can) lists what a hostile phone can still do.
 - **Say which of two writes was made first,** by the clock or any counter. A write is after only those its phone had heard.
+- **Shrink below what was ever placed.** An entry taken out leaves its place, in a list, and one small write that says it's out.
 
 ## Changing this module
 
-Most needs don't change it. A new value, table, field or link is only a new name.
+Most needs don't change it: a new part of a document is a new name in a description.
 
-- **Its parts are in `_shared-document/`:** `stamp.ts` orders writes, `cell.ts` says which writes of a value are kept and which one shows, `state.ts` merges, `listOrder.ts` orders rows, `version.ts` finds what's missing, `write.ts` says what can be written, and `held.ts` says which values are held as objects and how each is stored.
-- **Run `npm run test:mutation:merge` after any change.** It plants about 740 bugs here, takes about 15 minutes, and fails when the tests miss too many.
+- **Its parts are in `_shared-document/`.** What a caller describes with:
+  - `part.ts` says what every part is, and gives `select`, `actions` and readers;
+  - `primitive.ts` has the values, and `collection.ts` the record, the list and the set;
+  - `sharing.ts` keeps a reader's results the same objects, and freezes them.
+- **What merges, which knows nothing of a description:**
+  - `write.ts` says what can be written, and `state.ts` what's stored and how two states merge;
+  - `cell.ts` says which writes of a value are kept, and `stamp.ts` orders them;
+  - `listOrder.ts` orders a list, and `version.ts` finds what a copy lacks;
+  - `held.ts` says which values are held as objects and how each is stored;
+  - `copy.ts` records, sends, receives and stores.
+- **Run `npm run test:mutation:merge` after any change to what merges.** It plants bugs there and fails when the tests miss too many.
+
+### Add a kind of part
+
+A new part is built from what's stored already: a value's writes, a record's named parts, and entries that are in or out, with or without a place.
+
+1. Write it in `collection.ts` or beside it, as a `Core`: how it reads the node it's given, the actions that write there, and how a new one is filled.
+2. Read through `remembered`, so a stored node that didn't change is read once.
+3. Refuse every action when `isIn` is false, and pass `isIn` down to what it holds.
+4. Add it to `shared` in `sharedDocument.ts`, and test it with `describeMerging`.
+
+- **Never give a part a merge of its own.** A part decides what's shown and which writes an action makes. How copies merge is `state.ts`'s alone, so a server merges with no description.
 
 ### Add a kind of write
 
-1. Add it to `write.ts`, and say in `stateOfWrite` in `state.ts` what it means as a state.
-2. Merge any new part of the state in `join` in `state.ts`, as a cell, the earliest add, or a flag that never clears. If it writes over cells, name them in `cellsUnder`.
+1. Add it to `write.ts`, and say in `nodeOfWrite` in `state.ts` what it means as a state.
+2. Merge any new part of the state in `joinNodes` or `joinEntries`, as a cell or the earliest of two. If it writes over cells, name them in `cellsUnder`, and in `lessNode` and `replacedNode`.
 3. Add it to `plainDocument.testing.ts`, `races.testing.ts` and [`sharedDocument.merge.property.test.ts`](sharedDocument.merge.property.test.ts).
 4. Follow [Change how a document is stored](#change-how-a-document-is-stored), since the state gained a part.
 
@@ -87,24 +225,26 @@ A copy holds a date or a time as the object it is, and stores it as `{ "$type": 
 1. Add only a kind nothing can change once it's made, as no `Temporal` value can be. A copy's values are shared by everything that reads it.
 2. Add it to `KINDS` in `held.ts`: its tag, the text one writes as, and how to make one from that text.
 3. Check that its text reads back as a value that writes the same text. `decoded` reads no other.
-4. Add one to `HELD` in [`sharedDocument.test.ts`](sharedDocument.test.ts), and its stored form to `small` in [`sharedDocument.hostile.property.test.ts`](sharedDocument.hostile.property.test.ts).
+4. Add a part for it to `primitive.ts` and to `shared`.
+5. Add one to `HELD` in [`sharedDocument.test.ts`](sharedDocument.test.ts), and its stored form to `small` in [`sharedDocument.hostile.property.test.ts`](sharedDocument.hostile.property.test.ts).
 
 - **Never change what a tag means, or how its kind writes.** Every copy, on any version of the app, must read one the same way.
-- **An older app keeps a value of a kind it doesn't know** as the tagged object, and passes it on. What's built on it shows its fallback there until it's updated.
+- **An older app keeps a value of a kind it doesn't know** as the tagged object, and passes it on. A part shows its fallback there until the app is updated.
+- **Only a date in the ISO calendar is held.** A write of one in another is refused, and a tag that names a calendar stays a plain object on every phone.
 - **Compare two values as `encoded` gives them,** never as JSON writes them. JSON writes a date as bare text, the same as that text written.
 - **Read a value only once its depth is checked,** as `valueSchema` does. `decoded` goes through every part of what it's given.
 
-### Change which writes a value keeps
+### Change which writes are kept
 
-Every rule in `cell.ts` must give the same cells on every copy, whatever order changes arrive in.
+Every rule in `cell.ts` and `state.ts` must give the same state on every copy, whatever order changes arrive in.
 
-- **Never add a clock or counter that phones share,** to order writes or rows. One broken phone can run it to its end for every phone. Order one phone's writes by the change's number, then the write's place in it, and different phones' by what each had heard.
-- **Never take a whole state whose cells a copy couldn't hold.** `receivedStateSchema` in `state.ts` says which those are.
+- **Never add a clock or counter that phones share,** to order writes or entries. One broken phone can run it to its end for every phone. Order one phone's writes by the change's number, then the write's place in it, and different phones' by what each had heard.
+- **Never take a whole state a copy couldn't hold.** `receivedStateSchema` in `state.ts` says which those are.
 - **Read each write once.** A hostile phone can send thousands of one value.
 - **Run [`sharedDocument.hostile.property.test.ts`](sharedDocument.hostile.property.test.ts) after any change here,** and add to it what a broken phone could send of anything new.
 - **Never cap how many writes a cell keeps.** Two copies that cut theirs at different moments would end different, as [the sidecar](sharedDocument.meta.md#keeping-writes-made-at-once) shows.
 - **Never let a change claim to replace a write its phone hadn't heard.** Claiming too little is safe.
-- **Keep `plainCompeting` in `plainDocument.testing.ts` separate from the code it checks.**
+- **Keep `plainDocument.testing.ts` separate from the code it checks.**
 
 ### Change how a document is stored
 

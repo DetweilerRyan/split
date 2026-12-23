@@ -16,9 +16,12 @@ const DEEPEST_VALUE = 32;
 /** The most other phones whose writes one change says it replaces. */
 export const MOST_SEEN = 64;
 
-/** The name of a value, table, field or link. `__proto__` isn't one, as a record can't hold it. */
+/** How many steps a path may take from the document to a part. */
+export const DEEPEST_PATH = 12;
+
+/** The name of a record's part. `__proto__` isn't one, as a record can't hold it. */
 export const nameSchema = z.string().regex(/^[a-z][A-Za-z0-9]{0,39}$/);
-/** A row's id, made once, where the row is added. Any text, so `constructor` is one. */
+/** The key of an entry in a list, a set or a map, made where it's added. Any text, so `constructor` is one. */
 export const idSchema = z.string().min(1).max(LONGEST_ID);
 
 /** How deep the lists and objects of `json` nest: 0 for text or a number. */
@@ -61,62 +64,44 @@ export const valueSchema = z
     return json !== null && json.length <= LONGEST_VALUE && depthOf(json) <= DEEPEST_VALUE;
   })
   .transform(decoded);
-export const valuesSchema = z.record(nameSchema, valueSchema).readonly();
 
-const rowRefSchema = z.strictObject({ table: nameSchema, id: idSchema }).readonly();
-/** A row, by its table and its id there. */
-export type RowRef = z.infer<typeof rowRefSchema>;
+/** One step from a part to a part inside it: a record's part by name, or an entry by its key, in a list of one. */
+const stepSchema = z.union([nameSchema, z.tuple([idSchema]).readonly()]);
+export type Step = z.infer<typeof stepSchema>;
 
-const addRowShape = {
-  kind: z.literal('addRow'),
-  ...rowRefSchema.unwrap().shape,
-  /** What the row keeps as it was first added, such as a person's colour. */
-  given: valuesSchema,
-  /** The row's values, which `setRow` changes. */
-  values: valuesSchema,
-};
-const plainWrites = [
-  z.strictObject({ kind: z.literal('setValues'), values: valuesSchema }).readonly(),
-  z
-    .strictObject({
-      kind: z.literal('setRow'),
-      ...rowRefSchema.unwrap().shape,
-      values: valuesSchema,
-    })
-    .readonly(),
-  z.strictObject({ kind: z.literal('removeRow'), ...rowRefSchema.unwrap().shape }).readonly(),
-  z
-    .strictObject({
-      kind: z.literal('setLink'),
-      link: nameSchema,
-      from: rowRefSchema,
-      to: rowRefSchema,
-      value: valueSchema,
-    })
-    .readonly(),
-] as const;
+/** Where a part is, from the document down: no steps for the document itself. */
+const pathSchema = z.array(stepSchema).max(DEEPEST_PATH).readonly();
+export type Path = z.infer<typeof pathSchema>;
+
+/** A path that ends at an entry. */
+const entryPathSchema = pathSchema.refine((path) => Array.isArray(path.at(-1)));
 
 const writeSchema = z.discriminatedUnion('kind', [
-  z.strictObject(addRowShape).readonly(),
-  ...plainWrites,
+  z.strictObject({ kind: z.literal('set'), path: pathSchema, value: valueSchema }).readonly(),
+  z
+    .strictObject({
+      kind: z.literal('add'),
+      path: entryPathSchema,
+      /**
+       * In a list, the entry this one is put after, or null for none. Those put after the same one
+       * list by stamp, so this says where it goes only among them. Left out elsewhere, and for
+       * one that has a place.
+       */
+      after: idSchema.nullable().optional(),
+    })
+    .readonly(),
+  z.strictObject({ kind: z.literal('remove'), path: entryPathSchema }).readonly(),
 ]);
 /**
  * One thing a phone does to the document:
  *
- * - **`setValues`** sets some of the document's own values.
- * - **`addRow`** adds a row at the end of its table's list.
- * - **`setRow`** sets some of a row's values.
- * - **`removeRow`** removes a row for good, with every link to it.
- * - **`setLink`** sets the value of a link between two rows, such as whether a person claims an item.
+ * - **`set`** writes the value at a path.
+ * - **`add`** puts an entry in a list, a set or a map. It replaces what its phone had heard of the
+ *   entry, so one that was removed starts again.
+ * - **`remove`** takes an entry out. It replaces what its phone had heard of the entry and of all
+ *   inside it, and nothing else: what another phone wrote there without hearing it stays.
  */
 export type Write = z.infer<typeof writeSchema>;
-
-const placedWriteSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ ...addRowShape, after: idSchema.nullable() }).readonly(),
-  ...plainWrites,
-]);
-/** A write with the place of the row it adds: after the last row its phone listed. */
-export type PlacedWrite = z.infer<typeof placedWriteSchema>;
 
 export const changeSchema = z
   .strictObject({
@@ -126,7 +111,7 @@ export const changeSchema = z
      * that phone's changes the writer had heard. A copy takes the change once it has heard them too.
      */
     saw: versionSchema.refine((saw) => Object.keys(saw).length <= MOST_SEEN),
-    writes: z.array(placedWriteSchema).min(1).max(MOST_WRITES).readonly(),
+    writes: z.array(writeSchema).min(1).max(MOST_WRITES).readonly(),
   })
   .readonly();
 /** Writes one phone made together. Every copy takes all of them or none. */

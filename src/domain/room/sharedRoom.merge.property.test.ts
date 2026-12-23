@@ -167,13 +167,15 @@ describeMerging<RoomEdit, ShownRoom>('a room', {
         expect(room.shown[key]).toStrictEqual({ kind: 'valid', value: last.amount });
       }
     },
-    'each claim is as it was last made or taken back': (room) => {
+    'each claim is as it was last made or taken back, and made when both were done at once': (
+      room,
+    ) => {
       room.shown.items.forEach((item) => {
         room.shown.participants.forEach(({ id }) => {
-          const last = room.shownOf(
+          const last = room.unreplacedOf(
             (edit) => edit.kind === 'claim' && edit.item === item.id && edit.people.includes(id),
           );
-          expect(item.claims[id]).toBe(last?.kind === 'claim' ? last.claimed : false);
+          expect(item.claims[id]).toBe(last.some((edit) => edit.kind === 'claim' && edit.claimed));
         });
       });
     },

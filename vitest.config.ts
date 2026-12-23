@@ -201,7 +201,7 @@ export default defineConfig({
             'src/sync/**/*.test.ts',
             'src/services/**/*.test.ts',
             'src/utils/sharedDocument.test.ts',
-            'src/utils/sharedDefinition.test.ts',
+            'src/utils/_shared-document/*.test.ts',
           ],
           exclude: [...ignored, ...browserTests, ...realTests, ...serviceTests],
           setupFiles: [

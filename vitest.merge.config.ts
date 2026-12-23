@@ -6,5 +6,9 @@ import { defineConfig } from 'vitest/config';
 // plants in it. stryker.merge.config.json says where it plants them, and the score it must reach.
 export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  test: { include: ['src/utils/sharedDocument*.test.ts'], testTimeout: 60_000, bail: 1 },
+  test: {
+    include: ['src/utils/sharedDocument*.test.ts', 'src/utils/_shared-document/*.test.ts'],
+    testTimeout: 60_000,
+    bail: 1,
+  },
 });

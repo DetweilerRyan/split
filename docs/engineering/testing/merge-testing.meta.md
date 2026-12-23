@@ -7,7 +7,7 @@ Why [merge-testing.md](merge-testing.md)'s rules are as they are. Read it only w
 - **Most of what a merge test must do is in the kit, not in the merge-testing guide,** so a less capable model can keep the tests up without relying on documentation, prose and review.
   - **How phones are simulated** is in the kit's `plans.testing.ts` and `phones.testing.ts`.
   - **The list of promises** is the kit's tests, which run for every module.
-  - **The share of runs that must race** is a test in the kit. It works out the races from the writes it sees, so a new table or link is counted with nothing added.
+  - **The share of runs that must race** is a test in the kit. It works out the races from the writes it sees, so a new part is counted with nothing added.
   - **Planting a bug for each promise** is `npm run test:mutation:merge`.
 - **The kit compares each copy with what the same edits come to,** worked out from what each phone had heard, as the [sources](#sources) advise.
   - **Option not taken: a test of every pair of changes.** It paired the fixed kinds of change the earlier module had.

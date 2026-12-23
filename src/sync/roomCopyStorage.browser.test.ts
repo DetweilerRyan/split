@@ -8,8 +8,7 @@ import {
   type Stored,
   emptyCopy,
   loadCopy,
-  readCopy,
-  record,
+  shared,
   storable,
 } from '@/utils/sharedDocument';
 
@@ -55,15 +54,17 @@ describe('createRoomCopyStorage', () => {
   it('stores a date and a time, and gives back what loads as the same ones', async () => {
     const storage = newStorage();
     const roomId = newRoomId();
+    const dated = shared.record({ on: shared.plainDate(), at: shared.unknown() });
     const values = {
       on: Temporal.PlainDate.from('2026-12-19'),
       at: { time: Temporal.PlainTime.from('20:15') },
     };
-    const copy = record(emptyCopy(), 'phone-a', [{ kind: 'setValues', values }])!;
+    const first = dated.on(emptyCopy(), 'phone-a').on.set(values.on)!;
+    const copy = dated.on(first, 'phone-a').at.set(values.at)!;
     await storage.update(roomId, () => storable(copy));
     const [stored] = await storedIn(storage, roomId);
 
-    expect(readCopy(loadCopy(stored)!).values).toStrictEqual(values);
+    expect(dated.read(loadCopy(stored)!)).toStrictEqual(values);
   });
 
   it('gives each of two updates made at once what the other stored', async () => {
