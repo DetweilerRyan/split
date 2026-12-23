@@ -2,7 +2,7 @@
 // action, such as a toast. Each lets taps through to what's under it until it has shown the same
 // thing for a while, and a new message starts that again. ../tapGuard.meta.md says why.
 
-import { NOTICE } from './controls';
+import { NOTICE } from '@/components/ui/tapLayer';
 
 /** Runs a function after a while, and tells the time: the room's scheduler, or a test's fake. */
 export type Timer = {

@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 
@@ -59,10 +57,7 @@ export function useIdentity(
     return participant;
   }
 
-  // Who was removed on this phone, so the room's lists close up after them rather than leave a gap.
-  const [removedHere, setRemovedHere] = useState<readonly ParticipantId[]>([]);
   function remove(id: ParticipantId) {
-    setRemovedHere((removed) => [...removed, id]);
     registrar.store.removeParticipant(id);
     if (id === activeId) setActiveId(null);
   }
@@ -70,5 +65,5 @@ export function useIdentity(
   // Who you are, or `null` before you choose or once you're removed.
   const you = participants.find((person) => person.id === activeId) ?? null;
 
-  return { activeId, you, choose, add, remove, removedHere } as const;
+  return { activeId, you, choose, add, remove } as const;
 }

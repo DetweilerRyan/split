@@ -1,7 +1,6 @@
-// The person's own scroll, for the tap guard and its `followOwnPageScroll`
-// (../tapGuard.readme.md): a scroll of what they steered, by wheel, finger, pen or key, which
-// moves nothing they didn't expect. Any other scroll, such as a sheet rising or the app scrolling
-// itself, moves what it scrolls. ../tapGuard.meta.md says why.
+// The person's own scroll, for the tap guard (../tapGuard.readme.md): a scroll of what they steered,
+// by wheel, finger, pen or key, which moves nothing they didn't expect. Any other scroll, such as a
+// sheet rising or the app scrolling itself, moves what it scrolls. ../tapGuard.meta.md says why.
 
 import { CONTROL } from './controls';
 
@@ -28,9 +27,7 @@ const SCROLL_KEYS: ReadonlySet<string> = new Set([
  * The one window the person's own scroll is timed by, in three ways: how soon after their wheel,
  * pan or key a scroll must start to be theirs; how long their scroll may pause and still carry on,
  * as momentum does; and how long the page goes without one before it has stopped, so the guard
- * takes a tap. The people list's gaps (`usePeopleInPlace.ts`) rest on the first, through
- * `followOwnPageScroll`: a scroll that carries one on follows one already counted, and the list
- * forgets both as the page's scroll ends. A guess from the spike (#442), to tune with all three in mind.
+ * takes a tap. A guess from the spike (#442), to tune with all three in mind.
  */
 const SCROLL_STOPS_MS = 250;
 
@@ -89,13 +86,6 @@ export function followOwnScroll(
     /** What the person's own scroll still moves at `now`, or `null`. */
     scrollerAt(now: number): Element | null {
       return own !== null && now - own.at < SCROLL_STOPS_MS ? own.scroller : null;
-    },
-    /**
-     * Ends the person's own scroll, as once it has ended, so a scroll after it carries nothing on.
-     * A scroll soon after what they steer is still theirs.
-     */
-    forget() {
-      own = null;
     },
     stop() {
       page.removeEventListener('scroll', scroll, listening);
@@ -163,6 +153,6 @@ function overflows(overflow: string): boolean {
 
 /** What scrolls the page itself. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page.
-export function pageScroller(page: Document): Element {
+function pageScroller(page: Document): Element {
   return page.scrollingElement ?? page.documentElement;
 }

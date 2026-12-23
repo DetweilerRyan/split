@@ -1,35 +1,18 @@
 import { ViewTransition, useId } from 'react';
 
+import { useShownItems } from '@/components/ui/useShownItems';
 import { formatRate } from '@/domain/money/amount';
 import { type CurrencyCode, formatMoney } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import { type PersonTotal, type ReceiptMath, computeReceiptMath } from '@/domain/receipt/math';
 import { showsCharge } from '@/domain/receipt/receiptTotal';
-import type { Participant, ParticipantId, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
+import type { Participant, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 
-import type { AnimationFrames } from './animationFrames';
 import { ShownName } from './ShownName';
 import { UnreadableNote } from './UnreadableNote';
-import { usePeopleInPlace } from './usePeopleInPlace';
 import { useViewerLocale } from './viewerLocale';
 
-type ParticipantCardsProps = {
-  readonly snapshot: RoomSnapshot;
-  /** The people removed on this phone, whose cards close up rather than leave a gap. */
-  readonly removedHere: readonly ParticipantId[];
-  /** What times the cards' waits, as `usePeopleInPlace` says. Pass the same one on every render. */
-  readonly scheduler: {
-    /** The time in milliseconds on a monotonic clock, which only measures how long passed. */
-    readonly now: () => number;
-    /**
-     * Calls `done` after `ms` milliseconds, a whole number from 0 to `MAX_DELAY_MS`. Returns a
-     * function that cancels it, if it hasn't run.
-     */
-    readonly after: (ms: number, done: () => void) => () => void;
-  };
-  /** What times the cards' measurements, as `usePeopleInPlace` says. Pass the same one on every render. */
-  readonly frames: AnimationFrames;
-};
+type ParticipantCardsProps = { readonly snapshot: RoomSnapshot };
 
 /** Says which day a stored rate is from, with a note when that day couldn't be read. */
 function RateOf({ rateDate }: Pick<RoomSnapshot, 'rateDate'>) {
@@ -76,11 +59,7 @@ type PersonCardProps = {
   readonly math: ReceiptMath;
 };
 
-/**
- * A person's card: their name, what makes up their part, and what they owe. Its props are the
- * room's own values, never one made for it, so it renders again only when they change. A render
- * inside a `<ViewTransition>` during a transition counts as an update, which plays.
- */
+/** A person's card: their name, what makes up their part, and what they owe. */
 function PersonCard({ name, number, totals, snapshot, math }: PersonCardProps) {
   const { locale } = useViewerLocale();
   function fmt(amount: number) {
@@ -133,18 +112,52 @@ function PersonCard({ name, number, totals, snapshot, math }: PersonCardProps) {
   );
 }
 
+/** A person on the bill, with what makes up their part. */
+type PersonOnBill = Pick<Participant, 'id' | 'name' | 'number'> & { readonly totals: PersonTotal };
+
+type CardsProps = Pick<PersonCardProps, 'snapshot' | 'math'> & {
+  readonly people: readonly PersonOnBill[];
+};
+
 /**
- * Each person's card, in the room's order. Others' changes animate without moving what the person
- * reads, as `usePeopleInPlace` says: each card is a `<ViewTransition>`, directly inside the list's
- * `map`, as React's list pattern asks. A card shows what its person owes now; the room a removed
- * person leaves holds their card as it last was, unseen, so it keeps its height.
+ * The cards of `people`, in order, or for a screen reader, that there are none. As others join and
+ * leave, `useShownItems` says whose shows, and each `<ViewTransition>` plays it (#397). Apart from
+ * `ParticipantCards`, which makes `people`, since the hook needs the same ones as it settles.
  */
-export function ParticipantCards({
-  snapshot,
-  removedHere,
-  scheduler,
-  frames,
-}: ParticipantCardsProps) {
+function Cards({ people: newest, snapshot, math }: CardsProps) {
+  const people = useShownItems(newest);
+  return (
+    <>
+      {people.length === 0 && <p className="sr-only">Nobody's on the bill yet.</p>}
+      <div className="flex flex-col gap-3">
+        {people.map(({ id, name, number, totals }) => (
+          <ViewTransition
+            key={id}
+            default="none"
+            enter="list-row-enter"
+            exit="list-row-exit"
+            update="list-row-move"
+          >
+            {/* React counts a rounded element beside one that moved as changed, since it may clip
+                what it holds, so the row React measures is this square box. */}
+            <div>
+              <PersonCard
+                name={name}
+                number={number}
+                totals={totals}
+                snapshot={snapshot}
+                math={math}
+              />
+            </div>
+          </ViewTransition>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Each person's card, in the room's order, and the rate their totals are converted at. */
+export function ParticipantCards({ snapshot }: ParticipantCardsProps) {
   const { locale } = useViewerLocale();
   const math = computeReceiptMath(snapshot);
   const headingId = useId();
@@ -152,50 +165,12 @@ export function ParticipantCards({
     const totals = math.perPerson[id];
     return totals === undefined ? [] : [{ id, name, number, totals }];
   });
-  // What arrives before the room's first answer counts as the screen loading.
-  const { rows, motion, gapMotion, listRef } = usePeopleInPlace(people, {
-    loading: snapshot.copy !== 'current',
-    removedHere,
-    scheduler,
-    frames,
-  });
   return (
     <section className="card p-4" aria-labelledby={headingId}>
       <h2 id={headingId} className="mb-3 font-extrabold text-slate-900">
         Per-person totals
       </h2>
-      {snapshot.participants.length === 0 && <p className="sr-only">Nobody's on the bill yet.</p>}
-      <div ref={listRef} className="flex flex-col gap-3">
-        {rows.map(({ kind, person }) =>
-          kind === 'person' ? (
-            <ViewTransition key={person.id} {...motion}>
-              {/* React counts a rounded element beside one that moved as changed, since it may
-                  clip what it holds, so the row React measures is this square box. */}
-              <div>
-                <PersonCard
-                  name={person.name}
-                  number={person.number}
-                  totals={math.perPerson[person.id] ?? person.totals}
-                  snapshot={snapshot}
-                  math={math}
-                />
-              </div>
-            </ViewTransition>
-          ) : (
-            <ViewTransition key={`gap:${person.id}`} {...gapMotion}>
-              <div data-gap={person.id} inert className="invisible">
-                <PersonCard
-                  name={person.name}
-                  number={person.number}
-                  totals={person.totals}
-                  snapshot={snapshot}
-                  math={math}
-                />
-              </div>
-            </ViewTransition>
-          ),
-        )}
-      </div>
+      <Cards people={people} snapshot={snapshot} math={math} />
       {math.displayCurrency !== null && math.effectiveRate !== null && (
         <p className="mt-3 text-xs text-slate-500">
           Rate: 1 {math.currency} = {formatRate(math.effectiveRate, locale)} {math.displayCurrency}{' '}

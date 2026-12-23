@@ -1,89 +1,8 @@
-// What the joining screen's people-in-place tests share (#397): the receipt and its people, the
-// screen rendered as the room's store shows it, and the fingers and scrolls a person makes over it.
-// Its motion tests are in JoiningScreen.motion.browser.test.tsx, and the rest, which wait on the
-// browser's own scrolling and fades, in JoiningScreen.people-in-place.motion.browser.test.tsx.
+// The fingers and scrolls that keep a real page from rest, at a phone's size. What waits on the
+// browser's own animated scrolling is a motion test's alone, in pageRest.motion.testing.ts.
 
 import { assert, expect, onTestFinished } from 'vitest';
-import { render } from 'vitest-browser-react';
 import { type Locator, cdp, page } from 'vitest/browser';
-
-import { type Participant, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
-import { participantNamed } from '@/sync/receiptStore.testing';
-import type { Scheduler } from '@/utils/scheduler';
-
-import { scrollStarts } from '../usePeopleInPlace.testing';
-import { fakeViewerLocale } from '../viewerLocale.testing';
-import { type JoiningRoom, JoiningScreen } from './JoiningScreen';
-
-export const receipt = {
-  title: 'Trattoria Luigi',
-  mealType: 'Late dinner',
-  purchasedAt: roomMetaSchema.parse({ purchasedAt: '2026-03-06T21:45' }).purchasedAt,
-};
-export const alice = participantNamed('Alice', 0);
-export const bob = participantNamed('Bob', 1);
-export const carol = participantNamed('Carol', 2);
-
-/** A list longer than the screen. */
-export const guests = Array.from({ length: 14 }, (_, index) =>
-  participantNamed(`Guest number ${index + 1}`, index % 7),
-);
-
-/** The room online, with `people` on the receipt and no one here now. */
-export function onlineWith(people: readonly Participant[]): JoiningRoom {
-  return { status: 'online', receipt, people, hereNow: [] };
-}
-
-/** The guests on the receipt but `name`. */
-export function guestsBut(...names: readonly string[]) {
-  return guests.filter((guest) => !names.includes(guest.name));
-}
-
-/**
- * The joining screen showing `room`, once the room has answered unless `answered` says it hasn't,
- * and what shows it changed, as the room's store does. Its timers run on `scheduler`, the test's
- * own: a fake the test moves on, or the page's.
- */
-export async function renderScreen(
-  room: JoiningRoom,
-  { scheduler, answered = true }: { readonly scheduler: Scheduler; readonly answered?: boolean },
-) {
-  const { wrapper } = fakeViewerLocale();
-  function screenOf(shown: JoiningRoom, answeredNow: boolean) {
-    return (
-      <JoiningScreen
-        room={shown}
-        rememberedName={null}
-        roomAnswered={answeredNow}
-        onJoinAs={() => {}}
-        onJoinWithNewName={() => {}}
-        scheduler={scheduler}
-        frames={window}
-        config={{
-          refusalGapMs: 100,
-          progressAfterMs: 400,
-          offlineAfterMs: 5000,
-          statusSettlesMs: 2000,
-        }}
-      />
-    );
-  }
-  const screen = await render(screenOf(room, answered), { wrapper });
-  return {
-    screen,
-    show: (shown: JoiningRoom, answeredNow = true) => screen.rerender(screenOf(shown, answeredNow)),
-  };
-}
-
-/** The name's row on the screen, by the name it reads. */
-export function row(screen: { readonly getByRole: Locator['getByRole'] }, name: string) {
-  return screen.getByRole('button', { name, exact: true });
-}
-
-/** Where the top of `locator`'s element is on the screen now. */
-export function topOf(locator: Locator) {
-  return locator.element().getBoundingClientRect().top;
-}
 
 /** At 390 by 568px, the browser's own size again once the test ends; scrolled back to the top. */
 export async function onAPhone() {
@@ -93,6 +12,25 @@ export async function onAPhone() {
     // The scroll back fires its event within this test, so the next sees no scroll it didn't make.
     if (window.scrollY !== 0) await pageScrolls(-window.scrollY);
     await page.viewport(innerWidth, innerHeight);
+  });
+}
+
+/**
+ * When the page next scrolls, on `performance.now()`'s clock: its first `scroll` event from now.
+ * It resolves in that event's animation frame, once the page has sent the frame's `scroll` events,
+ * not while it sends them: in WebKit, laying the page out then turns the page's scroll anchoring
+ * off for good (#416), and the code a test runs after the wait may lay it out.
+ */
+export function scrollStarts(): Promise<number> {
+  return new Promise((resolve) => {
+    document.addEventListener(
+      'scroll',
+      () => {
+        const at = performance.now();
+        requestAnimationFrame(() => resolve(at));
+      },
+      { once: true },
+    );
   });
 }
 
@@ -205,7 +143,15 @@ export function onABrowserWithoutScrollEnd() {
   const said = Object.getOwnPropertyDescriptor(Document.prototype, 'onscrollend');
   assert(said !== undefined);
   Reflect.deleteProperty(Document.prototype, 'onscrollend');
+  // This one still says so, on its way down from the window: the page never hears it.
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
+  function unheard(event: Event) {
+    event.stopImmediatePropagation();
+  }
+  // oxlint-disable-next-line motion/no-real-time -- it keeps the event from the page, and waits for none.
+  window.addEventListener('scrollend', unheard, true);
   onTestFinished(() => {
+    window.removeEventListener('scrollend', unheard, true);
     Object.defineProperty(Document.prototype, 'onscrollend', said);
   });
   expect('onscrollend' in document).toBe(false);

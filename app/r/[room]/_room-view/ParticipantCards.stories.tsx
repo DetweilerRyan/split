@@ -7,7 +7,6 @@ import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { participantNamed, roomSnapshotOf } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
-import { fakeAnimationFrames } from './animationFrames.testing';
 import { ParticipantCards } from './ParticipantCards';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
@@ -48,12 +47,7 @@ const meta = {
       </ViewerLocale>
     ),
   ],
-  args: {
-    snapshot: dinnerWith({}),
-    removedHere: [],
-    scheduler: fakeScheduler(),
-    frames: fakeAnimationFrames(),
-  },
+  args: { snapshot: dinnerWith({}) },
 } satisfies Meta<typeof ParticipantCards>;
 
 export default meta;
@@ -139,14 +133,7 @@ function ChangingCards({
 }) {
   const [snapshot, setSnapshot] = useState(before);
   useEffect(() => arrives.after(1, () => setSnapshot(after)), [arrives, after]);
-  return (
-    <ParticipantCards
-      snapshot={snapshot}
-      removedHere={[]}
-      scheduler={arrives}
-      frames={fakeAnimationFrames()}
-    />
-  );
+  return <ParticipantCards snapshot={snapshot} />;
 }
 
 /** Lets another phone's change arrive in a `ChangingCards` story, once it's waiting for it. */
@@ -192,8 +179,8 @@ export const SomeoneJoins: Story = {
 const removed = fakeScheduler();
 
 /**
- * Someone on another phone removes Jameson: his card fades out, leaving its room, so Mia's doesn't
- * move until a tap elsewhere or a scroll closes it. Rerun to watch it again.
+ * Someone on another phone removes Jameson: his card fades out, and Mia's slides up to close the
+ * room it leaves. Rerun to watch it again.
  */
 export const SomeoneRemoved: Story = {
   render: () => (

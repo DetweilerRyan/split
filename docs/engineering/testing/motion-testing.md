@@ -29,7 +29,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - **it acts or reads mid-movement,** such as a tap on the page while a sheet slides away;
   - **it relies on the browser's own animated scrolling,** after a key, the wheel or a finger, with the snapping that follows, which reduced motion doesn't stop;
   - **it times a real clock,** such as a helper's own timeout.
-- **Keep a test that checks only the outcome in the module's other browser test.** Do so even when motion produces the outcome, such as a gap held until the person scrolls, as long as the outcome shows under reduced motion.
+- **Keep a test that checks only the outcome in the module's other browser test.** Do so even when motion produces the outcome, such as a removed row that stays until the person lifts their finger, as long as the outcome shows under reduced motion.
 - **Checking only the outcome doesn't make a test a motion test.** Under reduced motion, the browser project's test has no animation to wait for: the outcome has shown once it's there.
 
   ```ts
@@ -41,13 +41,15 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   });
 
   // ✅ In VoucherList.browser.test.tsx: it checks only where the vouchers end up
-  it('keeps the next voucher in place until the person scrolls', async () => {});
+  it('keeps a redeemed voucher in place while a finger is down', async () => {});
 
   // ✅ In VoucherList.browser.test.tsx: under reduced motion, it checks only where the vouchers end up
-  it('closes the gap a redeemed voucher left at a tap', async () => {
+  it('closes up over a redeemed voucher once the finger lifts', async () => {
+    page.touched();
+    redeemElsewhere('SPRING10');
+    page.letGo();
     await expect.element(screen.getByText('SPRING10')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('heading', { name: 'Vouchers' }));
-    await expect.poll(() => voucherTop('AUTUMN5')).toBe(120);
+    expect(voucherTop('AUTUMN5')).toBe(120);
   });
 
   // ❌ In VoucherList.browser.test.tsx: it records animations, so it belongs in the motion file
@@ -56,7 +58,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   });
 
   // ❌ In VoucherList.motion.browser.test.tsx: it checks only the outcome, so it belongs in the other file
-  it('keeps the next voucher in place until the person scrolls', async () => {});
+  it('keeps a redeemed voucher in place while a finger is down', async () => {});
 
   // ✅ In VoucherList.motion.browser.test.tsx: it taps mid-slide, which reduced motion would skip
   it('lets a tap through to the voucher below as the redeemed one slides away', async () => {});
@@ -161,7 +163,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 - **When a real key or tap, or a change the test makes, must land mid-movement, hold the movement still until it has landed.** Its round trip, or the steps before it, can outlast the movement on a busy machine. Pause an animation, as above. To stop the browser's smooth scroll, scroll to a point part way at once, from inside the page, then scroll on once the test has acted.
   - **Keep the held scroll's `scrollend` from code that would take it for the movement's end,** until the movement has ended: an engine can send it after the test lets go.
   - **Read what must be true as the movement starts before you hold it,** such as what has focus. A real key or tap waits out a late change once the movement is held.
-  - **Hold it through a helper,** such as `holdSheetMidSlide` in [`Sheet.motion.testing.ts`](../../../src/components/ui/Sheet.motion.testing.ts) for a sheet, or `holdTheScroll` in [`usePeopleInPlace.motion.testing.ts`](../../../app/r/[room]/_room-view/usePeopleInPlace.motion.testing.ts) for the page.
+  - **Hold it through a helper,** such as `holdSheetMidSlide` in [`Sheet.motion.testing.ts`](../../../src/components/ui/Sheet.motion.testing.ts) for a sheet, or `holdTheScroll` in [`pageRest.motion.testing.ts`](../../../src/components/ui/pageRest.motion.testing.ts) for the page.
 
   ```ts
   // ✅ The tap lands on a drawer still part way out, however long it takes
@@ -250,7 +252,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
 
 - **Move the app's own timers on a fake clock in a motion test, if the test needs to,** such as a notice that shows after 5 s, while animations play on real time. Pass the scheduler to each helper that takes one, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) says. The tap guard is the exception, below.
   - Wrong: waiting 5 s of real time in a motion test for a notice that has no animation to check.
-  - **Move the clock, or scroll, only once the page has handled the input before it.** `cdp()` answers once Chromium has taken a touch, which can be before the page's passive listeners have run, so a timer the touch starts may not exist yet when the clock moves. Send a finger's touches through a helper that waits for the page to handle each, as `putAFingerOn`, `wiggleTheFinger` and `liftTheFinger` in [`JoiningScreen.testing.tsx`](../../../app/r/[room]/_room-view/_joining-screen/JoiningScreen.testing.tsx) do.
+  - **Move the clock, or scroll, only once the page has handled the input before it.** `cdp()` answers once Chromium has taken a touch, which can be before the page's passive listeners have run, so a timer the touch starts may not exist yet when the clock moves. Send a finger's touches through a helper that waits for the page to handle each, as `putAFingerOn`, `wiggleTheFinger` and `liftTheFinger` in [`pageRest.page.testing.ts`](../../../src/components/ui/pageRest.page.testing.ts) do.
   - Wrong: `await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })`, then `clock.advance(150)`.
 - **Run the app's tap guard on real time in a motion test,** with `guardTaps(createScheduler(window))` from [`tapGuard.testing.ts`](../../../src/components/ui/tapGuard.testing.ts). A motion test shows what a person gets.
   - Wrong: `guardTaps(fakeScheduler())` in a motion test, moving the clock on past the 500 ms by hand.
@@ -262,11 +264,11 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - **Check the hold's exact length in an ordinary browser test,** as [component and hook testing](component-and-hook-testing.md#writing-one) says of the fake scheduler.
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
   - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.
-- **Record what a change plays with `animationsWithin`, or `recordAnimations`, from `app/r/[room]/_room-view/animations.motion.testing.ts`.** The examples' other helpers are made up, in its style.
+- **Record what a change plays with `animationsWithin`, or `recordAnimations`, from `src/utils/animations.motion.testing.ts`.** The examples' other helpers are made up, in its style.
   - **It records each CSS animation and CSS transition,** a transition by the property it moves, such as `opacity`. It doesn't record an animation a script starts with `element.animate`. So `expect(await played).toStrictEqual([])` checks that no CSS animation or transition played.
   - **A hover or focus transition counts too,** such as one on a button the test has just tapped, so `toStrictEqual([])` fails on it as on any other.
   - **Given an element, it records only on that element and inside it.** Pass the part the test is about when something outside it may play, such as a hover where the pointer was left by an earlier file. A recording narrowed to an element misses a view transition's animations, so don't narrow a test of one.
-- **Use the helpers in `app/r/[room]/_room-view/usePeopleInPlace.testing.ts` and `usePeopleInPlace.motion.testing.ts` for a list `usePeopleInPlace` lays out.**
+- **Use the helpers in `src/components/ui/` for a list drawn from `useShownItems`,** as [its readme](../../../src/components/ui/useShownItems.readme.md#what-it-needs-from-the-root) says.
 - **When a test of motion elsewhere needs them, move the helpers it needs to a test module both can import,** in the same change: a `.motion.testing` module for a helper that only works on real motion or real time, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) says. Update the rule above with its path.
 
 ### Screenshots and pixels
