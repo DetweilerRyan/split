@@ -51,7 +51,7 @@ function setOfSpec<Of extends Member>(
         add: (one) => (isIn ? written(path, one, 'add') : null),
         remove: (one) => (isIn ? written(path, one, 'remove') : null),
       }),
-      init: (path, initial) => together(...initial.map((one) => written(path, one, 'add'))),
+      init: ({ path }, initial) => together(...initial.map((one) => written(path, one, 'add'))),
     }),
     resolve: (pick) => setOfSpec({ ...spec, resolve: pick }),
   };

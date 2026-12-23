@@ -320,6 +320,95 @@ describe('a list', () => {
     });
   });
 
+  describe('an item put back with a list inside it', () => {
+    const chapters = shared.list(shared.string().fallback('No heading'));
+    const shelf = shared.list(shared.record({ chapters }));
+    function headed(...ids: readonly string[]) {
+      return ids.map((id) => ({ id, value: id.toUpperCase() }));
+    }
+    /** A book whose chapters a, b and c were put in by phone m, then the book taken out. */
+    function takenOut(): SharedCopy {
+      const held = made(
+        shelf.on(emptyCopy(), 'm').insert('emma', { chapters: headed('a', 'b', 'c') }),
+      );
+      return made(shelf.on(held, 'm').remove('emma'));
+    }
+    function chaptersOf(copy: SharedCopy): readonly string[] {
+      return (shelf.read(copy)[0]?.value.chapters ?? []).map(({ id }) => id);
+    }
+
+    it.each(['0a', 'zz'])(
+      'keeps the order its chapters had, however they’re given, when phone %s puts it back',
+      (phone) => {
+        const back = made(
+          shelf.on(takenOut(), phone).insert('emma', { chapters: headed('c', 'a', 'b') }),
+        );
+
+        // Nothing moves an item: one the list has held keeps its first place.
+        expect(chaptersOf(back)).toStrictEqual(['a', 'b', 'c']);
+      },
+    );
+
+    it('writes no place for a chapter that has one, and one for each that’s new', () => {
+      const back = made(
+        shelf.on(takenOut(), 'zz').insert('emma', { chapters: headed('n1', 'c', 'n2', 'a') }),
+      );
+      const places = back.log
+        .at(-1)!
+        .writes.flatMap((write) =>
+          write.kind === 'add' && write.path.length === 3
+            ? [[write.path.at(-1), 'after' in write ? write.after : 'no place']]
+            : [],
+        );
+
+      // The new ones go after the last the list has held, in or out, each after the one before.
+      expect(places).toStrictEqual([
+        [['n1'], 'c'],
+        [['c'], 'no place'],
+        [['n2'], 'n1'],
+        [['a'], 'no place'],
+      ]);
+      // The ones it held come first, in their old order and without `b`, then the new.
+      expect(chaptersOf(back)).toStrictEqual(['a', 'c', 'n1', 'n2']);
+    });
+
+    it('shows the same on two copies where two phones each put it back at once', () => {
+      const [left, right] = synced(
+        made(shelf.on(takenOut(), '0a').insert('emma', { chapters: headed('c', 'b', 'x') })),
+        made(shelf.on(takenOut(), 'zz').insert('emma', { chapters: headed('b', 'a', 'y') })),
+      );
+
+      expect(chaptersOf(left)).toStrictEqual(chaptersOf(right));
+      // Each kept the places a, b and c had. The two new ones were each put after c at once.
+      expect(chaptersOf(left).slice(0, 3)).toStrictEqual(['a', 'b', 'c']);
+      expect(chaptersOf(left).slice(3).toSorted()).toStrictEqual(['x', 'y']);
+      // No chapter has more than its one place, so none is in a ring.
+      const stored = left.state.root.entries?.['id:emma']?.node?.parts?.chapters?.entries ?? {};
+
+      expect(Object.values(stored).map((entry) => entry.placed?.after)).toStrictEqual([
+        null,
+        'a',
+        'b',
+        'c',
+        'c',
+      ]);
+    });
+
+    it('gives an id that’s given twice one place', () => {
+      const twice = made(
+        shelf.on(emptyCopy(), 'm').insert('emma', { chapters: headed('a', 'b', 'a') }),
+      );
+      const places = twice.log
+        .at(-1)!
+        .writes.filter(
+          (write) => write.kind === 'add' && write.path.length === 3 && 'after' in write,
+        );
+
+      expect(places).toHaveLength(2);
+      expect(chaptersOf(twice)).toStrictEqual(['a', 'b']);
+    });
+  });
+
   describe('an item taken out while another phone wrote inside an item of a list it holds', () => {
     const chapter = shared.record({ heading: shared.string().fallback('No heading') });
     function shelfOf(resolveInner: 'addWins' | 'removeWins') {

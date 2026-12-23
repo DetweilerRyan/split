@@ -106,7 +106,7 @@ room.on(copy, phone).paid.add('ana');
   - **`shared.addWins`** is a set's: the entry stays in. It then shows only what was written without hearing of the removal, and the rest shows its fallbacks.
   - **`shared.removeWins`** is a list's: the entry stays out.
   - Say otherwise with `.resolve(…)`, before any `.select` or `.actions`.
-- **An entry put back in starts again:** it holds nothing its phone had heard there. A list's item goes back in its first place.
+- **An entry put back in starts again:** it holds nothing its phone had heard there. A list's item goes back in its first place, and so does each item of a list inside it: those it held before show in their old order, whatever order they're given in, and then the new ones.
 - **An action on an entry that's out refuses,** and so does one on anything inside it.
 
 ### What a part shows: `select`

@@ -43,6 +43,9 @@ export function remembered<T>(part: object, stored: object | undefined, make: ()
   return seen.get(stored) as T;
 }
 
+/** Where a new part is filled: its path, and what's stored there already. */
+export type Seat = Pick<Cursor, 'path' | 'node'>;
+
 /** What a part does, given a place. */
 export type Core<Shown, Handle, Initial> = {
   /** What the node shows. */
@@ -50,10 +53,11 @@ export type Core<Shown, Handle, Initial> = {
   /** The actions that write at the cursor, each giving writes, or null when it refuses. */
   readonly handle: (cursor: Cursor) => Handle;
   /**
-   * The writes that fill a new one at `path` from `initial`, or null when it can't be.
+   * The writes that fill a new one at the seat from `initial`, or null when it can't be. The seat
+   * has what's stored there already: an entry put back keeps the places its lists gave before.
    */
   // oxlint-disable-next-line typescript/method-signature-style -- a method, so that a part of any kind can be held as a part of an unknown one: a property's parameter would refuse it.
-  init(path: Path, initial: Initial): Writes | null;
+  init(seat: Seat, initial: Initial): Writes | null;
 };
 
 export const core: unique symbol = Symbol('core');

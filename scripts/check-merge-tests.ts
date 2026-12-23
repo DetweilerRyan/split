@@ -22,7 +22,7 @@ const GUIDE = 'docs/engineering/testing/merge-testing.md';
  * or by an `import()`, which could take anything.
  */
 const DESCRIBES =
-  /import\s*(?:\{[^}]*\bshared\b[^}]*\}|\*\s*as\s+\w+)\s*from\s*['"][^'"]*\/sharedDocument['"]|\bimport\s*\(\s*['"][^'"]*\/sharedDocument['"]/;
+  /import\s*(?:\{[^}]*\bshared\b[^}]*\}|\*\s*as\s+\w+)\s*from\s*['"][^'"]*\/sharedDocument['"]|\bimport\s*\(\s*['"`][^'"`]*\/sharedDocument['"`]/;
 /** The shared document's own folder, which the kit's tests of the document cover. */
 const OWN = 'src/utils/shared-document/';
 /**
@@ -30,7 +30,7 @@ const OWN = 'src/utils/shared-document/';
  * `from`, with `import()`, or for its effects alone.
  */
 const PRIVATE =
-  /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)['"][^'"]*\/shared-document\/(?!sharedDocument(?:\.testing)?['"])/;
+  /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)['"`][^'"`]*\/shared-document\/(?!sharedDocument(?:\.testing)?['"`])/;
 const RUNS_THE_KIT = /^\s*describeMerging\b/m;
 
 function isTest(file: string): boolean {

@@ -5,6 +5,7 @@ import {
   type Core,
   type Cursor,
   type Part,
+  type Seat,
   type Writes,
   core,
   partOf,
@@ -74,18 +75,19 @@ function entryPath(path: Path, id: string): Path {
 }
 
 /**
- * The writes that put `id` in `list`, at `path`, filled from `initial`: after `after`, or with no
- * place when that's undefined, for one that has a place already.
+ * The writes that put `id` in the list at `seat`, filled from `initial`: after `after`, or with
+ * no place when that's undefined, for one that has a place already.
  */
 function inserted<Id extends string, Initial>(
   list: ListOf<Id, unknown, unknown, Initial>,
-  path: Path,
+  { path, node }: Seat,
   [id, initial]: readonly [Id, Initial],
   after: string | null | undefined,
 ): Writes | null {
   const at = entryPath(path, id);
   const add = after === undefined ? { path: at } : { path: at, after };
-  return together([{ kind: 'add', ...add }], list.item[core].init(at, initial));
+  const inside = { path: at, node: entryAt(node?.entries, entryKey(id))?.node };
+  return together([{ kind: 'add', ...add }], list.item[core].init(inside, initial));
 }
 
 /** Whether the list stored at `node` shows an item under `id`. */
@@ -108,11 +110,7 @@ function insertedAt<Id extends string, Initial>(
 ): Writes | null {
   const [id] = item;
   if (!isIn || idIn(list.ids, id) === undefined || isListed(list, node, id)) return null;
-  // One the list has held keeps its place: a second place could move it on other copies.
-  const hasPlace = entryAt(node?.entries, entryKey(id))?.placed !== undefined;
-  if (hasPlace) return inserted(list, path, item, undefined);
-  // After the last the list has held, in or out, so it's last whatever else is put back.
-  return inserted(list, path, item, placedIn(node, list).at(-1)?.id ?? null);
+  return listInit(list, { path, node }, [{ id, value: item[1] }]);
 }
 
 function listHandle<Id extends string, Handle, Initial>(
@@ -133,16 +131,28 @@ function listHandle<Id extends string, Handle, Initial>(
   };
 }
 
-/** The writes that fill a new list at `path` with `initial`, each item after the one before. */
+/**
+ * The writes that put each of `initial` in the list at `seat`. One the list has held keeps its
+ * place: a second place could move it on other copies, and two could make a ring. Each of the
+ * rest goes after the one before it, and the first of them after the last the list has held, in or
+ * out, so they're last whatever else is put back.
+ */
 function listInit<Id extends string, Initial>(
   list: ListOf<Id, unknown, unknown, Initial>,
-  path: Path,
+  seat: Seat,
   initial: readonly Listed<Id, Initial>[],
 ): Writes | null {
+  /** The ids that have a place: those stored with one, and those given one here. */
+  const placed = new Set(placedIn(seat.node, list).map(({ id }) => id));
+  let last = placedIn(seat.node, list).at(-1)?.id ?? null;
   return together(
-    ...initial.map(({ id, value }, index) => {
+    ...initial.map(({ id, value }) => {
       if (idIn(list.ids, id) === undefined) return null;
-      return inserted(list, path, [id, value], initial[index - 1]?.id ?? null);
+      if (placed.has(id)) return inserted(list, seat, [id, value], undefined);
+      const after = last;
+      placed.add(id);
+      last = id;
+      return inserted(list, seat, [id, value], after);
     }),
   );
 }
@@ -163,7 +173,7 @@ function listCore<Id extends string, Shown, Handle, Initial>(
         ),
       ),
     handle: (cursor) => listHandle(list, cursor),
-    init: (path, initial) => listInit(list, path, initial),
+    init: (seat, initial) => listInit(list, seat, initial),
   };
 }
 

@@ -102,7 +102,8 @@ function primitive<T, Rest>(spec: Spec<T, Rest>): Primitive<T, Rest> {
         set: (value) =>
           isIn && spec.check(value) !== NONE ? [{ kind: 'set', path, value }] : null,
       }),
-      init: (path, value) => (spec.check(value) === NONE ? null : [{ kind: 'set', path, value }]),
+      init: ({ path }, value) =>
+        spec.check(value) === NONE ? null : [{ kind: 'set', path, value }],
     }),
     [checks]: spec.check,
     fallback: (value) => primitive({ ...spec, rest: () => value }),

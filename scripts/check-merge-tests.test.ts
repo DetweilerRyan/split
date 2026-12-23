@@ -99,6 +99,7 @@ describe('problems', () => {
       'with import() in double quotes',
       'const stamp = await import("@/utils/shared-document/stamp");',
     ],
+    ['with import() in backticks', 'const stamp = await import(`@/utils/shared-document/stamp`);'],
     ['for its effects alone', "import '@/utils/shared-document/stamp';"],
     ['relatively', "import { later } from './shared-document/stamp';"],
   ])('names a module that imports a private part %s', (_how, text) => {
@@ -111,6 +112,10 @@ describe('problems', () => {
     [
       'with import() in double quotes',
       'const { shared } = await import("@/utils/shared-document/sharedDocument");',
+    ],
+    [
+      'with import() in backticks',
+      'const { shared } = await import(`@/utils/shared-document/sharedDocument`);',
     ],
   ])('names a module that takes `shared` %s, with no merge test', (_how, text) => {
     expect(problems([{ file, text }])[0]).toContain('describes a shared document');

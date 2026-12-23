@@ -12,7 +12,15 @@ import {
   replacedIn,
   sawIn,
 } from './cell';
-import { type Stamp, changeOf, compareOwn, earlier, stampOf, stampSchema } from './stamp';
+import {
+  type Stamp,
+  changeOf,
+  compareOwn,
+  compareStamps,
+  earlier,
+  stampOf,
+  stampSchema,
+} from './stamp';
 import { type Version, mergeVersions, versionSchema } from './version';
 import { type Change, type Path, type Write, DEEPEST_PATH, idSchema, nameSchema } from './write';
 
@@ -481,9 +489,14 @@ export function sawBy(state: State, phone: string, writes: readonly Write[]): Ve
   return sawIn(
     writes.flatMap((write) => cellsUnder(state, write)),
     phone,
-    writes.flatMap((write) => [
-      ...hereOn(state.root, write.path),
-      ...placedBefore(state.root, write),
-    ]),
+    [
+      // The one place first, so it's always named: an item then never waits on the limit.
+      ...writes.flatMap((write) => placedBefore(state.root, write)),
+      // Then each entry's word, last in stamp order first. Past the limit, the first of them are
+      // left out, and the change can be taken before those.
+      ...writes
+        .flatMap((write) => hereOn(state.root, write.path))
+        .toSorted((a, b) => compareStamps(b, a)),
+    ],
   );
 }

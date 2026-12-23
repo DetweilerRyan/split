@@ -56,11 +56,12 @@ export function recordOf<Of extends Parts>(
       mapped<RecordHandle<Of>>(parts, (each, name) =>
         each[core].handle({ path: [...path, name], node: entryAt(node?.parts, name), isIn }),
       ),
-    init: (path, initial) =>
+    init: ({ path, node }, initial) =>
       together(
         ...Object.entries(parts).flatMap(([name, each]) => {
           const given: unknown = entryAt(initial, name);
-          return given === undefined ? [] : [each[core].init([...path, name], given)];
+          const seat = { path: [...path, name], node: entryAt(node?.parts, name) };
+          return given === undefined ? [] : [each[core].init(seat, given)];
         }),
       ),
   });

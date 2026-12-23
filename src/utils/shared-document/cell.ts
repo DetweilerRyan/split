@@ -139,8 +139,9 @@ export function changeKey({ phone, seq }: Pick<ChangeStamp, 'phone' | 'seq'>): s
  * names those last in stamp order, and the next write replaces more. Saying too little is always safe:
  * what's left stays beside the new write.
  *
- * The writes at `awaited` are named before any of those, since the change must not be taken
- * before them: they replace nothing, and a limit spent on the others would let it be.
+ * The writes at `awaited` are named before any of those, in the order given, since the change
+ * must not be taken before them: they replace nothing, and a limit spent on the others would let
+ * it be.
  */
 export function sawIn(
   cells: readonly Cell[],
@@ -153,7 +154,7 @@ export function sawIn(
     return stamps.toSorted((a, b) => compareStamps(b, a));
   }
   const over = cells.flat().map(({ at }) => at);
-  for (const at of [...lastFirst(awaited), ...lastFirst(over)]) {
+  for (const at of [...awaited, ...lastFirst(over)]) {
     const made = changeOf(at);
     if (made.phone === phone || (!saw.has(made.phone) && saw.size === MOST_SEEN)) continue;
     saw.set(made.phone, Math.max(made.seq, saw.get(made.phone) ?? 0));
