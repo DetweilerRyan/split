@@ -3,7 +3,6 @@
 // long as a test needs. What works on simulated time too is in pageRest.page.testing.ts.
 
 import { assert, expect, onTestFinished } from 'vitest';
-import { userEvent } from 'vitest/browser';
 
 import { scrollStarts } from './pageRest.page.testing';
 
@@ -18,24 +17,11 @@ export function scrollEnds(): Promise<number> {
 }
 
 /**
- * Scrolls the page down by `by` pixels with the mouse wheel, through the browser's own input, and
- * resolves once the scroll ends. The wheel stands in for a finger, which only Chromium can send,
- * so the tests that use it run in WebKit too. It isn't a finger's scroll: in Chromium the page
- * moves the whole way in one `scroll` event, with `scrollend` at the same moment.
- */
-export async function scrollDown(by: number) {
-  const ended = scrollEnds();
-  await userEvent.wheel(document.body, { delta: { y: by } });
-  await ended;
-}
-
-/**
  * Scrolls the page down by `by` pixels at once, from inside the page, and holds the scroll there
  * for as long as the test needs: the page counts as still scrolling, however long a busy machine
  * takes over what the test does meanwhile. A wheel's scroll can end before the test's next step
  * does. It keeps the page's `scrollend` from the page, which would take it for the scroll's end,
- * until `letGo`. No wheel, finger or key comes before it, so the list counts it as a scroll the
- * page made itself, not the person's.
+ * until `letGo`.
  */
 export function holdTheScroll(by: number) {
   const from = window.scrollY;

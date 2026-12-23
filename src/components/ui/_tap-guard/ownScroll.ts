@@ -1,6 +1,6 @@
 // The person's own scroll, for the tap guard (../tapGuard.readme.md): a scroll of what they steered,
-// by wheel, finger, pen or key, which moves nothing they didn't expect. Any other scroll, such as a sheet rising or the app scrolling
-// itself, moves what it scrolls. ../tapGuard.meta.md says why.
+// by wheel, finger, pen or key, which moves nothing they didn't expect. Any other scroll, such as a
+// sheet rising or the app scrolling itself, moves what it scrolls. ../tapGuard.meta.md says why.
 
 import { CONTROL } from './controls';
 

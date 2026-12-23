@@ -55,6 +55,7 @@ How motion is written. [Layout and motion](../user-experience/layout-and-motion.
 - **Make that spring's movement instant under reduced motion.**
 - **Under reduced motion, scroll a scroll-snapped sheet open or closed instantly.**
 - **Write pointer-tracking code only for a drag scrolling can't drive.**
+- **Show a list others can change with [`AnimatedList`](../../src/components/ui/AnimatedList.readme.md),** which holds a change back while the person touches or scrolls the page.
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
 - **Let a contained move that Layout and motion allows ease its own `width`.**
 
