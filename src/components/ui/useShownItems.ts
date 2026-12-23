@@ -5,8 +5,8 @@ import { usePageRest } from './pageRest';
 
 /**
  * Which items of a list to show now, given its `newest`, each with an `id` it always keeps. A change
- * to which are listed waits until the page is at rest, so nothing moves under a finger, and then
- * comes in a transition, so a `<ViewTransition>` around each row plays it. What an item says comes
+ * to which are listed waits while the person touches or scrolls the page, or a sheet covers it, and
+ * then comes in a transition, so a `<ViewTransition>` around each row plays it. What an item says comes
  * at once; one that has gone keeps what it last said until its row has.
  *
  * Give it items that stay the same objects until what they say changes, as the room's store does.

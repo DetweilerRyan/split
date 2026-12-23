@@ -57,6 +57,18 @@ describe("each person's card", () => {
     expect(topOfCard('Ben')).toBe(bensTop);
   });
 
+  it('fades out the card of someone removed from the middle, and slides those below up', async () => {
+    const { store, topOfCard } = await renderCards([ana, ben, cy]);
+    const bensTop = topOfCard('Ben');
+
+    const played = animationsWithin(SETTLES_MS);
+    store.removeParticipant(ben.id);
+
+    expect(fades(await played)).toStrictEqual(['list-row-fade-out']);
+    expect(moves(await played)).toHaveLength(1);
+    expect(topOfCard('Cy')).toBe(bensTop);
+  });
+
   it('changes what someone owes in place, playing nothing', async () => {
     const { screen, store } = await renderCards([ana, ben]);
     const [burger] = store.getSnapshot().items;
