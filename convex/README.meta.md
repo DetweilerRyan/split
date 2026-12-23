@@ -44,15 +44,20 @@
 
 - **The functions' rules are unit-tested on `convex-test`, Convex's own mock backend.** A test on a real backend waits in real time. On 2026-12-22 the service tests took 162 s, and two waited 26 s each for the 25 s limit on a quiet phone.
   - **Evidence:** on 2026-12-22, 31 unit tests of `here.ts` and `rooms.ts` ran in under a second. With each of 18 rules broken in turn, a test failed.
+  - **Evidence:** on 2026-12-23 a review planted 95 bugs in the two files, and 77 failed a test. Eleven of the rest were rules no test held to, such as a row found without its room or its holder. Each of those now fails one.
+  - **A test of who owns a row names its holders,** in an order it chooses. A holder made at random for each browser never put one holder in two rooms, and left a search by phone alone finding the right row by luck.
   - **Option not taken: plain functions that take the time, with the handlers left untested.** That tests each rule's arithmetic. The handlers' logic is in their queries and indexes, which it wouldn't run.
   - **Option not taken: the service tests alone.** They keep the waits, and their coverage can't count, since a test on real time is no unit test.
   - **Cost:** it's a mock. It enforces none of Convex's limits, runs no cron job, and words its errors differently. It was at version 0.0.76, so its interface may change.
   - **Reopen when:** a rule passes on the mock and fails on Convex.
 - **A service test reads when the backend last heard a phone,** through the export only a deployment's admin may call. The unit tests show each time limit on a clock they move, so what's left to show is that the deployed functions read the real one.
   - **Option not taken: waiting out the limit.** Two service tests did, 26 s each, on 2026-12-22.
-  - **Cost:** it reads one page of the `heard` table, and fails when a run stores more rows than a page holds.
+  - **It speaks twice, 1.5 s apart, and the stored time must move.** Convex keeps a module between calls, so a clock read once as the module loaded is wrong there, and a single reading taken within a second of the deploy passed with one, on 2026-12-23.
+  - **Cost:** it reads one page of the `heard` table, 1,024 rows on 2026-12-23, and fails when a run stores more.
 - **The service tests keep what only Convex shows:** a pass checked, a watching phone sent each change, two messages taken at once, and that 100 phones' changes and 500 changes fit its limits. The server's own rules are in the unit tests.
   - **Cost:** a rule the mock gets wrong would pass. On 2026-12-22 the 14 service tests the unit tests replaced had each passed on both.
+  - **Gap:** no service test takes a quiet phone off, or runs the hourly sweep, since each needs a row older than 25 s. The mock refuses a search that skips a field of its index, and Convex refuses to deploy a cron job whose function is missing.
+  - **Gap:** the tests of one suite run at once, and on a quarter of one core 1 run in 6 failed on timing, on 2026-12-23. Each of 19 runs under heavier, likelier load passed.
 - **`schema.testing.ts` gives the mock a made-up `_generated` entry.** `convex-test` 0.0.76 finds a project's folder by the code Convex generates there, which this repository doesn't commit.
   - **Cost:** it leans on how the library finds the folder, so an update may break it. Its error then names the `_generated` directory.
 - **A function takes the time as an argument.** `convex-test`'s documentation moves time with Vitest's fake timers, which lint refuses here. `schema.testing.ts` swaps in `here.ts`'s functions built on its own clock.
@@ -69,3 +74,6 @@
   - **Cost:** each read of an environment variable needs a disabled line. There was one on 2026-12-23, in `auth.config.ts`.
   - **Cost:** the list of globals is ours, of the eight a function is likeliest to reach for. `import/no-nodejs-modules` keeps its own list of modules.
   - **The tests are left out,** `*.test.ts` and `*.testing.ts`, which Convex doesn't deploy: it skips a file with more than one dot in its name.
+  - **The modules a function loads from outside the folder are named one by one,** for the Node-module rule, since Convex bundles them. A test compares the list with what the functions load, so it can't go stale.
+  - **Gap:** those modules keep the globals list of `src/`, which refuses `process` and `globalThis` but not `Buffer`, `require` or the other five. A list is replaced whole by an override, so adding them there means repeating all of `src/`'s.
+  - **Gap:** in the folder itself, `globalThis.Buffer` passes.

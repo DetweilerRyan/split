@@ -3,6 +3,7 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -672,6 +673,51 @@ describe('.oxlintrc.json’s checks of what Convex’s runtime lacks', () => {
     };
 
     expect(lint(allowed)).toEqual({ status: 0, problems: [] });
+  });
+});
+
+describe('.oxlintrc.json’s checks of what Convex bundles from outside convex/', () => {
+  /** The override that lists them: the one for files of src/ that refuses Node's modules. */
+  function bundledFiles(): readonly string[] {
+    const { overrides } = parse(readFileSync(config, 'utf8')) as {
+      readonly overrides: readonly {
+        readonly files: readonly string[];
+        readonly rules?: Readonly<Record<string, unknown>>;
+      }[];
+    };
+    return overrides
+      .filter(({ rules }) => rules?.['import/no-nodejs-modules'] === 'error')
+      .flatMap(({ files }) => files)
+      .filter((file) => !file.startsWith('convex/'));
+  }
+
+  it('lists every module outside convex/ that a function there loads, and no other', () => {
+    const root = dirname(config);
+    const revDep = join(root, 'node_modules/rev-dep/bin.js');
+    // What Convex deploys: the folder's modules but its tests and their helpers.
+    const deployed = readdirSync(join(root, 'convex')).filter(
+      (name) => name.endsWith('.ts') && !name.endsWith('.test.ts') && !name.endsWith('.testing.ts'),
+    );
+    const loaded = deployed.flatMap((name) => {
+      const { stdout } = spawnSync(
+        process.execPath,
+        [revDep, 'files', '--entry-point', posix.join('convex', name)],
+        { cwd: root, encoding: 'utf8' },
+      );
+      return stdout.split('\n').filter((path) => path.startsWith('src/'));
+    });
+
+    expect(deployed).toContain('rooms.ts');
+    expect([...new Set(loaded)].toSorted()).toEqual(bundledFiles().toSorted());
+  });
+
+  it('refuses a Node module in one of them, and not in the module beside it', () => {
+    const node = "import { createHash } from 'node:crypto';\nexport { createHash };\n";
+
+    expect(lint({ 'src/utils/parseJson.ts': node, 'src/utils/other.ts': node })).toEqual({
+      status: 1,
+      problems: ['src/utils/parseJson.ts:1 [import(no-nodejs-modules)]'],
+    });
   });
 });
 

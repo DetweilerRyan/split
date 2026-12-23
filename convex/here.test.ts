@@ -3,6 +3,7 @@ import { makeFunctionReference } from 'convex/server';
 import { describe, expect, it } from 'vitest';
 
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
+import { type SessionUserId, createSessionUserId } from '@/domain/user/sessionUserId';
 
 import { testBackend } from './schema.testing';
 
@@ -28,6 +29,12 @@ function newRoomId() {
   return createRoomId(() => crypto.randomUUID());
 }
 
+/** A pass holder whose id sorts by `order`, a number below 4,096, among others made so. */
+function holderAt(order: number): SessionUserId {
+  const digits = order.toString(16).padStart(3, '0');
+  return createSessionUserId(() => `00000000-0000-4000-8000-000000000${digits}`);
+}
+
 /** A row of the list without what it doesn't say: `mine` and `away` only when true. */
 function row({ mine, away: isAway, ...rest }: Listed) {
   return { ...rest, ...(mine ? { mine: true } : {}), ...(isAway ? { away: true } : {}) };
@@ -36,9 +43,12 @@ function row({ mine, away: isAway, ...rest }: Listed) {
 /** A backend, and how a browser with a pass for a room calls it. */
 function backendWith() {
   const backend = testBackend();
-  /** A browser's calls to `roomId`. Each call of `browser` is another browser, with its own pass. */
-  function browser(roomId: RoomId) {
-    const server = backend.as(roomId);
+  /**
+   * A browser's calls to `roomId`. Each call of `browser` is another browser, with its own pass,
+   * unless it names the `holder` its pass is for.
+   */
+  function browser(roomId: RoomId, holder?: SessionUserId) {
+    const server = backend.as(roomId, holder);
     return {
       say: async (phone: string, person: string | null = null) =>
         server.mutation(say, { roomId, phone, person }),
@@ -93,17 +103,22 @@ describe("who's in a room", () => {
   });
 
   it('keeps each room’s list apart, and takes a phone off only its own', async () => {
-    const backend = testBackend();
-    const [roomId, otherId] = [newRoomId(), newRoomId()];
-    // One browser, with a pass for each room.
-    const holder = backend.as(roomId);
-    const elsewhere = backend.as(otherId);
-    await holder.mutation(say, { roomId, phone: 'a', person: null });
-    await elsewhere.mutation(say, { roomId: otherId, phone: 'b', person: null });
-    await elsewhere.mutation(leave, { roomId: otherId, phone: 'a' });
+    const { browser, advance } = backendWith();
+    const roomId = newRoomId();
+    // One browser, with a pass for each room, and a phone under one id in both.
+    const holder = holderAt(1);
+    const [mine, elsewhere] = [browser(roomId, holder), browser(newRoomId(), holder)];
+    await mine.say('a');
+    await elsewhere.say('a');
+    await elsewhere.leave('a');
+    expect(await mine.list('a')).toEqual([{ phone: 'a', person: null, mine: true }]);
+    expect(await elsewhere.list('a')).toEqual([]);
 
-    const here = await holder.query(list, { roomId, phone: 'a' });
-    expect(here.map(({ phone }) => phone)).toEqual(['a']);
+    // The room it's still in remembers when it spoke, so it goes when it's quiet.
+    advance(25_001);
+    const another = browser(roomId);
+    await another.say('b');
+    expect(await another.list('b')).toEqual([{ phone: 'b', person: null, mine: true }]);
   });
 
   it('keeps a holder’s phone apart from another holder’s under the same id', async () => {
@@ -121,6 +136,36 @@ describe("who's in a room", () => {
 
     await theirs.leave('a');
     expect(await mine.list('a')).toEqual([{ phone: 'a', person: null, mine: true }]);
+  });
+
+  it('takes off the quiet one of two holders’ phones under the same id, and not the other', async () => {
+    const { browser, advance } = backendWith();
+    const roomId = newRoomId();
+    // The quiet holder's id sorts after the other's, so a search by phone alone finds the wrong row.
+    const [quiet, speaking] = [browser(roomId, holderAt(2)), browser(roomId, holderAt(1))];
+    await quiet.say('a', 'quiet');
+    await speaking.say('a', 'speaking');
+
+    advance(20_000);
+    await speaking.say('a', 'speaking');
+    advance(5001);
+    await speaking.say('a', 'speaking');
+    expect(await speaking.list('a')).toEqual([{ phone: 'a', person: 'speaking', mine: true }]);
+  });
+
+  it('leaves another holder’s phone to go quiet when a holder leaves under its id', async () => {
+    const { browser, advance } = backendWith();
+    const roomId = newRoomId();
+    const [mine, theirs] = [browser(roomId), browser(roomId)];
+    await mine.say('a');
+    // A holder with no such phone leaves under the id. The phone's own record of speaking stays,
+    await theirs.leave('a');
+    expect(await mine.list('a')).toEqual([{ phone: 'a', person: null, mine: true }]);
+
+    // so it's still taken off once it's quiet.
+    advance(25_001);
+    await theirs.say('b');
+    expect(await theirs.list('b')).toEqual([{ phone: 'b', person: null, mine: true }]);
   });
 
   it('gives a phone’s id only to the holder whose phone it is', async () => {
@@ -231,10 +276,13 @@ describe('a phone that has gone quiet', () => {
 
     advance(25_000);
     await sweepAll();
+    expect(await mine.list()).toHaveLength(1);
+
+    // Quiet now, and someone speaking in another room doesn't take it off.
+    advance(1);
     await elsewhere.say('in another room');
     expect(await mine.list()).toHaveLength(1);
 
-    advance(1);
     await sweepAll();
     expect(await mine.list()).toEqual([]);
   });
@@ -259,24 +307,30 @@ describe('how many phones a room lists', () => {
     expect(await mine.list('p9')).toEqual([{ phone: 'p9', person: null, mine: true }]);
   });
 
-  it('always gives a phone its own row, first, however many others are in the room', async () => {
-    const { browser } = backendWith();
-    const roomId = newRoomId();
-    // 104 phones, from 13 holders.
-    for (let holder = 0; holder < 13; holder++) {
-      const theirs = browser(roomId);
-      for (let phone = 0; phone < 8; phone++)
-        await theirs.say(`${String(holder)}-${String(phone)}`);
-    }
-    const mine = browser(roomId);
-    await mine.say('zz', 'ana');
+  it.each([
+    // The server reads a room's first 100 rows, by holder.
+    { where: 'after the 100 the server reads', order: 99, others: 100 },
+    { where: 'among the 100 the server reads', order: 0, others: 99 },
+  ])(
+    'always gives a phone its own row, first, with up to 100 others: $where',
+    async ({ order, others }) => {
+      const { browser } = backendWith();
+      const roomId = newRoomId();
+      // 104 phones, from 13 holders.
+      for (let holder = 1; holder <= 13; holder++) {
+        const theirs = browser(roomId, holderAt(holder));
+        for (let phone = 0; phone < 8; phone++)
+          await theirs.say(`${String(holder)}-${String(phone)}`);
+      }
+      const mine = browser(roomId, holderAt(order));
+      await mine.say('zz', 'ana');
 
-    const here = await mine.list('zz');
-    expect(here[0]).toEqual({ phone: 'zz', person: 'ana', mine: true });
-    // 100 others, or 99 when its own row is among the first 100 the server reads.
-    expect([100, 101]).toContain(here.length);
-    expect(here.filter((each) => 'mine' in each)).toHaveLength(1);
-  });
+      const here = await mine.list('zz');
+      expect(here[0]).toEqual({ phone: 'zz', person: 'ana', mine: true });
+      expect(here.slice(1)).toHaveLength(others);
+      expect(here.filter((each) => 'mine' in each)).toHaveLength(1);
+    },
+  );
 
   it('holds no more than 200, and still lets those on it speak', async () => {
     const { browser } = backendWith();

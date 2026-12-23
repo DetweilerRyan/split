@@ -2020,6 +2020,27 @@
           }
         ]
       }
+    },
+    {
+      // The modules outside convex/ that its functions load, which Convex bundles and runs with
+      // them. oxlintrc.real.test.ts fails when this list isn't what they load. Their globals keep
+      // the list for src/, which already refuses `process`.
+      "files": [
+        "src/domain/room/roomId.ts",
+        "src/domain/room/roomPass.ts",
+        "src/domain/user/sessionUserId.ts",
+        "src/utils/_shared-document/cell.ts",
+        "src/utils/_shared-document/listOrder.ts",
+        "src/utils/_shared-document/stamp.ts",
+        "src/utils/_shared-document/state.ts",
+        "src/utils/_shared-document/version.ts",
+        "src/utils/_shared-document/write.ts",
+        "src/utils/parseJson.ts",
+        "src/utils/sharedDocument.ts"
+      ],
+      "rules": {
+        "import/no-nodejs-modules": "error"
+      }
     }
   ]
 }

@@ -80,8 +80,16 @@ describe("the server's copy of a room", () => {
   it('keeps each room apart', async () => {
     const { browser } = backendWith();
     const [server, other] = [browser(newRoomId()), browser(newRoomId())];
-    await server.send(copyWith('a', ['Ana']));
+    // A phone under one id in each room, with a different number of changes in each.
+    const [copy, others] = [copyWith('a', ['Ana']), copyWith('a', ['Bob', 'Cleo'])];
+    await server.send(copy);
     expect(await other.sent()).toEqual({ kind: 'changes', changes: [] });
+
+    await other.send(others);
+    expect(await server.sent()).toEqual(messageFor(copy, {}));
+    expect(await server.version()).toEqual(versionOf(copy));
+    expect(await other.sent()).toEqual(messageFor(others, {}));
+    expect(await other.version()).toEqual(versionOf(others));
   });
 
   it('sends only the changes a copy lacks, however often it was sent them', async () => {
@@ -128,18 +136,47 @@ describe('what the server takes from a phone', () => {
   it('takes no change under a phone id that another browser first sent a change under', async () => {
     const { browser } = backendWith();
     const roomId = newRoomId();
+    const [earlier, mine, theirs] = [browser(roomId), browser(roomId), browser(roomId)];
+    // The phone's id isn't the room's first, so a search that ignored it would find another's.
+    const before = copyWith('a', ['Abe']);
+    await earlier.send(before);
+    const first = copyWith('m', ['Ana'], before);
+    await mine.send(first, versionOf(before));
+    // Another browser sends the phone's next change, forged, beside one under an id of its own.
+    const forged = copyWith('z', ['Zed'], copyWith('m', ['Mallory'], first));
+    await theirs.send(forged, versionOf(first));
+    expect(await mine.version()).toEqual({ a: 1, m: 1, z: 1 });
+    expect(await mine.sent(versionOf(first))).toEqual({
+      kind: 'changes',
+      changes: [forged.log[3]],
+    });
+
+    // The phone's own next change is the one every copy gets.
+    const next = copyWith('m', ['Bob'], first);
+    await mine.send(next, versionOf(first));
+    expect(await theirs.sent({ a: 1, m: 1, z: 1 })).toEqual({
+      kind: 'changes',
+      changes: [next.log[2]],
+    });
+  });
+
+  it('takes a change under a phone id whose first change has no owner stored', async () => {
+    const { browser, asNobody } = backendWith();
+    const roomId = newRoomId();
     const [mine, theirs] = [browser(roomId), browser(roomId)];
     const first = copyWith('a', ['Ana']);
     await mine.send(first);
-    // Another browser sends the phone's next change, forged, beside one under an id of its own.
-    const forged = copyWith('z', ['Zed'], copyWith('a', ['Mallory'], first));
-    await theirs.send(forged, versionOf(first));
-    expect(await mine.sent()).toEqual({ kind: 'changes', changes: [first.log[0], forged.log[2]] });
+    // A change stored before owners were kept.
+    await asNobody.run(async (ctx) => {
+      const rows = await ctx.db.query('changes').take(10);
+      await Promise.all(
+        rows.map(async (row) => ctx.db.patch('changes', row._id, { owner: undefined })),
+      );
+    });
 
-    // The phone's own next change is the one every copy gets.
     const next = copyWith('a', ['Bob'], first);
-    await mine.send(next, versionOf(first));
-    expect(await theirs.sent({ a: 1, z: 1 })).toEqual({ kind: 'changes', changes: [next.log[1]] });
+    await theirs.send(next, versionOf(first));
+    expect(await mine.version()).toEqual({ a: 2 });
   });
 
   it('takes nothing from a message that names over 100 phones, and doesn’t fail', async () => {

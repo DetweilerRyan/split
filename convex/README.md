@@ -40,7 +40,7 @@ Anyone with a room's link, as before. A phone asks our own server, at `/api/room
 - **Name the table in each `ctx.db.get`, `patch`, `replace` and `delete`,** as in `ctx.db.patch('here', id, …)`. Convex's best practices say it will be required.
 - **Store states and changes as JSON text.** Convex refuses some field names, and an item's id may be any text.
 - **Import nothing from Convex's generated code.** `convex/_generated/` isn't committed, so a fresh checkout must type-check without it.
-- **Use nothing of Node's in a function:** none of its modules, and none of its globals but `process.env`. Convex's runtime has the web's globals. `npm run lint` refuses the rest here.
+- **Use nothing of Node's in a function:** none of its modules, and none of its globals but `process.env`. Convex's runtime has the web's globals. `npm run lint` refuses the rest here, and refuses a Node module in each module outside this folder that a function loads. [`.oxlintrc.json`](../.oxlintrc.json) lists those, so add a module there when a function starts to load it.
   - **Where a function reads `process.env`,** disable `no-restricted-globals` on that line and say why, as [`auth.config.ts`](auth.config.ts) does.
 - **Rename a function only with its name in `convexRoomServer.ts`,** which names each by text.
 - **Never commit a deployment's key or URL.** Follow [Sandbox secrets](../docs/sandbox/secrets.md).

@@ -692,8 +692,15 @@ describe.concurrent("who's in a room", () => {
     const server = connect(roomId);
     const before = now();
     await server.sayHere('a', null);
-    expect(await lastHeard(roomId)).toBeGreaterThan(before - 1_000);
-    expect(await lastHeard(roomId)).toBeLessThan(now() + 1_000);
+    const first = await lastHeard(roomId);
+    expect(first).toBeGreaterThan(before - 1_000);
+    expect(first).toBeLessThan(now() + 1_000);
+
+    // Convex keeps a module between calls, so a clock read once as it loaded would store the same
+    // time again.
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await server.sayHere('a', null);
+    expect(await lastHeard(roomId)).toBeGreaterThan((first ?? 0) + 1_000);
 
     await server.sayAway('a');
     // It goes 25 s after the time stored, so 2 minutes after it said so.
@@ -706,7 +713,7 @@ describe.concurrent("who's in a room", () => {
     client.setAuth(await passFor(newRoomId()));
     await expect(
       client.mutation(makeFunctionReference<'mutation'>('here:sweep'), {}),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/Could not find public function for 'here:sweep'/);
   });
 });
 
