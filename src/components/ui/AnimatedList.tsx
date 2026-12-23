@@ -1,4 +1,4 @@
-import { type ReactNode, ViewTransition, useDeferredValue, useEffect, useState } from 'react';
+import { type ReactNode, ViewTransition, useDeferredValue, useState } from 'react';
 
 import { nextDue } from './_animated-list/whenToShow';
 import { usePageRest } from './pageRest';
@@ -69,9 +69,7 @@ export function AnimatedList<Item extends { readonly id: string }>({
  * and plays what comes meanwhile together.
  */
 function useRows<Item extends { readonly id: string }>(items: readonly Item[]): readonly Item[] {
-  const pageRest = usePageRest();
-  const [atRest, setAtRest] = useState(true);
-  useEffect(() => pageRest.follow(setAtRest), [pageRest]);
+  const atRest = usePageRest();
   const [due, setDue] = useState(items);
   const shows = useDeferredValue(due);
   const next = nextDue(due, { items, atRest, shows });

@@ -17,8 +17,8 @@ import { fakePageRest } from './pageRest.testing';
 import { installTapGuard } from './tapGuard';
 
 /**
- * Whether the real page is at rest, as it was last told, on a clock the test moves. `told` lists
- * each answer in turn. `button` is on the page, and `after` moves the clock on.
+ * Whether the real page is at rest, on a clock the test moves, as something that subscribed last
+ * heard. `heard` lists each answer in turn, and `button` is on the page.
  */
 function following() {
   const clock = fakeScheduler();
@@ -27,8 +27,10 @@ function following() {
   const tall = document.createElement('div');
   tall.style.height = '3000px';
   document.body.append(button, tall);
-  const told: boolean[] = [];
-  const stop = createPageRest(document, clock).follow((atRest) => told.push(atRest));
+  const pageRest = createPageRest(document, clock);
+  const heard: boolean[] = [];
+  const stop = pageRest.subscribe(() => heard.push(pageRest.atRest()));
+  heard.push(pageRest.atRest());
   onTestFinished(() => {
     stop();
     button.remove();
@@ -37,13 +39,9 @@ function following() {
   return {
     clock,
     button,
-    told,
-    stop,
+    heard,
     /** Whether the page is at rest now. */
-    atRest: () => {
-      clock.advance(0);
-      return told.at(-1);
-    },
+    atRest: () => heard.at(-1),
   };
 }
 
@@ -281,9 +279,9 @@ describe('a layer that covers the page', () => {
     await expect.poll(atRest).toBe(true);
   });
 
-  it('counts when it was there before anything followed the page', () => {
+  it('counts when it was there before anything subscribed', () => {
     layer('cover');
-    expect(following().told).toStrictEqual([false]);
+    expect(following().atRest()).toBe(false);
   });
 
   it('isn’t a notice, such as a toast', async () => {
@@ -294,36 +292,35 @@ describe('a layer that covers the page', () => {
   });
 });
 
-describe('following the page', () => {
-  it('tells of a change in a task of its own, once however much happened', () => {
-    const { clock, button, told } = following();
+describe('subscribing', () => {
+  it('hears only when the answer changes', () => {
+    const { button, heard } = following();
     touch(button, 'touchstart', 1);
     touch(button, 'touchstart', 2);
-    expect(told).toStrictEqual([true]);
-    clock.advance(0);
-    expect(told).toStrictEqual([true, false]);
+    expect(heard).toStrictEqual([true, false]);
   });
 
-  it('hears nothing once nobody follows, and starts again from what’s on the page', () => {
+  it('listens to the page until nobody subscribes, and then starts again', () => {
     const clock = fakeScheduler();
     const pageRest = createPageRest(document, clock);
-    const told: boolean[] = [];
-    const [stopOne, stopTwo] = [1, 2].map(() => pageRest.follow((atRest) => told.push(atRest)));
+    const [one, two] = [vi.fn(), vi.fn()];
+    const [stopOne, stopTwo] = [pageRest.subscribe(one), pageRest.subscribe(two)];
+    stopOne();
     touch(document.body, 'touchstart', 1);
-    stopOne?.();
-    clock.advance(0);
-    expect(told).toStrictEqual([true, true, false]);
-    stopTwo?.();
+    expect(one).not.toHaveBeenCalled();
+    expect(two).toHaveBeenCalledOnce();
+    expect(pageRest.atRest()).toBe(false);
+    stopTwo();
     touch(document.body, 'touchend', 0);
     expect(clock.pending()).toBe(0);
-    onTestFinished(pageRest.follow((atRest) => told.push(atRest)));
-    expect(told.at(-1)).toBe(true);
+    onTestFinished(pageRest.subscribe(two));
+    expect(pageRest.atRest()).toBe(true);
   });
 
   it('throws where no root provides the page’s rest, and gives what one does', async () => {
     await expect(renderHook(() => usePageRest())).rejects.toThrow('No PageRestContext provider');
     const { wrapper } = fakePageRest();
     const hook = await renderHook(() => usePageRest(), { wrapper });
-    expect(hook.result.current).toHaveProperty('follow');
+    expect(hook.result.current).toBe(true);
   });
 });
