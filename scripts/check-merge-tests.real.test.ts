@@ -19,7 +19,7 @@ function check(files: Readonly<Record<string, string>>) {
   return spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
 }
 
-const builds = "import { shared } from '@/utils/sharedDocument';\n";
+const builds = "import { shared } from '@/utils/shared-document/sharedDocument';\n";
 
 it('fails, naming the module, until its merge test is there', () => {
   const without = check({ 'trip.ts': builds });

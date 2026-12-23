@@ -1,28 +1,28 @@
-import { listOf, recordOf, setOf } from './_shared-document/collection';
-import { together } from './_shared-document/part';
+import { boolean } from './boolean';
+import { listOf } from './list';
+import { literal } from './literal';
+import { number } from './number';
+import { together } from './part';
+import { recordOf } from './record';
+import { setOf } from './set';
+import { string } from './string';
 import {
-  addWins,
-  boolean,
   duration,
-  either,
   instant,
-  literal,
-  number,
   plainDate,
   plainDateTime,
   plainMonthDay,
   plainTime,
   plainYearMonth,
-  removeWins,
-  string,
-  unknown,
   zonedDateTime,
-} from './_shared-document/primitive';
+} from './temporal';
+import { unknown } from './unknown';
+import { addWins, either, removeWins } from './value';
 
 // A document many phones change offline, described by composing parts, as a zod schema is
 // composed. `shared` has the parts. A copy of a document merges with any other, as equals, and
 // the functions below sync and store one. sharedDocument.readme.md says how to build on it. Import
-// only this module: what it's built from is in _shared-document/.
+// only this module from outside this folder: the rest of the folder is what it's built from.
 
 /**
  * The parts a document is described with. Any part goes inside any other, and none knows where
@@ -64,8 +64,8 @@ export {
   receive,
   storable,
   versionOf,
-} from './_shared-document/copy';
-export type { Collection, Listed } from './_shared-document/collection';
-export type { Infer, Part, Recorded, Writes } from './_shared-document/part';
-export type { Narrowable, Primitive, Resolve } from './_shared-document/primitive';
-export { type Version, missing, readVersion } from './_shared-document/version';
+} from './copy';
+export type { Collection, Listed } from './entry';
+export type { Infer, Part, Recorded, Writes } from './part';
+export type { Narrowable, Primitive, Resolve } from './value';
+export { type Version, missing, readVersion } from './version';

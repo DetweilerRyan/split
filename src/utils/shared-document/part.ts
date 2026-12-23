@@ -1,7 +1,7 @@
 import { type SharedCopy, record } from './copy';
 import { freezer, kept } from './sharing';
 import type { Node } from './state';
-import type { Path, Write } from './write';
+import { type Path, type Write, DEEPEST_PATH } from './write';
 
 // What every part of a description is: something that reads the node stored where it sits, gives
 // the actions that write there, and can fill a new one. A part knows nothing of where it sits. Its
@@ -30,6 +30,9 @@ const freeze = freezer();
 /**
  * What `part` made of `stored`, or `make`'s answer the first time, frozen. A stored thing that
  * didn't change is the same object as before, so it's read once.
+ *
+ * A part may keep answers of two types under its one key, as a list does: the list by its node,
+ * and each item by its entry. That's safe because no stored object is both a node and an entry.
  */
 export function remembered<T>(part: object, stored: object | undefined, make: () => T): T {
   if (stored === undefined) return freeze(make());
@@ -105,12 +108,25 @@ export type InitialOf<Of> =
   Of extends Part<infer _Shown, infer _Handle, infer Initial> ? Initial : never;
 
 /** `handle`, with each action recording what it writes to `copy` as `phone`. */
+/** Whether `write` is at a place deeper than any copy takes. */
+function isTooDeep(write: unknown): boolean {
+  if (typeof write !== 'object' || write === null || !('path' in write)) return false;
+  return Array.isArray(write.path) && write.path.length > DEEPEST_PATH;
+}
+
 function recorded(handle: unknown, copy: SharedCopy, phone: string): unknown {
   if (typeof handle === 'function') {
     return (...args: readonly unknown[]): unknown => {
       const made: unknown = Reflect.apply(handle, undefined, args);
       if (made === null) return null;
       if (!Array.isArray(made)) return recorded(made, copy, phone);
+      // A fault in the description, which no value an action is given could mend: say so, where
+      // refusing would look like a value the action didn't take.
+      if (made.some(isTooDeep)) {
+        throw new Error(
+          `A description can't hold a part more than ${String(DEEPEST_PATH)} parts and entries deep: no copy takes a write there.`,
+        );
+      }
       // Nothing to write is nothing made.
       return made.length === 0 ? null : record(copy, phone, made);
     };

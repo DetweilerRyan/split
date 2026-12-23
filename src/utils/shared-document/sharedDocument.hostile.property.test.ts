@@ -1,10 +1,10 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { type SharedCopy, record } from './_shared-document/copy';
-import { saidBy } from './_shared-document/plainDocument.testing';
-import type { Path } from './_shared-document/write';
+import { type SharedCopy, record } from './copy';
+import { saidBy } from './plainDocument.testing';
 import { compact, emptyCopy, messageFor, receive, versionOf } from './sharedDocument';
+import type { Path } from './write';
 
 // What broken or hostile phones can send: changes stamped and ordered any way, and whole states no
 // honest copy would hold. sharedDocument.merge.property.test.ts plays only honest phones, whose

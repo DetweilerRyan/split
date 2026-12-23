@@ -1,5 +1,6 @@
 import { assert, describe, expect, expectTypeOf, it } from 'vitest';
 
+import { remembered } from './part';
 import {
   type Infer,
   type Listed,
@@ -13,9 +14,7 @@ import {
   shared,
   storable,
   versionOf,
-} from '@/utils/sharedDocument';
-
-import { remembered } from './part';
+} from './sharedDocument';
 
 // What every part has, whatever it holds: `select`, `actions`, a reader, and its actions on a
 // copy. A library of books stands for any description.
@@ -601,6 +600,54 @@ describe('actions', () => {
     };
 
     expect([library.read(left), library.read(right)]).toStrictEqual([merged, merged]);
+  });
+});
+
+describe('a description deeper than a copy takes', () => {
+  /** The actions of a list at any depth, typed loosely: the depth is a number no type follows. */
+  type Nest = {
+    readonly at: (id: string) => Nest;
+    readonly insert: (id: string, initial: unknown) => SharedCopy | null;
+  };
+
+  /** Lists inside lists, `lists` deep, with text in the innermost item. */
+  function nested(lists: number) {
+    let part: unknown = shared.string();
+    for (let n = 0; n < lists; n += 1) {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the depth is a number, so no type can follow it.
+      part = shared.list(part as ReturnType<typeof shared.string>);
+    }
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as above.
+    const built = part as ReturnType<typeof shared.string>;
+    /** The copy once each list down to the innermost holds an item, or null where one refused. */
+    function filled(): SharedCopy | null {
+      let copy: SharedCopy | null = emptyCopy();
+      for (let depth = 1; depth <= lists && copy !== null; depth += 1) {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as above.
+        let at = built.on(copy, 'p') as unknown as Nest;
+        for (let n = 1; n < depth; n += 1) at = at.at('i');
+        copy = at.insert('i', depth === lists ? 'text' : []);
+      }
+      return copy;
+    }
+    return { built, filled };
+  }
+
+  it('writes at the twelfth step, the deepest a copy takes', () => {
+    const { built, filled } = nested(12);
+    const copy = filled();
+
+    expect(copy).not.toBeNull();
+    let shown: unknown = built.read(made(copy));
+    for (let n = 0; n < 12; n += 1) shown = (shown as readonly Listed<string, unknown>[])[0]?.value;
+
+    expect(shown).toBe('text');
+  });
+
+  it('throws for a write a step deeper, where refusing would blame the value', () => {
+    const { filled } = nested(13);
+
+    expect(() => filled()).toThrow(/more than 12 parts and entries deep/);
   });
 });
 

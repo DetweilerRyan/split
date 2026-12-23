@@ -15,7 +15,7 @@ import {
   heldRoomMetaSchema,
   tipsRecordedSchema,
 } from '@/domain/receipt/roomSnapshot';
-import { type SharedCopy, type Writes, shared } from '@/utils/sharedDocument';
+import { type SharedCopy, type Writes, shared } from '@/utils/shared-document/sharedDocument';
 
 import { shownNumbers } from './shownNames';
 import { storedExchange, storedSeed } from './storedRoom';

@@ -1,11 +1,11 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
 
-import { type SharedCopy, record } from './_shared-document/copy';
-import { saidBy } from './_shared-document/plainDocument.testing';
-import type { Path, Write } from './_shared-document/write';
+import { type SharedCopy, record } from './copy';
+import { saidBy } from './plainDocument.testing';
 import { compact, emptyCopy, messageFor, receive } from './sharedDocument';
 import { describeMerging } from './sharedDocument.testing';
+import type { Path, Write } from './write';
 
 // The shared document's own promises, over a document that uses every kind of write, made as
 // `record` takes them, with no description: a bookshelf. Its details are values, its books a list
@@ -93,6 +93,8 @@ function places({ order }: Shelf): readonly (string | null)[] {
 type ShelfEdit = Write | { readonly kind: 'together'; readonly writes: readonly Write[] };
 
 describeMerging<ShelfEdit, Shelf>('a bookshelf', {
+  // Its edits are writes as `record` takes them, which may put a book after any other.
+  placesAnywhere: true,
   edit: (copy, phone, edit) => record(copy, phone, edit.kind === 'together' ? edit.writes : [edit]),
   show: showShelf,
   opening: [

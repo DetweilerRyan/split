@@ -1,6 +1,6 @@
 # Convex functions
 
-The server's copy of each room, on [Convex](https://docs.convex.dev/). It merges what phones send as a [shared document](../src/utils/sharedDocument.readme.md), with the same code the phones run, and relays it. It knows nothing of receipts, so a change to what a room holds needs no change here. It's a spike: no screen uses it.
+The server's copy of each room, on [Convex](https://docs.convex.dev/). It merges what phones send as a [shared document](../src/utils/shared-document/sharedDocument.readme.md), with the same code the phones run, and relays it. It knows nothing of receipts, so a change to what a room holds needs no change here. It's a spike: no screen uses it.
 
 Its [unit tests](#testing-a-function) run each function on a mock of Convex. The [service tests](../docs/engineering/testing/service-testing.md) deploy it to a local backend, and [each preview](../docs/engineering/deployment.md#convex-on-previews) to one of its own. Production has none.
 

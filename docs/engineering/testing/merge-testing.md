@@ -2,10 +2,10 @@
 
 ## What this kind of test is
 
-A merge test, `<module>.merge.property.test.ts`, checks that what people do on phones that can't hear each other still merges. It calls `describeMerging`, from [`sharedDocument.testing.ts`](../../../src/utils/sharedDocument.testing.ts), once. You say how to make each edit. The kit does the rest:
+A merge test, `<module>.merge.property.test.ts`, checks that what people do on phones that can't hear each other still merges. It calls `describeMerging`, from [`sharedDocument.testing.ts`](../../../src/utils/shared-document/sharedDocument.testing.ts). You say how to make each edit. The kit does the rest:
 
 - **It plays the edits on three phones and a server.** Phones go offline, reload, lose saves and drop their logs. Messages arrive twice, cut short, out of order or with some lost.
-- **It checks every promise of the [shared document](../../../src/utils/sharedDocument.readme.md),** and your rules.
+- **It checks every promise of the [shared document](../../../src/utils/shared-document/sharedDocument.readme.md),** and your rules.
 - **It fails when the edits race too rarely to test anything.**
 
 It runs in the `unit` project, and follows [Property testing](property-testing.md) too.
@@ -45,7 +45,8 @@ describeMerging<ShelfEdit, Shelf>('a bookshelf', {
 ### When to write one
 
 - **Write one for each module that describes a shared document,** which is each that imports `shared`. `npm run lint` fails without it ([`check-merge-tests.ts`](../../../scripts/check-merge-tests.ts)).
-- **It plays honest phones only.** What a broken or hostile phone can send is tested in [`sharedDocument.hostile.property.test.ts`](../../../src/utils/sharedDocument.hostile.property.test.ts), for the shared document itself.
+- **It plays honest phones only.** What a broken or hostile phone can send is tested in [`sharedDocument.hostile.property.test.ts`](../../../src/utils/shared-document/sharedDocument.hostile.property.test.ts), for the shared document itself.
+  - **An edit may be a newer app's write,** made with `recordRaw`, where a rule says what this app does with a part it doesn't describe.
 - **Put other checks in `<module>.test.ts`:** which edits are refused, and a stored copy that must still load.
 
 ### Writing one
@@ -64,6 +65,7 @@ describeMerging<ShelfEdit, Shelf>('a bookshelf', {
 - **When only your rule fails,** look at your module's actions and its `select`, or at the rule.
 - **When a promise fails and only your module changed,** look for a `select` or a resolver using something that isn't in the copy, such as the clock.
 - **When "makes every kind of edit, race and fault" fails,** make the edits it names easier to reach. Give fewer values to pick from, or an item more in `opening`. Don't lower its 5%.
+  - **Where one description has too many kinds of edit for each race to reach 5%, call `describeMerging` once for each half of them,** over the same description, as [`parts.merge.property.test.ts`](../../../src/utils/shared-document/parts.merge.property.test.ts) does.
 - **Otherwise follow [When one fails](property-testing.md#when-one-fails).**
 
 ## Changing this document

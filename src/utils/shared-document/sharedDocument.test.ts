@@ -1,16 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { type SharedCopy, record, writtenIn } from './_shared-document/copy';
-import { decoded, encoded, heldText } from './_shared-document/held';
-import {
-  type Heard,
-  competingIn,
-  plainCompeting,
-  saidBy,
-} from './_shared-document/plainDocument.testing';
-import { compareOwn, compareStamps, later, writeKey } from './_shared-document/stamp';
-import { type Entry, nodeAt } from './_shared-document/state';
-import type { Path, Write } from './_shared-document/write';
+import { type SharedCopy, record, writtenIn } from './copy';
+import { decoded, encoded, heldText } from './held';
+import { type Heard, competingIn, plainCompeting, saidBy } from './plainDocument.testing';
 import {
   compact,
   emptyCopy,
@@ -24,6 +16,9 @@ import {
   storable,
   versionOf,
 } from './sharedDocument';
+import { compareOwn, compareStamps, later, writeKey } from './stamp';
+import { type Entry, nodeAt } from './state';
+import type { Path, Write } from './write';
 
 // What sharedDocument.merge.property.test.ts doesn't reach: what `record` refuses, messages no
 // honest phone sends, large documents, and what's already stored on phones. Its document is a
@@ -790,16 +785,90 @@ describe('receive', () => {
     }
   });
 
-  it('lists an item only once the item it was put after has arrived', () => {
+  it('lists an item put after one the list doesn’t hold last, with those after it, and in its place once that one comes', () => {
     function adding(seq: number, id: string, after: string) {
       return { at: { phone: 'p', seq }, saw: {}, writes: [addBook(id, after)] };
     }
+    // Only a phone that doesn't say what it saw makes these: an honest change waits for the item
+    // its own is put after.
     const [first, second] = [adding(1, 'kim', 'dune'), adding(2, 'it', 'kim')];
-    // A whole state may hold an item without the one before it, which then waits.
     const copy = receive(emptyCopy(), { kind: 'changes', changes: [first, second] });
+    const beside = receive(shelf, {
+      kind: 'changes',
+      changes: [adding(1, 'kim', 'ghost'), adding(2, 'it', 'kim')],
+    });
 
-    expect(books(copy)).toStrictEqual([]);
+    expect(books(copy)).toStrictEqual(['kim', 'it']);
     expect(books(receive(shelf, whole(copy)))).toStrictEqual(['emma', 'dune', 'kim', 'it']);
+    // After one that never comes, they stay last: none is hidden, and none hides another.
+    expect(books(beside)).toStrictEqual(['emma', 'dune', 'kim', 'it']);
+  });
+
+  it('lists two put after items the list doesn’t hold in stamp order, the same on every copy', () => {
+    const [q, p] = [
+      { at: { phone: 'q', seq: 1 }, saw: {}, writes: [addBook('late', 'ghost')] },
+      { at: { phone: 'p', seq: 1 }, saw: {}, writes: [addBook('early', 'other ghost')] },
+    ];
+
+    for (const changes of [
+      [q, p],
+      [p, q],
+    ]) {
+      const copy = receive(shelf, { kind: 'changes', changes });
+
+      expect(books(copy)).toStrictEqual(['emma', 'dune', 'early', 'late']);
+    }
+  });
+
+  it('holds a write two entries deep until the last word on each entry has come', () => {
+    const note: Path = [...bookAt('emma'), 'notes', ['n1']];
+    const text: Path = [...note, 'text'];
+    const noted = written(shelf, 'a', [{ kind: 'add', path: note, after: null }]);
+    // Bea takes the note out and puts it back: the last word on it is hers, and on the book Ana's.
+    const back = written(noted, 'b', [
+      { kind: 'remove', path: note },
+      { kind: 'add', path: note },
+    ]);
+    const wrote = written(back, 'c', [{ kind: 'set', path: text, value: 'Hello' }]);
+    const last = wrote.log.at(-1)!;
+
+    expect(last.saw).toStrictEqual({ a: 1, b: 2 });
+    // A copy without Bea's changes doesn't take it, nor with only the first of them.
+    const [took, putBack] = [back.log.at(-2)!, back.log.at(-1)!];
+    for (const before of [noted, receive(noted, { kind: 'changes', changes: [took] })]) {
+      const sent = receive(before, { kind: 'changes', changes: [last] });
+
+      expect(sent.state).toStrictEqual(before.state);
+    }
+    const whole = receive(noted, { kind: 'changes', changes: [last, putBack, took] });
+
+    expect(shown(whole, text)).toBe('Hello');
+  });
+
+  it('holds a change that puts an item after another phone’s until that item has come', () => {
+    const kim = written(shelf, 'b', [addBook('kim', 'dune')]);
+    const it = written(kim, 'c', [addBook('it', 'kim')]);
+    const [putKim, putIt] = [kim.log.at(-1)!, it.log.at(-1)!];
+
+    // What it saw names the phone that placed the item before, though it writes over nothing of its.
+    expect(putIt.saw).toStrictEqual({ b: 1 });
+
+    const without = receive(shelf, { kind: 'changes', changes: [putIt] });
+
+    expect(books(without)).toStrictEqual(['emma', 'dune']);
+    expect(bookEntry(without, 'it')).toBeUndefined();
+    // In either order once both are sent: a change that waits is taken with what it waits for.
+    for (const changes of [
+      [putKim, putIt],
+      [putIt, putKim],
+    ]) {
+      expect(books(receive(without, { kind: 'changes', changes }))).toStrictEqual([
+        'emma',
+        'dune',
+        'kim',
+        'it',
+      ]);
+    }
   });
 
   describe('when two phones wrongly use one id, so two writes share a stamp', () => {
@@ -1058,6 +1127,29 @@ describe('what a broken or hostile phone sends', () => {
       expect(isReadable(withEntry('x'.repeat(200)))).toBe(true);
     },
   );
+
+  it('takes nothing from a whole state with an item, inside another item, placed by a change it doesn’t count', () => {
+    /** A book that's in, holding a list of notes with one placed by `phone`'s first change. */
+    function noted(phone: string) {
+      const note = { placed: { after: null, at: [phone, 1, 0] } };
+      return {
+        parts: {
+          books: {
+            entries: {
+              'id:emma': {
+                here: [{ value: true, at: ['a', 1, 0] }],
+                node: { parts: { notes: { entries: { 'id:n1': note } } } },
+              },
+            },
+          },
+        },
+      };
+    }
+
+    // Counted, it's taken: so it's the place alone that the other is refused for.
+    expect(receive(emptyCopy(), wholeWith(noted('a'))).state.root).toStrictEqual(noted('a'));
+    expect(receive(emptyCopy(), wholeWith(noted('z'))).state).toStrictEqual(emptyCopy().state);
+  });
 
   it('takes nothing from a whole state whose writes aren’t earliest first, or whose item was placed by a change it doesn’t count', () => {
     const [early, late] = [
@@ -1388,12 +1480,35 @@ describe('writes of one value made at once', () => {
     const thrice = written(twice, 'zoe', [setTitle('emma', 'Thrice')]);
 
     // Zoe's own write is always the only one of hers.
-    expect([crowd, once, twice, thrice].map(competing)).toStrictEqual([150, 87, 23, 1]);
+    // Each write names the phone that put Emma in first, then 63 of the crowd.
+    expect([crowd, once, twice, thrice].map(competing)).toStrictEqual([150, 88, 25, 1]);
     expect([once, twice, thrice].map(titled)).toStrictEqual(['Once', 'Twice', 'Thrice']);
     // Those last in stamp order go first, so what's left beside a new write is the first of them.
     const left = cellAt(twice, titleOf('emma')).map(({ at: [phone] }) => phone);
     expect(left).toContain('p000');
     expect(left).not.toContain('p149');
+  });
+
+  it('wait for a removal of the entry they’re inside, though 64 phones wrote the value at once', () => {
+    // Quin's title is replaced by a removal. Then 64 phones that heard neither each write one.
+    const quin = written(shelf, 'q', [setTitle('emma', 'Old')]);
+    const removed = written(quin, 'a0', [removeBook('emma')]);
+    const crowd = Array.from({ length: 64 }, (_, n) =>
+      written(shelf, phoneName(n), [setTitle('emma', n)]).log.at(-1)!,
+    );
+    const all = receive(removed, { kind: 'changes', changes: crowd });
+    const settled = written(all, 'c', [setTitle('emma', 'New')]);
+    const last = settled.log.at(-1)!;
+
+    // The removal is named before the 64, of whom one is then left for the next write.
+    expect(Object.keys(last.saw)).toHaveLength(64);
+    expect(last.saw).toHaveProperty('a0', 1);
+    // A copy that lacks the removal still holds what it replaced, so it doesn't take the write.
+    const lacking = receive(quin, { kind: 'changes', changes: crowd });
+    const sent = receive(lacking, { kind: 'changes', changes: [last] });
+
+    expect(sent.state).toStrictEqual(lacking.state);
+    expect(cellAt(sent, titleOf('emma')).map(({ value }) => value)).toContain('Old');
   });
 
   it('may show over a phone’s new write while over 64 are left, until it has written them away', () => {
@@ -1415,30 +1530,25 @@ describe('writes of one value made at once', () => {
     const twice = written(once, 'zoe', [removeBook('emma')]);
     const thrice = written(twice, 'zoe', [removeBook('emma')]);
 
-    expect([crowd, once, twice, thrice].map(competing)).toStrictEqual([150, 86, 22, 0]);
-    // The first phone's word that she's in stays until a removal has heard it. Zoe's own word,
-    // from the phone whose id sorts last, is the one that shows.
+    expect([crowd, once, twice, thrice].map(competing)).toStrictEqual([150, 87, 23, 0]);
+    // The word that she's in is named before any of the crowd, so the first removal replaces it.
     expect([once, twice, thrice].map((copy) => bookEntry(copy, 'emma')?.here)).toStrictEqual([
-      [
-        { value: true, at: ['a', 1, 0] },
-        { value: false, at: ['zoe', 1, 0] },
-      ],
-      [
-        { value: true, at: ['a', 1, 0] },
-        { value: false, at: ['zoe', 2, 0] },
-      ],
+      [{ value: false, at: ['zoe', 1, 0] }],
+      [{ value: false, at: ['zoe', 2, 0] }],
       [{ value: false, at: ['zoe', 3, 0] }],
     ]);
     expect([once, twice, thrice].map(books)).toStrictEqual([['dune'], ['dune'], ['dune']]);
   });
 
-  it('may leave an entry in after its removal while over 64 are left inside it, until it has taken them out', () => {
-    // '0' sorts before Emma's own phone, whose word that she's in shows until a removal hears it.
+  it('take an entry out at its first removal, though over 64 are left inside it until it has taken them out', () => {
+    // '0' sorts before Emma's own phone, whose word that she's in the removal names first.
     const crowd = flooded(150);
     const once = written(crowd, '0', [removeBook('emma')]);
     const thrice = written(once, '0', [removeBook('emma'), removeBook('emma')]);
 
-    expect(books(once)).toStrictEqual(['emma', 'dune']);
+    expect(books(once)).toStrictEqual(['dune']);
+    expect(bookEntry(once, 'emma')?.here).toStrictEqual([{ value: false, at: ['0', 1, 0] }]);
+    expect(competing(once)).toBe(87);
     expect(books(thrice)).toStrictEqual(['dune']);
     expect(bookEntry(thrice, 'emma')).toStrictEqual({
       placed: { after: null, at: ['a', 1, 0] },
@@ -1591,6 +1701,19 @@ describe('joinCopies', () => {
     for (const joined of [joinCopies(early, late), joinCopies(late, early)]) {
       expect(joined.log).toStrictEqual(more.log);
       expect(joined.compacted).toStrictEqual({});
+    }
+  });
+
+  it('keeps every change where one copy’s end just where the other’s begin', () => {
+    const more = written(shelf, 'a', [addBook('kim', 'dune'), addBook('it', 'kim')]);
+    // One holds the first two changes, the other the last two: between them, no gap.
+    const early = receive(emptyCopy(), { kind: 'changes', changes: more.log.slice(0, 2) });
+    const late = { ...more, log: more.log.slice(2), compacted: { a: 2 } };
+
+    for (const joined of [joinCopies(early, late), joinCopies(late, early)]) {
+      expect(joined.compacted).toStrictEqual({});
+      expect(joined.log).toStrictEqual(more.log);
+      expect(joined.state).toStrictEqual(more.state);
     }
   });
 

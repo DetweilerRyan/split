@@ -99,7 +99,9 @@ const round: fc.Arbitrary<readonly Step[]> = fc
         ...each,
         phone: index + 1,
         picks: [...shared.slice(0, follows), ...each.picks.slice(follows)],
-        which: each.which % 3 === 0 ? each.which : at(about, each.which % 2),
+        // A third keep a kind of their own. It's read from the rest of the number, not from the
+        // number itself: a multiple of 3 would only ever reach a third of 3, 6 or 9 kinds.
+        which: each.which % 3 === 0 ? Math.floor(each.which / 3) : at(about, each.which % 2),
       })),
     ),
     ...syncs,

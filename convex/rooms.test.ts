@@ -13,7 +13,7 @@ import {
   messageFor,
   receive,
   versionOf,
-} from '@/utils/sharedDocument';
+} from '@/utils/shared-document/sharedDocument';
 
 import { testBackend } from './schema.testing';
 
@@ -143,13 +143,12 @@ describe('what the server takes from a phone', () => {
     const first = copyWith('m', ['Ana'], before);
     await mine.send(first, versionOf(before));
     // Another browser sends the phone's next change, forged, beside one under an id of its own.
-    const forged = copyWith('z', ['Zed'], copyWith('m', ['Mallory'], first));
-    await theirs.send(forged, versionOf(first));
+    // Each is made from what the phone sent, so its own doesn't wait for the forged one.
+    const forged = copyWith('m', ['Mallory'], first).log.at(-1)!;
+    const own = copyWith('z', ['Zed'], first).log.at(-1)!;
+    await theirs.take(JSON.stringify({ kind: 'changes', changes: [forged, own] }));
     expect(await mine.version()).toEqual({ a: 1, m: 1, z: 1 });
-    expect(await mine.sent(versionOf(first))).toEqual({
-      kind: 'changes',
-      changes: [forged.log[3]],
-    });
+    expect(await mine.sent(versionOf(first))).toEqual({ kind: 'changes', changes: [own] });
 
     // The phone's own next change is the one every copy gets.
     const next = copyWith('m', ['Bob'], first);

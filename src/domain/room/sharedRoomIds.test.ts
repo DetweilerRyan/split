@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseParticipantId } from '@/domain/receipt/roomSnapshot';
-import { emptyCopy } from '@/utils/sharedDocument';
+import { emptyCopy } from '@/utils/shared-document/sharedDocument';
 
 import { editRoom, showRoom } from './sharedRoom';
 import { sharedRoomIds } from './sharedRoomIds';

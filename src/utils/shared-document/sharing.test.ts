@@ -363,6 +363,19 @@ describe('what’s never given for another value', () => {
     expect(plainBefore.tag).toBe(2);
   });
 
+  it.each(['-1', '1.5', '01', '1e0', ' 1', 'NaN', 'Infinity'])(
+    'is a plain list for one that carries the key %j, which only looks like a place',
+    (key) => {
+      const before = Object.assign([{ a: 1 }], { [key]: 'was' });
+      const next = Object.assign([{ a: 1 }], { [key]: 'now' });
+      const after = kept<readonly unknown[]>(before, next);
+
+      // Kept as the list before it, the key's new value would be lost.
+      expect(after).toBe(next);
+      expect(Reflect.get(after, key)).toBe('now');
+    },
+  );
+
   it('is a plain list for one that carries a key past any place a list has', () => {
     const before = [{ a: 1 }];
     // A list's last place is 4294967294: this key is one more, and so a key like `tag`.

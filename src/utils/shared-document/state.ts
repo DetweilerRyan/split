@@ -443,9 +443,9 @@ function cellsUnder({ root }: State, write: Write): readonly Cell[] {
   return entry === undefined ? [] : cellsOf(entry);
 }
 
-/** For each entry `path` passes through or ends at, the cell that says whether it's in. */
-function hereOn(root: Node, path: Path): readonly Cell[] {
-  const cells: Cell[] = [];
+/** For each entry `path` passes through or ends at, each write that says whether it's in. */
+function hereOn(root: Node, path: Path): readonly Stamp[] {
+  const stamps: Stamp[] = [];
   let at: Node | undefined = root;
   for (const step of path) {
     if (at === undefined) break;
@@ -453,21 +453,37 @@ function hereOn(root: Node, path: Path): readonly Cell[] {
       at = entryAt(at.parts, step);
     } else {
       const entry: Entry | undefined = entryAt(at.entries, entryKey(step[0]));
-      if (entry?.here !== undefined) cells.push(entry.here);
+      stamps.push(...(entry?.here ?? []).map((held) => held.at));
       at = entry?.node;
     }
   }
-  return cells;
+  return stamps;
+}
+
+/** The write that placed the entry `write` puts its own after, when it names one that has a place. */
+function placedBefore(root: Node, write: Write): readonly Stamp[] {
+  if (write.kind !== 'add' || typeof write.after !== 'string') return [];
+  const entries = nodeAt(root, write.path.slice(0, -1))?.entries;
+  const before = entryAt(entries, entryKey(write.after))?.placed;
+  return before === undefined ? [] : [before.at];
 }
 
 /**
- * What `writes` replace when `phone` makes them to `state`. A write inside an entry also names
- * who last put the entry in or took it out, so no copy takes the write before that. Otherwise a
- * value a removal replaced could sit beside one written after, on a copy the removal hasn't reached.
+ * What `writes` replace when `phone` makes them to `state`, and what they wait for besides:
+ *
+ * - A write inside an entry names who last put the entry in or took it out, so no copy takes the
+ *   write before that. Otherwise a value a removal replaced could sit beside one written after, on
+ *   a copy the removal hasn't reached.
+ * - A write that puts an entry after another names who placed that one, so no copy holds the entry
+ *   without the one before it. A list then never has an honest entry it can't place.
  */
 export function sawBy(state: State, phone: string, writes: readonly Write[]): Version {
   return sawIn(
-    writes.flatMap((write) => [...cellsUnder(state, write), ...hereOn(state.root, write.path)]),
+    writes.flatMap((write) => cellsUnder(state, write)),
     phone,
+    writes.flatMap((write) => [
+      ...hereOn(state.root, write.path),
+      ...placedBefore(state.root, write),
+    ]),
   );
 }

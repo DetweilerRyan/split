@@ -1,16 +1,16 @@
 {
-  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "$schema": "../../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "testRunner": "vitest",
   "vitest": {
-    "configFile": "vitest.merge.config.ts",
+    "configFile": "src/utils/shared-document/vitest.mutation.config.ts",
     "related": false
   },
   "tsconfigFile": "stryker-has-no-tsconfig.json",
   "mutate": [
-    "src/utils/sharedDocument.ts",
-    "src/utils/_shared-document/*.ts",
-    "!src/utils/_shared-document/*.testing.ts",
-    "!src/utils/_shared-document/*.test.ts"
+    "src/utils/shared-document/*.ts",
+    "!src/utils/shared-document/*.test.ts",
+    "!src/utils/shared-document/*.testing.ts",
+    "!src/utils/shared-document/*.config.ts"
   ],
   "disableTypeChecks": false,
   "concurrency": 8,

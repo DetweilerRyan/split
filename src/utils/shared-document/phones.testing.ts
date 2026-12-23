@@ -1,3 +1,4 @@
+import { type Fault, type Plan, type Step, NAMES, PHONES, at } from './plans.testing';
 import {
   type SharedCopy,
   type SyncMessage,
@@ -9,9 +10,7 @@ import {
   messageFor,
   receive,
   versionOf,
-} from '@/utils/sharedDocument';
-
-import { type Fault, type Plan, type Step, NAMES, PHONES, at } from './plans.testing';
+} from './sharedDocument';
 import type { Change } from './write';
 
 // Phones that edit one document offline, reload, and sync over a faulty network, as a plan says.
@@ -86,6 +85,11 @@ export type MergeSubject<Edit extends { readonly kind: string }, Shown> = {
   readonly always: Readonly<Record<string, (shown: Shown) => void>>;
   /** What must hold once every copy has heard every edit, by name. */
   readonly settled: Readonly<Record<string, (room: Settled<Edit, Shown>) => void>>;
+  /**
+   * That the subject's edits put a list's new entry after any it names, as only a subject that
+   * writes with no description can. Every other must put each new entry last.
+   */
+  readonly placesAnywhere?: true;
 };
 
 /** An edit, the change it became, and what its phone knew and showed when it made it. */

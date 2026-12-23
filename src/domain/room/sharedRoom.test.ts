@@ -14,8 +14,8 @@ import {
   joinCopies,
   receive,
   storable,
-} from '@/utils/sharedDocument';
-import { recordRaw, storedAt } from '@/utils/sharedDocument.testing';
+} from '@/utils/shared-document/sharedDocument';
+import { recordRaw, storedAt } from '@/utils/shared-document/sharedDocument.testing';
 
 import { type RoomEdit, editRoom, roomReader, showRoom } from './sharedRoom';
 

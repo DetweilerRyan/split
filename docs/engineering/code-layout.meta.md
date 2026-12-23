@@ -181,6 +181,13 @@ Choices #118 didn't settle, as the check stood on 2026-12-09:
 - **Sync needing a service,** which its rule refuses.
 - **A domain type's sync fields growing** ([types and schemas](types-and-schemas.meta.md#where-a-type-lives)), which would put sync state in a domain type.
 
+## A folder for a module with parts, in `src/utils/` and `src/domain/`
+
+- **The folder has the module's name and no leading `_`, and holds the module with its parts.** Each part's tests then sit beside it, and the folder's own Stryker config can say what it plants bugs in.
+- **Option not taken: the module at its layer's root, with a private `_<module>/` folder beside it,** as `src/utils/_shared-document/` first was. In `app/`, a leading `_` does something: Next.js keeps the folder out of routing. In these two layers no tool reads it, and it left a module's files in two places.
+- **Cost:** a folder's name no longer says its contents are private. Its readme says which modules others may import, and for the shared document `npm run lint` refuses the rest.
+- **Not changed: `src/components/` and `app/`,** where a component's private folder keeps its `_`.
+
 ## Generic schemas in `src/utils/schemas/`
 
 - **Decided by the owner** in review of [#152](https://github.com/DetweilerRyan/split/pull/152), in the session on 2026-11-25, [recorded there](https://github.com/DetweilerRyan/split/pull/152#issuecomment-7173455716): "let's move all utilty schemas into utils/schemas folder (i think it's just numberOrZero for now)".

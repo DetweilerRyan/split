@@ -1,6 +1,6 @@
 # Shared document: reasons
 
-The reasons for [the shared document](sharedDocument.readme.md). [#528](https://github.com/DetweilerRyan/split/issues/528) has what composing it from parts is meant to reach, and [#470](https://github.com/DetweilerRyan/split/issues/470) the rules its reads and actions answer. The sources behind its rules are in [merge design's sidecar](../../docs/engineering/merge-design.meta.md).
+The reasons for [the shared document](sharedDocument.readme.md). [#528](https://github.com/DetweilerRyan/split/issues/528) has what composing it from parts is meant to reach, and [#470](https://github.com/DetweilerRyan/split/issues/470) the rules its reads and actions answer. The sources behind its rules are in [merge design's sidecar](../../../docs/engineering/merge-design.meta.md).
 
 ## Why a shared document
 
@@ -10,15 +10,23 @@ The reasons for [the shared document](sharedDocument.readme.md). [#528](https://
   - **Option not taken: a server that orders changes.** Copies then can't merge without it.
   - **Option not taken: Yjs stored in Convex.** Its rows are opaque bytes: no query across rooms, and no rules of our own.
 
+## One folder, and a file for each part
+
+- **All of it is in `src/utils/shared-document/`,** with no leading `_`, and each part a caller describes with has a file named for it. A module's tests then sit beside the one part they cover, and adding a part adds a file.
+  - **Option not taken: the module at `src/utils/`'s root, with its parts in a private `_shared-document/` folder beside it.** A leading `_` is for a route's own folder in `app/`, where Next.js keeps it out of routing. In `src/utils/` and `src/domain/` it marked nothing a tool read.
+  - **Cost:** nothing in the folder's name says which of its modules others may import. `scripts/check-merge-tests.ts` says it, in `npm run lint`: `sharedDocument.ts`, and `sharedDocument.testing.ts` in a test.
+- **The planted-bug run's config is in the folder,** as the Stop hook's is in its own, so what it plants bugs in and the tests it runs are said beside the code.
+
 ## Parts, and how they merge
 
 - **A document is a tree of nodes, and a description says what each is.** A node can hold a value's writes, named parts and entries. Any part then goes inside any other, and none needs to know where it sits.
-  - **Why:** the engine first stored one fixed shape: values, tables of rows, and links between two tables. A description could only mirror it. A list inside an item, or one part used in two places, had nowhere to be stored.
-  - **Option not taken: the fixed shape, with a module on top that described it,** which was built first as `sharedDefinition.ts`. Composition stopped at three levels, and a link had to name its two tables, so no part was free of its surroundings.
+  - **Option not taken: one fixed shape of values, tables of rows, and links between two tables, with a module on top that described it.** A description could only mirror the shape: a list inside an item, or one part used in two places, had nowhere to be stored. Composition stopped at three levels, and a link had to name its two tables, so no part was free of its surroundings.
 - **The kinds of node are fixed here, and a part chooses among them.** A part decides what's shown and which writes an action makes, never how copies merge. So merging is proved once for each kind, a server merges with no description, and an older app merges what a newer one wrote.
-  - **Option not taken: each part bringing its own merge,** as [Collabs](https://arxiv.org/pdf/2212.02618) does. It leaves the most room for new kinds. But any caller's part could then break convergence, and every copy, the server's too, would need the same description to merge.
+  - **Option not taken: each part bringing its own merge,** as [Collabs](https://arxiv.org/pdf/2212.02618) does (read 2026-12-23). It leaves the most room for new kinds. But any caller's part could then break convergence, and every copy, the server's too, would need the same description to merge.
   - **Reopen when:** a kind is wanted that a value's writes, named parts and entries can't hold. It's added in `state.ts`, for every part to use.
-- **Stored data says what kind each node is,** by which of `cell`, `parts` and `entries` it holds. No write has to create a part before another writes inside it, so two phones can't each create one and lose the other's. [Loro](https://loro.dev/blog/mergeable-containers) added mergeable containers to stop that.
+- **Stored data says what kind each node is,** by which of `cell`, `parts` and `entries` it holds. No write has to create a part before another writes inside it, so two phones can't each create one and lose the other's. [Loro](https://loro.dev/blog/mergeable-containers) added mergeable containers to stop that (read 2026-12-23).
+- **Every collection stores its entries alike,** so stored data doesn't say which kind of collection a node is. A list tells its own by their places, and a set by keys that read back as its members.
+  - **Gap:** a set described where a list is stored shows the list's ids that read as its members. A kind written into each entry's key would end that. [#528](https://github.com/DetweilerRyan/split/issues/528) has the question.
 - **A node may hold more than one kind.** Two versions of the app that disagree on a part each write their own. Both stay, and each app shows its own kind, or its fallback.
   - **Option not taken: refusing a change that writes another kind.** A change is taken whole or not at all, so one such write would hold back every later change from its phone, and anyone with the room's link could stall a room so.
   - **Option not taken: one kind winning.** It destroys what an up-to-date phone wrote, and copies differ unless each picks the same winner.
@@ -34,13 +42,13 @@ The reasons for [the shared document](sharedDocument.readme.md). [#528](https://
 
 ## The module's own values
 
-- **A value part has checks of its own, and takes no zod schema.** What's stored is then always what's shown, and what merges loads no schema of the app's.
-  - **Why:** a zod schema can transform. One that turned text to a number stored what it wouldn't read back, and one with `.catch()` passed a bad value as good, so a fallback covered less than it seemed. Both were gaps of the earlier module, which took any schema.
+- **A value part has checks of its own, and takes no zod schema.** A check passes a value or refuses it and never changes one, so what's stored is what's shown, but for a brand's function, which the readme says may give another. What merges loads no schema of the app's.
+  - **Option not taken: a part that takes any zod schema.** One can transform: a schema that turned text to a number stored what it wouldn't read back, and one with `.catch()` passed a bad value as good, so a fallback covered less than it seemed.
   - **Option not taken: taking any zod schema.** Every schema the app has would be usable as it is.
   - **Cost:** the checks are few: a length, a range, whole numbers and a pattern. A rule beyond them goes in a brand's function, and a schema the app shares with other code is wrapped in one, as the receipt room wraps its ids'.
   - [#528](https://github.com/DetweilerRyan/split/issues/528) plans a function that gives a zod schema from a part, so a description stays the one place a shape is said.
 - **A brand may take a function.** A type such as `LinkHref` has rules no pattern states, and a function that gives the branded value or null says them all.
-- **`.brand()` with no function trusts the checks before it,** as zod's does. One assertion in `primitive.ts` states it.
+- **`.brand()` with no function trusts the checks before it,** as zod's does. One assertion in `value.ts` states it.
 - **`.fallback` and `.resolve` give a part with no `.brand` or `.nullable`.** Each speaks of the type it's given, so one said before the type changed would have to be dropped. A review found both dropped without a word.
 - **A record throws when it's described with a name no copy takes a write to.** It built, and every write to that part was then refused.
 - **A value shows `undefined` unless it has a fallback.** A fallback has no sensible default for every type, and `undefined` in the type makes a caller handle a value that isn't there.
@@ -52,22 +60,27 @@ The reasons for [the shared document](sharedDocument.readme.md). [#528](https://
 - **One kind of removal: it replaces what its phone had heard of the entry and of all inside it, and nothing else.** A value's write follows the same rule. What another phone wrote there without hearing of it stays, and the collection's resolver says whether the entry is in.
   - **Why:** which of an add and a removal made at once should win differs by use, and a value already has a way to say so: `.resolve`. A set gets what people expect of one, and a key that was removed can return, which a map keyed by a date needs.
   - **Option not taken: removal for good,** a flag that never clears and drops what it hides, as the engine first had. It's cheap and final, and no hostile phone can bring an entry back. But an id could never return, and a claim made as another phone took it back was settled by phone id.
-  - **Option not taken: add wins everywhere,** as in [Riak's maps](https://docs.riak.com/riak/kv/2.2.3/learn/concepts/crdts) and Automerge. A record that's removed as someone edits it then returns holding only that edit: an item with a price and no name.
+  - **Option not taken: add wins everywhere,** as in [Riak's maps](https://docs.riak.com/riak/kv/2.2.3/learn/concepts/crdts) and Automerge (both read 2026-12-23). A record that's removed as someone edits it then returns holding only that edit: an item with a price and no name.
   - **Option not taken: two kinds of removal, for good and hidden, chosen by an option.** A resolver gives the choice with one kind. An entry to restore whole is a boolean part and a `select`.
   - **Cost:** an entry taken out leaves one write that says so, and a list's item its place too, for good.
   - **Cost:** a hostile phone can bring back an entry someone removed, and with it whatever still names its id. That's about the harm of adding a junk one.
   - **Cost:** under `addWins`, an entry that outlasts a removal holds only what was written without hearing of it.
   - **Reopen when:** a use needs an entry that can never return. A removal that never clears would be a second kind of write.
 - **In or out is a cell of true and false,** merged as any value's. So removal adds no merge rule: the resolver's answer over those writes is all of it.
-- **A removal replaces beneath its entry by what its change saw,** as a write does in one cell. [Delta-state CRDTs](https://arxiv.org/abs/1603.01529) build a map of CRDTs the same way, with one record of what was heard shared by all that's nested.
-  - **Gap:** a change names at most [64 phones](#keeping-writes-made-at-once). Where more have written inside one entry, a removal leaves the rest's writes, and under `addWins` the entry still shows. No test reaches it.
+- **A removal replaces beneath its entry by what its change saw,** as a write does in one cell. [Delta-state CRDTs](https://arxiv.org/abs/1603.01529) (read 2026-12-23) remove from a map of CRDTs the same way, with one record of what was heard shared by all that's nested.
+  - **Not the same: whether a key is there.** In that paper a key is present while anything is stored beneath it. Here an entry's own writes of in and out say, and what's left beneath only votes, so a resolver can keep a removal.
+  - **Gap:** a change names at most [64 phones](#keeping-writes-made-at-once). It names those whose word put the entry in or out first, so the entry goes out at its first removal. Where more than the rest of the 64 have written inside it, their writes are left until a later removal, and under `addWins` they keep the entry in. `sharedDocument.test.ts` holds both.
 - **A phone's own earlier writes are replaced by stamp, not by change number.** A change that sets a value inside an entry and then removes the entry would otherwise keep the value.
 - **A write inside an entry waits for whoever last put the entry in or took it out.** Its change names them among what it saw, though it writes over nothing of theirs.
-  - **Why:** a removal replaces a value, the entry is put back, and a third phone writes the value again. That write saw an empty place, so it named nothing, and a copy the removal hadn't reached took it and kept the replaced value beside it. Until the removal came, the old value could show. A ported test found it on 2026-12-23.
+  - **Why:** a removal replaces a value, the entry is put back, and a third phone writes the value again. That write saw an empty place, so it named nothing, and a copy the removal hadn't reached took it and kept the replaced value beside it. Until the removal came, the old value could show.
+  - **They're named before the phones whose writes it replaces,** so the limit of 64 is never spent before them. Named in one order with the rest, a removal's phone was the one cut where 64 others had written the value, as a review showed on 2026-12-23.
   - **Cost:** a change inside an entry names a phone or two more, and waits for them.
 - **What's left inside a removed entry counts as a write that put it in.** Under `addWins`, an edit made without hearing of the removal would otherwise be stored and never shown.
+  - **The same holds one entry down.** A removal of the entry above replaces an inner entry's own word that it's in. What's left inside the inner one then stands against that removal: its collection's resolver is given one of each. With no vote at all the inner entry would be out under any resolver, and the outer would come back empty around an edit nobody could see.
+  - **Cost:** under `addWins`, a write stored inside an entry that nothing ever put in shows it. Only a phone writing with no description makes one, and it could as well add the entry.
+- **A set's member is in by its own writes alone.** It holds nothing, so anything stored beneath one was put there with no description, and doesn't speak for it.
 - **Putting an entry in replaces as a removal does,** so one put back starts again. Otherwise what a removal's phone hadn't heard would come back with it, long after.
-- **A set's default is `addWins`, and a list's `removeWins`.** A member has nothing inside it to lose, and [Riak](https://docs.riak.com/riak/kv/2.2.3/learn/concepts/crdts) and Pekko's `ORSet` resolve a set so. A list's item is a record, and one that returned would be half filled.
+- **A set's default is `addWins`, and a list's `removeWins`.** A member has nothing inside it to lose, and [Riak](https://docs.riak.com/riak/kv/2.2.3/learn/concepts/crdts) and Pekko's `ORSet` resolve a set so (read 2026-12-23). A list's item is a record, and one that returned would be half filled.
 
 ## Lists
 
@@ -75,7 +88,12 @@ The reasons for [the shared document](sharedDocument.readme.md). [#528](https://
   - **Option not taken: keeping the last.** A repeated add then hid every item.
 - **Items in a ring, or put after one in a ring, list last,** started from in the order of their ids. So one may list before the item it was put after, the same on every copy. No honest phone makes one. A hostile one could otherwise hide every item.
 - **Items put after the same one list by phone id.** A phone adds an item after the last its list has held, so such items were added at once.
-- **A new item goes after the last the list has held, in or out.** After the last one shown would do as well. This is what the engine did before, so the receipt room could be compared with the one it replaced, run for run.
+- **A new item goes after the last the list has held, in or out,** so it's last whatever else is put back.
+  - **Option not taken: after the last one shown.** An item taken out keeps its place, so one put back later could land behind the new item.
+- **A change that puts an item after another waits for that one,** by naming who placed it among what it saw. A copy then never holds an honest item without the one before it, and an item never shows in one place and then another.
+- **An item put after one the list doesn't hold lists last,** with those after it, and before any ring. Only a phone that doesn't say what it saw makes one.
+  - **Option not taken: leaving it unlisted until the one before it came.** A hostile phone whose id sorts first could then give an item a second place after an id nobody holds, and hide it and every item after it for good: `insert` refused them as already in, as a review showed on 2026-12-23.
+  - **Cost:** such an item moves when the one before it does come.
 - **Nothing puts an item at a chosen place.** Items put after the same one list by stamp, phone first, since [no clock is shared](#no-clock-that-phones-share). One put after an item that already has another after it then lands behind that one and all that follow it, unless its phone's id happens to sort first.
   - **Option not taken: `insert` with a place,** which was built and taken out. On 2026-12-23 its tests passed for a phone whose id sorted first and failed for two that didn't.
   - **Reopen when:** a use needs it. It takes either a count stored with each place, which a hostile phone can run to its end, or the item to its right as well as its left, as Yjs stores. [#528](https://github.com/DetweilerRyan/split/issues/528) has it.
@@ -83,6 +101,9 @@ The reasons for [the shared document](sharedDocument.readme.md). [#528](https://
 - **An item put back in writes no new place.** The first place in stamp order wins, and a stamp orders by phone before time. A second place from a phone whose id sorts first would move the item on every copy.
 - **An entry's key carries a prefix,** since an id may be `__proto__`, which zod drops from a record.
 - **A set's member is stored under the JSON that writes it.** `1` and `'1'` are then two members, and a key reads back as its value.
+- **A set lists its members by value:** false before true, then numbers by size, then text by code units.
+  - **Option not taken: the order of the keys as stored.** JSON puts a quote after text, so `'New York'` listed before `'New'`, and 10 before 2.
+  - **Option not taken: a locale's order.** `localeCompare` sorts differently on two phones, so two copies would show differently.
 
 ## A reference to something removed
 
@@ -142,6 +163,8 @@ On 2026-12-18 an independent review of [#461](https://github.com/DetweilerRyan/s
 - **Erase what a copy holds, or leave copies different,** with a false whole state: one that counts a change and holds nothing from it, or something else. Version vectors can't tell either from a true one. The server takes no whole state from a phone, so this needs the server itself, or a path that skips it. [Whole states are trusted](#whole-states-are-trusted) says more.
 - **Use up a phone's numbers,** with a whole state that counts the highest number for it. Only the server sends whole states, so this needs the server itself. A change at the highest number does nothing: it waits for those before it.
 - **Grow a document to Convex's limit,** with entries or with writes of one value. A flood of one value clears 64 writes at a time.
+- **Move a list's item,** with a second place for it from a phone whose id sorts first: [the first place in stamp order wins](#lists). After an id the list doesn't hold, the item and those after it go last. No part writes a second place, so this takes a phone writing with no description.
+- **Bring back an entry someone took out,** by putting it in again.
 
 ### Whole states are trusted
 
@@ -183,7 +206,7 @@ On 2026-12-18 an independent review of [#461](https://github.com/DetweilerRyan/s
   - **Option not taken: a codec on each value in a description,** with the engine still storing JSON. Its merit: the engine and the stored format stay as they were.
 - **The stored form is EJSON's:** an object of `$type` and `$value`. Meteor's EJSON and MongoDB's Extended JSON both tag a value this way.
 - **Every `Temporal` type is held.** The receipt room uses two, and a table of eight is no harder to keep than one of two. An older app keeps a kind it lacks, so adding one later is safe too.
-- **Format 4.** The layout is format 3's. But an app on format 3 shows a tagged object where this one shows a date, and the receipt room read a date as text, so each would misread the other's room. Old rooms are let go, as alpha allows.
+- **A format's number rises whenever an older app would misread what a newer one stores,** though the layout were the same. An app shows a tagged object where a newer one shows a date, or a table where a newer one holds a tree. The format is 5, and a room stored in an earlier one isn't converted: old rooms are let go, as alpha allows.
 
 ### What's read as a date
 
@@ -205,7 +228,7 @@ On 2026-12-18 an independent review of [#461](https://github.com/DetweilerRyan/s
   - **Option not taken: kinds a caller registers by name,** as EJSON's `addType` and superjson's `registerCustom` do. A list filled in from outside depends on what each phone has loaded.
   - **Option not taken yet: kinds a description declares.** Nothing needs a kind of its own.
   - **Reopen when:** something does. A description that declares its kinds avoids a list shared by the whole app.
-- **A URL is held as text, not as a `URL`.** Nothing can freeze a `URL`, and everything that reads a copy shares its values. [The types guide's sidecar](../../docs/engineering/types-and-schemas.meta.md#values-with-rules) has why one makes poor data anywhere.
+- **A URL is held as text, not as a `URL`.** Nothing can freeze a `URL`, and everything that reads a copy shares its values. [The types guide's sidecar](../../../docs/engineering/types-and-schemas.meta.md#values-with-rules) has why one makes poor data anywhere.
   - **Option not taken: holding a `URL`, and lending a copy of it on each read.** Built and taken out in December 2026: a lent one that was changed still showed on that phone, since readers of one description share what they give.
 
 ### Comparing and measuring a value
@@ -225,7 +248,7 @@ On 2026-12-18 an independent review of [#461](https://github.com/DetweilerRyan/s
   - **Option not taken: a `toJSON` on a copy.** It puts a method on what's otherwise plain data.
   - **Cost:** `JSON.stringify` itself still takes anything.
 - **Yjs's providers are a model for where a copy leaves, and not for what's encoded.** They carry binary updates without reading them, and a `Y.Map` holds only what JSON can and bytes.
-- **A copy in use isn't an edge.** [The types guide](../../docs/engineering/types-and-schemas.md#codecs) says an edge holds a value's encoded form, and a copy's edges are what `storable` gives. The guide says so in one line that points here.
+- **A copy in use isn't an edge.** [The types guide](../../../docs/engineering/types-and-schemas.md#codecs) says an edge holds a value's encoded form, and a copy's edges are what `storable` gives. The guide says so in one line that points here.
   - **Option not taken: leaving that line out.** A session that read only the guide would turn a date to text before writing it.
   - **Option not taken: naming `Stored` in the guide too.** The readme already says to take it at an edge, and the guide points there.
 
@@ -239,7 +262,7 @@ On 2026-12-18 an independent review of [#461](https://github.com/DetweilerRyan/s
 ## How a value resolves
 
 - **A value resolves with `either` unless it says otherwise.** Every value of the receipt room chose it, and each part comes with defaults.
-  - **Option not taken: no default,** so that each description says how its value resolves, as the earlier module had it. It made an author face that `either` is chance. In practice the same line was written each time.
+  - **Option not taken: no default,** so that each description says how its value resolves, as #470 first decided. It made an author face that `either` is chance. In practice the same line was written each time.
   - **Option not taken: no resolver at all,** the module always picking, as Yjs does. It would close off [the newest write winning](#room-for-the-newest-write-to-win).
   - **Cost:** that `either` is no better than chance is said in the readme, and no longer in each description.
 - **The ready-made resolver is `either`, not "latest".** With [no tick](#no-clock-that-phones-share), nothing says which of two writes made at once is later. A name that claimed it would mislead.
@@ -266,7 +289,7 @@ Nothing is built for this. A use may come that needs the newest write to show, a
 - **A caller's actions are a function of the part they act on,** `.actions((part, read) => ({ … }))`. TypeScript infers that form in full.
   - **Option not taken: a table of functions that each take it first.** TypeScript couldn't type the first parameter, and every action needed an annotation.
 - **An action gives writes, and `.on(copy, phone)` records them.** So one action can call another part's and join the writes, and all of them are one change.
-- **A call names the copy and phone first, then the action.** The actions are then made for one place in one copy, with no lookup by name at run time, which [least power](../../docs/engineering/code-design-principles.md#3-least-power-use-the-least-powerful-construct-that-does-the-job) ranks last, for when nothing weaker works.
+- **A call names the copy and phone first, then the action.** The actions are then made for one place in one copy, with no lookup by name at run time, which [least power](../../../docs/engineering/code-design-principles.md#3-least-power-use-the-least-powerful-construct-that-does-the-job) ranks last, for when nothing weaker works.
 - **An action reads the copy as it was before its own writes.**
   - **Option not taken: giving each write the copy the last one left.** Every action would then record as it went, and one that refused late would have to undo.
   - **Cost:** two inserts of one id in one action both pass the list's check. The receipt room keeps its ids apart itself.
@@ -343,7 +366,7 @@ Each of these was a case where a reader gave something a fresh read doesn't, fou
 
 - **A reader keeps a date or a time that's the same one.** A shared document [holds each as what it is](#dates-and-times), and a copy read from storage, or sent whole, makes each anew.
   - **Option not taken: the receipt room storing text, and its `select` making each date.** A reader can't look inside one that a `select` made, so each was a new object on every change.
-- **A reader compares no `URL`, and no `select` makes one.** [The types guide's sidecar](../../docs/engineering/types-and-schemas.meta.md#values-with-rules) has why a `URL` makes poor data.
+- **A reader compares no `URL`, and no `select` makes one.** [The types guide's sidecar](../../../docs/engineering/types-and-schemas.meta.md#values-with-rules) has why a `URL` makes poor data.
   - **Option not taken: a reader that kept a `URL` a `select` made,** when it said the same as the one before. It was built and taken out with the `URL`.
 
 ### Everything a reader gives is frozen
@@ -365,8 +388,6 @@ On 2026-12-23, before any review:
 
 - **Against the room it replaces.** The earlier engine, description module and receipt room were restored beside the new, and both rooms given the same generated edits and syncs on three phones. With claims resolved as before, by `either`, they showed the same after every step of 10,000 runs from a filled room and 5,000 from an empty one: 201,300 comparisons, and the same edits refused. Every kind of edit was made over 3,200 times.
 - **With a set's own default,** the one difference was the one meant: a claim made as another phone takes it back now stays.
-- **It found one fault,** in the receipt room: a new person was placed after the last one shown, where the earlier room placed after the last its list had held.
-- **Tests written by two subagents found eight more,** each fixed and held by a test: among them `either` passing over a last write of null, a write inside an entry that didn't wait for the entry's removal, and an item put back that could move.
 - **Sixteen bugs planted by hand in the new rules:** twelve failed a test, one showed a rule no test held to, which has one now, and three changed nothing a test could see.
 - **The merge tests compare every copy with a second model of the tree** in `plainDocument.testing.ts`, which works out what's kept from what each phone had heard: the same writes at every place, entries' in and out among them, after every step.
 

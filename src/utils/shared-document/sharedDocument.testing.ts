@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { shownIn } from './_shared-document/cell';
+import { shownIn } from './cell';
 import {
   type MergeSubject,
   type Recorded,
@@ -13,18 +13,16 @@ import {
   unreplacedOf,
   simulatePhones,
   stored,
-} from './_shared-document/phones.testing';
+} from './phones.testing';
 import {
   competingIn,
   ordersIn,
   plainCompeting,
   plainDocument,
   saidBy,
-} from './_shared-document/plainDocument.testing';
-import { type Plan, type Step, at, junks, plans, spoiled } from './_shared-document/plans.testing';
-import { racesIn, racesPossible } from './_shared-document/races.testing';
-import { nodeAt } from './_shared-document/state';
-import type { Path } from './_shared-document/write';
+} from './plainDocument.testing';
+import { type Plan, type Step, at, junks, plans, spoiled } from './plans.testing';
+import { racesIn, racesPossible } from './races.testing';
 import {
   type SharedCopy,
   type SyncMessage,
@@ -36,19 +34,21 @@ import {
   receive,
   versionOf,
 } from './sharedDocument';
+import { nodeAt } from './state';
+import type { Path } from './write';
 
 // Tests that whatever is built on a shared document still merges. `describeMerging` takes one way
 // to make each kind of edit. It plays them on phones that go offline, reload and sync over a faulty
 // network, and checks every promise sharedDocument.readme.md makes.
 
-export type { Draw, MergeSubject, Settled } from './_shared-document/phones.testing';
+export type { Draw, MergeSubject, Settled } from './phones.testing';
 
 // What a broken, hostile or newer phone does, which no description lets a caller do: a test of
 // what one built on a shared document shows then.
 
 /** `copy` once `phone` has made `writes`, which no description checked. Null when no copy would take them. */
-export { record as recordRaw } from './_shared-document/copy';
-export type { Path, Write } from './_shared-document/write';
+export { record as recordRaw } from './copy';
+export type { Path, Write } from './write';
 
 /** The value `copy` stores at `path`, as its last write there says, or undefined when it stores none. */
 export function storedAt(copy: SharedCopy, path: Path): unknown {
@@ -107,8 +107,9 @@ function checkPlaced(
   before: SharedCopy,
   after: SharedCopy,
   { change }: Recorded<unknown, unknown>,
+  anywhere: boolean,
 ): void {
-  /** For each list, the new entries the change put after the last its phone held, as written. */
+  /** For each list, the entries the change gave a first place, as written. */
   const putLast = new Map<string, readonly string[]>();
   change.writes.forEach((write) => {
     const last = write.path.at(-1);
@@ -121,11 +122,12 @@ function checkPlaced(
     expect(now).toContain(last[0]);
     if (write.after !== null)
       expect(now.indexOf(last[0])).toBeGreaterThan(now.indexOf(write.after));
-    if (write.after === (then.at(-1) ?? null)) {
+    if (!anywhere || write.after === (then.at(-1) ?? null)) {
       putLast.set(list, [...(putLast.get(list) ?? []), last[0]]);
     }
   });
-  // Put after the last its phone held, they're last, in the order they were written.
+  // A new entry goes after every one its phone's list has held, in the order they were written.
+  // Only a subject that writes with no description puts one anywhere else.
   putLast.forEach((ids, list) => {
     expect((ordersIn(after).get(list) ?? []).slice(-ids.length)).toStrictEqual(ids);
   });
@@ -298,11 +300,16 @@ export function describeMerging<Edit extends { readonly kind: string }, Shown>(
       checkSteps(checkAllOrdersKept);
     });
 
-    it('puts a new entry after the one it names, and last when that was its phone’s last', () => {
+    it('puts a new entry last, or after the one it names where the subject writes with no description', () => {
       checkSteps((before, after) => {
         const made = after.made[before.made.length];
         if (made === undefined) return;
-        checkPlaced(at(before.copies, made.by), at(after.copies, made.by), made);
+        checkPlaced(
+          at(before.copies, made.by),
+          at(after.copies, made.by),
+          made,
+          subject.placesAnywhere === true,
+        );
       });
     });
 

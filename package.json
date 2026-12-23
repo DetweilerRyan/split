@@ -20,7 +20,7 @@
     "test:stories:changed": "node scripts/story-tests.ts",
     "test:mutation": "node scripts/mutation.ts",
     "test:mutation:stop-hook": "node scripts/mutation.ts --stop-hook",
-    "test:mutation:merge": "stryker run stryker.merge.config.json",
+    "test:mutation:merge": "stryker run src/utils/shared-document/stryker.config.json",
     "test:mutation:changed": "node scripts/mutation.ts --changed",
     "test:mutation:property-only": "node scripts/property-only-mutants.ts",
     "test:flaky": "exec node scripts/test-flaky/test-flaky.ts",

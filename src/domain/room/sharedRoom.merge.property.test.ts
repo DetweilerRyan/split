@@ -6,7 +6,11 @@ import { rateDateSchema } from '@/domain/money/rateDate';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import type { ChangeableAmount, ItemId, ParticipantId } from '@/domain/receipt/roomSnapshot';
 import { shortPersonIdFor } from '@/domain/receipt/roomSnapshot.testing';
-import { type Draw, type Settled, describeMerging } from '@/utils/sharedDocument.testing';
+import {
+  type Draw,
+  type Settled,
+  describeMerging,
+} from '@/utils/shared-document/sharedDocument.testing';
 
 import { type RoomEdit, type ShownRoom, editRoom, showRoom } from './sharedRoom';
 

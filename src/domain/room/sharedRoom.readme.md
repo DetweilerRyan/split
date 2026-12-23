@@ -1,6 +1,6 @@
 # Shared room
 
-[`sharedRoom.ts`](sharedRoom.ts) is a receipt that many phones split at once, described from the parts of a [shared document](../../utils/sharedDocument.readme.md). `editRoom` makes what a person does. `roomReader` gives what reads one open room as the app's screens read it today. It keeps the same object for each person and item that didn't change. `showRoom` reads one copy. It's a spike to replace the room's [Yjs document](../../../docs/engineering/sync.md), and no screen uses it yet.
+[`sharedRoom.ts`](sharedRoom.ts) is a receipt that many phones split at once, described from the parts of a [shared document](../../utils/shared-document/sharedDocument.readme.md). `editRoom` makes what a person does. `roomReader` gives what reads one open room as the app's screens read it today. It keeps the same object for each person and item that didn't change. `showRoom` reads one copy. It's a spike to replace the room's [Yjs document](../../../docs/engineering/sync.md), and no screen uses it yet.
 
 | In the room        | Described as                                                               |
 | :----------------- | :------------------------------------------------------------------------- |
@@ -42,7 +42,7 @@ Only the bank charge and a tip the receipt didn't record change once a room is m
 
 ### Add something a person can do
 
-1. Write its action on the part it changes: on `person` when it writes to one person alone, and on the room otherwise. [Actions](../../utils/sharedDocument.readme.md#what-changes-a-part-actions) says how.
+1. Write its action on the part it changes: on `person` when it writes to one person alone, and on the room otherwise. [Actions](../../utils/shared-document/sharedDocument.readme.md#what-changes-a-part-actions) says how.
    - **Check what an edit names is still in the room.** `claim` refuses someone who's gone: a set takes any id.
 2. Add it to `RoomEdit`, and name its action in `editRoom`. The type check fails until you do.
 3. Say how to make one in the merge test's `edits`. The type check fails until you do.

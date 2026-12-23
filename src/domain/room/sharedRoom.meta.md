@@ -1,6 +1,6 @@
 # Shared room: reasons
 
-The reasons for [the shared room](sharedRoom.readme.md). How it merges is [the shared document's](../../utils/sharedDocument.meta.md).
+The reasons for [the shared room](sharedRoom.readme.md). How it merges is [the shared document's](../../utils/shared-document/sharedDocument.meta.md).
 
 ## Why there's a shared room
 
@@ -41,9 +41,9 @@ The reasons for [the shared room](sharedRoom.readme.md). How it merges is [the s
 
 - **No edit adds, changes or deletes an item, or sets the title, total, tax, service charge or currency.** The receipt stays as its room was made with it, as the Yjs room's does since `main`'s #499.
 - **`setAmount` refuses a tip the receipt recorded,** as the Yjs room does.
-  - **Cost:** the check is one phone's courtesy, as [every action's is](../../utils/sharedDocument.meta.md#actions). A phone that hadn't yet heard the seed could write a tip, and every copy would then show it.
-- **The time of purchase and the rate's date are held as what they are,** not as text. [The shared document's sidecar](../../utils/sharedDocument.meta.md#dates-and-times) says why and how.
-- **The website is held as text,** as the receipt wrote it. [The same sidecar](../../utils/sharedDocument.meta.md#dates-and-times) says why.
+  - **Cost:** the check is one phone's courtesy, as [every action's is](../../utils/shared-document/sharedDocument.meta.md#actions). A phone that hadn't yet heard the seed could write a tip, and every copy would then show it.
+- **The time of purchase and the rate's date are held as what they are,** not as text. [The shared document's sidecar](../../utils/shared-document/sharedDocument.meta.md#dates-and-times) says why and how.
+- **The website is held as text,** as the receipt wrote it. [The same sidecar](../../utils/shared-document/sharedDocument.meta.md#dates-and-times) says why.
 - **Anything else in one of those three shows as `invalid`.** The Yjs room shows `invalid` for anything stored that doesn't read, so a screen says something is there. It comes from a broken phone, or a newer app's kind of value: in December 2026 no honest phone stored anything else there, since a seed is checked first, and the exchange is set from a date already read.
   - **Options not taken: text as `invalid` and anything else as `empty`, or all of it as `empty`.** Each shows "nothing there" for some of what is there and can't be read.
   - **Option not taken: reading text as a date when it reads as one.** One date would then have two stored forms.

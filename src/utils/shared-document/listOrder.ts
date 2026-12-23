@@ -15,7 +15,7 @@ function lastFirst<Row extends Placed>(rows: readonly Row[]): readonly Row[] {
 /**
  * The rows put after each other in a ring, or after a row in one, which no honest phone makes. A
  * walk back from one, row by row, meets a row it has passed. From any other it ends: at the start
- * of the list, or at a row that hasn't arrived.
+ * of the list, or at a row the list doesn't hold.
  */
 function inRings<Row extends Placed>(
   rows: readonly Row[],
@@ -44,10 +44,10 @@ function inRings<Row extends Placed>(
 
 /**
  * Rows in list order: each after the row it was put after, and rows put after the same one in
- * stamp order. A row whose row before it hasn't arrived waits, unlisted. Rows put after each other
- * in a ring, which no honest phone makes, go last, so no ring can hide the rest or itself. It walks
- * the rows without recursion, in time that grows with their number, so a long list never runs out
- * of stack.
+ * stamp order. Two kinds of row no honest phone makes go last, so neither can hide itself or the
+ * rows after it: one put after a row the list doesn't hold, since a change waits for the row its
+ * own is put after, and then rows put after each other in a ring. It walks the rows without
+ * recursion, in time that grows with their number, so a long list never runs out of stack.
  *
  * It reads no clock or counter that phones share. A phone puts a row after the last one it lists,
  * so two rows put after the same one were added by phones that hadn't heard each other, and neither
@@ -73,6 +73,7 @@ export function inListOrder<Row extends Placed>(rows: readonly Row[]): readonly 
   }
 
   walk(lastFirst(following.get(null) ?? []));
+  walk(lastFirst(rows.filter(({ after }) => after !== null && !places.has(after))));
   // They're started from in the order of their ids, the same on every copy.
   for (const row of inRings(rows, places).toSorted((a, b) => (a.id < b.id ? -1 : 1))) walk([row]);
   return listed;

@@ -23,7 +23,7 @@ import {
   receive,
   storable,
   versionOf,
-} from '@/utils/sharedDocument';
+} from '@/utils/shared-document/sharedDocument';
 
 import { checkPass } from './pass';
 import type schema from './schema';

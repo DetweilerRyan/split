@@ -10,7 +10,7 @@ import {
   loadCopy,
   shared,
   storable,
-} from '@/utils/sharedDocument';
+} from '@/utils/shared-document/sharedDocument';
 
 import { createRoomCopyStorage } from './roomCopyStorage';
 import type { RoomCopyStorage } from './roomCopyStore';

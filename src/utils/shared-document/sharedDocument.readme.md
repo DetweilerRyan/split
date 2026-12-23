@@ -6,7 +6,7 @@
 - **actions,** the only way to change the document, each on the part it changes;
 - **a merge** it never writes: each part brings its own.
 
-[`sharedRoom.ts`](../domain/room/sharedRoom.readme.md) is built this way.
+[`sharedRoom.ts`](../../domain/room/sharedRoom.readme.md) is built this way.
 
 ## Describing a document
 
@@ -49,7 +49,7 @@ Any part goes inside any other, and none knows where it sits, so one part can be
 - **Name a record's part in up to 40 letters and digits, the first a lower-case letter.** `shared.record` throws for any other, where the description is made.
 - **Use a set of ids, not a list written whole,** so two people can each add one at once.
 - **Don't write the types.** `Infer<typeof room>` gives what a description shows.
-- **Write a merge test beside the module,** as [Merge testing](../../docs/engineering/testing/merge-testing.md) says. `npm run lint` fails without one.
+- **Write a merge test beside the module,** as [Merge testing](../../../docs/engineering/testing/merge-testing.md) says. `npm run lint` fails without one.
 
 ### A value
 
@@ -98,10 +98,11 @@ room.on(copy, phone).paid.add('ana');
 
 - **A list shows `{ id, value }` for each item,** in order. Give `shared.list(item, ids)` a value part to check and brand its ids.
 - **A new item goes last,** after any the list has held. Its place never changes: nothing puts an item at a chosen place, or moves one.
-- **A set shows its members in an order that never changes,** which isn't the order of numbers. `1` and `'1'` are two members.
+- **A set shows false before true, then numbers by size, then text by code units,** which isn't a dictionary's order. `1` and `'1'` are two members.
 - **A set's `add` and `remove` always write,** even for a member that's in or out already, so each counts against a write made at once. A list's `insert` and `remove` refuse those.
 - **Taking an entry out replaces what the phone had heard of it,** and frees it. What another phone wrote there without hearing of the removal stays stored.
 - **Which wins, in or out, is the collection's resolver,** given true for each write that put the entry in and false for each that took it out. What was written inside a removed entry counts as putting it in.
+  - **So it does one collection down:** where an item is taken out as another phone writes inside an item of a list it holds, each list's own resolver says whether its item stays.
   - **`shared.addWins`** is a set's: the entry stays in. It then shows only what was written without hearing of the removal, and the rest shows its fallbacks.
   - **`shared.removeWins`** is a list's: the entry stays out.
   - Say otherwise with `.resolve(…)`, before any `.select` or `.actions`.
@@ -157,8 +158,8 @@ const server = receive(emptyCopy(), messageFor(phone, {}));
 ```
 
 - **Make a new random phone id each time a copy is loaded, and never store it.** Two changes with one id and number leave copies different for good.
-- **Make another when `versionOf` counts more changes under the id than this load made.** Someone else has used it. [`openRoomCopy`](../sync/roomCopyStore.ts) does both.
-- **Make each entry's id once, at random, where it's added,** with [`createShortId`](shortId.ts). A document repeats an id wherever it's named, so a long one costs each time.
+- **Make another when `versionOf` counts more changes under the id than this load made.** Someone else has used it. [`openRoomCopy`](../../sync/roomCopyStore.ts) does both.
+- **Make each entry's id once, at random, where it's added,** with [`createShortId`](../shortId.ts). A document repeats an id wherever it's named, so a long one costs each time.
 - **Keep the document's id beside one of these wherever documents meet,** such as in a table across rooms. They're unique only within one.
 - **Sync two copies** by giving `receive` what `messageFor(other, versionOf(mine))` returns. It never throws, whatever arrives.
 - **Join two copies the same device made with `joinCopies`,** such as a tab's and the one another tab stored, or load the stored one with `loadCopy` alone. Never `receive` one as a message: a whole state forgets which changes were unsent, and the server takes none from a phone.
@@ -171,14 +172,17 @@ const server = receive(emptyCopy(), messageFor(phone, {}));
 ## When two versions of the app share a document
 
 - **A part this app doesn't describe is kept and passed on,** and not shown.
-- **A part another app holds as another kind shows as though nothing were there:** a list where this app has a value, say. Both stay stored, and each app shows its own.
-- **Renaming a part, or changing its kind, has no support yet.** [#528](https://github.com/DetweilerRyan/split/issues/528) has the plan. Until then, break old documents [while the project is in alpha](../../AGENTS.md#project-stage), or add the new part under a new name and read both in a `select`.
+- **A part another app holds as another kind shows as though nothing were there:** a list where this app has a value or a record, say. Both stay stored, and each app shows its own.
+  - **But not one collection where this app has another.** All of them store entries alike. A list shows only entries with a place, so nothing of a set. A set shows any id of a list that reads as one of its members: a set of numbers over a list with ids `1` and `x` shows 1.
+- **Renaming a part, or changing its kind, has no support yet.** [#528](https://github.com/DetweilerRyan/split/issues/528) has the plan. Until then, break old documents [while the project is in alpha](../../../AGENTS.md#project-stage), or add the new part under a new name and read both in a `select`.
 
 ## What it can't do
 
 - **Keep a rule about the whole document,** such as a cap on a total. Phones that can't hear each other can't keep it. Show the problem instead.
 - **Merge text two people type together.** It keeps one of the two texts.
 - **Put a list's item at a chosen place, or move one.** [#528](https://github.com/DetweilerRyan/split/issues/528) has why.
+- **Hold a part more than 12 parts and entries deep.** An action that would write deeper throws, since no value it's given could mend that.
+- **Hold a set's member that takes more than 200 characters to write as JSON,** which is 198 of text with nothing to escape, or a list's id over 200. `add` and `insert` refuse one.
 - **Check a whole state against the changes it counts.** It's trusted, so take one only from the document's server, as `convex/rooms.ts` does of phones. That must change before phones sync with no server: [the sidecar](sharedDocument.meta.md#whole-states-are-trusted) says how.
 - **Say who made a change.** Any phone can write under any id, and one that lies can erase values. [The sidecar](sharedDocument.meta.md#what-one-still-can) lists what a hostile phone can still do.
 - **Say which of two writes was made first,** by the clock or any counter. A write is after only those its phone had heard.
@@ -188,9 +192,11 @@ const server = receive(emptyCopy(), messageFor(phone, {}));
 
 Most needs don't change it: a new part of a document is a new name in a description.
 
-- **Its parts are in `_shared-document/`.** What a caller describes with:
+- **Everything it's built from is in this folder,** and nothing outside imports any of it but `sharedDocument.ts` and, in a test, `sharedDocument.testing.ts`. `npm run lint` refuses another import.
+- **What a caller describes with, each part in a file named for it:**
   - `part.ts` says what every part is, and gives `select`, `actions` and readers;
-  - `primitive.ts` has the values, and `collection.ts` the record, the list and the set;
+  - `value.ts` says what every value part is, with the resolvers, and `string.ts`, `number.ts`, `boolean.ts`, `literal.ts`, `unknown.ts` and `temporal.ts` each have one kind;
+  - `record.ts`, `list.ts` and `set.ts` each have one, and `entry.ts` what the collections share: whether an entry is in;
   - `sharing.ts` keeps a reader's results the same objects, and freezes them.
 - **What merges, which knows nothing of a description:**
   - `write.ts` says what can be written, and `state.ts` what's stored and how two states merge;
@@ -198,13 +204,14 @@ Most needs don't change it: a new part of a document is a new name in a descript
   - `listOrder.ts` orders a list, and `version.ts` finds what a copy lacks;
   - `held.ts` says which values are held as objects and how each is stored;
   - `copy.ts` records, sends, receives and stores.
-- **Run `npm run test:mutation:merge` after any change to what merges.** It plants bugs there and fails when the tests miss too many.
+- **Run `npm run test:mutation:merge` after any change here.** It plants bugs in every module of this folder, runs the folder's tests against each, and fails when they miss too many. [`stryker.config.json`](stryker.config.json) sets where and how many.
 
 ### Add a kind of part
 
 A new part is built from what's stored already: a value's writes, a record's named parts, and entries that are in or out, with or without a place.
 
-1. Write it in `collection.ts` or beside it, as a `Core`: how it reads the node it's given, the actions that write there, and how a new one is filled.
+1. Write it in a file of its own, named for it, as a `Core`: how it reads the node it's given, the actions that write there, and how a new one is filled.
+   - Put its tests beside it, in `<part>.test.ts`.
 2. Read through `remembered`, so a stored node that didn't change is read once.
 3. Refuse every action when `isIn` is false, and pass `isIn` down to what it holds.
 4. Add it to `shared` in `sharedDocument.ts`, and test it with `describeMerging`.
@@ -225,7 +232,7 @@ A copy holds a date or a time as the object it is, and stores it as `{ "$type": 
 1. Add only a kind nothing can change once it's made, as no `Temporal` value can be. A copy's values are shared by everything that reads it.
 2. Add it to `KINDS` in `held.ts`: its tag, the text one writes as, and how to make one from that text.
 3. Check that its text reads back as a value that writes the same text. `decoded` reads no other.
-4. Add a part for it to `primitive.ts` and to `shared`.
+4. Add a part for it to `temporal.ts`, or a file of its own, and to `shared`.
 5. Add one to `HELD` in [`sharedDocument.test.ts`](sharedDocument.test.ts), and its stored form to `small` in [`sharedDocument.hostile.property.test.ts`](sharedDocument.hostile.property.test.ts).
 
 - **Never change what a tag means, or how its kind writes.** Every copy, on any version of the app, must read one the same way.
@@ -249,7 +256,7 @@ Every rule in `cell.ts` and `state.ts` must give the same state on every copy, w
 ### Change how a document is stored
 
 1. Raise `FORMAT` in `state.ts`.
-2. Convert the older format in `loadCopy` and `receive`, or let old documents go [while the project is in alpha](../../AGENTS.md#project-stage).
+2. Convert the older format in `loadCopy` and `receive`, or let old documents go [while the project is in alpha](../../../AGENTS.md#project-stage).
 3. Check that converting two copies then merging them gives what merging then converting gives. Keep each stamp, and never use the clock or a random number.
 4. Keep the test of the older stored copy, and add one for the new format.
 

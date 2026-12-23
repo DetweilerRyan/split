@@ -276,7 +276,7 @@ Measured on 2026-12-18 in the sandbox (16 cores), one stop each, with one line a
 | `animations.testing.ts`, a helper 3 motion tests import                         |        |                |             | 55 s             | 47 s            |
 | `viewerLocale.testing.tsx`, a helper 15 browser, 2 motion and 12 stories import |        |                |             | 78 to 82 s       |                 |
 | `src/components/ui/Sheet.tsx`                                                   | 283 s  | 72 to 77 s     | 79 to 85 s  | 87 s             | 78 s            |
-| `src/utils/sharedDocument.ts`, on `spike/convex-trial`                          |        | 50 s           |             |                  |                 |
+| `src/utils/shared-document/sharedDocument.ts`, on `spike/convex-trial`          |        | 50 s           |             |                  |                 |
 
 - **Without the entry imports check, an ordinary stop took 6.2 to 6.3 s:** `src/sync/rememberedName.ts`, two runs on 2026-12-18 with the load average at 1.7 to 2.0, against 11 s with it. The check, which compiles the app with Turbopack, was about half of an ordinary stop.
 - **The split changes no stop's time:** it runs the same programs, plus one `rev-dep imported-by` of about 0.25 s for each changed test helper. The times after it are lower than after the review because the machine was idle.

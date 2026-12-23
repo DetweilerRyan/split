@@ -1,5 +1,6 @@
 import { assert, describe, expect, expectTypeOf, it } from 'vitest';
 
+import { record } from './copy';
 import {
   type Listed,
   type SharedCopy,
@@ -8,14 +9,12 @@ import {
   receive,
   shared,
   versionOf,
-} from '@/utils/sharedDocument';
-
-import { record } from './copy';
+} from './sharedDocument';
 import { entryKey } from './state';
 import type { Write } from './write';
 
-// The parts that hold other parts: a record, a list and a set, each read here as a whole document
-// or inside another.
+// A list, read here as a whole document or inside another part. entry.test.ts has the rules it
+// shares with a set.
 
 /** The copy an action made, which mustn't have refused. */
 function made(copy: SharedCopy | null): SharedCopy {
@@ -43,207 +42,6 @@ const bookId = shared
   .brand<BookId>();
 const emma = 'emma' as BookId;
 const dune = 'dune' as BookId;
-
-describe('a record', () => {
-  const place = shared.record({
-    name: shared.string().min(1).fallback('A library'),
-    floors: shared.number().int().min(1).fallback(1),
-    motto: shared.string(),
-    address: shared.record({ street: shared.string().fallback(''), door: shared.number() }),
-  });
-
-  it('shows every named part of a copy nobody has written to, each as its fallback', () => {
-    const shown = place.read(emptyCopy());
-
-    expectTypeOf(shown).toEqualTypeOf<{
-      readonly name: string;
-      readonly floors: number;
-      readonly motto: string | undefined;
-      readonly address: { readonly street: string; readonly door: number | undefined };
-    }>();
-    expect(shown).toStrictEqual({
-      name: 'A library',
-      floors: 1,
-      motto: undefined,
-      address: { street: '', door: undefined },
-    });
-  });
-
-  it('gives each part’s actions under its name, typed as the part’s', () => {
-    const act = place.on(emptyCopy(), 'a');
-
-    expectTypeOf(act.name.set).toEqualTypeOf<(value: string) => SharedCopy | null>();
-    expectTypeOf(act.address.door.set).toEqualTypeOf<(value: number) => SharedCopy | null>();
-    expect(Object.keys(act)).toStrictEqual(['name', 'floors', 'motto', 'address']);
-    expect(Object.keys(act.address)).toStrictEqual(['street', 'door']);
-  });
-
-  it('writes one part, and leaves every other as it was', () => {
-    const named = made(place.on(emptyCopy(), 'a').name.set('Hall'));
-    const numbered = made(place.on(named, 'a').address.door.set(7));
-
-    expect(place.read(named)).toStrictEqual({
-      name: 'Hall',
-      floors: 1,
-      motto: undefined,
-      address: { street: '', door: undefined },
-    });
-    expect(place.read(numbered)).toStrictEqual({
-      name: 'Hall',
-      floors: 1,
-      motto: undefined,
-      address: { street: '', door: 7 },
-    });
-  });
-
-  it('refuses through a part what the part refuses', () => {
-    const act = place.on(emptyCopy(), 'a');
-
-    expect(act.name.set('')).toBeNull();
-    expect(act.floors.set(1.5)).toBeNull();
-    expect(act.address.door.set(Number.NaN)).toBeNull();
-  });
-
-  it('merges parts two phones wrote at once, each on its own', () => {
-    const [left, right] = synced(
-      made(place.on(emptyCopy(), 'b').name.set('Hall')),
-      made(place.on(emptyCopy(), 'c').address.street.set('High Street')),
-    );
-    const merged = {
-      name: 'Hall',
-      floors: 1,
-      motto: undefined,
-      address: { street: 'High Street', door: undefined },
-    };
-
-    expect([place.read(left), place.read(right)]).toStrictEqual([merged, merged]);
-  });
-
-  it('shows the same whatever a hostile phone stored beside its parts, or in place of them', () => {
-    const copy = hostile(made(place.on(emptyCopy(), 'a').name.set('Hall')), [
-      { kind: 'set', path: [], value: 'not a record' },
-      { kind: 'set', path: ['extra'], value: 1 },
-      { kind: 'add', path: [['emma']], after: null },
-      { kind: 'set', path: ['address'], value: 'nowhere' },
-      { kind: 'set', path: ['motto', 'inside'], value: 'x' },
-      { kind: 'add', path: ['floors', ['emma']] },
-    ]);
-
-    expect(place.read(copy)).toStrictEqual({
-      name: 'Hall',
-      floors: 1,
-      motto: undefined,
-      address: { street: '', door: undefined },
-    });
-  });
-
-  it.each(['constructor', 'toString', 'valueOf', 'hasOwnProperty'])(
-    'reads and writes a part named %s',
-    (name) => {
-      const odd = shared.record({ [name]: shared.string().fallback('none') });
-      const copy = made(odd.on(emptyCopy(), 'a')[name]?.set('x') ?? null);
-
-      expect(odd.read(emptyCopy())).toStrictEqual({ [name]: 'none' });
-      expect(odd.read(copy)).toStrictEqual({ [name]: 'x' });
-    },
-  );
-
-  it.each([
-    ['with an underscore', 'first_name'],
-    ['that starts with a capital', 'Name'],
-    ['that starts with a digit', '1st'],
-    ['with a letter that isn’t a to z', 'café'],
-    ['of __proto__', '__proto__'],
-    ['of 41 characters', 'x'.repeat(41)],
-    ['with nothing in it', ''],
-  ])('throws, where it’s described, for a part with a name %s', (_, name) => {
-    expect(() => shared.record({ [name]: shared.string() })).toThrow(
-      new Error(
-        `A record's part can't be named ${JSON.stringify(name)}: use up to 40 letters and digits, the first a lower-case letter.`,
-      ),
-    );
-  });
-
-  it('throws for one name no copy takes among others that are fine, however deep it’s used', () => {
-    expect(() =>
-      shared.record({
-        name: shared.string(),
-        first_name: shared.string(),
-        floors: shared.number(),
-      }),
-    ).toThrow(/can't be named "first_name"/);
-    expect(() =>
-      shared.record({ shelves: shared.list(shared.record({ Name: shared.string() })) }),
-    ).toThrow(/can't be named "Name"/);
-  });
-
-  it.each(['a', 'a1B', 'x'.repeat(40)])('takes a part named %s, and writes to it', (name) => {
-    const fine = shared.record({ [name]: shared.string() });
-    const copy = made(fine.on(emptyCopy(), 'a')[name]?.set('x') ?? null);
-
-    expect(fine.read(copy)).toStrictEqual({ [name]: 'x' });
-  });
-
-  it('shows no parts when it names none', () => {
-    const none = shared.record({});
-
-    expect(none.read(emptyCopy())).toStrictEqual({});
-    expect(none.on(emptyCopy(), 'a')).toStrictEqual({});
-  });
-
-  describe('filled as a new item of a list', () => {
-    const books = shared.list(
-      shared.record({
-        title: shared.string().min(1).fallback('Untitled'),
-        by: shared.string().fallback('Anon'),
-        pages: shared.number(),
-        cover: shared.record({ colour: shared.string().fallback('plain') }),
-      }),
-    );
-
-    it('sets only the parts given, however deep', () => {
-      const copy = made(
-        books.on(emptyCopy(), 'a').insert('emma', { title: 'Emma', cover: { colour: 'red' } }),
-      );
-
-      expect(books.read(copy)).toStrictEqual([
-        {
-          id: 'emma',
-          value: { title: 'Emma', by: 'Anon', pages: undefined, cover: { colour: 'red' } },
-        },
-      ]);
-      expect(copy.log.at(-1)?.writes).toStrictEqual([
-        { kind: 'add', path: [['emma']], after: null },
-        { kind: 'set', path: [['emma'], 'title'], value: 'Emma' },
-        { kind: 'set', path: [['emma'], 'cover', 'colour'], value: 'red' },
-      ]);
-    });
-
-    it('sets nothing when given no parts', () => {
-      const copy = made(books.on(emptyCopy(), 'a').insert('emma', {}));
-
-      expect(books.read(copy)).toStrictEqual([
-        {
-          id: 'emma',
-          value: { title: 'Untitled', by: 'Anon', pages: undefined, cover: { colour: 'plain' } },
-        },
-      ]);
-      expect(copy.log.at(-1)?.writes).toStrictEqual([
-        { kind: 'add', path: [['emma']], after: null },
-      ]);
-    });
-
-    it('refuses a new one when a part given fails its check, however deep', () => {
-      const act = books.on(emptyCopy(), 'a');
-
-      expect(act.insert('emma', { title: '', by: 'Austen' })).toBeNull();
-      expect(act.insert('emma', { title: 'Emma', pages: Number.NaN })).toBeNull();
-      expect(
-        act.insert('emma', { title: 'Emma', cover: { colour: 7 as unknown as string } }),
-      ).toBeNull();
-    });
-  });
-});
 
 describe('a list', () => {
   const titles = shared.list(shared.string().fallback('Untitled'));
@@ -522,6 +320,76 @@ describe('a list', () => {
     });
   });
 
+  describe('an item taken out while another phone wrote inside an item of a list it holds', () => {
+    const chapter = shared.record({ heading: shared.string().fallback('No heading') });
+    function shelfOf(resolveInner: 'addWins' | 'removeWins') {
+      const chapters = shared.list(chapter).resolve(shared[resolveInner]);
+      return shared
+        .list(shared.record({ title: shared.string().fallback('Untitled'), chapters }))
+        .resolve(shared.addWins);
+    }
+
+    /** Both copies after phone b took Emma out as phone c changed a heading of hers. */
+    function raced(shelf: ReturnType<typeof shelfOf>) {
+      const base = made(
+        shelf.on(emptyCopy(), 'a').insert('emma', {
+          title: 'Emma',
+          chapters: [
+            { id: 'one', value: { heading: 'First' } },
+            { id: 'two', value: { heading: 'Second' } },
+          ],
+        }),
+      );
+      return synced(
+        made(shelf.on(base, 'b').remove('emma')),
+        made(shelf.on(base, 'c').at('emma').chapters.at('one').heading.set('Changed at once')),
+      );
+    }
+
+    it('keeps the inner item where both lists keep what’s written at once, holding only that write', () => {
+      const shelf = shelfOf('addWins');
+      const [left, right] = raced(shelf);
+
+      // The removal replaced the chapter's own word that it's in, with the rest of the book.
+      // What's left inside it speaks for it, as it does for the book.
+      expect(shelf.read(left)).toStrictEqual([
+        {
+          id: 'emma',
+          value: {
+            title: 'Untitled',
+            chapters: [{ id: 'one', value: { heading: 'Changed at once' } }],
+          },
+        },
+      ]);
+      expect(shelf.read(right)).toStrictEqual(shelf.read(left));
+    });
+
+    it('leaves the inner item out where its own list keeps a removal, though the outer keeps the item', () => {
+      const shelf = shelfOf('removeWins');
+      const [left, right] = raced(shelf);
+
+      expect(shelf.read(left)).toStrictEqual([
+        { id: 'emma', value: { title: 'Untitled', chapters: [] } },
+      ]);
+      expect(shelf.read(right)).toStrictEqual(shelf.read(left));
+    });
+
+    it('lets the inner item be written again once it shows, and refuses it where it doesn’t', () => {
+      const [keeping, dropping] = [shelfOf('addWins'), shelfOf('removeWins')];
+      const [kept] = raced(keeping);
+      const [dropped] = raced(dropping);
+
+      const again = made(keeping.on(kept, 'd').at('emma').chapters.at('one').heading.set('Again'));
+
+      expect(keeping.read(again)[0]?.value.chapters).toStrictEqual([
+        { id: 'one', value: { heading: 'Again' } },
+      ]);
+      expect(
+        dropping.on(dropped, 'd').at('emma').chapters.at('one').heading.set('Again'),
+      ).toBeNull();
+    });
+  });
+
   describe('an item taken out while another phone wrote inside it', () => {
     const book = shared.record({
       title: shared.string().fallback('Untitled'),
@@ -796,6 +664,31 @@ describe('a list', () => {
       expect(idsIn(copy)).toStrictEqual(['a']);
     });
 
+    it('isn’t in the list when it was put in with no place, so it can be put in', () => {
+      const copy = hostile(listing(['a']), [{ kind: 'add', path: [['b']] }]);
+
+      // Not in, so nothing is written inside it or takes it out.
+      expect(titles.on(copy, 'a').at('b').set('x')).toBeNull();
+      expect(titles.on(copy, 'a').remove('b')).toBeNull();
+      // And `insert` gives it the place it lacks.
+      const put = made(titles.on(copy, 'a').insert('b', 'B'));
+
+      expect(titles.read(put)).toStrictEqual([
+        { id: 'a', value: 'A' },
+        { id: 'b', value: 'B' },
+      ]);
+    });
+
+    it('refuses a write inside an item of a list nothing was ever written to', () => {
+      // Inside a record too, where nothing at all is stored at the list's place.
+      const shelf = shared.record({ titles });
+
+      expect(titles.on(emptyCopy(), 'a').at('a').set('x')).toBeNull();
+      expect(titles.on(emptyCopy(), 'a').remove('a')).toBeNull();
+      expect(shelf.on(emptyCopy(), 'a').titles.at('a').set('x')).toBeNull();
+      expect(shelf.on(emptyCopy(), 'a').titles.remove('a')).toBeNull();
+    });
+
     it('shows as the item’s fallback when what it holds fails the item’s checks', () => {
       const copy = hostile(listing(['a']), [{ kind: 'set', path: [['a']], value: 7 }]);
 
@@ -908,249 +801,5 @@ describe('a list', () => {
     expectTypeOf(keeping.read(copy)).toEqualTypeOf<readonly Listed<string, string>[]>();
     expect(keeping.read(copy)).toStrictEqual([{ id: 'a', value: 'A' }]);
     expect(titles.read(copy)).toStrictEqual([{ id: 'a', value: 'A' }]);
-  });
-});
-
-describe('a set', () => {
-  const tags = shared.set(shared.string().min(1));
-
-  /** A copy in which `phone` put each of `members` in, in order. */
-  function holding(members: readonly string[], phone = 'm', copy = emptyCopy()): SharedCopy {
-    return members.reduce((before, member) => made(tags.on(before, phone).add(member)), copy);
-  }
-
-  it('shows no members in a copy nobody has written to', () => {
-    expectTypeOf(tags.read(emptyCopy())).toEqualTypeOf<readonly string[]>();
-    expect(tags.read(emptyCopy())).toStrictEqual([]);
-  });
-
-  it('shows a member once it’s put in, and not once it’s taken out', () => {
-    const copy = holding(['fiction', 'classic']);
-    const act = tags.on(copy, 'z');
-
-    expectTypeOf(act.add).toEqualTypeOf<(member: string) => SharedCopy | null>();
-    expectTypeOf(act.remove).toEqualTypeOf<(member: string) => SharedCopy | null>();
-    expect(tags.read(copy)).toStrictEqual(['classic', 'fiction']);
-    expect(tags.read(made(act.remove('classic')))).toStrictEqual(['fiction']);
-    expect(Object.keys(act)).toStrictEqual(['add', 'remove']);
-  });
-
-  it('shows a member again once it’s put back', () => {
-    const gone = made(tags.on(holding(['fiction']), 'm').remove('fiction'));
-
-    expect(tags.read(made(tags.on(gone, 'z').add('fiction')))).toStrictEqual(['fiction']);
-  });
-
-  it('shows its members in one order, whichever was put in first', () => {
-    const members = ['b', 'a', 'B', 'c', 'aa'];
-
-    expect(tags.read(holding(members))).toStrictEqual(['B', 'a', 'aa', 'b', 'c']);
-    expect(tags.read(holding(members.toReversed()))).toStrictEqual(['B', 'a', 'aa', 'b', 'c']);
-  });
-
-  it('shows numbers in one order, whichever was put in first', () => {
-    const counts = shared.set(shared.number());
-    const members = [2, 10, -1, 9];
-    const [one, other] = [members, members.toReversed()].map((order) =>
-      order.reduce((copy, member) => made(counts.on(copy, 'a').add(member)), emptyCopy()),
-    );
-
-    assert(one !== undefined && other !== undefined);
-    expect(counts.read(one)).toStrictEqual(counts.read(other));
-    expect(counts.read(one).toSorted((a, b) => a - b)).toStrictEqual([-1, 2, 9, 10]);
-  });
-
-  it('shows a member once, however often it’s put in', () => {
-    const [left, right] = synced(holding(['a', 'a', 'b'], 'x'), holding(['a', 'c'], 'y'));
-
-    expect([tags.read(left), tags.read(right)]).toStrictEqual([
-      ['a', 'b', 'c'],
-      ['a', 'b', 'c'],
-    ]);
-  });
-
-  it('holds the number 1 and the text 1 as two members', () => {
-    const mixed = shared.set(shared.literal(1, '1'));
-    const both = made(mixed.on(made(mixed.on(emptyCopy(), 'a').add('1')), 'a').add(1));
-
-    expect(mixed.read(both)).toHaveLength(2);
-    expect(new Set(mixed.read(both))).toStrictEqual(new Set([1, '1']));
-    expect(mixed.read(made(mixed.on(both, 'a').remove(1)))).toStrictEqual(['1']);
-    expect(mixed.read(made(mixed.on(both, 'a').remove('1')))).toStrictEqual([1]);
-  });
-
-  it('holds true, false and numbers as members', () => {
-    const flags = shared.set(shared.boolean());
-    const counts = shared.set(shared.number().int());
-    const flagged = made(flags.on(made(flags.on(emptyCopy(), 'a').add(true)), 'a').add(false));
-    const counted = made(counts.on(made(counts.on(emptyCopy(), 'a').add(0)), 'a').add(7));
-
-    expectTypeOf(flags.read(flagged)).toEqualTypeOf<readonly boolean[]>();
-    expect(new Set(flags.read(flagged))).toStrictEqual(new Set([true, false]));
-    expect(new Set(counts.read(counted))).toStrictEqual(new Set([0, 7]));
-  });
-
-  it('refuses a member that fails the member’s checks, to put in or to take out', () => {
-    const act = tags.on(holding(['a']), 'm');
-
-    expect(act.add('')).toBeNull();
-    expect(act.remove('')).toBeNull();
-    expect(act.add(7 as unknown as string)).toBeNull();
-    expect(act.remove(7 as unknown as string)).toBeNull();
-  });
-
-  it('refuses a number that isn’t one, which no set holds', () => {
-    const counts = shared.set(shared.number());
-    const act = counts.on(emptyCopy(), 'a');
-
-    expect([
-      act.add(Number.NaN),
-      act.add(Number.POSITIVE_INFINITY),
-      act.remove(Number.NaN),
-    ]).toStrictEqual([null, null, null]);
-  });
-
-  it('refuses a member too long for a copy to hold', () => {
-    expect(tags.on(emptyCopy(), 'a').add('x'.repeat(199))).toBeNull();
-    expect(tags.on(emptyCopy(), 'a').add('x'.repeat(198))).not.toBeNull();
-  });
-
-  it.each([
-    ['a number', '7'],
-    ['true', 'true'],
-    ['null', 'null'],
-    ['a list', '["a"]'],
-    ['text that fails the member’s checks', '""'],
-    ['text that isn’t JSON', 'fiction'],
-    ['JSON that isn’t written as a member is', ' "fiction"'],
-    ['text written with an escape it doesn’t need', String.raw`"\u0061"`],
-  ])('doesn’t show %s that a hostile phone put in', (_, key) => {
-    const copy = hostile(holding(['a']), [{ kind: 'add', path: [[key]] }]);
-
-    expect(tags.read(copy)).toStrictEqual(['a']);
-  });
-
-  it('doesn’t show a member a hostile phone stored a value under and never put in', () => {
-    const copy = hostile(holding(['a']), [
-      { kind: 'set', path: [['"ghost"']], value: true },
-      { kind: 'remove', path: [['"gone"']] },
-    ]);
-
-    expect(tags.read(copy)).toStrictEqual(['a']);
-  });
-
-  describe('a member put in and taken out by phones that hadn’t heard each other', () => {
-    /** Both copies, after phone c took `a` out and phone b put it in again. */
-    function raced(): readonly [SharedCopy, SharedCopy] {
-      const base = holding(['a', 'b']);
-      return synced(made(tags.on(base, 'c').remove('a')), made(tags.on(base, 'b').add('a')));
-    }
-
-    it('is in by default, on both copies', () => {
-      const [left, right] = raced();
-
-      expect([tags.read(left), tags.read(right)]).toStrictEqual([
-        ['a', 'b'],
-        ['a', 'b'],
-      ]);
-    });
-
-    it('is out where removing wins, on both copies', () => {
-      const [left, right] = raced();
-      const strict = tags.resolve(shared.removeWins);
-
-      expectTypeOf(strict.read(left)).toEqualTypeOf<readonly string[]>();
-      expect([strict.read(left), strict.read(right)]).toStrictEqual([['b'], ['b']]);
-    });
-
-    it('is out by default once a phone that heard both takes it out', () => {
-      expect(tags.read(made(tags.on(raced()[0], 'a').remove('a')))).toStrictEqual(['b']);
-    });
-
-    it('is in where removing wins once a phone that heard both puts it in', () => {
-      const strict = tags.resolve(shared.removeWins);
-
-      expect(strict.read(made(strict.on(raced()[0], 'a').add('a')))).toStrictEqual(['a', 'b']);
-    });
-  });
-
-  describe('of a branded text', () => {
-    type Tag = string & { readonly tag: true };
-    /** A tag from text: trimmed and in small letters, or null when nothing is left. */
-    function parseTag(text: string): Tag | null {
-      const tidy = text.trim().toLowerCase();
-      return tidy === '' ? null : (tidy as Tag);
-    }
-    const tidied = shared.set(shared.string().brand(parseTag));
-
-    it('shows each member as the brand, by the checks that earn it', () => {
-      const lettered = shared.set(bookId);
-      const copy = made(lettered.on(emptyCopy(), 'a').add(emma));
-
-      expectTypeOf(lettered.read(copy)).toEqualTypeOf<readonly BookId[]>();
-      expectTypeOf(lettered.on(copy, 'a').add).parameter(0).toEqualTypeOf<BookId>();
-      expect(lettered.read(copy)).toStrictEqual(['emma']);
-      expect(lettered.on(copy, 'a').add('Emma' as BookId)).toBeNull();
-    });
-
-    it('holds a member as its parse gives it, so two spellings of one are one member', () => {
-      const once = made(tidied.on(emptyCopy(), 'a').add(' Fiction ' as Tag));
-      const twice = made(tidied.on(once, 'a').add('fiction' as Tag));
-
-      expectTypeOf(tidied.read(twice)).toEqualTypeOf<readonly Tag[]>();
-      expect(tidied.read(once)).toStrictEqual(['fiction']);
-      expect(tidied.read(twice)).toStrictEqual(['fiction']);
-      expect(tidied.read(made(tidied.on(twice, 'a').remove('FICTION' as Tag)))).toStrictEqual([]);
-    });
-
-    it('refuses what its parse refuses', () => {
-      expect(tidied.on(emptyCopy(), 'a').add('   ' as Tag)).toBeNull();
-    });
-
-    it('doesn’t show a member a hostile phone stored as its parse wouldn’t give it', () => {
-      const copy = hostile(made(tidied.on(emptyCopy(), 'a').add('fiction' as Tag)), [
-        { kind: 'add', path: [['" Fiction "']] },
-        { kind: 'add', path: [['"CLASSIC"']] },
-      ]);
-
-      expect(tidied.read(copy)).toStrictEqual(['fiction']);
-    });
-  });
-
-  it.each(['__proto__', 'constructor', 'toString', 'hasOwnProperty'])(
-    'holds the member %s as any other',
-    (member) => {
-      const copy = holding(['a', member]);
-      const [heard] = synced(emptyCopy(), copy);
-
-      expect(new Set(tags.read(copy))).toStrictEqual(new Set(['a', member]));
-      expect(tags.read(heard)).toStrictEqual(tags.read(copy));
-      expect(tags.read(made(tags.on(copy, 'm').remove(member)))).toStrictEqual(['a']);
-      expect(tags.read(holding(['a']))).toStrictEqual(['a']);
-    },
-  );
-
-  describe('filled as a new item of a list', () => {
-    const shelves = shared.list(tags);
-
-    it('holds the members given', () => {
-      const copy = made(shelves.on(emptyCopy(), 'a').insert('top', ['fiction', 'classic']));
-
-      expect(shelves.read(copy)).toStrictEqual([{ id: 'top', value: ['classic', 'fiction'] }]);
-      expect(versionOf(copy)).toStrictEqual({ a: 1 });
-    });
-
-    it('refuses the new item when a member given fails the member’s checks', () => {
-      expect(shelves.on(emptyCopy(), 'a').insert('top', ['fiction', ''])).toBeNull();
-    });
-
-    it('puts a member in and takes one out inside an item', () => {
-      const copy = made(shelves.on(emptyCopy(), 'a').insert('top', ['fiction']));
-      const added = made(shelves.on(copy, 'a').at('top').add('classic'));
-
-      expect(shelves.read(made(shelves.on(added, 'a').at('top').remove('fiction')))).toStrictEqual([
-        { id: 'top', value: ['classic'] },
-      ]);
-    });
   });
 });

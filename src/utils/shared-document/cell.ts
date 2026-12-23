@@ -16,7 +16,7 @@ import { MOST_SEEN, valueSchema } from './write';
 
 // One value of a document, as every write of it that no other has replaced. Usually that's one
 // write. Writes made at once, by phones that hadn't heard each other, all stay until a phone that
-// has heard them writes again. Nothing outside _shared-document/ sees more than one: `shownIn`
+// has heard them writes again. Nothing outside this folder sees more than one: `shownIn`
 // picks it.
 
 const writtenSchema = z.strictObject({ value: valueSchema, at: stampSchema }).readonly();
@@ -138,11 +138,22 @@ export function changeKey({ phone, seq }: Pick<ChangeStamp, 'phone' | 'seq'>): s
  * there, how many of its changes this one had heard. Where more than `MOST_SEEN` phones have one, it
  * names those last in stamp order, and the next write replaces more. Saying too little is always safe:
  * what's left stays beside the new write.
+ *
+ * The writes at `awaited` are named before any of those, since the change must not be taken
+ * before them: they replace nothing, and a limit spent on the others would let it be.
  */
-export function sawIn(cells: readonly Cell[], phone: string): Version {
+export function sawIn(
+  cells: readonly Cell[],
+  phone: string,
+  awaited: readonly Stamp[] = [],
+): Version {
   const saw = new Map<string, number>();
-  const lastFirst = cells.flat().toSorted((a, b) => compareStamps(b.at, a.at));
-  for (const { at } of lastFirst) {
+  /** Last in stamp order first. */
+  function lastFirst(stamps: readonly Stamp[]): readonly Stamp[] {
+    return stamps.toSorted((a, b) => compareStamps(b, a));
+  }
+  const over = cells.flat().map(({ at }) => at);
+  for (const at of [...lastFirst(awaited), ...lastFirst(over)]) {
     const made = changeOf(at);
     if (made.phone === phone || (!saw.has(made.phone) && saw.size === MOST_SEEN)) continue;
     saw.set(made.phone, Math.max(made.seq, saw.get(made.phone) ?? 0));
