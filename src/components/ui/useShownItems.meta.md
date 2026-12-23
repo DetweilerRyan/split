@@ -40,6 +40,8 @@ Why [`useShownItems`](useShownItems.readme.md) and `pageRest` are built as they 
 
 - **It comes from the root through a context.** It's a fact about the page, and every screen between would otherwise pass on a scheduler it doesn't use.
 - **Fingers are counted from touch events, and pens and mice from pointer events.** The browser cancels a finger's pointer as it starts to scroll, with the finger still down. A pen may send no touch events at all ([#512](https://github.com/DetweilerRyan/split/issues/512)).
+- **Only the last pen or mouse pressed is followed.** A pen gets a new id each time it comes near, so one whose lift was never heard would otherwise keep the page from rest for good.
+  - **Cost:** with a mouse button and a pen down together, the page is at rest once the later one lifts.
 - **A press ends at its click, or 150 ms after the lift when none comes.** A change that showed between the two could move a row out from under the tap. A drag makes no click, and nor does a tap the tap guard stops.
 - **A scroll ends by itself once the page hasn't moved for a while, whatever the browser says.** A page that changes under a scroll can get its last `scroll` after its `scrollend`, or no `scrollend` at all. The room does this as it hides behind another page. Seen in Playwright's Chromium and WebKit on 2026-12-23.
   - **1000 ms where the browser has `scrollend`.** It says so itself nearly always, so this wait only has to be longer than any pause in a scroll. 150 ms ended a scroll the browser hadn't finished.
@@ -52,5 +54,6 @@ Why [`useShownItems`](useShownItems.readme.md) and `pageRest` are built as they 
 
 ## Known limits
 
+- **A press can land too late to hold a change back.** Once React has asked for a view transition, nothing takes it back, and the rows move 15 to 30 ms later. A row can then move under a finger that lands in between, and the press can act on it. That's the tap guard's to stop ([#527](https://github.com/DetweilerRyan/split/issues/527)).
 - **A list inside a sheet shows no change to what's listed while the sheet is up.** The rule asks whether a layer covers the page, not what the list is in. No sheet holds one yet. Reopen when one should.
 - **In WebKit, a row removed above the screen moves the page when the person is within a row of its end.** The browser shortens the scroll before it anchors. Checked in Playwright's WebKit on 2026-12-23.

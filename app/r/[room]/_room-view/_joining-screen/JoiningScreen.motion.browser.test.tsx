@@ -141,6 +141,21 @@ describe('the names on the joining screen', () => {
     expect(moves(await played)).toStrictEqual([]);
   });
 
+  it('fades out a name removed from the middle, and slides those below up', async () => {
+    const [bob, carol, dave] = ['Bob', 'Carol', 'Dave'].map((name, index) =>
+      participantNamed(name, index + 1),
+    );
+    assert(bob !== undefined && carol !== undefined && dave !== undefined);
+    const { screen, show } = await renderScreen(onlineWith([alice, bob, carol, dave]));
+
+    const played = animationsWithin(SETTLES_MS);
+    await show(onlineWith([alice, carol, dave]));
+
+    expect(fades(await played)).toStrictEqual(['list-row-fade-out']);
+    expect(moves(await played)).toHaveLength(2);
+    await expect.element(screen.getByRole('button', { name: 'Bob' })).not.toBeInTheDocument();
+  });
+
   it("fades between the names, with their heading, and saying no one's on the receipt", async () => {
     const { screen, show } = await renderScreen(onlineWith([]));
 

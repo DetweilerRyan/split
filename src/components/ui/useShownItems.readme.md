@@ -1,6 +1,6 @@
 # `useShownItems`
 
-[`useShownItems.ts`](useShownItems.ts) says which items of a list to show now, so a list others change never moves under the person's finger. A `<ViewTransition>` around each row plays the change. It's how the app keeps [Layout and motion's rules for what may move](../../../docs/user-experience/layout-and-motion.md#what-may-move).
+[`useShownItems.ts`](useShownItems.ts) says which items of a list to show now, holding back others' changes while the person touches or scrolls the page. A `<ViewTransition>` around each row plays the change. It's how the app keeps [Layout and motion's rules for what may move](../../../docs/user-experience/layout-and-motion.md#what-may-move).
 
 ## How to use it
 
@@ -46,6 +46,7 @@ function Shelf({ books: newest }: ShelfProps) {
 - **Give the empty and the filled version each its own keyed `<ViewTransition>`,** so one fades out as the other fades in. The rows inside then don't play a fade of their own.
 - **Pass items that stay the same objects until what they say changes,** as the room's store's do. If a component makes them, call the hook in a child it passes them to, as `ParticipantCards` does.
   - Wrong: `useShownItems(books.map((book) => ({ ...book })))`. The items are new on every render, so React stops with "Too many re-renders".
+  - **This mistake can pass every test.** The React Compiler can hide it by keeping the items from one render to the next. Where it can't, the list still shows at first, and crashes when it next renders.
 - **Expect a tap on an item that has just gone.** Its row stays, and works, while its going waits.
 - **Decide where focus goes when the focused row is removed, if your rows take focus.** The hook moves no focus, so it falls to the page's body. What's right depends on the screen.
 - **Don't use it in a sheet whose list can change while it's up.** The sheet covers the page, so its own list waits too, until the sheet has gone.

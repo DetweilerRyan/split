@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { type Locator, page, userEvent } from 'vitest/browser';
 
@@ -123,6 +123,10 @@ describe('JoiningScreen', () => {
     await expect.element(screen.getByText(nobody)).toBeVisible();
     await expect.element(names).not.toBeInTheDocument();
     await expect.element(screen.getByRole('list')).not.toBeInTheDocument();
+    // A label that points at the heading, now gone, would name the section after nothing.
+    const section = screen.getByText(nobody).element().closest('section');
+    assert(section !== null);
+    expect(section.hasAttribute('aria-labelledby')).toBe(false);
   });
 
   it('joins as the person whose name is tapped', async () => {
