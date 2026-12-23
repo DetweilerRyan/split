@@ -39,7 +39,7 @@ A test that fakes a child component, store or service also follows [Collaboratio
 
 ## Which project a test belongs in
 
-The app's tests use [Vitest](https://vitest.dev/), with seven [projects](https://vitest.dev/guide/projects) in [`vitest.config.ts`](../../../vitest.config.ts). A test's file name decides its project, except for `polyfill`, which reruns tests from `unit`. `npm test` runs four of them. `npm run test:service` runs `service`, which needs Docker. [Motion testing](motion-testing.md#running-them) says when to run `motion`, and [Stories](../stories.md#running-them) when to run `storybook`. Only `unit` and `browser` count towards [CRAP's coverage](crap-testing-practices.md#where-findings-come-from).
+The app's tests use [Vitest](https://vitest.dev/), with seven [projects](https://vitest.dev/guide/projects) in [`vitest.config.ts`](../../../vitest.config.ts). A test's file name decides its project, except for `polyfill`, which reruns tests from `unit`. `npm test` runs four of them. [Motion testing](motion-testing.md#running-them) says when to run `motion`, [Stories](../stories.md#running-them) when to run `storybook`, and [Service testing](service-testing.md#running-them) when to run `service`, which needs Docker. Only `unit` and `browser` count towards [CRAP's coverage](crap-testing-practices.md#where-findings-come-from).
 
 Two kinds of test sit outside these projects:
 
