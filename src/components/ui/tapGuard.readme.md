@@ -23,7 +23,7 @@ A component needs nothing from it, apart from one marker on a layer. The guard r
 | `data-tap-layer="cover"`  | The part of a layer that hides the page under it, such as a sheet's panel       | Holds each control it covers, as the layer leaves too. A control waits until it has been uncovered for as long as [the rules](#what-it-hides) say.                                                   |
 | `data-tap-layer="notice"` | A layer that appears without the person's action, such as a toast or a snackbar | Lets taps through it to what's under it until it has shown the same thing for as long as a control waits. A change to what it shows starts that again. Its own click handler then takes a tap on it. |
 
-`cover` means that a layer covers the page, and [`pageRest`](AnimatedList.readme.md#what-it-hides) reads it too: a list moves none of its rows while one is there. Put it on nothing the page still shows and moves behind, and take the layer off the page once it has gone.
+`cover` means that a layer covers the page, and [`pageRest`](AnimatedList.readme.md#what-it-hides) reads it too: a list moves none of its rows while one is there. So put it only on a layer that keeps people from using the page under it, and take the layer off the page once it's out of sight.
 
 | Attribute       | The guard sets it on                                                      | Read by                                                                                          |
 | :-------------- | :------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------- |
