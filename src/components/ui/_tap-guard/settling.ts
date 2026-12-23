@@ -2,7 +2,9 @@
 // control's box at every frame while anything may be moving, and once more at touch-down. Observers
 // and events only wake it; the boxes decide. ../tapGuard.meta.md says why.
 
-import { CONTROL, COVER, HELD, NOTICE } from './controls';
+import { COVER, NOTICE } from '@/components/ui/tapLayer';
+
+import { CONTROL, HELD } from './controls';
 import { type Clock, followOwnScroll } from './ownScroll';
 
 export type { Clock } from './ownScroll';

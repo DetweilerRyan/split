@@ -3,10 +3,10 @@ import { render } from 'vitest-browser-react';
 import { page, server } from 'vitest/browser';
 import * as Y from 'yjs';
 
-import { fades, moves } from '@/components/ui/AnimatedList.testing';
 import { SETTLES_MS } from '@/components/ui/pageRest.motion.testing';
 import { onAPhone } from '@/components/ui/pageRest.page.testing';
 import { fakePageRest } from '@/components/ui/pageRest.testing';
+import { fades, moves } from '@/components/ui/useShownItems.testing';
 import { type Participant, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeOver } from '@/sync/receiptStore.testing';
 import { animationsWithin } from '@/utils/animations.motion.testing';
@@ -18,7 +18,7 @@ import { type JoiningRoom, JoiningScreen } from './JoiningScreen';
 
 // What only a browser shows of the names on the joining screen as others join and leave (#397): that
 // a change from the room's store plays, and what's drawn over the names as they slide. How a list
-// moves, and when, is AnimatedList's to test, in src/components/ui.
+// moves, and when, is useShownItems's to test, in src/components/ui.
 
 const receipt = {
   title: 'Trattoria Luigi',
@@ -141,14 +141,29 @@ describe('the names on the joining screen', () => {
     expect(moves(await played)).toStrictEqual([]);
   });
 
-  it("fades in the first name on the receipt, in place of saying no one's on it", async () => {
+  it("fades between the names, with their heading, and saying no one's on the receipt", async () => {
     const { screen, show } = await renderScreen(onlineWith([]));
 
-    const played = animationsWithin(SETTLES_MS);
+    const first = animationsWithin(SETTLES_MS);
     await show(onlineWith([alice]));
 
     await expect.element(screen.getByRole('button', { name: 'Alice' })).toBeVisible();
-    expect(fades(await played)).toStrictEqual(['list-row-fade-in']);
+    // The words go, and the heading and the list come.
+    expect(fades(await first).toSorted()).toStrictEqual([
+      'list-row-fade-in',
+      'list-row-fade-in',
+      'list-row-fade-out',
+    ]);
+
+    const last = animationsWithin(SETTLES_MS);
+    await show(onlineWith([]));
+
+    await expect.element(screen.getByText(/^No one's on this receipt yet/)).toBeVisible();
+    expect(fades(await last).toSorted()).toStrictEqual([
+      'list-row-fade-in',
+      'list-row-fade-out',
+      'list-row-fade-out',
+    ]);
   });
 
   // Not in WebKit: Playwright's Linux WebKit leaves `::view-transition-new` images out of its
