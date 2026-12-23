@@ -40,6 +40,13 @@
   - **Option not taken: stubbing `Temporal.Now`.** It worked in a trial on 2026-12-22, but it replaces a global every module shares.
 - **The tests run in Vitest's `edge-runtime` environment,** which needs `@edge-runtime/vm`, because [Convex's documentation](https://docs.convex.dev/testing/convex-test) asks for it "to better match the Convex runtime".
   - **What it changed,** on 2026-12-22 under Vitest 5.0.5: it added an `EdgeRuntime` global. `process`, `Buffer` and `node:` imports were still there, so a function that uses one still passes.
+  - **Why it hides nothing,** measured on 2026-12-23. Alone, the package runs code in a sandbox with 60 web globals and no `process`, `Buffer` or `require`. Vitest's environment builds that sandbox, then copies its globals onto Node's and runs the test in Node. In Vitest's `vmThreads` pool the test runs inside the sandbox, but Vitest adds `process` and `Buffer` back, and a `node:` import still loads.
   - **Cost:** `@edge-runtime/vm`'s last release was on 2024-12-02, and it has one maintainer.
   - **Reopen when:** it stops working with a Vitest update. The same tests passed in the `node` environment on 2026-12-22.
 - **Each handler is a named function,** since oxCrap gave one built inside `hereFunctions` that function's whole complexity: 22, against a limit of 10, on 2026-12-22.
+- **Lint refuses Node's modules and globals in a function,** since nothing else local does: the unit tests run in Node, whatever their environment.
+  - **Option not taken: the service tests and Convex's deploy alone.** Both refuse a Node import, but only after a deploy.
+  - **`process` is refused whole, with a disabled line where `process.env` is read.** `no-restricted-globals` can't allow one property, and a list of `process`'s other properties would miss some.
+  - **Cost:** each read of an environment variable needs a disabled line. There was one on 2026-12-23, in `auth.config.ts`.
+  - **Cost:** the list of globals is ours, of the eight a function is likeliest to reach for. `import/no-nodejs-modules` keeps its own list of modules.
+  - **The tests are left out,** `*.test.ts` and `*.testing.ts`, which Convex doesn't deploy: it skips a file with more than one dot in its name.

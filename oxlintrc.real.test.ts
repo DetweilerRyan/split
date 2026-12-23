@@ -611,6 +611,70 @@ function banOf(files: readonly string[]) {
   );
 }
 
+describe('.oxlintrc.json’s checks of what Convex’s runtime lacks', () => {
+  it('refuses a Node module in convex/, named with node: or without', () => {
+    const banned = {
+      'convex/files.ts': "import { readFileSync } from 'node:fs';\nexport { readFileSync };\n",
+      'convex/paths.ts': "import { join } from 'path';\nexport { join };\n",
+      'convex/deep/hash.ts': "import { createHash } from 'node:crypto';\nexport { createHash };\n",
+    };
+
+    expect(lint(banned)).toEqual({
+      status: 1,
+      problems: [
+        'convex/deep/hash.ts:1 [import(no-nodejs-modules)]',
+        'convex/files.ts:1 [import(no-nodejs-modules)]',
+        'convex/paths.ts:1 [import(no-nodejs-modules)]',
+      ],
+    });
+  });
+
+  it('refuses each of Node’s globals in convex/, process.env included', () => {
+    const banned = {
+      'convex/env.ts': 'export const key = process.env.KEY;\n',
+      'convex/bytes.ts': 'export const hasBuffer = typeof Buffer;\n',
+      'convex/soon.ts': 'export const hasSoon = typeof setImmediate;\n',
+      'convex/later.ts': 'export const hasLater = typeof clearImmediate;\n',
+      'convex/load.ts': 'export const hasRequire = typeof require;\n',
+      'convex/folder.ts': 'export const hasFolder = typeof __dirname;\n',
+      'convex/file.ts': 'export const hasFile = typeof __filename;\n',
+      'convex/all.ts': 'export const hasGlobal = typeof global;\n',
+    };
+
+    expect(lint(banned)).toEqual({
+      status: 1,
+      problems: Object.keys(banned)
+        .map((path) => `${path}:1 [eslint(no-restricted-globals)]`)
+        .toSorted(),
+    });
+  });
+
+  it('tells whoever reads an environment variable in convex/ how to', () => {
+    const { output } = runOxlint({ 'convex/env.ts': 'export const key = process.env.KEY;\n' });
+    expect(output).toContain('disable this rule on that line and say so (convex/README.md)');
+  });
+
+  it('still refuses in convex/ what it refuses everywhere', () => {
+    expect(lint({ 'convex/now.ts': 'export const now = Date.now();\n' })).toEqual({
+      status: 1,
+      problems: ['convex/now.ts:1 [eslint(no-restricted-globals)]'],
+    });
+  });
+
+  it('lets convex/’s tests and test helpers use Node, and every other folder', () => {
+    const node =
+      "import { readFileSync } from 'node:fs';\nexport const key = [readFileSync, process.env.KEY];\n";
+    const allowed = {
+      'convex/here.test.ts': node,
+      'convex/schema.testing.ts': node,
+      'scripts/tool.ts': node,
+      'app/api/route.ts': node,
+    };
+
+    expect(lint(allowed)).toEqual({ status: 0, problems: [] });
+  });
+});
+
 describe('.oxlintrc.json’s composition-root checks', () => {
   it('refuses each global below a root in app/ and src/, src/domain/ included', () => {
     expect(lint(readsIn(belowRoots, rootGlobals))).toEqual({
@@ -1136,7 +1200,7 @@ describe('.oxlintrc.json’s mistakable browser globals (#437)', () => {
         .map(([, list]) => list ?? []),
     );
 
-    expect(lists).toHaveLength(4);
+    expect(lists).toHaveLength(5);
     for (const list of lists) {
       // The first element is the severity. A later string is a global's bare name.
       const names = list.slice(1).map((entry) => (typeof entry === 'string' ? entry : entry.name));
