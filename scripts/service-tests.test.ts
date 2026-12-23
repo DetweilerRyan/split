@@ -14,6 +14,8 @@ const IMPORTS = {
   'app/cafe/Menu.stories.tsx': ['app/cafe/Menu.tsx'],
   'app/cafe/Menu.tsx': ['src/components/ui/Drawer.tsx'],
   'app/service-tests.global-setup.ts': ['test-environment/tillServer.ts'],
+  'convex/orders.test.ts': ['convex/orders.ts'],
+  'convex/orders.ts': [],
   'scripts/plugin.ts': [],
   'scripts/tool.ts': [],
   'src/components/ui/Drawer.tsx': [],
@@ -107,6 +109,26 @@ describe('the service tests', () => {
     });
   });
 
+  // The setup deploys these to a service's copy, and no test loads one.
+  it.each(['convex/orders.ts', 'convex/orders.test.ts', 'convex/README.md', 'convex/tables.ts'])(
+    'all run for a change to %s, in the folder of functions a copy is given',
+    (changed) => {
+      expect(serviceTestsFor([changed], without())).toStrictEqual({
+        kind: 'all',
+        because: changed,
+      });
+    },
+  );
+
+  it('all run once a function is deleted', () => {
+    const gone = 'convex/orders.ts';
+
+    expect(serviceTestsFor([gone], afterDeleting(gone, without(gone)))).toStrictEqual({
+      kind: 'all',
+      because: gone,
+    });
+  });
+
   it.each([
     ['the module one covers', 'app/api/_till/till.ts', [TILL]],
     ['its unit test', 'app/api/_till/till.test.ts', []],
@@ -120,7 +142,7 @@ describe('the service tests', () => {
 });
 
 describe('a package whose version changes', () => {
-  it.each(['@liveblocks/node', 'vitest', 'yjs', 'zod'])(
+  it.each(['@liveblocks/node', 'convex', 'vitest', 'yjs', 'zod'])(
     'runs every service test, for %s',
     (name) => {
       const [before, after] = [lockfile({ [name]: '1.0.0' }), lockfile({ [name]: '1.0.1' })];

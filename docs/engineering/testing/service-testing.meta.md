@@ -22,15 +22,17 @@ The reasons for [Service testing](service-testing.md)'s rules.
 - **The definition of done runs only the service tests a branch could affect,** so each kind of test `npm test` leaves out is run the same way. With none, the command starts no copy of a service.
   - **It saves little today.** On 2026-12-23, `npm run test:service` took about 3 s here: one file, 15 tests.
   - **It doesn't free the definition of done from Docker.** The end-to-end tests and the workflow lint need it too.
-  - **Option not taken: every service test for every branch.** It's cheap while there's one service. With a second, on [#448](https://github.com/DetweilerRyan/split/pull/448), they took 29 s on 2026-12-23.
+  - **Option not taken: every service test for every branch.** It's cheap while there's one service. With a second, the room on Convex, they took 29 s on 2026-12-23.
 - **It chooses as [motion tests and stories](motion-testing.meta.md#run-only-for-a-change-that-could-affect-them) are chosen,** by what each test loads, through the same code. No folder is left out: a service test checks what its module sends, wherever that's worked out.
 - **What runs every service test:**
   - **The setup that starts each copy, and what it loads,** which is where a copy's image and version are named.
   - **`tsconfig.json`,** for the reason the [motion tests' sidecar](motion-testing.meta.md#run-only-for-a-change-that-could-affect-them) gives.
   - **`vitest.config.ts` and the plugins it loads,** which set what the `service` project runs and how.
-  - **`@liveblocks/node`, `vitest`, `yjs` and `zod`, when the installed version changes.** They're the service's client, what runs the tests, what the test builds a document with, and what the module under test reads the answers with. The list is a preference for few runs over catching every package a test loads.
+  - **Any file in `convex/`.** The tests of the room on Convex call its functions by name, on a copy the setup deployed them to, so no test loads one.
+    - **Cost:** a change to only that folder's unit tests or documents runs them too. The folders a suite names can't leave a file out.
+  - **`@liveblocks/node`, `convex`, `vitest`, `yjs` and `zod`, when the installed version changes.** They're each service's client, what runs the tests, what the test builds a document with, and what the module under test reads the answers with. The list is a preference for few runs over catching every package a test loads.
 - **What it misses:** these can change what a service test sees, and choose none. A CI run is what catches them.
-  - **Code a test checks without loading it.** No test did on 2026-12-23. [#448](https://github.com/DetweilerRyan/split/pull/448)'s tests of the Convex functions would: its setup deploys them.
+  - **Code a test checks without loading it,** unless its folder is named.
   - **A file that isn't TypeScript or JavaScript,** even one a service test's module loads. rev-dep 3.3.0 lists no JSON. None loaded one on 2026-12-23.
   - **A service whose copy changes with no change here.** Liveblocks' image is pinned by digest.
   - **Node's own version,** whose `fetch` the Liveblocks client sends with.
