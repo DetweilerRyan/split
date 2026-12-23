@@ -2,61 +2,61 @@
 
 Why [merge-testing.md](merge-testing.md)'s rules are as they are. Read it only when changing or questioning a rule there.
 
-## Asked for
+## The rules are code, in a kit every module runs
 
-The owner asked in a Claude Code session on 2026-12-16: "do some web research and some serious thinking on how to ensure that the property tests cover as much ground as possible. the property tests are the bread and butter of succesffuly implementing custom crdts and ot types". After the session's findings, the owner asked: "apply the generator improvements to 448 and write the doc".
+- **Most of what a merge test must do is in the kit, not in this document,** so a less capable model can keep the tests up without relying on prose and review.
+  - **How phones are simulated** is in the kit's `plans.testing.ts` and `phones.testing.ts`.
+  - **The list of promises** is the kit's tests, which run for every module.
+  - **The share of runs that must race** is a test in the kit. It works out the races from the writes it sees, so a new table or link is counted with nothing added.
+  - **Planting a bug for each promise** is `npm run test:mutation:merge`.
+  - **Option not taken: the same rules as prose.** A written rule holds only while each author reads and follows it.
+- **The kit compares each copy with what the same edits come to,** worked out from what each phone had heard, as the [sources](#sources) advise.
+  - **Option not taken: a test of every pair of changes.** It needs a fixed list of the kinds of change, which a new kind falls outside.
+- **Tried on a smaller model,** on 2026-12-17: Claude Haiku added an item's note and a person's "paid" mark to the shared room, with only the README to go by.
+  - **Both passed every merge test,** each with a rule of its own in `settled`. It took about 10 minutes.
+  - **It found gaps,** since closed: no steps for something about a person, no mention of the comparison with the Yjs room, and tests that timed out at 5 s on a busy machine.
+- **Cost,** on 2026-12-17: about 20 s for the room's test, beside the other unit tests.
 
-On 2026-12-17 the owner asked for merge testing that less capable models can keep up: "Can you make sure that what has been built can be continued to be improved on by modals less capable than you are (Fable 5.2). lean towards deep modules and intuitve strateforward merge testing practices that doesn't just rely on documentation, prose and review (possibly intorucing a new category of test files *.merge.property.tsx if it would be helpful). maybe consider introducing reusable, composable and context free crdts that allow for business logic to be sprinkled on top so that the hardest problems are solved. but don't go too far down the generalized crdt path."
+## The file's name
 
-So the rules of the document this replaced became code:
+- **`<module>.merge.property.test.ts` keeps the `.property.test.ts` ending,** which the lint rules and test projects already match.
+  - **Option not taken: `*.merge.property.tsx`.** Nothing would have matched it.
 
-- **Its rules on simulating phones** are in the kit's `plans.testing.ts` and `phones.testing.ts`.
-- **Its list of contracts** is the kit's tests, which run for every module.
-- **Its 5% rule** is a test in the kit, which works out the races from the writes it sees. A new table or link is then counted with nothing added.
-- **Its rule to plant a bug by hand for each contract** is `npm run test:mutation:merge`.
-- **Its rule to test every pair of changes** went, with the fixed kinds of change it paired. The kit compares each copy with what the same edits come to, worked out from what each phone had heard, as the sources below advise.
+## A seeded room, and rounds offline
 
-**The name** `<module>.merge.property.test.ts`, not the owner's `*.merge.property.tsx`, keeps the `.property.test.ts` ending that the lint rules and test projects already match.
+Measured on 2026-12-16 on [#448](https://github.com/DetweilerRyan/split/pull/448), whose merge function a server then ran on each phone's changes.
 
-**A fixed seed for the 5% test,** so it fails only when the edits or the kit change. With random seeds, a race in 6% of runs failed it now and then. Each race now shows in at least 8% of runs.
+- **The kit starts from a seeded room and takes phones offline in rounds,** since a random walk rarely raced two phones on one row.
+  - **The random walk:** phones made changes, sent and heard in any order, from a room with one item and nobody in it. Of 2,000 runs, it raced a rename and a removal of one person in 0%, and a claim and the claimant's removal in 0%. An older write reached the server after a newer one, on one row, in 1%.
+  - **A seeded room and offline rounds reached each race in 11% to 61% of runs,** once claims carried their value and weighed three times the other changes.
+  - **Planted bugs, caught on 10 seeds at 100 runs each:**
 
-**Tried on a smaller model,** on 2026-12-17: Claude Haiku added an item's note and a person's "paid" mark to the shared room, with only the README to go by.
+    | Bug planted by hand                                | Random walk | Rounds, seeded |
+    | :------------------------------------------------- | ----------: | -------------: |
+    | Claims keep the last arrival, not the latest stamp |        0/10 |           9/10 |
+    | A tie on ticks keeps whichever write arrived first |        8/10 |          10/10 |
+    | A rename after a removal brings the person back    |       10/10 |          10/10 |
 
-- **Both passed every merge test,** each with a rule of its own in `settled`. It took about 10 minutes.
-- **It found gaps,** now fixed: no steps for something about a person, no mention of the comparison with the Yjs room, and tests that timed out at 5 s on a busy machine.
-
-**The kit's cost,** on 2026-12-17: about 20 s for the room's test, beside the other unit tests.
-
-## The measurements behind them
-
-Taken on 2026-12-16 on the Convex spike, [#448](https://github.com/DetweilerRyan/split/pull/448), whose merge function a server then ran on each phone's changes. Copies have merged as equals since later that day.
-
-- **A random walk rarely raced two phones on one row.** Its phones made changes, sent and heard in any order, from a room with one item and nobody in it. Of 2,000 runs, it raced a rename and a removal of one person in 0%, and a claim and the claimant's removal in 0%. An older write reached the server after a newer one, on one row, in 1%.
-- **A seeded room and offline rounds reached each race in 11% to 61% of runs,** once claims carried their value and weighed three times the other changes. The kit does both.
-- **Planted bugs, caught on 10 seeds at 100 runs each:**
-
-  | Bug planted by hand                                | Random walk | Rounds, seeded |
-  | :------------------------------------------------- | ----------: | -------------: |
-  | Claims keep the last arrival, not the latest stamp |        0/10 |           9/10 |
-  | A tie on ticks keeps whichever write arrived first |        8/10 |          10/10 |
-  | A rename after a removal brings the person back    |       10/10 |          10/10 |
-
-  The claims bug was caught on 5 of 10 seeds until a property checked each claim against its latest write, as `settled` does now.
-
-- **Line coverage said nothing about it:** oxCrap reported the merge function covered at 100% while the claims bug passed every seed.
+  - **Option not taken: swarm testing,** leaving a random subset of change kinds out of each run. It reached no race more often than the seeded room alone did. [Groce et al.](https://www.cefns.nau.edu/~adg326/issta12.pdf) found it reached 42% more compiler crashes; the result may differ for other code.
+- **`settled` checks each rule against the edits that were made,** not against another copy. The claims bug was caught on 5 of 10 seeds until a property checked each claim against its latest write.
+- **Line coverage isn't the measure.** oxCrap reported the merge function covered at 100% while the claims bug passed every seed.
 - **The new generator found a wrong property.** It checked that no two people within seven places of each other share a colour by their place in the shown list. Places count removed people too, which removals, rare under the random walk, showed.
-- **Swarm testing, not taken:** leaving a random subset of change kinds out of each run reached no race more often than the seeded room alone did, measured the same day. [Groce et al.](https://www.cefns.nau.edu/~adg326/issta12.pdf) found it reached 42% more compiler crashes; the result may differ for other code.
-- **The 5% threshold:** the lowest measured share was 11.4%, so 5% of 1,000 runs fails a generator that stops reaching a race, and almost never fails by chance.
 
-## What the review changed
+## The test that edits race often enough
 
-The owner asked in the same session: "i wan't you to very thoroughly review 448 and 456", then "yes, make the fixes on both pull requests". On 2026-12-17, the review of #448 found bugs its tests had passed, and the kit now checks each:
+- **It fails below 5% of 1,000 runs.** The lowest measured share was 11.4%, so 5% fails a generator that stops reaching a race, and almost never fails by chance.
+- **Its seed is fixed,** so it fails only when the edits or the kit change. Each race showed in at least 8% of runs on 2026-12-17.
+  - **Option not taken: a random seed.** A race in 6% of runs then failed it now and then.
 
-- **No phone reloaded,** so reused writer ids were never generated. Adding reloads that lose saves reached one in 47% of runs.
-- **Every run started from a full room,** so a join placed after the first person, not the last, passed and was called harmless. It lists a new person between two who each joined first.
-- **Only states were compared,** and two equal states listed people in different orders.
-- **No app was older than another,** so a change it couldn't read was lost unseen. The shared document's own tests check this, not the kit.
-- **Nine bugs planted in limits and guards** passed every test, such as no limit on a name's length.
+## Faults the kit plays
+
+On 2026-12-17, a review of #448 found bugs its tests had passed. The kit plays each fault that hid one:
+
+- **A phone reloads, and loses saves.** With no reload, a reused writer id was never generated. With them, one was in 47% of runs.
+- **A room starts with nobody in it, too.** With every run starting full, a join placed after the first person, not the last, passed. It lists a new person between two who each joined first.
+- **Copies are compared as shown, not only as stored.** Two equal states listed people in different orders.
+- **Limits and guards have tests of their own.** Nine bugs planted in them passed every test, such as no limit on a name's length.
+- **An app older than another is the shared document's own test, not the kit's.** With every app the same, a change one couldn't read was lost unseen.
 
 ## Sources
 

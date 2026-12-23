@@ -41,10 +41,10 @@ Why [deployment.md](deployment.md)'s rules are as they are. Read it only when ch
 
 ## Convex on previews
 
-- **The account:** on [#448](https://github.com/DetweilerRyan/split/pull/448), on 2026-12-17, the owner said of the Convex account: "i've created one and added to the split project".
-- **No deploy without `ROOM_PASS_PRIVATE_KEY`,** the session's choice on 2026-12-17. The build can't see Convex's variables, and this one is set after them, so builds don't fail while the owner sets the keys up.
-- **A production build doesn't need the key yet,** since no screen uses Convex. When one does, add the key to `checkDeployedEnv`.
-- **Previews only,** this session's choice, until a screen uses Convex. Convex's CLI also refuses a production key in a Vercel preview build.
+- **No deploy without `ROOM_PASS_PRIVATE_KEY`.** The build can't see Convex's variables, and this one is set after them, so a build doesn't fail while the keys are being set up.
+- **A production build doesn't need the key,** since no screen uses Convex.
+  - **Reopen when:** a screen does. `checkDeployedEnv` then needs the key.
+- **Convex deploys for previews only,** until a screen uses it. Convex's CLI also refuses a production key in a Vercel preview build.
 - **`--typecheck disable` and `--codegen disable`:** the definition of done already checks the types, and the code imports nothing generated.
 
 ## The environment's variables

@@ -43,6 +43,7 @@ if (phone !== null) {
 - **Make another when `versionOf` counts more changes under the id than this load made.** Someone else has used it. [`openRoomCopy`](../sync/roomCopyStore.ts) does both.
 - **Make each row's id once, at random, where the row is added.**
 - **Make both with [`createShortId`](shortId.ts).** A document repeats its ids in every link and every value, so long ones double its size.
+- **Keep the room's id beside one of these wherever rooms meet,** such as in a table across rooms. They're unique only within one room.
 - **Sync two copies** by giving `receive` what `messageFor(other, versionOf(mine))` returns. It never throws, whatever arrives.
 - **Join two copies the same device made with `joinCopies`,** such as a tab's and the one another tab stored, or load the stored one with `loadCopy` alone. Never `receive` one as a message: a whole state forgets which changes were unsent, and the server takes none from a phone.
 - **Ask the person to update when `isReadable(message)` is false.** A newer app sent it. Nothing is lost: the updated app asks for it again.

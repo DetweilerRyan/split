@@ -2,11 +2,11 @@
 
 Why [merge-design.md](merge-design.md)'s rules are as they are. Read it only when changing or questioning a rule there.
 
-## Asked for
+## Why merge rules of our own
 
-The owner asked in a Claude Code session on 2026-12-16: "make sure that there is documentation on how to implement production grade crdts and that you have tests that prove each of the contracts/rules that make a crdt production grade beyond just the corectness of the eventually consistant state. also, consider that the production grade crdt advice is all regarding generalpurpose crdts but since we are writing bespoke crdts with embedded business logic and captured user intent we can possibly overcome some of the shortcomeings of crdts in unique ways."
-
-Earlier in that session the owner set the direction: "i'd like our appraoch to be decentralized such that we can support as much a local first project as possible. also, in the future i want clients to be able to propegate updates peer to peer so as to minimize server load", and asked to "encorporate yjs-style diff". Asked how colours and places should behave once no server orders joins, the owner chose a stored colour and Yjs's order.
+- **Copies merge as equals, with no server in charge.** The app can then work local first, and phones can later pass changes to each other, which keeps load off the server.
+- **Each field's merge rule is chosen for what the field means.** A bespoke merge knows what a change meant and what the person saw, which gets past some of a general-purpose CRDT's limits, [below](#where-a-bespoke-merge-beats-a-general-purpose-one).
+- **Each promise that makes a merge fit for production has a test,** not only that copies end the same. [Merge testing](testing/merge-testing.md) says how.
 
 ## Where a bespoke merge beats a general-purpose one
 
@@ -18,13 +18,13 @@ General-purpose CRDTs such as Yjs merge any shape the same way, so they can't kn
 - **No migrations.** One user called migrations, "imo, the biggest glaring flaw with Yjs, and pretty much every local-first solution" ([forum](https://discuss.yjs.dev/t/what-is-the-correct-way-to-apply-document-migrations/2321)). A value is read through a schema with a fallback, and one an app doesn't know is kept and passed on.
 - **Repair after the merge.** The room's Yjs document repairs the merged state when it's read ([Sync](sync.md)). A rule chosen per field makes the repair the merge itself: a removal hides its claims, rather than a reader deleting them.
 - **Conflicts that need not exist.** A claim kept per item and person never conflicts with another person's claim. A shared list of claimants would.
-- **What the person saw.** A general-purpose list can't know which colours a phone showed. A join that stores the colour it picked keeps it, as the owner chose.
+- **What the person saw.** A general-purpose list can't know which colours a phone showed. A join that stores the colour it picked keeps it.
 
-On 2026-12-17 the rules that use this knowledge moved into the [shared document](../../src/utils/sharedDocument.readme.md), so a module built on it gets them. The document's long rules became code and tests, as the owner asked: merge testing "that doesn't just rely on documentation, prose and review". The rest of that request is in [the shared document's sidecar](../../src/utils/sharedDocument.meta.md#asked-for).
+The rules that use this knowledge are in the [shared document](../../src/utils/sharedDocument.readme.md), so a module built on it gets them. They're code and tests there, not prose here: a rule in prose holds only while each author reads and follows it.
 
 ## What others say of writing one's own
 
-The owner asked in the session on 2026-12-16: "can you find anything on the advantages of writing custom bespoke crdts". Read that day:
+Read on 2026-12-16:
 
 - **For it:**
   - [Weidner](https://www.cs.cmu.edu/~csd-phd-blog/2023/collaborative-data-design) builds an app's own CRDT from proven pieces, so it stays correct. The source of building on the shared document.
@@ -34,23 +34,25 @@ The owner asked in the session on 2026-12-16: "can you find anything on the adva
 - **The limit:** [LoRe](https://arxiv.org/abs/2304.07133) says causal consistency can't keep a rule such as a cap on vacation days, which needs the phones to coordinate. The source of keeping such a rule on a server.
 - **No benchmark found** compares a bespoke CRDT with Yjs.
 
-## What the review found
+## Bugs a merge's own tests passed
 
-The owner asked in the same session: "i wan't you to very thoroughly review 448 and 456", then "yes, make the fixes on both pull requests". On 2026-12-17, two reviews found bugs in the spike's first module that its tests had passed. Each is now checked for anything built on the shared document:
+On 2026-12-17, two reviews found these in the first module built this way, each passing its tests. The shared document's tests check each, for anything built on it:
 
 - **A phone that reloaded after a failed save** reused sequence numbers, and its copy and the server's differed for good. [Kleppmann](https://martin.kleppmann.com/papers/bft-crdt-papoc22.pdf) shows two copies with "identical version vectors, even though they have delivered different sets of updates".
 - **A change an older app skipped** was never applied after it updated.
 - **A repeated join or item** hid rows, up to the whole list.
-- **A tick of 2^53** made every later stamp equal, so a claim couldn't be undone. Stamps have had no tick since 2026-12-18, as [the shared document's sidecar](../../src/utils/sharedDocument.meta.md#no-clock-that-phones-share) says. [Hybrid logical clocks](https://cse.buffalo.edu/tech-reports/2014-04.pdf) "ignore reception of messages" too far ahead of the receiver's clock. Kleppmann's paper asks that refusing be "a deterministic function of the update itself", or copies differ.
+- **A tick of 2^53** made every later stamp equal, so a claim couldn't be undone. It's one reason stamps have no tick, as [the shared document's sidecar](../../src/utils/sharedDocument.meta.md#no-clock-that-phones-share) says. [Hybrid logical clocks](https://cse.buffalo.edu/tech-reports/2014-04.pdf) "ignore reception of messages" too far ahead of the receiver's clock. Kleppmann's paper asks that refusing be "a deterministic function of the update itself", or copies differ.
 - **Item ids such as `constructor`** threw, and a whole room was merged unchecked.
 
 ## How to change the shape later
 
-The owner asked in the same session: "then investigate a migration strategy given that clients may hold old versions of rooms". The rules are in the READMEs of the [shared document](../../src/utils/sharedDocument.readme.md#change-how-a-document-is-stored) and the [shared room](../../src/domain/room/sharedRoom.readme.md#change-what-a-value-means). Findings of 2026-12-17:
+The rules are in the READMEs of the [shared document](../../src/utils/sharedDocument.readme.md#change-how-a-document-is-stored) and the [shared room](../../src/domain/room/sharedRoom.readme.md#change-what-a-value-means). Findings of 2026-12-17:
 
-- **The first version was too strict.** It kept every released kind and format readable for good, and never changed one. The owner answered: "the migration strategy seems a bit extreme. can you propose one that has some flexibility in how it's followed. i mean, never updating or changing existing fields is pretty crazy and is going to limit development." Those rules suit a library whose users can't be updated. The owner approved the present ones: "yes, update 456 with the flexible rules".
-- **90 days** is the session's suggestion, which the owner approved with those rules. Nothing was measured.
-- **One whole number, not semver.** The owner asked "should we use semver?" An app asks only whether it can read a room. The shared document keeps names an app doesn't know, so a new field needs no new number.
+- **A kind or a format may change, and an old one stops being read after a time.**
+  - **Option not taken: every released kind and format readable for good, and none ever changed.** Those rules suit a library whose users can't be updated. Here they'd stop fields changing as the app does.
+- **90 days is a preference.** Nothing was measured.
+- **The format is one whole number.** An app asks only whether it can read a room. The shared document keeps names an app doesn't know, so a new field needs no new number.
+  - **Option not taken: semver.** Nothing would read its other two parts.
 - **Old rooms last far longer than old apps here.** The app has no service worker, so an old app lives only until its tab reloads. A room in a phone's storage has no such end.
 - **A converter must agree with the merge.** A phone may convert before or after it syncs, and its version says the same either way. Tried on the generated copies of the spike's first module:
   - turning claims into shares, row by row, agreed over 500 runs;
@@ -62,7 +64,7 @@ The owner asked in the same session: "then investigate a migration strategy give
   - Write each migration as one fixed change, the same on every device: [Automerge](https://automerge.org/docs/cookbook/modeling-data/). Converting on read needs no change at all.
   - Ask the person to refresh: [tldraw](https://tldraw.dev/docs/sync).
 - **Not taken:**
-  - **Only adding, for good,** as Evolu does: the owner wants to change fields.
+  - **Only adding, for good,** as Evolu does: fields need to change as the app does.
   - **Letting an old app read a newer shape,** as Cambria's and Jazz's two-way translations do. Each needs a translation back, which can drop values, and a reload already updates the app.
   - **Migrating as a recorded change,** as Automerge does. Phones that migrate at different times would stamp it differently.
 - **The room's current Yjs document isn't covered.** [Sync](sync.md#changing-the-documents-shape) lets its shape change without a migration in alpha.
@@ -79,8 +81,8 @@ Read on 2026-12-16 and 2026-12-17, each in full or in the parts cited, the local
 - **y-indexeddb** [source](https://raw.githubusercontent.com/yjs/y-indexeddb/master/src/y-indexeddb.js): replaces its stored updates with the whole document once 500 accumulate. The source of compacting.
 - **Hocuspocus's** [hooks](https://tiptap.dev/docs/hocuspocus/server/hooks.md) and **JupyterLab's** [issue #243](https://github.com/jupyterlab/jupyter-collaboration/issues/243): production users add authentication and persistence around Yjs. Replacing a document's whole content grew it by the file's size each time.
 - **Gomes, Kleppmann, Mulligan and Beresford,** ["Verifying Strong Eventual Consistency in Distributed Systems"](https://arxiv.org/abs/1707.01747), OOPSLA 2017: earlier proofs failed on "false assumptions about the execution environment". The source of testing over a faulty network.
-- **Kleppmann, Wiggins, van Hardenberg and McGranaghan,** ["Local-first software"](https://www.inkandswitch.com/local-first/), Onward! 2019: data that works offline and syncs with any peer. The source of the owner's direction.
+- **Kleppmann, Wiggins, van Hardenberg and McGranaghan,** ["Local-first software"](https://www.inkandswitch.com/local-first/), Onward! 2019: data that works offline and syncs with any peer. The source of merging as equals, local first.
 
-## Measured on the spike
+## Measured
 
-- **A listing that redid its search at every level** took over 7.5 seconds for a room of 1,000 people, each joined after the last. A test of a long list caught it, and grouping rows once fixed it.
+- **A long list has a test of its own.** On 2026-12-17, a listing that redid its search at every level took over 7.5 seconds for a room of 1,000 people, each joined after the last. Grouping rows once fixed it.
