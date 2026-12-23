@@ -127,10 +127,10 @@ Each of these was a case where a reader gave something a fresh read doesn't, fou
 
 ### A date or a URL
 
-- **Gap: a date or a URL is a new object on every change.** A shared document holds what JSON can, so the receipt room stores each as text, and its `show` step makes each anew. A reader can't look inside one to compare it. In the receipt room that's `purchasedAt`, `rateDate` and `website`, each once it's set.
-- **The remedy is for the copy to hold the values themselves,** with an EJSON-style encoder wherever a copy leaves. It changes the engine and the stored format, so it isn't built here: [#492](https://github.com/DetweilerRyan/split/issues/492) has it. That's a preference for a document holding a value as what it is.
-  - **Option not taken: a reader that knows these two kinds,** comparing a `Temporal` value by its `equals` and a `URL` by its `href`.
-  - **Option not taken: a codec on each value in a description,** with the engine still storing JSON.
+- **A reader keeps a date or a time that's the same one.** A shared document [holds each as what it is](sharedDocument.meta.md#dates-and-times), and a copy read from storage, or sent whole, makes each anew.
+  - **Option not taken: the receipt room storing text, and its `show` step making each date.** A reader can't look inside one that a `show` step made, so each was a new object on every change.
+- **A reader compares no `URL`, and no `show` step makes one.** [The types guide's sidecar](../../docs/engineering/types-and-schemas.meta.md#values-with-rules) has why a `URL` makes poor data.
+  - **Option not taken: a reader that kept a `URL` a `show` step made,** when it said the same as the one before. It was built and taken out with the `URL`.
 
 ### Everything a reader gives is frozen
 
@@ -141,7 +141,7 @@ Each of these was a case where a reader gave something a fresh read doesn't, fou
 - **What `show` gave is frozen,** though the caller made it. Immer does the same to what a producer returns.
 - **A link's value is frozen too.** A link is read when it's asked for, so it's in nothing a reader gives, and a change to one changed the copy.
 - **A value described with `z.unknown()` is frozen in the copy,** since zod gives the stored object itself. The engine builds a changed copy and never changes one in place. On 2026-12-19 a reviewer ran it on copies frozen all through, 1,500 generated runs, and it never failed.
-- **A value that isn't plain can't be frozen** to any effect: freezing a `URL` doesn't stop its setters.
+- **A value that isn't plain can't be frozen** to any effect: freezing a `URL` doesn't stop its setters, which is one reason a document holds none.
 
 ## How it was checked
 
