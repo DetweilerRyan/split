@@ -1,9 +1,9 @@
 import { assert, describe, expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
 
+import { animationsWithin } from '@/utils/animations.motion.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
-import { animationsWithin } from '../animations.motion.testing';
 import { online, renderBar, table } from './RoomBar.testing';
 
 /** Long enough for any of the bar's animations to start and finish: its longest lasts 450 ms. */

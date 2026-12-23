@@ -1,10 +1,11 @@
 // What every story renders with: the app's stylesheet and fonts, the App Router's stubs, the app's
-// polyfill, the app's tap guard, a phone's viewport and the accessibility check. docs/engineering/stories.md says how
+// polyfill, its tap guard, whether the page is at rest, a phone's viewport and the accessibility check. docs/engineering/stories.md says how
 // stories are written.
 
 import type { Preview } from '@storybook/nextjs-vite';
 import { createElement, type ReactNode, useEffect } from 'react';
 
+import { PageRestContext, createPageRest } from '@/components/ui/pageRest';
 import { installTapGuard } from '@/components/ui/tapGuard';
 import { loadTemporalPolyfill } from '@/polyfills/temporal';
 import { createScheduler } from '@/utils/scheduler';
@@ -23,8 +24,21 @@ function TapGuarded({ children }: { readonly children: ReactNode }) {
   return children;
 }
 
+/**
+ * Tells a story's lists when the page is at rest, as the room's root tells the room's
+ * (src/components/ui/AnimatedList.readme.md).
+ */
+const pageRest = createPageRest(document, createScheduler(window));
+
 const preview: Preview = {
-  decorators: [(Story) => createElement(TapGuarded, null, createElement(Story))],
+  decorators: [
+    (Story) =>
+      createElement(
+        PageRestContext,
+        { value: pageRest },
+        createElement(TapGuarded, null, createElement(Story)),
+      ),
+  ],
   parameters: {
     // Stubs next/navigation and next/link as the App Router's, which the app uses.
     nextjs: { appDirectory: true },
