@@ -229,8 +229,8 @@ export default function RoomViewRoot({ roomId }: { readonly roomId: RoomId }) {
 /**
  * The room at `roomId`, once its provider has loaded; it suspends until then. It's
  * `RoomView`'s composition root: it passes in the real slots, deps and config, provides the
- * page's hiding, whether it's at rest, and the viewer's locale and time zone, to the components below, and guards the
- * page's taps while it's mounted.
+ * page's hiding, whether it's at rest, and the viewer's locale and time zone, to the components
+ * below, and guards the page's taps while it's mounted.
  */
 function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
   const [services] = useState(browserServices);

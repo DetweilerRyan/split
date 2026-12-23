@@ -1,6 +1,6 @@
 // What every story renders with: the app's stylesheet and fonts, the App Router's stubs, the app's
-// polyfill, its tap guard, whether the page is at rest, a phone's viewport and the accessibility check. docs/engineering/stories.md says how
-// stories are written.
+// polyfill, its tap guard, whether the page is at rest, a phone's viewport and the accessibility
+// check. docs/engineering/stories.md says how stories are written.
 
 import type { Preview } from '@storybook/nextjs-vite';
 import { createElement, type ReactNode, useEffect } from 'react';
