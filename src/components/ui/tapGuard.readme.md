@@ -16,33 +16,20 @@ Install it once, at a composition root, with the page's window and the app's sch
 useEffect(() => installTapGuard(window, scheduler).stop, [scheduler]);
 ```
 
-A component needs nothing from it, apart from one marker on a layer, unless it asks whether the person scrolled the page themselves, as [Telling the person's own scroll elsewhere](#telling-the-persons-own-scroll-elsewhere) says. The guard reads the marker, and writes one attribute, `data-tap-held`, which the stylesheet reads:
+A component needs nothing from it, apart from one marker on a layer. The guard reads the marker, and writes one attribute, `data-tap-held`, which the stylesheet reads:
 
 | Marker                    | Put it on                                                                       | What the guard does                                                                                                                                                                                  |
 | :------------------------ | :------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `data-tap-layer="cover"`  | The part of a layer that hides the page under it, such as a sheet's panel       | Holds each control it covers, as the layer leaves too. A control waits until it has been uncovered for as long as [the rules](#what-it-hides) say.                                                   |
 | `data-tap-layer="notice"` | A layer that appears without the person's action, such as a toast or a snackbar | Lets taps through it to what's under it until it has shown the same thing for as long as a control waits. A change to what it shows starts that again. Its own click handler then takes a tap on it. |
 
+`cover` means that a layer covers the page, and [`pageRest`](AnimatedList.readme.md#what-it-hides) reads it too: a list moves none of its rows while one is there. Put it on nothing the page still shows and moves behind, and take the layer off the page once it has gone.
+
 | Attribute       | The guard sets it on                                                      | Read by                                                                                          |
 | :-------------- | :------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------- |
 | `data-tap-held` | A control whose press it's ignoring, from touch-down until the press ends | The stylesheet's `active:` variant, in `app/index.css`, so an ignored press shows no press style |
 
 Code the guard can rely on follows [React's rules for taps](../../../docs/engineering/react.md#taps): where to style a press, which events to act on, what to make tappable, and never to time a tap itself.
-
-### Telling the person's own scroll elsewhere
-
-Code that needs to know whether the person scrolled the page themselves, rather than the page scrolling itself, asks the guard's rule. Don't write another.
-
-- Wrong: a gallery that keeps its own list of scroll keys, and counts any scroll within 300 ms of a wheel or a key as the person's.
-
-```ts
-const ownScroll = followOwnPageScroll(document, scheduler);
-// Later, as the page's scroll ends:
-if (ownScroll.scrolled()) closeTheGaps();
-ownScroll.forget();
-```
-
-`scrolled()` says whether a scroll of the page itself since the last `forget()` was the person's own, as [What it hides](#what-it-hides) defines it. A scroll of anything inside the page, such as a sheet, doesn't count. It runs on its own, so it works where no guard runs, as in the end-to-end tests. Call `stop()` when the code that asked goes.
 
 ### In a test
 

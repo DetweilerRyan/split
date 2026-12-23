@@ -97,11 +97,7 @@ export type RoomSlots = {
     readonly onCopySummary: () => void;
   }) => ReactNode;
   /** What each person pays. */
-  readonly people: (props: {
-    readonly snapshot: RoomSnapshot;
-    /** The people removed on this phone, whom the cards close up after, leaving no gap. */
-    readonly removedHere: readonly ParticipantId[];
-  }) => ReactNode;
+  readonly people: (props: { readonly snapshot: RoomSnapshot }) => ReactNode;
   /** "Change who you are": the people on the bill to pick from, and the way to People. */
   readonly chooser: (
     props: DialogProps & {
@@ -169,8 +165,6 @@ export type RoomSlots = {
     readonly room: JoiningRoom;
     /** The name this phone remembers from joining another receipt, or `null` for none. */
     readonly rememberedName: string | null;
-    /** Whether this phone has heard from the room since it opened: its first sync. */
-    readonly roomAnswered: boolean;
     /** Joins as someone already on the receipt, remembering their name on this phone or not. */
     readonly onJoinAs: (id: ParticipantId, remembering: Remembering) => void;
     /** Joins with a name nobody on the receipt has, adding them, remembering it or not. */
@@ -311,7 +305,6 @@ export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomVie
     return slots.joining({
       room: joiningRoom({ ...snapshot, whoIsHere }),
       rememberedName: remembered.name,
-      roomAnswered: snapshot.copy === 'current',
       // Joining any way remembers the name joined with, or forgets the one remembered before.
       onJoinAs: (id, remembering) => {
         setJoinedHere(true);
@@ -386,7 +379,7 @@ export function RoomView({ roomId, path, origin, toastMs, slots, deps }: RoomVie
                 })}
                 <aside className="space-y-4">
                   {slots.summary({ snapshot, onCopySummary: sharing.copySummary })}
-                  {slots.people({ snapshot, removedHere: identity.removedHere })}
+                  {slots.people({ snapshot })}
                 </aside>
               </main>
             </>

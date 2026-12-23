@@ -3,7 +3,6 @@
 
 import { controlOf, HELD } from './_tap-guard/controls';
 import { followNotices } from './_tap-guard/notices';
-import { followOwnScroll, pageScroller } from './_tap-guard/ownScroll';
 import { followSettling } from './_tap-guard/settling';
 
 /** What the guard uses of the page's window: its document, its events and its frames. */
@@ -123,45 +122,6 @@ export function installTapGuard(win: TapGuardWindow, clock: TapGuardClock): TapG
       settling.stop();
       notices.stop();
     },
-  };
-}
-
-/** Whether the person has scrolled a page themselves, since they were last forgotten. */
-export type OwnPageScroll = {
-  /** Whether the person has scrolled the page itself since `forget`, or since it started. */
-  readonly scrolled: () => boolean;
-  /**
-   * Forgets their scrolls so far, as once the page's scroll has ended: a scroll the page makes
-   * itself after it doesn't carry theirs on. One that starts soon enough after their last wheel,
-   * pan or key to count as theirs, by the rule's window, still counts after `forget()`, just as it
-   * would have without it: nothing tells the page's own scroll from theirs then.
-   */
-  readonly forget: () => void;
-  /** Stops following, and removes everything it set on the page. */
-  readonly stop: () => void;
-};
-
-/**
- * Follows whether the person has scrolled `page` itself, by the same rule as the guard's for their
- * own scroll, timed by `clock`. It runs on its own: it asks no running guard, and needs none.
- */
-export function followOwnPageScroll(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page it watches, a DOM document.
-  page: Document,
-  clock: Pick<TapGuardClock, 'now'>,
-): OwnPageScroll {
-  let scrolled = false;
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- what the scroll moved, a DOM element.
-  const ownScroll = followOwnScroll(page, clock, (scroller: Element, theirs: boolean) => {
-    if (theirs && scroller === pageScroller(page)) scrolled = true;
-  });
-  return {
-    scrolled: () => scrolled,
-    forget() {
-      scrolled = false;
-      ownScroll.forget();
-    },
-    stop: () => ownScroll.stop(),
   };
 }
 

@@ -1,6 +1,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { createPageRest, PageRestContext } from '@/components/ui/pageRest';
 import { installTapGuard } from '@/components/ui/tapGuard';
 import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
 import { createParticipantId } from '@/domain/receipt/roomSnapshot';
@@ -184,7 +185,6 @@ function browserServices() {
     },
     now,
     scheduler,
-    frames: window,
   };
   return {
     roomDeps,
@@ -213,6 +213,7 @@ function browserServices() {
     )),
     viewer,
     pageHide: createPageHide({ document, window }),
+    pageRest: createPageRest(document, scheduler),
   };
 }
 
@@ -228,7 +229,7 @@ export default function RoomViewRoot({ roomId }: { readonly roomId: RoomId }) {
 /**
  * The room at `roomId`, once its provider has loaded; it suspends until then. It's
  * `RoomView`'s composition root: it passes in the real slots, deps and config, provides the
- * page's hiding, and the viewer's locale and time zone, to the components below, and guards the
+ * page's hiding, whether it's at rest, and the viewer's locale and time zone, to the components below, and guards the
  * page's taps while it's mounted.
  */
 function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
@@ -248,16 +249,18 @@ function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
   }));
   return (
     <PageHideContext value={services.pageHide}>
-      <ViewerLocaleContext value={services.viewer}>
-        <RoomView
-          roomId={roomId}
-          path={path}
-          origin={services.origin}
-          toastMs={TOAST_MS}
-          slots={wiring.slots}
-          deps={wiring.deps}
-        />
-      </ViewerLocaleContext>
+      <PageRestContext value={services.pageRest}>
+        <ViewerLocaleContext value={services.viewer}>
+          <RoomView
+            roomId={roomId}
+            path={path}
+            origin={services.origin}
+            toastMs={TOAST_MS}
+            slots={wiring.slots}
+            deps={wiring.deps}
+          />
+        </ViewerLocaleContext>
+      </PageRestContext>
     </PageHideContext>
   );
 }
