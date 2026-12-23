@@ -25,6 +25,7 @@ The reasons for [the shared definition](sharedDefinition.readme.md). [#470](http
 - **The ready-made resolver is `either`, not "latest".** With [no tick](sharedDocument.meta.md#no-clock-that-phones-share), nothing says which of two writes made at once is later. A name that claimed it would mislead.
 - **Any caller may write its own resolver.** A resolver never changes what's stored, so the worst a bad one does is show differently on two phones, which a merge test catches.
   - **Option not taken: only a ready-made list.** Each new rule the receipt needed would mean a change to a shared utility.
+  - **Option not taken: a custom one only through a marked door that requires a merge test.** Lint already requires a merge test beside anything that writes to a shared document.
 - **A resolver gets its writes in every copy's order.** A stored value's writes aren't always held in that order, and a resolver that reads position, as `either` does, would otherwise show differently on two copies. `writtenIn` sorts them.
 - **A resolver gets only writes that pass the schema.** It then has one type to handle, and a broken phone's write can't win.
 - **`either` shows a write of null.** Skipping it showed an earlier write, where `readCopy` shows the null. On 2026-12-19 that differed in 104 of 3,920 raced states, and only for a null that no honest phone writes.
@@ -32,7 +33,7 @@ The reasons for [the shared definition](sharedDefinition.readme.md). [#470](http
 
 ### Room for the newest write to win
 
-Nothing is built for this. A use may come that needs the newest write to show, so two things here leave room for it:
+Nothing is built for this. A use may come that needs the newest write to show, and this module should support both. Two things here leave room for it, and a change should keep both:
 
 - **A resolver is given its writes in an order, and takes no stamp.** A value that asked for ticks would get its writes ordered by tick, then phone. "Latest" is then the last one, with no change to what a resolver is.
 - **The choice is each value's.** A description names how a value resolves, so one value can use ticks while the rest don't.
@@ -41,9 +42,9 @@ Nothing is built for this. A use may come that needs the newest write to show, s
 ## Actions
 
 - **Each part of a description defines the actions that reach it,** as plain functions that give typed writes. Nothing else writes, and copies send the writes.
-  - **Option not taken: typed writes alone, with the receipt room's `switch` the only list of edits.** A caller could still write past it.
+  - **Option not taken: typed writes alone, with the receipt room's `switch` the only list of edits.** A change could still skip the action.
   - **Option not taken: sending the action, to run again on every copy.** That needs a server in charge.
-- **An action's check is a courtesy,** #470's rule 10. It follows from copies merging as equals: a rule each phone checked can break when their changes merge, as research on local-first invariants finds.
+- **An action's check is a courtesy,** #470's rule 10. It wasn't chosen on its own. It follows from copies merging as equals: a rule each phone checked can break when their changes merge, as research on local-first invariants finds.
 - **A part's actions are a function of the row or document they act on,** `actions: (one) => ({ … })`. TypeScript infers that form in full.
   - **Option not taken: a table of functions that each take it first.** TypeScript couldn't type the first parameter, and every action needed an annotation.
 - **A call names the copy and phone first, then the action:** `rows.people(copy, phone, id).rename(name)`. The actions are then made for one row, with no lookup by name at run time, which [least power](../../docs/engineering/code-design-principles.md#3-least-power-use-the-least-powerful-construct-that-does-the-job) ranks last, for when nothing weaker works.
@@ -53,7 +54,7 @@ Nothing is built for this. A use may come that needs the newest write to show, s
 - **The receipt room keeps `RoomEdit` and a `switch` over it,** which names the action for each kind of edit. The merge tests make edits as data, and the union is what makes the type check fail for a kind of edit with no test. The `switch` holds no logic.
 - **The receipt room describes its details and an item's fields as `z.unknown()`,** and checks them in `show`. Their schemas need the room's currency, and are shared with the Yjs room in `roomSnapshot.ts`. Their names are still typed, so a misspelt write fails.
   - **Reopen when:** the Yjs room goes. Those schemas can then be split by field.
-- **Only the amounts a person can set are checked against the description:** the bank charge and the two tips, each a `ChangeableAmount`.
+- **Only the amounts a person can set are checked against the description:** the bank charge and the two tips, each a `ChangeableAmount`. The types that listed every detail, and every field of an item, went with the edits they served, in `main`'s #499.
   - **Gap:** leaving any other detail out of the description compiles, and it then shows its fallback.
 - **Gap: typed writes check a literal's names, and no more.** `one.set(fields)` with a variable isn't checked for extra names, and the receipt room's values are `unknown`, so their types aren't checked at all. An action can also return a write built by hand, to any table.
 - **Gap: a write takes what the schema gives, and stores it as it is,** so a schema that transforms wouldn't read its own write back. The receipt room has none, and the readme says to avoid one.
@@ -66,7 +67,7 @@ Nothing is built for this. A use may come that needs the newest write to show, s
   - **Option not taken: all of them beside the description.** "Bob 2" and the currency rule would then be written again in every reader, and a description would hand back an amount nothing had checked.
 - **`show` is a plain function that keeps nothing itself.** A reader compares its result with the one before, [below](#where-identity-is-kept).
   - **Option not taken: helpers that remembered what was made of each row,** `keeper` and `listKeeper`, told everything a row's result was made from. Leave one thing out and a stale value showed. That handed the module's bookkeeping to its caller.
-  - **Option not taken yet: a proxy that tracks what's read.** A proxy sees reads of what it wraps, and not what a closure captured. The number in "Bob 2" is worked out from everyone's names, outside what builds Bob, and closed over. A proxy wouldn't see it read, so Bob would go stale: the same fault, with no list to look at. React's answer to captured values was a compiler, since only the source shows them. MobX and Vue, which are built on proxies, each document this as a pitfall, and Vue lints for it.
+  - **Option not taken yet: a proxy that tracks what's read.** A proxy sees reads of what it wraps, and not what a closure captured. The number in "Bob 2" is worked out from everyone's names, outside what builds Bob, and closed over. A proxy wouldn't see it read, so Bob would go stale: the same fault, with no list to look at. Comparing the result has nothing to declare and nothing to track, so nothing can be left out. React's answer to captured values was a compiler, since only the source shows them. MobX and Vue, which are built on proxies, each document this as a pitfall, and Vue lints for it.
     - **Least power doesn't rule one out.** It ranks constructs and forbids none: a proxy is warranted where it makes a deep module deeper with no leak.
     - **One can still be added beneath this,** as a way to skip building a row whose reads it can all see, with the comparison as the net. Nothing a caller writes would change.
   - **Cost:** on a room of 200 items that 20 people all claim, building everything took about 4.2 ms a change, against 2.5 ms with the helpers, on a loaded machine on 2026-12-19. That's before the comparison, which isn't measured.
@@ -85,7 +86,7 @@ Nothing is built for this. A use may come that needs the newest write to show, s
 - **A reader keeps what shows the same, by comparing.** When a stored row is new, it compares what the row shows with what it gave for that row before, and gives the earlier object again when they hold the same. A value is compared the same way, part by part, and so is what `show` gives.
   - **Why:** the store joins its copy with the one the device stored after each edit and each pull, and the join rebuilds every row and value both hold. On 2026-12-19 every person and item came back new on every save, though equal.
   - **Why here:** it covers every way a copy is made, touches no merge code, and makes "shows the same, so is the same object" true whatever the engine does.
-  - **Option not taken: the engine's merge keeping an entry a join didn't change.** It fixes the cause, but adds a comparison of every write both copies hold to each merge, in the code that once lost unsent edits.
+  - **Option not taken: the engine's merge keeping an entry a join didn't change.** It fixes the cause, but adds a comparison of every write both copies hold to each merge, in the code that once lost unsent edits, as [#461](https://github.com/DetweilerRyan/split/pull/461)'s fourth review found.
   - **Option not taken: the store skipping the join when the stored copy adds nothing.** It covers a save, and not a whole state from the server or another tab.
   - **Option not taken: leaving it to callers to project and memoise.** They do, for what they build: one screen's question is that screen's to keep stable, with a shallow comparison. But a shallow comparison can't see through a list of new, equal objects, so what's beneath a caller has to be stable first. Redux's and Zustand's guidance on selectors assumes that, and TanStack Query's `replaceEqualDeep` does this same comparison when data arrives, so its callers needn't.
   - **Option not taken: Immer.** It keeps what a draft's writes didn't touch, by watching the writes. Here nothing is written: two trees arrive that were built apart and hold the same, which Immer doesn't compare.
@@ -114,7 +115,7 @@ Nothing is built for this. A use may come that needs the newest write to show, s
 
 ### What the comparison takes care over
 
-Each of these was a case where a reader gave something a fresh read doesn't. None could be reached from the receipt room but the key order.
+Each of these was a case where a reader gave something a fresh read doesn't, found by the reviews [below](#how-it-was-checked) on 2026-12-19. Each has a test that fails without it. None could be reached from the receipt room but the key order.
 
 - **`Object.is`, not `===`.** A reader gave `0` where a fresh read gives `-0`.
 - **A list with a gap isn't kept where the new one has a value.**
@@ -127,14 +128,14 @@ Each of these was a case where a reader gave something a fresh read doesn't. Non
 ### A date or a URL
 
 - **Gap: a date or a URL is a new object on every change.** A shared document holds what JSON can, so the receipt room stores each as text, and its `show` step makes each anew. A reader can't look inside one to compare it. In the receipt room that's `purchasedAt`, `rateDate` and `website`, each once it's set.
-- **The remedy is for the copy to hold the values themselves,** with an encoder wherever a copy leaves. It changes the engine and the stored format, so it isn't built here: [#492](https://github.com/DetweilerRyan/split/issues/492) has it. That's a preference for a document holding a value as what it is.
+- **The remedy is for the copy to hold the values themselves,** with an EJSON-style encoder wherever a copy leaves. It changes the engine and the stored format, so it isn't built here: [#492](https://github.com/DetweilerRyan/split/issues/492) has it. That's a preference for a document holding a value as what it is.
   - **Option not taken: a reader that knows these two kinds,** comparing a `Temporal` value by its `equals` and a `URL` by its `href`.
   - **Option not taken: a codec on each value in a description,** with the engine still storing JSON.
 
 ### Everything a reader gives is frozen
 
 - **Each list and plain object in what a reader gives is frozen, at any depth, always.** Readers share what they give: a stored row shows as one object to every reader of a description. A change to it in place would show to them all. Immer freezes all that `produce` gives, in production too since its version 8, and Redux Toolkit with it. The types already say readonly, and this makes the value agree.
-  - **Option not taken: freezing a rebuilt part only when `show`'s was,** so a reader's result matched a fresh read in this too. Whether a change in place threw or went through then hung on chance: a part was frozen if a schema's `.readonly()` had frozen it.
+  - **Option not taken: freezing a rebuilt part only when `show`'s was,** so a reader's result matched a fresh read in this too. It's the least change that makes the promise exact. But whether a change in place threw or went through then hung on chance: a part was frozen if a schema's `.readonly()` had frozen it.
   - **Option not taken: saying it may or may not be frozen.** TanStack Query doesn't freeze.
   - **Cost:** one pass through what a reader hasn't frozen before. It remembers what it froze, so a part given again isn't gone through again. It isn't measured.
 - **What `show` gave is frozen,** though the caller made it. Immer does the same to what a producer returns.
@@ -146,10 +147,10 @@ Each of these was a case where a reader gave something a fresh read doesn't. Non
 
 Four independent reviews on 2026-12-19. The last three each judged the receipt room safe to build screens on.
 
-- **Against the room it replaces.** Each of the first three rebuilt the earlier receipt room from the diff and compared it with this one, over generated runs of three phones with hostile writes, every kind of sync, reloads and compaction:
-  - 5,000 runs, with no stale read and no two copies that showed differently;
+- **Against the room it replaces.** Each of the first three rebuilt the earlier receipt room from the diff and compared it with this one, over generated runs of three phones:
+  - 5,000 runs with hostile writes, every kind of sync, reloads and compaction, with no stale read and no two copies that showed differently;
   - 6,000 runs, 73,420 steps, against a fresh read, a reader for each phone, and one reader given every phone's copies in any order;
   - 5,500 runs, 106,358 reads of one reader given every phone's copies forwards and backwards, with key order compared, and no difference.
-- **The reader's promise alone:** a generated test over 35,000 runs found the kinds of value [above](#what-the-comparison-takes-care-over) and no other.
+- **The reader's promise alone:** a generated test over 35,000 runs found two kinds of value a reader got wrong, and no other: a list that carries more than its items, and an object with a getter. Both are [above](#what-the-comparison-takes-care-over).
 - **Matching by id, `show`'s own object and freezing:** 43,000 generated runs on a `show` reader, 9,000 through the engine, 4,500 on the receipt room, and 20 planted bugs. Two lived, and each has a test now: an id missing or shared in the new list only, and a part frozen on top and not inside.
 - **The engine costs more than a reader.** On the largest test room, on a loaded machine, a reader took 6 to 7 ms for a change, an edit 15 to 18 ms, and the join with the stored copy on each save about 93 ms. The join predates this module.
