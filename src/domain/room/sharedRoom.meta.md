@@ -25,4 +25,4 @@ The reasons for [the shared room](sharedRoom.readme.md). How it merges is [the s
 
 - **No edit adds, changes or deletes an item, or sets the title, total, tax, service charge or currency.** The receipt stays as its room was made with it, as the Yjs room's does since `main`'s #499.
 - **`setAmount` refuses a tip the receipt recorded,** as the Yjs room does.
-  - **Cost:** the check is one phone's courtesy. A phone that hadn't yet heard the seed could write a tip, and every copy would then show it.
+  - **Cost:** the check is one phone's courtesy, as [every action's is](../../utils/sharedDefinition.meta.md#actions). A phone that hadn't yet heard the seed could write a tip, and every copy would then show it.
