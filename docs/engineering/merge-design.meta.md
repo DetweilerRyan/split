@@ -4,7 +4,7 @@ Why [merge-design.md](merge-design.md)'s rules are as they are. Read it only whe
 
 ## Why merge rules of our own
 
-- **Copies merge as equals, with no server in charge.** The app can then work local first, and phones can later pass changes to each other, which keeps load off the server.
+- **Copies merge as equals, with no server in charge, and sync by difference, as Yjs's do.** The app can then work local first, and phones can later pass changes to each other, which keeps load off the server.
 - **Each field's merge rule is chosen for what the field means.** A bespoke merge knows what a change meant and what the person saw, which gets past some of a general-purpose CRDT's limits, [below](#where-a-bespoke-merge-beats-a-general-purpose-one).
 - **Each promise that makes a merge fit for production has a test,** not only that copies end the same. [Merge testing](testing/merge-testing.md) says how.
 
@@ -20,7 +20,7 @@ General-purpose CRDTs such as Yjs merge any shape the same way, so they can't kn
 - **Conflicts that need not exist.** A claim kept per item and person never conflicts with another person's claim. A shared list of claimants would.
 - **What the person saw.** A general-purpose list can't know which colours a phone showed. A join that stores the colour it picked keeps it.
 
-The rules that use this knowledge are in the [shared document](../../src/utils/sharedDocument.readme.md), so a module built on it gets them. They're code and tests there, not prose here: a rule in prose holds only while each author reads and follows it.
+The rules that use this knowledge are in the [shared document](../../src/utils/sharedDocument.readme.md), so a module built on it gets them. They're code and tests there, not prose here, so that keeping a merge right doesn't rest on documentation, prose and review alone.
 
 ## What others say of writing one's own
 
@@ -50,9 +50,9 @@ The rules are in the READMEs of the [shared document](../../src/utils/sharedDocu
 
 - **A kind or a format may change, and an old one stops being read after a time.**
   - **Option not taken: every released kind and format readable for good, and none ever changed.** Those rules suit a library whose users can't be updated. Here they'd stop fields changing as the app does.
-- **90 days is a preference.** Nothing was measured.
+- **90 days is a suggestion.** Nothing was measured.
 - **The format is one whole number.** An app asks only whether it can read a room. The shared document keeps names an app doesn't know, so a new field needs no new number.
-  - **Option not taken: semver.** Nothing would read its other two parts.
+  - **Option not taken: semver.** One number answers the only question asked.
 - **Old rooms last far longer than old apps here.** The app has no service worker, so an old app lives only until its tab reloads. A room in a phone's storage has no such end.
 - **A converter must agree with the merge.** A phone may convert before or after it syncs, and its version says the same either way. Tried on the generated copies of the spike's first module:
   - turning claims into shares, row by row, agreed over 500 runs;
@@ -85,4 +85,4 @@ Read on 2026-12-16 and 2026-12-17, each in full or in the parts cited, the local
 
 ## Measured
 
-- **A long list has a test of its own.** On 2026-12-17, a listing that redid its search at every level took over 7.5 seconds for a room of 1,000 people, each joined after the last. Grouping rows once fixed it.
+- **A long list has a test of its own.** On the spike, in December 2026, that test caught a listing that redid its search at every level: it took over 7.5 seconds for a room of 1,000 people, each joined after the last. Grouping rows once fixed it.

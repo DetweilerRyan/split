@@ -46,8 +46,9 @@ The reasons for [the shared document](sharedDocument.readme.md). The sources beh
 ## Keeping writes made at once
 
 - **A cell keeps each write made without hearing another,** and a rule picks which to show. The rule then can't affect what copies store, so a wrong one can't leave them different.
-  - **Option not taken: keeping only the write that shows.** A part couldn't then choose how it resolves, and a wrong choice would be stored for good.
+  - **Option not taken: keeping only the write that shows.** A part couldn't then choose how it resolves.
   - **Cost:** a harder engine, and about 1% in size, [below](#measurements).
+  - **Risk weighed:** that the harder engine makes a leaky abstraction, one that breaks the practices production CRDTs rest on.
 - **A whole state needs no record of what was replaced.** A copy that has heard a write and doesn't hold it has replaced it. This is how [delta-state CRDTs](https://arxiv.org/abs/1603.01529) keep such sets.
 - **A change names what it replaces as a version,** one count for each other phone with a write there. Its phone had heard that many of their changes, so it never claims too much.
 - **At most 64 phones in one change.** A hostile phone could leave thousands of writes of one value, each under a new id. Without the cap, the next write would be too large to record. With it, each write clears up to 64.
@@ -85,11 +86,11 @@ On 2026-12-18 an independent review of [#461](https://github.com/DetweilerRyan/s
   - **Option not taken: the server taking a whole state from a phone.** Someone with the room's link could send it a false one.
   - **Cost:** a server that lost a room can't get back from a phone what the phone only ever held as a whole state. The phone then never shows as synced, and its store says so once.
 - **A phone never needs to send one: `joinCopies` joins a device's own copies and keeps both logs.**
-  - **Option not taken: loading the stored copy as a whole state after a reload.** It forgot which changes were unsent, and a review found an edit lost that way.
+  - **Option not taken: loading the stored copy as a whole state after a reload.** It forgot which changes were unsent, and [#461](https://github.com/DetweilerRyan/split/pull/461)'s fourth review, in December 2026, found an edit lost that way.
 - **Peer to peer needs a real remedy first.** With no server, any phone's whole state reaches every other. [Kleppmann](https://martin.kleppmann.com/papers/bft-crdt-papoc22.pdf) shows version counts can't tell a false account from a true one, in section 2.3.1. The two remedies known:
   - **only a party every phone trusts sends whole states,** which peer to peer rules out;
   - **changes named by a hash of what they say and what they follow,** as that paper sets out, so no two changes share a name. That alone checks changes, not whole states: phones must then sync by changes only, or a whole state must come with proof, such as a signature from a party they trust.
-- **Every change is kept as it was received until then.** Each design that can be checked checks changes, never states. `convex/rooms.ts` stores each change as parsed and written out again, so with its keys in the schema's order, not the sender's. A hash or signature must be worked out over that form, or the server must start keeping the text as sent.
+- **Each of those designs needs a change as it was received,** since each one that can be checked checks changes, never states. `convex/rooms.ts` stores each change as parsed and written out again, so with its keys in the schema's order, not the sender's. A hash or signature must be worked out over that form, or the server must start keeping the text as sent.
 - **[#466](https://github.com/DetweilerRyan/split/issues/466) tracks it.**
 
 ## No clock that phones share
@@ -102,12 +103,11 @@ On 2026-12-18 an independent review of [#461](https://github.com/DetweilerRyan/s
 - **Of writes made at once, the phone whose id sorts last shows.** Ids are random, so it favours nobody over many loads.
   - **Cost:** within one load, a phone's id wins or loses every tie against another's.
   - **Cost:** a lean towards the newer write is lost. A phone back from a day offline shows its old write over today's about half the time. Both are kept, and nothing yet shows a person the other. Yjs maps behave the same.
-  - **Reopen when:** a value needs the newest write to show.
 
 ## Short ids and stamps
 
 - **Ids of 12 letters and digits,** about 71 bits. They need only be unique within one room. Yjs 13 names each loaded document by 32 random bits (`Doc.js`), and [Loro](https://loro.dev/docs/concepts/peerid_management) by 64.
-  - **Option not taken: UUIDs with a URN prefix.** A document repeats its ids in every link and every value, so they doubled its size, [below](#measurements).
+  - **Option not taken: UUIDs with a URN prefix.** The prefix adds nothing, and the ids are longer than one room needs. Short ids and list stamps together halved a room's stored size, [below](#measurements).
 - **A room's id stays a UUID,** since whoever has it can open the room.
 - **A stamp is a list,** `[phone, seq, write]`, since one is stored with every value. A change's own stamp stays an object, as there's one for each change.
 - **Option not taken: numbering phones and rows,** as Automerge does, which would save about a third more. Each copy would number them its own way, so equal copies would no longer look equal.
@@ -120,13 +120,13 @@ Taken on [#461](https://github.com/DetweilerRyan/split/pull/461) on 2026-12-17 a
 - **`npm run test:mutation:merge`:** 827 of 864 planted bugs caught, 95.7%, in about 25 minutes. Read one by one, those left don't change what the module does, or were there before. It fails under 95%.
   - **Honest tests alone weren't enough.** Before the hostile tests, 96.9% of planted bugs were caught, and none of the three failures a review found.
   - **It found gaps its author had missed.** No test made several writes in one change, no two phones added one id, and every run started from a full document.
-- **Room sizes,** as Convex stores them:
+- **Room sizes,** as Convex stores them, before and after ids of 12 characters and stamps as lists:
 
-  | Room                                      | UUIDs, and stamps as objects | 12-character ids, and stamps as lists |
-  | :---------------------------------------- | ---------------------------: | ------------------------------------: |
-  | 8 people, 30 items                        |                       38 KiB |                                18 KiB |
-  | 20 people who each claim all of 200 items |                    1,023 KiB |                               486 KiB |
-  | 40 people who each claim all of 200 items |                 not measured |                               914 KiB |
+  | Room                                      |       Before |   After |
+  | :---------------------------------------- | -----------: | ------: |
+  | 8 people, 30 items                        |       38 KiB |  18 KiB |
+  | 20 people who each claim all of 200 items |    1,023 KiB | 486 KiB |
+  | 40 people who each claim all of 200 items | not measured | 914 KiB |
 
   Convex's limit for one document is 1,024 KiB. In the last, recording an edit took 20 ms, and merging a whole state 84 ms, on the sandbox.
 

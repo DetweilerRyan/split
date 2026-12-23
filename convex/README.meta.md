@@ -2,14 +2,13 @@
 
 ## Who may open a room
 
-- **A phone needs a pass that our server issues for the room.** A call to Convex that skips our server would skip its rate limit. With passes, every phone goes through it once.
+- **Only the `convex` package is used,** for a working copy of the room. A further one, such as `@convex-dev/presence`, is a dependency of its own to approve.
+- **A phone needs a pass that our server issues for the room.** A call to Convex that skips our server would skip its rate limit. With passes, every phone goes through our server.
   - **Option not taken: the room's link alone.** Convex would then answer anyone who called it directly.
   - **Options not taken yet: sign-in, and changes each phone signs.** Passes first is a preference. Signed changes are for when phones sync directly, since no server checks those.
   - **Cost:** a pass doesn't stop someone with the link, who can ask for one.
-- **A pass is a JWT that Convex checks itself,** through its [custom JWT](https://docs.convex.dev/auth/advanced/custom-jwt) support. Convex then also refuses a pass that ends while a phone is connected, and its client gets the next.
-  - **Option not taken: a signature our functions check.** Each function would have to, and none could refuse a pass that ended mid-connection.
-- **Our own 40 lines over Web Crypto sign a pass.** We only sign, with one algorithm, and Convex does the checking.
-  - **Option not taken: a library such as `jose`.** It's a dependency for one call.
+- **A pass is a JWT that Convex checks itself,** through its [custom JWT](https://docs.convex.dev/auth/advanced/custom-jwt) support, not a signature our functions check. Convex then also refuses a pass that ends while a phone is connected, and its client gets the next.
+- **Our own code over Web Crypto signs a pass, not a library such as `jose`.** We only sign, with one algorithm, and Convex does the checking.
 
 ## A phone's connection
 
@@ -21,8 +20,7 @@
 ## Who's here
 
 - **Who's here is kept in two tables.** `here` changes only when someone comes, goes or joins, so a phone that says it's still here sends the others nothing.
-- **A phone that speaks takes quiet ones off.** While nobody speaks, nobody's looking.
-  - **Option not taken: a scheduled job for each room.** It would run for rooms nobody has open.
+- **A phone that speaks takes quiet ones off,** rather than a scheduled job. While nobody speaks, nobody's looking. The hourly job is only for phones nobody was left to take off, as [presence's sidecar](../src/sync/roomPresence.meta.md#whose-row-it-is) says.
 
 ## The room's copy
 
@@ -30,7 +28,7 @@
   - **Option not taken: watching the room.** That sends all of it to every phone at each change.
 - **Each change also has a row of its own,** so the server reads only those a phone lacks.
   - **Option not taken: the room's row alone.** It's enough only to send whole rooms.
-- **Rows a whole room replaces are left in place.** `message` never reads them. Phones didn't drop their logs on 2026-12-17, so there were none.
+- **Rows a whole room replaces are left in place.** `message` never reads them. No phone dropped its log when this was written, in December 2026, so there were none.
 - **500 changes is a guess,** well inside Convex's limits on what one query reads.
   - **Reopen when:** before launch, with a measurement.
 - **Rooms made on Yjs are left behind.** Nothing converts them, a preference over writing a converter.
