@@ -136,7 +136,17 @@ describe('person URL segments', () => {
     expect(decodePersonSegment(encodePersonId(upper))).toBe(personId);
   });
 
+  it('uses an id of 12 letters and digits as its own segment, keeping its case', () => {
+    const short = participantIdSchema.parse('aB3dE5gH7jK9');
+
+    expect(encodePersonId(short)).toBe('aB3dE5gH7jK9');
+    expect(decodePersonSegment('aB3dE5gH7jK9')).toBe(short);
+  });
+
   it.each([
+    ['one short of 12 letters', 'aB3dE5gH7jK'],
+    ['one past 12 letters', 'aB3dE5gH7jK9x'],
+    ['of 12 characters, not all letters and digits', 'aB3dE5gH7jK-'],
     ['cut short', personSegment.slice(0, 21)],
     ['with a character more', `${personSegment}A`],
     ['with bits set past the UUID in its last character', 'PyscTRERQiKDM0REVVVmZh'],

@@ -23,12 +23,13 @@ export const SERVICE: Suite = {
   // tsconfig.json is one since rev-dep follows no `@/` import when it can't read it, and says
   // nothing.
   shared: ['app/service-tests.global-setup.ts', 'tsconfig.json', 'vitest.config.ts'],
-  sharedFolders: [],
+  // The functions the setup deploys to Convex's copy, which the tests call by name and never load.
+  sharedFolders: ['convex'],
   // None: a service test checks what its module sends a service, wherever that's worked out.
   quietFolders: [],
-  // The service's own client, what its module reads the answers with, what its test builds a
-  // document with, and what runs the tests.
-  packages: ['@liveblocks/node', 'vitest', 'yjs', 'zod'],
+  // Each service's own client, what a module reads the answers with, what its test builds a
+  // document with, and what runs the tests. Convex's package also deploys the functions.
+  packages: ['@liveblocks/node', 'convex', 'vitest', 'yjs', 'zod'],
 };
 
 // Run when called as a program; a test only imports what it checks.

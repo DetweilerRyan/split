@@ -35,6 +35,24 @@ function rawText(input: unknown): string {
 }
 
 /**
+ * Reads a field that a shared document holds as what it is, such as a date, which `held`
+ * checks. Anything else there is `invalid`, so a screen can say that something is there which this
+ * app can't read: text, which is never read as one here, or a kind of value a newer app stores.
+ */
+export function heldFieldGenericSchema<T extends z.ZodType>(held: T) {
+  return z
+    .unknown()
+    .optional()
+    .transform((input): ParsedField<z.output<T>> => {
+      if (isBlank(input)) return { kind: 'empty' };
+      const read = held.safeParse(input);
+      return read.success
+        ? { kind: 'valid', value: read.data }
+        : { kind: 'invalid', raw: rawText(input) };
+    });
+}
+
+/**
  * A schema that reads any value through `codec` as a `ParsedField`, and never fails. A blank value
  * reads as `empty`, a value the codec decodes as `valid`, and anything else as `invalid`, keeping
  * its raw text. The key may be missing, so it fits in an object schema read from storage.

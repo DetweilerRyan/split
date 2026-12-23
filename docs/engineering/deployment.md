@@ -25,6 +25,25 @@ A preview serves the app's [Storybook](stories.md) beside the app, at `/storyboo
 - **Give its address with `index.html`.** `/storybook/` redirects to `/storybook`, which isn't found.
 - **Don't let `next.config.ts` or a `proxy.ts` rewrite, redirect or block `/storybook/` and what's under it, or set a header there that stops framing.** Storybook's page shows each story in an iframe from the same host. An app-wide Content Security Policy, or `X-Frame-Options: DENY`, would leave that iframe blank. A rewrite or redirect would break the paths to its own files, which are relative to its page.
 
+## Convex on previews
+
+A preview also deploys [`convex/`](../../convex/README.md), to a Convex deployment named after its branch, through `npm run deploy:convex-preview`. No screen uses it yet.
+
+- **Give Vercel's Preview environment a Convex preview deploy key,** as `CONVEX_DEPLOY_KEY`. A preview without one skips the step.
+- **Set up the keys for [room passes](../../convex/README.md#who-may-open-a-room) too,** or the preview skips the step. A deployment without the public key refuses to deploy.
+- **Don't deploy `convex/` to production** until a screen uses it. Production then needs its own keys, made the same way.
+
+### Setting up the keys
+
+Do this on your own machine, not in a sandbox. Make a pair for previews, and later another for production.
+
+1. Run `node scripts/room-pass-keys.ts`, which prints two values.
+2. In Convex, open Project Settings and add `ROOM_PASS_PUBLIC_KEYS` as a default variable for preview deployments. Apply it to existing previews too.
+3. In Vercel, add `ROOM_PASS_PRIVATE_KEY` to the Preview environment, marked sensitive.
+4. Redeploy the preview.
+
+To replace a key, make a new pair and set both values. Phones holding an old pass get a new one by themselves.
+
 ## The environment's variables
 
 These rules apply [Fail fast](error-handling.md#fail-fast) to settings. How the app reads and checks each variable is in [Types and schemas](types-and-schemas.md#the-environment).

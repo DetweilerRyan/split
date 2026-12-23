@@ -21,6 +21,11 @@ export function personIdFor(label: string): ParticipantId {
   );
 }
 
+/** As `personIdFor`, in the short form a shared room uses. */
+export function shortPersonIdFor(label: string): ParticipantId {
+  return participantIdSchema.parse(personIdFor(label).slice(-12));
+}
+
 /**
  * `details`, written with the names the room reads them by, in the form the room stores them: the
  * currency shown, its rate and the rate's day together, as `exchange`, when any of them is given,

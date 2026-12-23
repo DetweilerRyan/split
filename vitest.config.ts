@@ -156,7 +156,7 @@ export default defineConfig({
   },
   test: {
     // A run with coverage writes coverage/coverage-final.json, which `npm run oxcrap` reads to score
-    // each function in src/ and app/. A run whose tests fail writes no report, and the folder is
+    // each function in src/, app/ and convex/. A run whose tests fail writes no report, and the folder is
     // emptied at the start of each run, so a report never outlives the run that made it.
     coverage: {
       enabled: true,
@@ -167,7 +167,7 @@ export default defineConfig({
       // wider glob would take in the Markdown beside the code, which its parser fails on, printing
       // an error for each file (#423). These are the globs of .oxcraprc.json's `files`, so the
       // report holds what oxCrap scores.
-      include: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
+      include: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}', 'convex/**/*.ts'],
       // Stories aren't tests of themselves, and their project runs with coverage off. Test helpers
       // (`<module>.testing.ts(x)`) are test support code, as tests are, so .oxcraprc.json doesn't
       // score them either.
@@ -191,7 +191,8 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          // The domain's, sync's and services' tests again, with temporal-polyfill's `Temporal` in
+          // The domain's, sync's and services' tests again, and those of what a shared document
+          // holds, with temporal-polyfill's `Temporal` in
           // place of Node's, as on an iPhone. `npm test` runs it with `real`, since its coverage repeats `unit`'s.
           name: 'polyfill',
           environment: 'node',
@@ -199,6 +200,8 @@ export default defineConfig({
             'src/domain/**/*.test.ts',
             'src/sync/**/*.test.ts',
             'src/services/**/*.test.ts',
+            'src/utils/sharedDocument.test.ts',
+            'src/utils/sharedDefinition.test.ts',
           ],
           exclude: [...ignored, ...browserTests, ...realTests, ...serviceTests],
           setupFiles: [
@@ -226,6 +229,11 @@ export default defineConfig({
           exclude: ignored,
           // Starts Liveblocks' dev server in Docker, unless CI names its own.
           globalSetup: ['app/service-tests.global-setup.ts'],
+          // A suite of these may run its tests at once, since most of their time is spent waiting
+          // on a real clock. Vitest clears every mock's calls as each test starts, which would wipe
+          // those of tests still running. And it starts only 5 at once unless told otherwise.
+          clearMocks: false,
+          maxConcurrency: 50,
         },
       },
       inBrowsers({
