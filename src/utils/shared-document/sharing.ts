@@ -50,11 +50,21 @@ function isPlain(value: unknown): value is Readonly<Record<string, unknown>> {
   );
 }
 
-/** The id of `item`, when it's an object with a text or number `id` of its own. */
+/**
+ * What tells `item` from the others in its list, when it's an object with one of its own: a text
+ * or number `id`, or a `key` of text, a number, true or false, as a map's entry has.
+ */
 function idOf(item: unknown): string | number | undefined {
-  if (typeof item !== 'object' || item === null || !Object.hasOwn(item, 'id')) return undefined;
-  const id: unknown = Reflect.get(item, 'id');
-  return typeof id === 'string' || typeof id === 'number' ? id : undefined;
+  if (typeof item !== 'object' || item === null) return undefined;
+  if (Object.hasOwn(item, 'id')) {
+    const id: unknown = Reflect.get(item, 'id');
+    return typeof id === 'string' || typeof id === 'number' ? id : undefined;
+  }
+  if (!Object.hasOwn(item, 'key')) return undefined;
+  const key: unknown = Reflect.get(item, 'key');
+  const isKey = typeof key === 'string' || typeof key === 'number' || typeof key === 'boolean';
+  // Marked, and written as JSON, so `1` and `'1'` are two keys and neither reads as an id.
+  return isKey ? `key ${JSON.stringify(key)}` : undefined;
 }
 
 /** Each of `list`'s items by its id, or null unless every item has one and no two share one. */

@@ -303,6 +303,198 @@ describe('a list whose items have ids', () => {
   });
 });
 
+describe('a list whose items have keys', () => {
+  type Entry = { readonly key: string | number | boolean; readonly value: string };
+
+  /** Entries as a map shows them: each a key, and what it holds. */
+  function entries(...keys: readonly (string | number | boolean)[]): readonly Entry[] {
+    return keys.map((key) => ({ key, value: `under ${JSON.stringify(key)}` }));
+  }
+
+  it('keeps each entry after one that was removed', () => {
+    const before = entries('a', 'b', 'c');
+    const after = kept(before, entries('b', 'c'));
+
+    expect(after).toStrictEqual(entries('b', 'c'));
+    expect(after[0]).toBe(before[1]);
+    expect(after[1]).toBe(before[2]);
+  });
+
+  it('keeps each entry after one that was put in before it', () => {
+    const before = entries('b', 'c');
+    const after = kept(before, entries('a', 'b', 'c'));
+
+    expect(after).toStrictEqual(entries('a', 'b', 'c'));
+    expect(after[1]).toBe(before[0]);
+    expect(after[2]).toBe(before[1]);
+  });
+
+  it('keeps each entry when they change places', () => {
+    const before = entries('a', 'b', 'c');
+    const after = kept(before, entries('c', 'a', 'b'));
+
+    expect(after).toStrictEqual(entries('c', 'a', 'b'));
+    expect(after[0]).toBe(before[2]);
+    expect(after[1]).toBe(before[0]);
+    expect(after[2]).toBe(before[1]);
+  });
+
+  it('gives an entry anew when it holds something else under the same key, and keeps what’s inside that holds the same', () => {
+    const before = [
+      { key: 'a', value: { title: 'Emma', tags: ['fiction'] } },
+      { key: 'b', value: { title: 'Dune', tags: [] } },
+    ];
+    const after = kept(before, [
+      { key: 'b', value: { title: 'Dune', tags: [] } },
+      { key: 'a', value: { title: 'Emma!', tags: ['fiction'] } },
+    ]);
+
+    expect(after[0]).toBe(before[1]);
+    expect(after[1]).toStrictEqual({ key: 'a', value: { title: 'Emma!', tags: ['fiction'] } });
+    expect(after[1]?.value.tags).toBe(before[0]?.value.tags);
+  });
+
+  it('matches by number keys, true and false, and tells each from the text it writes as', () => {
+    const before = entries(0, 1, '1', true, 'true', false);
+    const after = kept(before, entries(false, 'true', true, '1', 1));
+
+    expect(after).toStrictEqual(entries(false, 'true', true, '1', 1));
+    expect(after[0]).toBe(before[5]);
+    expect(after[1]).toBe(before[4]);
+    expect(after[2]).toBe(before[3]);
+    expect(after[3]).toBe(before[2]);
+    expect(after[4]).toBe(before[1]);
+  });
+
+  it('doesn’t take the number 1 for the text 1, or the other way', () => {
+    const before = [{ key: 1, value: { n: 1 } }, ...entries('z')];
+    const after = kept<readonly object[]>(before, [...entries('z'), { key: '1', value: { n: 1 } }]);
+
+    expect(after[0]).toBe(before[1]);
+    expect(after[1]).not.toBe(before[0]);
+    expect(after[1]).toStrictEqual({ key: '1', value: { n: 1 } });
+  });
+
+  it('goes by the id of an item that has both an id and a key', () => {
+    const before = [
+      { id: 'x', key: 'a', n: 1 },
+      { id: 'y', key: 'b', n: 2 },
+    ];
+    // The keys changed hands: by key, each would be matched with the other, which holds otherwise.
+    const next = [
+      { id: 'y', key: 'a', n: 2 },
+      { id: 'x', key: 'b', n: 1 },
+    ];
+    const after = kept(before, next);
+
+    expect(after).toStrictEqual(next);
+    expect(after[0]).not.toBe(before[1]);
+    // Both ids at once: two items that share a key are still told apart by their ids.
+    const same = [
+      { id: 'x', key: 'k', n: 1 },
+      { id: 'y', key: 'k', n: 2 },
+    ];
+    const moved = kept(same, [
+      { id: 'y', key: 'k', n: 2 },
+      { id: 'x', key: 'k', n: 1 },
+    ]);
+
+    expect(moved[0]).toBe(same[1]);
+    expect(moved[1]).toBe(same[0]);
+  });
+
+  it('doesn’t go by the key of an item whose id isn’t text or a number', () => {
+    const before = [
+      { id: null, key: 'a', n: 1 },
+      { id: null, key: 'b', n: 2 },
+    ];
+    const after = kept(before, [{ id: null, key: 'b', n: 2 }]);
+
+    // By place: the one left is compared with what was first, which held something else.
+    expect(after).toStrictEqual([{ id: null, key: 'b', n: 2 }]);
+    expect(after[0]).not.toBe(before[1]);
+  });
+
+  it('matches a list of items with ids and items with keys, each by its own', () => {
+    const before: readonly object[] = [
+      { id: 'a', n: 1 },
+      { key: 'a', n: 2 },
+      { id: 1, n: 3 },
+      { key: 1, n: 4 },
+    ];
+    const after = kept(before, [
+      { key: 1, n: 4 },
+      { id: 1, n: 3 },
+      { key: 'a', n: 2 },
+      { id: 'a', n: 1 },
+    ]);
+
+    expect(after[0]).toBe(before[3]);
+    expect(after[1]).toBe(before[2]);
+    expect(after[2]).toBe(before[1]);
+    expect(after[3]).toBe(before[0]);
+  });
+
+  it('matches by place when an item’s id is what stands for another’s key', () => {
+    const before: readonly object[] = [
+      { id: 'key "a"', n: 1 },
+      { key: 'a', n: 2 },
+      { id: 'b', n: 3 },
+    ];
+    const next = [
+      { id: 'b', n: 3 },
+      { id: 'key "a"', n: 1 },
+      { key: 'a', n: 2 },
+    ];
+    const after = kept(before, next);
+
+    expect(after).toStrictEqual(next);
+    expect(after[0]).not.toBe(before[2]);
+    expect(after[1]).not.toBe(before[0]);
+    expect(after[2]).not.toBe(before[1]);
+  });
+
+  it('matches by place when two entries share a key', () => {
+    const before = entries('a', 'b', 'b');
+    const after = kept(before, entries('b', 'b'));
+
+    expect(after).toStrictEqual(entries('b', 'b'));
+    expect(after[0]).not.toBe(before[1]);
+    expect(after[1]).toBe(before[1]);
+  });
+
+  it.each([
+    ['an object', { n: 1 }, { n: 2 }],
+    ['a list', ['a'], ['b']],
+    ['null', null, null],
+    ['nothing', undefined, undefined],
+  ])('matches by place when a key is %s, which tells no entry from another', (_, one, other) => {
+    const before = [
+      { key: one, value: 'x' },
+      { key: other, value: 'y' },
+    ];
+    const after = kept(before, [{ key: other, value: 'y' }]);
+
+    expect(after).toStrictEqual([{ key: other, value: 'y' }]);
+    expect(after[0]).not.toBe(before[1]);
+  });
+
+  it('matches by place when an entry’s key isn’t its own', () => {
+    const inherited: Entry = Object.assign(Object.create({ key: 'a' }) as Entry, { value: 'x' });
+    const before = [inherited, ...entries('b')];
+    const after = kept(before, entries('b'));
+
+    expect(after).toStrictEqual(entries('b'));
+    expect(after[0]).not.toBe(before[1]);
+  });
+
+  it('keeps the whole list when it lists the same entries in the same places', () => {
+    const before = entries('a', 1, true);
+
+    expect(kept(before, entries('a', 1, true))).toBe(before);
+  });
+});
+
 describe('what’s never given for another value', () => {
   it('is 0 for minus 0, or minus 0 for 0, in an object or a list', () => {
     const after = kept({ rounded: 0, list: [0] }, { rounded: -0, list: [-0] });
