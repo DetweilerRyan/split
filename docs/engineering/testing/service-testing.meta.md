@@ -26,13 +26,17 @@ The reasons for [Service testing](service-testing.md)'s rules.
 - **It chooses as [motion tests and stories](motion-testing.meta.md#run-only-for-a-change-that-could-affect-them) are chosen,** by what each test loads, through the same code. No folder is left out: a service test checks what its module sends, wherever that's worked out.
 - **What runs every service test:**
   - **The setup that starts each copy, and what it loads,** which is where a copy's image and version are named.
-  - **`tsconfig.json` and `vitest.config.ts`,** for the reasons the motion tests' sidecar gives.
-  - **`@liveblocks/node`, `vitest`, `yjs` and `zod`, when the installed version changes.** They're the service's client, what runs the tests, and what the module under test makes its requests with and reads the answers with. The list is a preference for few runs over catching every package a test loads.
-- **What it misses:** these can change what a service test sees, and choose none.
+  - **`tsconfig.json`,** for the reason the [motion tests' sidecar](motion-testing.meta.md#run-only-for-a-change-that-could-affect-them) gives.
+  - **`vitest.config.ts` and the plugins it loads,** which set what the `service` project runs and how.
+  - **`@liveblocks/node`, `vitest`, `yjs` and `zod`, when the installed version changes.** They're the service's client, what runs the tests, what the test builds a document with, and what the module under test reads the answers with. The list is a preference for few runs over catching every package a test loads.
+- **What it misses:** these can change what a service test sees, and choose none. A CI run is what catches them.
   - **Code a test checks without loading it.** No test did on 2026-12-23. [#448](https://github.com/DetweilerRyan/split/pull/448)'s tests of the Convex functions would: its setup deploys them.
-  - **CI's own copy of a service,** which `ci.yml` names apart from the setup's.
+  - **A file that isn't TypeScript or JavaScript,** even one a service test's module loads. rev-dep 3.3.0 lists no JSON. None loaded one on 2026-12-23.
+  - **A service whose copy changes with no change here.** Liveblocks' image is pinned by digest.
+  - **Node's own version,** whose `fetch` the Liveblocks client sends with.
   - **A package outside the list.**
-- **CI runs every service test, on a pull request too.** It catches what choosing misses, and costs seconds there: the job already runs the service for the end-to-end tests.
+- **Each CI run runs every service test,** one for a pull request too. It catches what choosing misses, and costs seconds there: the job already runs the service for the end-to-end tests.
+  - **Cost:** a pull request without the `ci` label gets no CI run, so nothing runs every service test until the push to `main`.
   - **Option not taken: the chosen ones on a pull request,** as for motion tests and stories. That needs the job to fetch all of the repository's history to find the merge base, to save about 3 s.
   - **Reopen when:** the service tests take long enough in CI to matter.
 

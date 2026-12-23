@@ -48,11 +48,11 @@ The [definition of done](../../../AGENTS.md#definition-of-done) runs the first o
 
 - **With none to run, the first starts no copy of a service,** so it needs no Docker.
 - **While you write or fix a service test, run its file alone:** `npm run test:service -- <file>`.
-- **When a change could alter what a service is sent, or how it answers, and chose no test, name that test yourself.** It chooses each service test that loads a changed file, in any folder. [Its script](../../../scripts/service-tests.ts) lists what runs them all, the setup that starts each copy among them.
+- **When the command chooses no test for a change that could alter what a service is sent, or how it answers, name the test yourself.** The command chooses each service test that loads a changed TypeScript file, in any folder. [Its script](../../../scripts/service-tests.ts) lists what runs them all, the setup that starts each copy among them.
   - **A test that doesn't load the code it checks needs that code named in the script,** such as functions the setup deploys to the copy. Add its folder to the script's `sharedFolders` with the test.
 - Wrong: running every service test for a change that no service test loads.
 
-[CI](../ci.md) runs every one, on a pull request too.
+Each [CI](../ci.md) run runs every one.
 
 ### When one fails
 

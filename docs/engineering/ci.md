@@ -80,7 +80,8 @@ Follow [GitHub workflows](github-workflows.md) for any workflow change. These ru
 - **Run every motion test and every story on each push to `main`,** in the `Motion tests and stories` job, never in `Definition of done`. That run catches what choosing by a branch's changes misses.
   - **Run the stories even when a motion test fails,** so one failure doesn't hide the other.
   - Wrong: running only the changed ones on `main`.
-- **Run every service test in the `Definition of done` job, on a pull request too,** with `npm run test:service`. The job already runs their service, and the run catches what [choosing by a branch's changes](testing/service-testing.md#running-them) misses.
+- **Run every service test in the `Definition of done` job, for a pull request too,** with `npm run test:service`. The job already runs their service, and the run catches what [choosing by a branch's changes](testing/service-testing.md#running-them) misses. [Service testing's sidecar](testing/service-testing.meta.md#run-only-for-a-change-that-could-affect-them) has the reasons.
+  - Wrong: `npm run test:service:changed` in the job.
 - **Never run in CI what [Testing conventions](testing/testing-conventions.md#runs-to-make-only-by-hand) says to run only by hand,** such as `npm run test:flaky`.
 - **Split another check into its own job only when a measured run shows it holding the others up, or slowed by them.** Say which in the pull request.
 - **Keep `Tooling tests`' path filter whole.** When a tooling test the job runs starts reading a file outside `PATHS`, add the file to `PATHS`. Add each path the stop hook's `TOOLING` list gains, too. Do both in the same pull request. Filter with a job step, not with the workflow's `paths:`.
