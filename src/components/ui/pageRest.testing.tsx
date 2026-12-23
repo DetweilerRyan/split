@@ -21,20 +21,20 @@ export function providing(pageRest: PageRest, within?: Wrapper): Wrapper {
  * `wrapper` provides it to what a test renders.
  */
 export function fakePageRest() {
-  const followers = new Set<(atRest: boolean) => void>();
+  const subscribers = new Set<() => void>();
   let resting = true;
   function set(now: boolean) {
     resting = now;
-    followers.forEach((tell) => tell(now));
+    subscribers.forEach((changed) => changed());
   }
   const pageRest: PageRest = {
-    follow(tell) {
-      followers.add(tell);
-      tell(resting);
+    subscribe(changed) {
+      subscribers.add(changed);
       return () => {
-        followers.delete(tell);
+        subscribers.delete(changed);
       };
     },
+    atRest: () => resting,
   };
   return {
     touched: () => set(false),

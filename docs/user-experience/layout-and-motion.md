@@ -18,6 +18,7 @@ Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-t
 - **Otherwise, fade in place what others add or remove,** rather than sliding it in or out.
 - **Outside a move allowed above, avoid letting an addition that needs space push content that's on screen.**
 - **Close the gap another person's removal leaves in a list at once,** sliding what follows into it as the removed row fades out.
+  - Wrong: leaving the row's space empty until the person scrolls or taps elsewhere.
 - **Hold back a change to what a list holds while the person touches or scrolls the page, or a sheet covers it.** Show it once they've stopped.
   - Wrong: holding back a new total in a row, which moves nothing.
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
@@ -61,6 +62,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Avoid animating anything in when the screen first loads.**
 - **Count entering the room after choosing a name as the screen loading.**
 - **Animate what changes in a list from the moment it shows,** even as the phone opens the room, such as who joined since its saved copy.
+  - Wrong: showing the names that come with the room's first answer at once, as the screen loading.
 - **Change the layout once, then animate the change without reflowing as it plays.**
 - **Let a contained move this document allows change its own size as it plays.**
 - **Let such a move shift a sticky bar's other controls within that bar.**

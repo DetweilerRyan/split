@@ -2,17 +2,16 @@
 // uses it. A composition root calls `createPageRest` with its `document` and scheduler, and
 // provides what it makes through `PageRestContext`.
 
-import { createContext, use } from 'react';
+import { createContext, use, useSyncExternalStore } from 'react';
 
 import { type PageEvent, isAtRest, pageAfter, stillPage } from './_animated-list/whenToShow';
 
 /** Says whether the page is at rest: nobody touches or scrolls it, and no sheet covers it. */
 export type PageRest = {
-  /**
-   * Calls `tell` with whether the page is at rest, now and each time that changes. Returns a
-   * function that stops.
-   */
-  readonly follow: (tell: (atRest: boolean) => void) => () => void;
+  /** Calls `changed` each time the answer changes. Returns a function that stops. */
+  readonly subscribe: (changed: () => void) => () => void;
+  /** Whether the page is at rest now. It's taken to be until something subscribes. */
+  readonly atRest: () => boolean;
 };
 
 /** What times the waits for what a browser doesn't say. */
@@ -30,24 +29,21 @@ const NOTHING_CAME_MS = 150;
 
 /**
  * Says whether `page` is at rest, timed by `waits`. It listens to the page only while something
- * follows it.
+ * subscribes.
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
 export function createPageRest(page: Document, waits: Waits): PageRest {
-  const followers = new Set<(atRest: boolean) => void>();
+  const subscribers = new Set<() => void>();
   let now = stillPage;
   let stop: (() => void) | null = null;
 
   function start() {
     const tap = waitFor(waits, NOTHING_CAME_MS, () => happened({ kind: 'tapLanded' }));
-    // In a task of its own, not in the event's: React renders what an event such as a touch changes
-    // at once, and that skips a view transition it's still preparing.
-    const telling = waitFor(waits, 0, () => followers.forEach((tell) => tell(isAtRest(now))));
     function happened(event: PageEvent) {
       const before = now;
       now = pageAfter(before, event);
       if (now.tapLanding && !before.tapLanding) tap.start();
-      if (isAtRest(now) !== isAtRest(before)) telling.start();
+      if (isAtRest(now) !== isAtRest(before)) subscribers.forEach((changed) => changed());
     }
     const stops = [followHands, followScrolls, followCovers].map((follow) =>
       follow(page, happened, waits),
@@ -55,23 +51,22 @@ export function createPageRest(page: Document, waits: Waits): PageRest {
     return () => {
       stops.forEach((each) => each());
       tap.cancel();
-      telling.cancel();
       now = stillPage;
     };
   }
 
   return {
-    follow(tell) {
-      followers.add(tell);
+    subscribe(changed) {
       stop ??= start();
-      tell(isAtRest(now));
+      subscribers.add(changed);
       return () => {
-        followers.delete(tell);
-        if (followers.size > 0) return;
+        subscribers.delete(changed);
+        if (subscribers.size > 0) return;
         stop?.();
         stop = null;
       };
     },
+    atRest: () => isAtRest(now),
   };
 }
 
@@ -197,13 +192,16 @@ function followCovers(page: Document, tell: Tell): () => void {
  */
 export const PageRestContext = createContext<PageRest | null>(null);
 
-/** The page's rest, from the nearest `PageRestContext`. Throws when no root provides one. */
-export function usePageRest(): PageRest {
+/**
+ * Whether the page is at rest, as the nearest `PageRestContext` says. Throws when no root provides
+ * one. A page the server renders is at rest.
+ */
+export function usePageRest(): boolean {
   const pageRest = use(PageRestContext);
   if (pageRest === null) {
     throw new Error(
       "No PageRestContext provider told this component whether the page is at rest. Provide one from the composition root, such as RoomView.root.tsx, or a test's fake.",
     );
   }
-  return pageRest;
+  return useSyncExternalStore(pageRest.subscribe, pageRest.atRest, () => true);
 }
