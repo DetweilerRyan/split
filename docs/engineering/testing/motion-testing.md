@@ -266,7 +266,7 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   - **It records each CSS animation and CSS transition,** a transition by the property it moves, such as `opacity`. It doesn't record an animation a script starts with `element.animate`. So `expect(await played).toStrictEqual([])` checks that no CSS animation or transition played.
   - **A hover or focus transition counts too,** such as one on a button the test has just tapped, so `toStrictEqual([])` fails on it as on any other.
   - **Given an element, it records only on that element and inside it.** Pass the part the test is about when something outside it may play, such as a hover where the pointer was left by an earlier file. A recording narrowed to an element misses a view transition's animations, so don't narrow a test of one.
-- **Use the helpers in `src/components/ui/` for an `AnimatedList`,** as [its readme](../../../src/components/ui/AnimatedList.readme.md#what-it-needs-from-the-root) says.
+- **Use the helpers in `src/components/ui/` for a list drawn from `useShownItems`,** as [its readme](../../../src/components/ui/useShownItems.readme.md#what-it-needs-from-the-root) says.
 - **When a test of motion elsewhere needs them, move the helpers it needs to a test module both can import,** in the same change: a `.motion.testing` module for a helper that only works on real motion or real time, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) says. Update the rule above with its path.
 
 ### Screenshots and pixels

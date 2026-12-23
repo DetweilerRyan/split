@@ -1,10 +1,11 @@
-// Whether the page is at rest, so what's on it may move: AnimatedList.readme.md says how a list
+// Whether the page is at rest, so what's on it may move: useShownItems.readme.md says how a list
 // uses it. A composition root calls `createPageRest` with its `document` and scheduler, and
 // provides what it makes through `PageRestContext`.
 
 import { createContext, use, useSyncExternalStore } from 'react';
 
-import { type PageEvent, isAtRest, pageAfter, stillPage } from './_animated-list/whenToShow';
+import { type PageEvent, type Waits, followRest } from './_page-rest/restOfPage';
+import { COVER } from './tapLayer';
 
 /** Says whether the page is at rest: nobody touches or scrolls it, and no sheet covers it. */
 export type PageRest = {
@@ -14,19 +15,6 @@ export type PageRest = {
   readonly atRest: () => boolean;
 };
 
-/** What times the waits for what a browser doesn't say. */
-type Waits = {
-  /** Calls `done` after `ms` whole milliseconds. Returns a function that cancels it. */
-  readonly after: (ms: number, done: () => void) => () => void;
-};
-
-/**
- * How long to wait for what may not come: a tap's click after the last finger lifts, or, on a
- * browser without `scrollend`, such as Safari before 26.2, a scroll's next `scroll` event. It's
- * long enough for a flick's momentum to start or to draw its next frame.
- */
-const NOTHING_CAME_MS = 150;
-
 /**
  * Says whether `page` is at rest, timed by `waits`. It listens to the page only while something
  * subscribes.
@@ -34,51 +22,37 @@ const NOTHING_CAME_MS = 150;
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
 export function createPageRest(page: Document, waits: Waits): PageRest {
   const subscribers = new Set<() => void>();
-  let now = stillPage;
-  let stop: (() => void) | null = null;
+  let following: ReturnType<typeof start> | null = null;
 
   function start() {
-    const tap = waitFor(waits, NOTHING_CAME_MS, () => happened({ kind: 'tapLanded' }));
-    function happened(event: PageEvent) {
-      const before = now;
-      now = pageAfter(before, event);
-      if (now.tapLanding && !before.tapLanding) tap.start();
-      if (isAtRest(now) !== isAtRest(before)) subscribers.forEach((changed) => changed());
-    }
+    const rest = followRest(waits, {
+      scrollEndSaid: 'onscrollend' in page,
+      changed: () => subscribers.forEach((changed) => changed()),
+    });
     const stops = [followHands, followScrolls, followCovers].map((follow) =>
-      follow(page, happened, waits),
+      follow(page, rest.happens),
     );
-    return () => {
-      stops.forEach((each) => each());
-      tap.cancel();
-      now = stillPage;
+    return {
+      atRest: rest.atRest,
+      stop() {
+        stops.forEach((stop) => stop());
+        rest.stop();
+      },
     };
   }
 
   return {
     subscribe(changed) {
-      stop ??= start();
+      following ??= start();
       subscribers.add(changed);
       return () => {
         subscribers.delete(changed);
         if (subscribers.size > 0) return;
-        stop?.();
-        stop = null;
+        following?.stop();
+        following = null;
       };
     },
-    atRest: () => isAtRest(now),
-  };
-}
-
-/** A wait of `ms` until `done`, which `start` starts again. */
-function waitFor(waits: Waits, ms: number, done: () => void) {
-  let cancel: (() => void) | undefined;
-  return {
-    start() {
-      cancel?.();
-      cancel = waits.after(ms, done);
-    },
-    cancel: () => cancel?.(),
+    atRest: () => following?.atRest() ?? true,
   };
 }
 
@@ -143,35 +117,19 @@ function followHands(page: Document, tell: Tell): () => void {
 }
 
 /**
- * Tells as the page itself starts to scroll, and once it ends. It measures nothing: in WebKit,
- * laying the page out while it sends a `scroll` event turns its scroll anchoring off (#416).
+ * Tells each time the page itself scrolls, and as the browser says it ended, if it does. It measures
+ * nothing: in WebKit, laying the page out while it sends a `scroll` event turns its scroll anchoring
+ * off (#416).
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
-function followScrolls(page: Document, tell: Tell, waits: Waits): () => void {
+function followScrolls(page: Document, tell: Tell): () => void {
   const until = new AbortController();
-  const next = waitFor(waits, NOTHING_CAME_MS, ended);
-  const saysWhenItEnds = 'onscrollend' in page;
-  function ended() {
-    tell({ kind: 'scrollEnded' });
-  }
-  function scrolled() {
-    tell({ kind: 'scrolled' });
-    if (!saysWhenItEnds) next.start();
-  }
   // Not in the capture phase, so a scroll of something inside the page isn't heard.
-  page.addEventListener('scroll', scrolled, { passive: true, signal: until.signal });
-  if (saysWhenItEnds) page.addEventListener('scrollend', ended, { signal: until.signal });
-  return () => {
-    until.abort();
-    next.cancel();
-  };
+  const listening = { passive: true, signal: until.signal } as const;
+  page.addEventListener('scroll', () => tell({ kind: 'scrolled' }), listening);
+  page.addEventListener('scrollend', () => tell({ kind: 'scrollEnded' }), listening);
+  return () => until.abort();
 }
-
-/**
- * What covers the page: the marker a layer carries for the tap guard, as tapGuard.readme.md says. A
- * `Sheet` has it from when it opens until it has slid away and its caller takes it off the page.
- */
-const COVER = '[data-tap-layer="cover"]';
 
 /** Tells as a layer comes over the page, and once none covers it. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.

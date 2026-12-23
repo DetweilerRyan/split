@@ -1,9 +1,9 @@
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 
-import { fades, moves } from '@/components/ui/AnimatedList.testing';
 import { SETTLES_MS } from '@/components/ui/pageRest.motion.testing';
 import { fakePageRest } from '@/components/ui/pageRest.testing';
+import { fades, moves } from '@/components/ui/useShownItems.testing';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
 import { animationsWithin } from '@/utils/animations.motion.testing';
@@ -14,7 +14,7 @@ import { fakeViewerLocale } from './viewerLocale.testing';
 
 // What only a browser shows of each person's card as others join and leave (#397): what a change
 // from the room's store plays, and that a change to what someone owes plays nothing. How a list
-// moves, and when, is AnimatedList's to test, in src/components/ui.
+// moves, and when, is useShownItems's to test, in src/components/ui.
 
 const ana = participantNamed('Ana', 0);
 const ben = participantNamed('Ben', 1);
@@ -61,12 +61,15 @@ describe("each person's card", () => {
     const { screen, store } = await renderCards([ana, ben]);
     const [burger] = store.getSnapshot().items;
     assert(burger !== undefined);
+    const starting = vi.spyOn(document, 'startViewTransition');
+    onTestFinished(() => starting.mockRestore());
 
     const played = animationsWithin(SETTLES_MS);
     store.toggleClaim(burger.id, ana.id);
 
     await expect.element(screen.getByText('Items $12.00 · tips $0.00')).toBeVisible();
     expect(await played).toStrictEqual([]);
+    expect(starting).not.toHaveBeenCalled();
   });
 
   it("plays what the room's first answer changes in a saved copy, together, once the page is at rest", async () => {
