@@ -18,13 +18,15 @@ A document and an update cross as bytes, as Yjs encodes them.
 
 Convex's [presence component](https://www.convex.dev/components/presence) keeps the list, in tables of its own. [`convex.config.ts`](convex.config.ts) mounts it, and [`presence.ts`](presence.ts) holds the three functions its `usePresence` hook calls.
 
-| Function              | What it does                                                                                               |
-| :-------------------- | :--------------------------------------------------------------------------------------------------------- |
-| `presence:heartbeat`  | Says a phone is in the room. The component takes it off when it hears nothing for two and a half intervals |
-| `presence:list`       | Lists who's in the room, each person once however many phones they're on. A phone subscribes to it         |
-| `presence:disconnect` | Takes a phone off at once, as its page hides or closes                                                     |
+| Function              | What it does                                                                                                            |
+| :-------------------- | :---------------------------------------------------------------------------------------------------------------------- |
+| `presence:heartbeat`  | Says a phone is in the room. Its person counts as offline once no phone of theirs is heard for two and a half intervals |
+| `presence:list`       | Lists everyone who has been in the room, each once, and whether they're online now. A phone subscribes to it            |
+| `presence:disconnect` | Counts a phone as gone at once, as its page hides or closes                                                             |
 
 - **Keep the file's name and the functions' names.** The hook posts to `presence:disconnect` by that name as a page closes.
+- **Show only the people `list` gives as online.** It keeps a row for everyone who has left, too.
+- **Check what a function hands the component.** It checks nothing itself, as `checkHeartbeat` says.
 
 ## Rules
 
@@ -37,8 +39,10 @@ Convex's [presence component](https://www.convex.dev/components/presence) keeps 
 ## What it can't do yet
 
 - **Tell who calls it.** Anyone who knows a room's id can read the room and write anything to it, as [Sync](../docs/engineering/sync.md#reading-the-document) expects of anyone with the link.
-- **Check who a phone says it is.** Anyone who knows a room's id can say they're in it under any id.
-- **List more than 104 people in a room,** the component's own limit.
+- **Check who a phone says it is.** Anyone who knows a room's id can say they're in it under any id, and under as many ids as they like.
+- **List more than 104 people in a room,** the component's own limit, which counts those who left. Enough made-up ids keep a later arrival off the list.
+- **Forget who was in a room.** The component keeps a row for each person, and a list for any well-formed room id, made or not.
+- **Stop a phone watching a room it has left.** One heartbeat gives a token that lists the room from then on.
 - **Limit who makes a room.** Writing to an id no room has makes the room, as opening a link to one does today.
 - **Limit how often it's called.**
 - **Hold a room over [`MOST_ROOM_BYTES`](../src/domain/room/roomRefusals.ts),** 768 KiB. `push` refuses the update that would pass it.
