@@ -7,14 +7,15 @@ export function peopleIn(doc: Y.Doc): unknown {
 }
 
 /**
- * A server holding one room's document, which merges what it's sent as the real one does and
- * sends its document to each watcher after a change. `offline` holds pushes back until `online`.
+ * A server holding one room's document. As the real one, it merges what it's sent, refuses an
+ * update it can't take whole, and sends its document to each watcher after a change. `offline`
+ * holds pushes back until `online`, and `silent` holds a new watcher's first answer until `answers`.
  */
-export function fakeServer() {
+export function fakeRoomDocServer() {
   const room = new Y.Doc();
   const watchers = new Set<(doc: ArrayBuffer | null) => void>();
   const held: (() => void)[] = [];
-  const net = { made: false, offline: false, refuses: false, pushes: 0 };
+  const net = { made: false, offline: false, silent: false, refuses: false, pushes: 0 };
 
   function stored(): ArrayBuffer | null {
     return net.made ? Y.encodeStateAsUpdate(room).slice().buffer : null;
@@ -33,13 +34,16 @@ export function fakeServer() {
     room.on('update', note);
     Y.applyUpdate(room, update);
     room.off('update', note);
+    if (room.store.pendingStructs !== null || room.store.pendingDs !== null) {
+      throw new Error('That update is incomplete.');
+    }
     return seen.changed;
   }
 
   const server: RoomDocServer = {
     watch(onDoc) {
       watchers.add(onDoc);
-      onDoc(stored());
+      if (!net.silent) onDoc(stored());
       return () => watchers.delete(onDoc);
     },
     push: async (update) => {
@@ -60,10 +64,16 @@ export function fakeServer() {
     send();
   }
 
+  /** The server answers every watcher, as it does a moment after each starts watching. */
+  function answers(): void {
+    net.silent = false;
+    send();
+  }
+
   function online(): void {
     net.offline = false;
     for (const release of held.splice(0)) release();
   }
 
-  return { server, room, net, watching: () => watchers.size, hears, online };
+  return { server, room, net, watching: () => watchers.size, hears, answers, online };
 }
