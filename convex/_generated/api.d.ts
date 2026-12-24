@@ -9,6 +9,7 @@
  */
 
 import type * as model_rooms from "../model/rooms.js";
+import type * as presence from "../presence.js";
 import type * as rooms from "../rooms.js";
 
 import type {
@@ -19,6 +20,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   "model/rooms": typeof model_rooms;
+  presence: typeof presence;
   rooms: typeof rooms;
 }>;
 
@@ -48,4 +50,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  presence: import("@convex-dev/presence/_generated/component.js").ComponentApi<"presence">;
+};
