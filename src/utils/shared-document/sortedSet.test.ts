@@ -824,47 +824,76 @@ describe('a sorted set', () => {
       // A value of unknown shape, as a parent would check: read here with no check at all.
       ({ rank }) => (rank as { readonly points: number }).points,
     );
-    /** Items a, b and c hold ranks to sort by, and x, y and z hold something else. */
+    /**
+     * Items m, n and o hold ranks to sort by. The rest hold something else, and their ids sort
+     * either side of those, so going by id alone wouldn't put them last.
+     */
     function mixed(order: readonly string[]): SharedCopy {
       const ranks: Readonly<Record<string, unknown>> = {
-        a: { points: 2 },
-        b: { points: 1 },
-        c: { points: 3 },
+        m: { points: 2 },
+        n: { points: 1 },
+        o: { points: 3 },
         // Reading `points` of null throws, and of the others gives no number.
-        x: null,
-        y: { points: { not: 'a number' } },
+        a: null,
+        b: { points: { not: 'a number' } },
         z: 'text',
       };
       return order.reduce(
-        (copy, id) => made(scored.on(copy, 'm').add(id, { rank: ranks[id] })),
+        (copy, id) => made(scored.on(copy, 'p').add(id, { rank: ranks[id] })),
         emptyCopy(),
       );
     }
 
     it('reads without throwing, and puts those items last, by id, on copies built in any order', () => {
       for (const order of [
-        ['a', 'b', 'c', 'x', 'y', 'z'],
-        ['z', 'y', 'x', 'c', 'b', 'a'],
-        ['y', 'a', 'z', 'c', 'x', 'b'],
+        ['a', 'b', 'm', 'n', 'o', 'z'],
+        ['z', 'o', 'n', 'm', 'b', 'a'],
+        ['b', 'm', 'z', 'o', 'a', 'n'],
+        ['n', 'z', 'a', 'o', 'b', 'm'],
       ]) {
         expect(scored.read(mixed(order)).map(({ id }) => id)).toStrictEqual([
-          'b',
+          'n',
+          'm',
+          'o',
           'a',
-          'c',
-          'x',
-          'y',
+          'b',
           'z',
         ]);
       }
     });
 
-    it('still lets such an item be written and taken out', () => {
-      const copy = mixed(['a', 'x']);
-      const mended = made(scored.on(copy, 'm').at('x').rank.set({ points: 0 }));
+    it.each([
+      [
+        ['a', 'm'],
+        ['m', 'a'],
+      ],
+      [
+        ['m', 'a'],
+        ['m', 'a'],
+      ],
+      [
+        ['z', 'm'],
+        ['m', 'z'],
+      ],
+      [
+        ['a', 'z'],
+        ['a', 'z'],
+      ],
+      [
+        ['z', 'a'],
+        ['a', 'z'],
+      ],
+    ])('puts %j in the order %j', (order, shown) => {
+      expect(scored.read(mixed(order)).map(({ id }) => id)).toStrictEqual(shown);
+    });
 
-      expect(scored.read(mended).map(({ id }) => id)).toStrictEqual(['x', 'a']);
-      expect(scored.read(made(scored.on(copy, 'm').remove('x'))).map(({ id }) => id)).toStrictEqual(
-        ['a'],
+    it('still lets such an item be written and taken out', () => {
+      const copy = mixed(['m', 'z']);
+      const mended = made(scored.on(copy, 'p').at('z').rank.set({ points: 0 }));
+
+      expect(scored.read(mended).map(({ id }) => id)).toStrictEqual(['z', 'm']);
+      expect(scored.read(made(scored.on(copy, 'p').remove('z'))).map(({ id }) => id)).toStrictEqual(
+        ['m'],
       );
     });
   });

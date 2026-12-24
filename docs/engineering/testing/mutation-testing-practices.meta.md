@@ -198,6 +198,14 @@ Asked on 2026-12-18 whether to extend Stryker to `scripts/stop-hook/`, the owner
 - **One disable comment:** `'utf8'` for text `JSON.parse` reads, an argument only its type needs. The review, the second judge, agreed it's equivalent.
 - **One proposed equivalent was refused:** dropping `recordedTrees`' check for no record, before an `existsSync` that says the same. Given no path, `existsSync` makes Node 26 print the deprecation warning DEP0187. `changes.real.test.ts` now fails on any warning, which kills it.
 
+## The shared document's run
+
+- **Its config is in the document's folder,** `src/utils/shared-document/`, as the Stop hook's is in its own: what it plants bugs in and the tests it runs are said beside the code.
+- **It plants bugs in every module of the folder,** the parts a description is made of as well as what merges. A fault in a part shows wrong data as surely as one in the merge.
+- **From nothing it took 80 minutes on 2026-12-23,** for 1,699 bugs against 808 tests, on the sandbox's 16 threads with 8 runners. The folder's generated tests reach nearly every line, so nearly every bug runs them.
+  - **Reusing the last run's results saved little:** two runs after changes took 82 and 73 minutes on 2026-12-23 and 2026-12-24, the first retesting 414 bugs, while other work loaded the machine. A changed generated test sends nearly every bug round again.
+  - **Reopen when:** the wait stops it being run. Fewer generated runs under Stryker alone would shorten it, at some cost in bugs caught, which hasn't been measured.
+
 ## Where it lives
 
 - **In `docs/engineering/testing/`, moved from `docs/engineering/` on [#154](https://github.com/DetweilerRyan/split/pull/154).** The session advised that `crap.md` stay in engineering, since a CRAP finding is a check on the code that is often fixed by refactoring or a `@crap-allow`, and that mutation testing was the stronger candidate, since it checks how strong the tests are and [property testing](property-testing.md) relies on it to show a property can fail. The owner said: "move mutation testing in this pr" ([recorded](https://github.com/DetweilerRyan/split/pull/154#issuecomment-7175415375)). `crap.md` later moved here too, as `crap-testing-practices.md`, which [testing conventions' sidecar](testing-conventions.meta.md#split-into-documents) records.
