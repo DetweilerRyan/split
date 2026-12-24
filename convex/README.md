@@ -1,6 +1,6 @@
 # Convex functions
 
-The server's copy of each room, on [Convex](https://docs.convex.dev/). A room is a [Yjs document](../docs/engineering/sync.md), which the server merges with what phones send. It knows nothing of receipts, so a change to what a room holds needs no change here.
+The server's copy of each room, on [Convex](https://docs.convex.dev/), and who's in it now. A room is a [Yjs document](../docs/engineering/sync.md), which the server merges with what phones send. It knows nothing of receipts, so a change to what a room holds needs no change here.
 
 Nothing in the app calls these yet.
 
@@ -14,6 +14,18 @@ A document and an update cross as bytes, as Yjs encodes them.
 | `rooms:push`   | Merges an update a phone sends. One that changes nothing writes nothing                                                                   |
 | `rooms:create` | Makes a room holding an update, and fails when the room exists                                                                            |
 
+## Who's in a room
+
+Convex's [presence component](https://www.convex.dev/components/presence) keeps the list, in tables of its own. [`convex.config.ts`](convex.config.ts) mounts it, and [`presence.ts`](presence.ts) holds the three functions its `usePresence` hook calls.
+
+| Function              | What it does                                                                                               |
+| :-------------------- | :--------------------------------------------------------------------------------------------------------- |
+| `presence:heartbeat`  | Says a phone is in the room. The component takes it off when it hears nothing for two and a half intervals |
+| `presence:list`       | Lists who's in the room, each person once however many phones they're on. A phone subscribes to it         |
+| `presence:disconnect` | Takes a phone off at once, as its page hides or closes                                                     |
+
+- **Keep the file's name and the functions' names.** The hook posts to `presence:disconnect` by that name as a page closes.
+
 ## Rules
 
 [Convex](../docs/engineering/convex.md) has the rules for any Convex code, starting with Convex's own guides. These are this folder's:
@@ -25,6 +37,8 @@ A document and an update cross as bytes, as Yjs encodes them.
 ## What it can't do yet
 
 - **Tell who calls it.** Anyone who knows a room's id can read the room and write anything to it, as [Sync](../docs/engineering/sync.md#reading-the-document) expects of anyone with the link.
+- **Check who a phone says it is.** Anyone who knows a room's id can say they're in it under any id.
+- **List more than 104 people in a room,** the component's own limit.
 - **Limit who makes a room.** Writing to an id no room has makes the room, as opening a link to one does today.
 - **Limit how often it's called.**
 - **Hold a room over [`MOST_ROOM_BYTES`](../src/domain/room/roomRefusals.ts),** 768 KiB. `push` refuses the update that would pass it.
@@ -35,6 +49,8 @@ A document and an update cross as bytes, as Yjs encodes them.
 ## Testing a function
 
 [`rooms.test.ts`](rooms.test.ts) runs each function on `convex-test`, as [Convex](../docs/engineering/convex.md#tests) says.
+
+[`presence.test.ts`](presence.test.ts) registers the presence component with its own test helper, and checks only that our three functions reach it. The component has tests of its own.
 
 ## Changing this folder
 
