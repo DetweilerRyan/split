@@ -17,8 +17,9 @@ import { serveInstalledPackages } from './scripts/serve-installed-packages';
 // does `<module>.motion.browser.test.ts(x)`, in a project of its own, `motion`, one file at a
 // time; `<module>.real.test.ts` and `<module>.real.property.test.ts` run in Node with
 // real programs and files, and every other `<module>.test.ts(x)` runs in Node,
-// `<module>.property.test.ts` included. Only the unit project and the browser project's Chromium
-// run count towards the coverage report oxCrap reads: `npm test` runs `real`, `polyfill` and the
+// `<module>.property.test.ts` included, apart from those in convex/, which run in a project of their
+// own, `convex`. Only the unit and convex projects and the browser project's Chromium run count
+// towards the coverage report oxCrap reads: `npm test` runs `real`, `polyfill` and the
 // WebKit run in a second pass with coverage off, as
 // docs/engineering/testing/crap-testing-practices.md says, since V8's coverage reads only
 // Chromium. `npm test` leaves out three projects: `motion`, which `npm run test:motion` and
@@ -193,15 +194,12 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          // The Convex functions' tests, in the environment Convex's guide to convex-test names,
-          // which is nearer Convex's runtime than Node (convex/README.md).
+          // The Convex functions' tests, in the environment Convex's guide to convex-test names
+          // (docs/engineering/convex.md).
           name: 'convex',
           environment: 'edge-runtime',
           include: [...convexTests],
           exclude: ignored,
-          // convex-test finds the functions with Vite's `import.meta.glob`, which Vite only
-          // fills in for a package it transforms.
-          server: { deps: { inline: ['convex-test'] } },
           setupFiles: ['scripts/property-soak/property-soak.setup.ts'],
         },
       },

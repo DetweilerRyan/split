@@ -54,7 +54,7 @@ Which files count as the app and which as tooling is `APP` and `TOOLING` in [`se
 
     | Changed file                                    | What runs                                                                                                                            |
     | :---------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
-    | In `src/` or `app/`                             | `vitest related` in the `unit` and `convex` projects, with coverage, then in the `real` project, on the file and the tests beside it |
+    | In `src/`, `app/` or `convex/`                  | `vitest related` in the `unit` and `convex` projects, with coverage, then in the `real` project, on the file and the tests beside it |
     | In `scripts/`, or `e2e/thisMachine`'s two files | `vitest related` with `vitest.tooling.config.ts`, with coverage, then with `vitest.tooling-real.config.ts`, on the same              |
     | A browser test, or a file beside one            | `vitest run` on that test by name, in `unit`, `convex` and `browser (chromium)`, with coverage                                       |
     | Anywhere else, such as `package.json`           | `vitest run` on the tests beside it by name, in `unit`, `convex` and `browser (chromium)`, and with `vitest.tooling-real.config.ts`  |
