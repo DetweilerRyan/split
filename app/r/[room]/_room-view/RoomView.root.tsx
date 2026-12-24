@@ -1,27 +1,26 @@
+import usePresence from '@convex-dev/presence/react';
+import { ConvexProvider, ConvexReactClient } from 'convex/react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { installTapGuard } from '@/components/ui/tapGuard';
 import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
-import { createParticipantId } from '@/domain/receipt/roomSnapshot';
+import { type ParticipantId, createParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
-import { parsePublicEnv } from '@/env';
+import { convexUrl, parsePublicEnv } from '@/env';
 import { getExchangeRate, rateSources, refreshExchangeRate } from '@/services/exchangeRates';
 import { createDeviceStorage } from '@/sync/deviceStorage';
-import { liveblocksAuthEndpoint } from '@/sync/liveblocksAuth';
+import { sessionUserId } from '@/sync/liveblocksAuth';
 import { createRememberedName } from '@/sync/rememberedName';
 import { createSavedIdentity } from '@/sync/savedIdentity';
+import { type SyncedRoomConfig, type SyncedRoomProvider, openSyncedRoom } from '@/sync/syncedRoom';
 import { MOST_PHONES_IN_A_ROOM } from '@/sync/whoIsHere';
-import {
-  type OpenRoomConfig,
-  type OpenRoomDeps,
-  type RoomCache,
-  type RoomProvider,
-  openRoom,
-} from '@/sync/yjsProvider';
+import { restoreInTime } from '@/sync/yjsProvider';
 import type { RetainedCacheConfig } from '@/utils/retainedCache';
 import { createScheduler } from '@/utils/scheduler';
 
+import { api } from '../../../../convex/_generated/api';
+import { convexLink, convexRoomDocServer } from './convexRoom';
 import { createPageHide, PageHideContext } from './pageHide';
 import { createPagePlace } from './pagePlace';
 import { type RoomLoads, createRoomLoads } from './roomLoads';
@@ -61,6 +60,12 @@ const roomsConfig: RetainedCacheConfig = {
  * (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7667072705).
  */
 const RESTORE_WITHIN_MS = 30_000;
+
+/**
+ * How long, in milliseconds, a phone may be out of reach of the server before the room counts as
+ * offline: the 5 s Liveblocks waited, which the joining screen's own wait matches.
+ */
+const OFFLINE_AFTER_MS = 5000;
 
 /** How long, in milliseconds, the room's toast stays up while nobody holds it by hovering. */
 const TOAST_MS = 5000;
@@ -103,7 +108,13 @@ const slotsConfig: RoomSlotsConfig = {
 /** Where the rooms this tab opens are kept, set on first use. The root keeps it on `globalThis`. */
 type RoomsCache = {
   // oxlint-disable-next-line readonly/types -- a slot, set on first use, so every `RoomRoot` shares the tab's rooms.
-  __splitRooms?: RoomLoads<RoomProvider>;
+  __splitRooms?: RoomLoads<SyncedRoomProvider>;
+};
+
+/** Where the tab's one Convex client is kept, set on first use, as the rooms are. */
+type ConvexCache = {
+  // oxlint-disable-next-line readonly/types -- a slot, set on first use, so every room shares one Convex client.
+  __splitConvex?: ConvexReactClient;
 };
 
 /**
@@ -134,7 +145,7 @@ function browserServices() {
   // power's ban on writing to a global (docs/engineering/nextjs.md). Shared on purpose (contained
   // state, docs/engineering/code-design-principles.md): every `RoomRoot` reads the same rooms,
   // since React discards a `RoomRoot`'s state while it suspends.
-  const cache: typeof globalThis & RoomCache & RoomsCache = globalThis;
+  const cache: typeof globalThis & ConvexCache & RoomsCache = globalThis;
   // Next inlines a `NEXT_PUBLIC_` value into the browser's bundle only where it's read in full, as
   // `process.env.NAME`, so each is named here rather than passing `process.env` (#299).
   const env = parsePublicEnv({
@@ -163,20 +174,25 @@ function browserServices() {
     },
     pagePlace: createPagePlace({ window, document }),
   };
-  const providerConfig: OpenRoomConfig = {
-    liveblocksBaseUrl: env.liveblocksBaseUrl,
-    restoreWithinMs: RESTORE_WITHIN_MS,
-  };
-  const providerDeps: OpenRoomDeps = {
-    cache,
-    scheduler,
-    auth: liveblocksAuthEndpoint({
-      fetch: (url, init) => fetch(url, init),
-      storage: device.storage,
-      randomUUID: () => crypto.randomUUID(),
-    }),
-    newPersonId: () => createParticipantId(() => crypto.randomUUID()),
-  };
+  // Convex's own client. It asks before the page closes while a call is unanswered, which every
+  // edit made offline is, and the phone keeps those edits anyway, so that's turned off.
+  const convex = (cache.__splitConvex ??= new ConvexReactClient(
+    convexUrl({ NEXT_PUBLIC_CONVEX_URL: process.env.NEXT_PUBLIC_CONVEX_URL }),
+    { unsavedChangesWarning: false },
+  ));
+  const link = convexLink(convex, window);
+  const roomConfig: SyncedRoomConfig = { offlineAfterMs: OFFLINE_AFTER_MS };
+  /** Opens `roomId`, synced through the functions in convex/rooms.ts. */
+  async function open(roomId: RoomId) {
+    return openSyncedRoom(roomConfig, {
+      restore: async (doc) => restoreInTime(roomId, doc, RESTORE_WITHIN_MS, scheduler),
+      server: convexRoomDocServer(convex, roomId),
+      link,
+      scheduler,
+      onRefused: (error) => window.reportError(error),
+      newPersonId: () => createParticipantId(() => crypto.randomUUID()),
+    });
+  }
   const slotsDeps: Omit<RoomSlotsDeps, 'store'> = {
     rateFetcher: {
       get: (base, quote) => getExchangeRate(base, quote, now(), sources, RATE_FRESH_FOR_MS),
@@ -198,7 +214,7 @@ function browserServices() {
     rooms: (cache.__splitRooms ??= createRoomLoads(
       {
         load: async (roomId: RoomId) => {
-          const room = await openRoom(roomId, providerConfig, providerDeps);
+          const room = await open(roomId);
           return {
             value: room.provider,
             whenIdle: room.whenIdle,
@@ -213,6 +229,9 @@ function browserServices() {
     )),
     viewer,
     pageHide: createPageHide({ document, window }),
+    convex,
+    // The id a phone is listed under until its person joins, which nobody shows.
+    sessionId: sessionUserId({ storage: device.storage, randomUUID: () => crypto.randomUUID() }),
   };
 }
 
@@ -236,6 +255,8 @@ function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
   useEffect(() => services.guardTaps(), [services]);
   const path = usePathname();
   const provider = useRetained(services.rooms, roomId);
+  // Who this phone's person is on the receipt, which the room view says as it changes.
+  const [you, setYou] = useState<ParticipantId | null>(null);
   // Each `deps` object, and the slots bound to them, built once the provider has loaded, so each
   // keeps one identity. It's stable because `key={roomId}` mounts a new `RoomRoot` for each room,
   // a mounted component keeps its state, and the room stays retained while it's mounted. It's
@@ -243,21 +264,60 @@ function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
   // a render and its commit. Fast Refresh keeps this state too, so an edit to `slotsConfig` shows
   // only after a reload.
   const wiring = useBuiltFor(provider, (shown) => ({
-    deps: { ...services.roomDeps, connection: shown } satisfies RoomViewDeps,
+    deps: {
+      ...services.roomDeps,
+      connection: {
+        store: shown.store,
+        setIdentity(identity) {
+          const id = identity === null ? null : identity.id;
+          setYou(id);
+          shown.setYou(id);
+        },
+      },
+    } satisfies RoomViewDeps,
     slots: roomSlots(roomId, { ...services.slotsDeps, store: shown.store }, slotsConfig),
+    setOnline: shown.setOnline,
   }));
   return (
-    <PageHideContext value={services.pageHide}>
-      <ViewerLocaleContext value={services.viewer}>
-        <RoomView
-          roomId={roomId}
-          path={path}
-          origin={services.origin}
-          toastMs={TOAST_MS}
-          slots={wiring.slots}
-          deps={wiring.deps}
-        />
-      </ViewerLocaleContext>
-    </PageHideContext>
+    <ConvexProvider client={services.convex}>
+      <RoomPresence
+        roomId={roomId}
+        userId={you ?? services.sessionId}
+        onOnline={wiring.setOnline}
+      />
+      <PageHideContext value={services.pageHide}>
+        <ViewerLocaleContext value={services.viewer}>
+          <RoomView
+            roomId={roomId}
+            path={path}
+            origin={services.origin}
+            toastMs={TOAST_MS}
+            slots={wiring.slots}
+            deps={wiring.deps}
+          />
+        </ViewerLocaleContext>
+      </PageHideContext>
+    </ConvexProvider>
   );
+}
+
+/**
+ * Keeps this phone on the room's list of who's here while the room shows, under `userId`, and
+ * passes on the ids of everyone online. Convex's presence hook does the work: it stops while the
+ * page is hidden, and says the phone left as the page closes.
+ */
+function RoomPresence({
+  roomId,
+  userId,
+  onOnline,
+}: {
+  readonly roomId: RoomId;
+  readonly userId: string;
+  readonly onOnline: (ids: readonly string[]) => void;
+}) {
+  const listed = usePresence(api.presence, roomId, userId);
+  useEffect(() => {
+    onOnline((listed ?? []).filter(({ online }) => online).map((person) => person.userId));
+  }, [listed, onOnline]);
+  return null;
 }

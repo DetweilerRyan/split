@@ -2,7 +2,7 @@
 
 The server's copy of each room, on [Convex](https://docs.convex.dev/), and who's in it now. A room is a [Yjs document](../docs/engineering/sync.md), which the server merges with what phones send. It knows nothing of receipts, so a change to what a room holds needs no change here.
 
-Nothing in the app calls these yet.
+A phone reaches them through Convex's client, which [the room's composition root](../app/r/[room]/_room-view/RoomView.root.tsx) binds to [`roomDocSync.ts`](../src/sync/roomDocSync.ts) and to the presence component's `usePresence` hook. The MCP tool makes a room through [`convexRoomHost.ts`](../app/api/_convex/convexRoomHost.ts).
 
 ## The functions
 

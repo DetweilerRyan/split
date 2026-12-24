@@ -26,8 +26,8 @@ async function scanWhereActorsEnded(cast: readonly Actor[], attach: AttachJson):
 /** The options playwright.config.ts, or a project in it, sets for every scenario it runs. */
 export type CastOptions = {
   readonly browserLacksTemporal: boolean;
-  /** Where the Liveblocks dev server is, which only playwright.config.ts knows. */
-  readonly liveblocksDevServerUrl: string;
+  /** Where the server the app syncs rooms through is, which only playwright.config.ts knows. */
+  readonly roomServerUrl: string;
 };
 
 /** The fixtures every scenario has. */
@@ -43,11 +43,11 @@ type CastFixtures = {
 /**
  * The scenario's cast: the same name always gives the same actor within one scenario. A project
  * in playwright.config.ts sets `browserLacksTemporal` to run every scenario without `Temporal`, and
- * the config sets `liveblocksDevServerUrl` for every project.
+ * the config sets `roomServerUrl` for every project.
  */
 export const test = base.extend<CastFixtures, CastOptions>({
   browserLacksTemporal: [false, { option: true, scope: 'worker' }],
-  liveblocksDevServerUrl: ['', { option: true, scope: 'worker' }],
+  roomServerUrl: ['', { option: true, scope: 'worker' }],
   // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from its first parameter's pattern, and this one has none.
   cast: async ({}, use) => {
     await use(new Map<string, Actor>());
@@ -58,11 +58,11 @@ export const test = base.extend<CastFixtures, CastOptions>({
     );
   },
   actorCalled: async (
-    { browser, baseURL, browserLacksTemporal, liveblocksDevServerUrl, cast },
+    { browser, baseURL, browserLacksTemporal, roomServerUrl, cast },
     use,
     testInfo,
   ) => {
-    const servers = serversFrom(baseURL, liveblocksDevServerUrl);
+    const servers = serversFrom(baseURL, roomServerUrl);
     await use((name) => {
       let actor = cast.get(name);
       if (actor === undefined) {

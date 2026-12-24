@@ -243,7 +243,7 @@ async function restored(
  * longer than `withinMs`, such as when another tab blocks the database or a transaction never
  * finishes. Then it stops the persistence, so the database closes if it opens later.
  */
-async function restoreInTime(
+export async function restoreInTime(
   roomId: RoomId,
   doc: Y.Doc,
   withinMs: number,

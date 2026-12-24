@@ -38,8 +38,8 @@ const phone = { ...devices['Pixel 7'], locale: 'en-US' };
  */
 export type Actor = {
   readonly name: string;
-  /** Where the Liveblocks dev server the app syncs through is. */
-  readonly liveblocksDevServerUrl: string;
+  /** Where the server the app syncs rooms through is. */
+  readonly roomServerUrl: string;
   readonly attemptsTo: (...tasks: readonly Task[]) => Promise<void>;
   readonly answer: <T>(question: Question<T>) => T;
   readonly browseTheWeb: () => Promise<Page>;
@@ -85,20 +85,19 @@ async function confirmPolyfilled(page: Page): Promise<void> {
 export type Servers = {
   /** The app's address. */
   readonly baseURL: string;
-  /** The Liveblocks dev server's address. */
-  readonly liveblocksDevServerUrl: string;
+  /** The address of the server the app syncs rooms through. */
+  readonly roomServerUrl: string;
 };
 
 /**
  * The servers from Playwright's `use` options, or an error naming the option playwright.config.ts
  * left unset.
  */
-export function serversFrom(baseURL: string | undefined, liveblocksDevServerUrl: string): Servers {
+export function serversFrom(baseURL: string | undefined, roomServerUrl: string): Servers {
   if (baseURL === undefined || baseURL === '')
     throw new Error('playwright.config.ts must set use.baseURL.');
-  if (liveblocksDevServerUrl === '')
-    throw new Error('playwright.config.ts must set use.liveblocksDevServerUrl.');
-  return { baseURL, liveblocksDevServerUrl };
+  if (roomServerUrl === '') throw new Error('playwright.config.ts must set use.roomServerUrl.');
+  return { baseURL, roomServerUrl };
 }
 
 /**
@@ -108,12 +107,12 @@ export function serversFrom(baseURL: string | undefined, liveblocksDevServerUrl:
 export function createActor(
   name: string,
   browser: Browser,
-  { baseURL, liveblocksDevServerUrl }: Servers,
+  { baseURL, roomServerUrl }: Servers,
   traits: BrowserTraits,
 ): Actor {
   let page: Page | undefined;
   let mcp: McpSession | undefined;
-  const servers = allowedHosts([baseURL, liveblocksDevServerUrl]);
+  const servers = allowedHosts([baseURL, roomServerUrl]);
   function isElsewhere(url: ReadonlyURL): boolean {
     return !servers.has(url.host);
   }
@@ -130,7 +129,7 @@ export function createActor(
   async function browseTheWeb(): Promise<Page> {
     if (page === undefined) {
       // Tests stay offline: the browser registers no service worker, and refuses any request or
-      // WebSocket to a server but the app and the Liveblocks dev server, such as web fonts.
+      // WebSocket to a server but the app and the server it syncs rooms through, such as web fonts.
       // playwright.config.ts stops what no route sees, such as WebRTC and a worker's WebSocket.
       // e2e/offline.spec.ts checks that none of these reaches another server.
       const context = await browser.newContext({ ...phone, baseURL, serviceWorkers: 'block' });
@@ -176,7 +175,7 @@ export function createActor(
 
   const actor: Actor = {
     name,
-    liveblocksDevServerUrl,
+    roomServerUrl,
     attemptsTo,
     answer,
     browseTheWeb,

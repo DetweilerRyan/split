@@ -476,31 +476,6 @@ export function JoinRoomOf(host: Actor): Task {
   };
 }
 
-/**
- * The code a room's server closes a phone's connection with when the room already holds as many
- * as it can: `MAX_NUMBER_OF_CONCURRENT_CONNECTIONS_PER_ROOM` in `@liveblocks/core` 3.25.1
- * (dist/index.js, line 1455), whose message is "Room is already full". Written out here, not
- * imported from the app, so a wrong code in the app fails this test.
- */
-const ROOM_IS_FULL = 4005;
-
-/**
- * Opens the room another actor is in, while it's full. The dev server lets any number of phones
- * in, so the room's server is replaced at the edge for this actor only: every connection to it is
- * closed as a full room closes one.
- */
-export function JoinFullRoomOf(host: Actor): Task {
-  return async (actor) => {
-    const page = await actor.browseTheWeb();
-    const roomServer = new URL(actor.liveblocksDevServerUrl).host;
-    await page.context().routeWebSocket(
-      (url) => url.host === roomServer,
-      (socket) => socket.close({ code: ROOM_IS_FULL, reason: 'Room is already full' }),
-    );
-    await page.goto(host.page.url());
-  };
-}
-
 /** The windows the room opens over itself, in the words of the people at the table. */
 export const roomWindows = ['share', 'restaurant details', 'who you are'] as const;
 export type RoomWindow = (typeof roomWindows)[number];
