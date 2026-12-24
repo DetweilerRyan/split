@@ -52,7 +52,7 @@ const convexUrlSchema = settingText.pipe(
   z.url({
     protocol: /^https?$/,
     error:
-      "must be the Convex deployment's URL, such as https://<name>.convex.cloud, which `npm run dev` sets for the local backend",
+      "must be the Convex deployment's URL, such as https://<name>.convex.cloud, which `npm run convex` sets for the local backend",
   }),
 );
 
@@ -64,7 +64,9 @@ const convexEnvSchema = z.object({ NEXT_PUBLIC_CONVEX_URL: convexUrlSchema });
  * in full, as `process.env.NEXT_PUBLIC_CONVEX_URL`, so both read the value the build inlined.
  */
 export function convexUrl(variables: EnvVariables): string {
-  return convexEnvSchema.parse(variables).NEXT_PUBLIC_CONVEX_URL;
+  const result = convexEnvSchema.safeParse(variables);
+  if (result.success) return result.data.NEXT_PUBLIC_CONVEX_URL;
+  throw malformed(result.error.issues);
 }
 
 /** The public environment, keyed by each variable's name, so an error names the variable. */

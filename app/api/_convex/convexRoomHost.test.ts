@@ -1,46 +1,70 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ZodError } from 'zod';
 
 import { createRoomId } from '@/domain/room/roomId';
 import { convexUrl } from '@/env';
 
 import { api } from '../../../convex/_generated/api';
-import { convexRoomHost, onFirstUse } from './convexRoomHost';
+import { ConvexNotSetUpError, convexRoomHost } from './convexRoomHost';
 
 const roomId = createRoomId(() => 'f47ac10b-58cc-4372-a567-0e02b2c3d479');
+const url = 'https://happy-otter-123.convex.cloud';
 
-/** A Convex client that records the mutations it's asked for. */
-function fakeClient() {
-  const mutation = vi.fn<(reference: unknown, args: unknown) => Promise<null>>(async () =>
+type Sent = { readonly roomId: string; readonly update: ArrayBuffer };
+
+/** Convex clients that record where each was made for, and the mutations each is asked for. */
+function fakeClients() {
+  const madeFor: string[] = [];
+  const mutation = vi.fn<(reference: unknown, args: Sent) => Promise<null>>(async () =>
     Promise.resolve(null),
   );
-  return { client: { mutation }, mutation };
+  function clientAt(at: string) {
+    madeFor.push(at);
+    return { mutation };
+  }
+  return { clientAt, madeFor, mutation };
 }
 
 describe('a room host on Convex', () => {
   it('makes the room and writes the receipt in one call, as exactly the bytes given', async () => {
-    const { client, mutation } = fakeClient();
+    const { clientAt, mutation } = fakeClients();
     // A view of part of a larger buffer, as an encoder may give.
     const update = new Uint8Array([9, 1, 2, 3, 9]).subarray(1, 4);
 
-    await convexRoomHost(() => client).write(roomId, update);
+    await convexRoomHost(() => url, clientAt).write(roomId, update);
 
-    expect(mutation).toHaveBeenCalledExactlyOnceWith(api.rooms.create, {
-      roomId,
-      update: new Uint8Array([1, 2, 3]).buffer,
-    });
+    expect(mutation).toHaveBeenCalledOnce();
+    const [reference, sent] = mutation.mock.calls[0] ?? [];
+    expect(reference).toEqual(api.rooms.create);
+    expect(sent?.roomId).toBe(roomId);
+    // Compared as bytes: two `ArrayBuffer`s are equal to `toEqual` whatever they hold.
+    expect([...new Uint8Array(sent?.update ?? new ArrayBuffer(0))]).toEqual([1, 2, 3]);
+  });
+
+  it('makes a client for each call, at the URL read then, so no call waits for another', async () => {
+    const { clientAt, madeFor } = fakeClients();
+    const urls = [url, 'https://calm-heron-456.convex.cloud'];
+    const host = convexRoomHost(() => urls.shift() ?? '', clientAt);
+
+    await host.write(roomId, new Uint8Array());
+    await host.write(roomId, new Uint8Array());
+
+    expect(madeFor).toEqual([url, 'https://calm-heron-456.convex.cloud']);
   });
 
   it('rejects as Convex does when it refuses the room', async () => {
     const refusal = new Error('room-exists');
-    const host = convexRoomHost(() => ({ mutation: async () => Promise.reject(refusal) }));
+    const host = convexRoomHost(
+      () => url,
+      () => ({ mutation: async () => Promise.reject(refusal) }),
+    );
 
     await expect(host.write(roomId, new Uint8Array())).rejects.toBe(refusal);
+    expect(host.isNotSetUp(refusal)).toBe(false);
   });
 
   it('calls nothing to create or to delete, since the write does both or neither', async () => {
-    const { client, mutation } = fakeClient();
-    const host = convexRoomHost(() => client);
+    const { clientAt, mutation } = fakeClients();
+    const host = convexRoomHost(() => url, clientAt);
 
     await host.create(roomId);
     await host.delete(roomId);
@@ -48,40 +72,31 @@ describe('a room host on Convex', () => {
     expect(mutation).not.toHaveBeenCalled();
   });
 
-  it("says the server isn't set up when the deployment's URL isn't set, on the first step", async () => {
-    const host = convexRoomHost(() => {
-      convexUrl({});
-      return fakeClient().client;
-    });
+  it("says the server isn't set up when the deployment's URL isn't set, on the first step, naming the setting", async () => {
+    const { clientAt, madeFor } = fakeClients();
+    const host = convexRoomHost(() => convexUrl({}), clientAt);
 
     const failure = await host.create(roomId).catch((error: unknown) => error);
 
-    expect(failure).toBeInstanceOf(ZodError);
+    expect(failure).toBeInstanceOf(ConvexNotSetUpError);
+    expect(failure).toMatchObject({
+      message:
+        "Some environment variables are malformed:\n- NEXT_PUBLIC_CONVEX_URL must be the Convex deployment's URL, such as https://<name>.convex.cloud, which `npm run convex` sets for the local backend.",
+    });
     expect(host.isNotSetUp(failure)).toBe(true);
-    expect(host.isNotSetUp(new Error('Convex is down'))).toBe(false);
-  });
-});
-
-describe('a value made on first use', () => {
-  it('is made once, on the first call, and kept', () => {
-    const make = vi.fn<() => object>(() => ({}));
-    const get = onFirstUse(make);
-    expect(make).not.toHaveBeenCalled();
-
-    expect(get()).toBe(get());
-    expect(make).toHaveBeenCalledOnce();
+    expect(madeFor).toEqual([]);
   });
 
-  it('tries again after a first call that throws', () => {
-    const make = vi
-      .fn<() => string>()
-      .mockImplementationOnce(() => {
-        throw new Error('not set');
-      })
-      .mockReturnValue('made');
-    const get = onFirstUse(make);
+  it("says the server isn't set up when no client can be made for the URL", async () => {
+    const host = convexRoomHost(
+      () => url,
+      () => {
+        throw new Error('Provided address was not an absolute URL.');
+      },
+    );
 
-    expect(get).toThrow('not set');
-    expect(get()).toBe('made');
+    const failure = await host.write(roomId, new Uint8Array()).catch((error: unknown) => error);
+
+    expect(host.isNotSetUp(failure)).toBe(true);
   });
 });

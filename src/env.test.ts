@@ -225,7 +225,7 @@ describe('checkDeployedEnv', () => {
     }).toThrow(
       new Error(
         'A Vercel "production" build needs its environment. Some environment variables are malformed:\n' +
-          `- ${CONVEX_URL} must be the Convex deployment's URL, such as https://<name>.convex.cloud, which \`npm run dev\` sets for the local backend.\n` +
+          `- ${CONVEX_URL} must be the Convex deployment's URL, such as https://<name>.convex.cloud, which \`npm run convex\` sets for the local backend.\n` +
           HOST_MISSING,
       ),
     );
@@ -313,6 +313,7 @@ describe('convexUrl', () => {
     '   ',
     'happy-otter-123.convex.cloud',
     'wss://happy-otter-123.convex.cloud',
+    'ws://127.0.0.1:3210',
   ])('refuses "%s", naming the variable, since no room opens without it', (url) => {
     expect(() => convexUrl({ [CONVEX_URL]: url })).toThrow(CONVEX_URL);
   });

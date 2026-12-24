@@ -20,6 +20,10 @@ describe('the other people online', () => {
     expect(othersOnline([ana.id, bob.id], [ana, bob], null)).toEqual([anaHere, bobHere]);
   });
 
+  it("come in the server's order, which is the order they arrived, not the receipt's", () => {
+    expect(othersOnline([bob.id, ana.id], [ana, bob], null)).toEqual([bobHere, anaHere]);
+  });
+
   it('leave out you', () => {
     expect(othersOnline([ana.id, bob.id], [ana, bob], ana.id)).toEqual([bobHere]);
   });
@@ -97,6 +101,18 @@ describe("two accounts of who's here", () => {
       'another person',
       { status: 'online', here: [bobHere] },
       { status: 'online', here: [anaHere] },
+      false,
+    ],
+    [
+      'another person of the same name',
+      { status: 'online', here: [bobHere] },
+      { status: 'online', here: [{ ...bobHere, id: ana.id, participantId: ana.id }] },
+      false,
+    ],
+    [
+      'one person fewer',
+      { status: 'online', here: [bobHere, anaHere] },
+      { status: 'online', here: [bobHere] },
       false,
     ],
     [

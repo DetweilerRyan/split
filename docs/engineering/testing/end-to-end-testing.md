@@ -72,7 +72,9 @@ In testing conventions, [Fixing a bug](testing-conventions.md#fixing-a-bug) appl
 
 If the backend won't start because it can't be downloaded, run `sh scripts/prepare-sandbox.sh`, which fetches it.
 
-If a run won't start because a port "is already used", an earlier run was killed and left the app or the backend running. Stop them, then run again:
+Stop `npm run convex` before a run. The tests' backend and development's are one local deployment, kept in `.convex/`, and Convex's CLI runs one at a time: a second fails with "A local backend is still running". Rooms either makes show in both.
+
+If a run fails that way with no `npm run convex` running, an earlier run was killed and left its backend or the app running. Stop them, then run again:
 
 ```bash
 pkill -f convex-local-backend

@@ -33,14 +33,26 @@ type Link = {
   readonly subscribe: (listener: () => void) => () => void;
 };
 
-/** The server's copy of `roomId`'s document, on Convex. */
-export function convexRoomDocServer(client: Client, roomId: RoomId): DocServer {
+/**
+ * The server's copy of `roomId`'s document, on Convex. A read Convex fails, as when it's given a
+ * room id it refuses, is passed to `onError`, and the room hears nothing.
+ */
+export function convexRoomDocServer(
+  client: Client,
+  roomId: RoomId,
+  onError: (error: unknown) => void,
+): DocServer {
   return {
     watch(onDoc) {
       const watch = client.watchQuery(api.rooms.get, { roomId });
       function read(): void {
-        const doc = watch.localQueryResult();
-        if (doc !== undefined) onDoc(doc);
+        // Convex's client throws a failed query's error from here, inside its own listeners.
+        try {
+          const doc = watch.localQueryResult();
+          if (doc !== undefined) onDoc(doc);
+        } catch (error) {
+          onError(error);
+        }
       }
       const unwatch = watch.onUpdate(read);
       // An answer Convex already holds, as for a room opened again, comes with no update.
