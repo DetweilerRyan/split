@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node test-environment/appWithConvex.ts dev",
     "build": "next build",
-    "build:vercel": "rm -rf public/storybook && if [ \"$VERCEL_ENV\" = preview ]; then npm run build-storybook && mkdir -p public && mv storybook-static public/storybook; fi && convex deploy --typecheck disable --codegen disable --cmd-url-env-var-name NEXT_PUBLIC_CONVEX_URL --cmd 'next build'",
+    "build:vercel": "convex deploy --typecheck disable --codegen disable --cmd-url-env-var-name NEXT_PUBLIC_CONVEX_URL --cmd 'npm run build:vercel:app'",
+    "build:vercel:app": "rm -rf public/storybook && if [ \"$VERCEL_ENV\" = preview ]; then npm run build-storybook && mkdir -p public && mv storybook-static public/storybook; fi && next build",
     "start": "next start",
     "storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook dev -p 6006 --host 0.0.0.0 --ci",
     "build-storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build -o storybook-static --quiet",

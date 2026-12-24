@@ -3,7 +3,7 @@
 // The backend starts empty each time, with convex/'s functions deployed and a key pair made for
 // this run, which the app's server is given. Nothing reaches Convex itself.
 
-import { execFileSync, spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 
 import { CONVEX_DEV_PORT, CONVEX_E2E_PORT } from './convexBackend.ts';
 import { startConvexBackend } from './startConvexBackend.ts';
@@ -16,8 +16,32 @@ function optionOf(options: readonly string[], name: string): string | undefined 
   return at === -1 ? undefined : options[at + 1];
 }
 
+type Env = Readonly<NodeJS.ProcessEnv>;
+
+/** Starts Next's `command`. */
+function next(command: string, options: readonly string[], env: Env): ChildProcess {
+  return spawn(process.execPath, [NEXT, command, ...options], { env, stdio: 'inherit' });
+}
+
+/** Resolves with `program`'s exit code, once it ends. */
+async function ended(program: Readonly<Pick<ChildProcess, 'once'>>): Promise<number> {
+  return new Promise((resolve) => {
+    program.once('exit', (code: number | null) => resolve(code ?? 1));
+  });
+}
+
 /** Runs the app in `mode` beside a backend of its own, until either stops. */
 async function run(mode: 'dev' | 'start', options: readonly string[]): Promise<void> {
+  // Asked to stop at any point, while the backend starts or the app builds included, it stops what
+  // it started: so the handlers come first. The backend stops as this process exits, as
+  // startConvexBackend.ts has it.
+  const running: { program: ChildProcess | null } = { program: null };
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    process.once(signal, () => {
+      running.program?.kill(signal);
+      process.exit(0);
+    });
+  }
   // The backend listens where the app does, so a browser that reaches one reaches the other.
   const hostname = optionOf(options, 'hostname');
   const backend = await startConvexBackend(`split-${mode}`, {
@@ -29,27 +53,14 @@ async function run(mode: 'dev' | 'start', options: readonly string[]): Promise<v
     NEXT_PUBLIC_CONVEX_URL: backend.url,
     ROOM_PASS_PRIVATE_KEY: backend.roomPassPrivateKey,
   };
-  try {
-    // A build reads NEXT_PUBLIC_ variables as it runs, so it's built with this run's backend.
-    if (mode === 'start') {
-      execFileSync(process.execPath, [NEXT, 'build'], { env, stdio: 'inherit' });
-    }
-  } catch (error) {
-    backend.stop();
-    throw error;
+  /** Runs Next's `command` to its end, and gives its exit code. */
+  async function finished(command: string, its: readonly string[]): Promise<number> {
+    running.program = next(command, its, env);
+    return ended(running.program);
   }
-
-  const app = spawn(process.execPath, [NEXT, mode, ...options], { env, stdio: 'inherit' });
-  // Stopping the backend twice does nothing more.
-  app.on('exit', (code) => {
-    backend.stop();
-    process.exitCode = code ?? 1;
-  });
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-    process.on(signal, () => {
-      app.kill(signal);
-    });
-  }
+  // A build reads NEXT_PUBLIC_ variables as it runs, so it's built with this run's backend.
+  if (mode === 'start' && (await finished('build', [])) !== 0) process.exit(1);
+  process.exit(await finished(mode, options));
 }
 
 const [mode, ...options] = process.argv.slice(2);

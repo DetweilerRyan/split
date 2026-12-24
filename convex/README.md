@@ -36,10 +36,12 @@ Anyone with a room's link, as before. A phone asks our own server, at `/api/room
 - **Refuse a phone the list has no place for with `ConvexError(ROOM_IS_FULL)`,** which the phone tells from any other failure, to say the room is full.
 - **Tell a phone of a change by `rev`, never by the state vector alone.** A deletion leaves a Yjs state vector as it was.
 - **Write nothing for an update that changes nothing.** Every watching phone fetches when `rev` changes.
+- **Refuse an update the document can't take whole,** with `UPDATE_IS_INCOMPLETE`. Yjs would hold back the part that depends on edits it lacks, and the server would store that part and send it to every phone for good.
+- **Refuse with a `ConvexError` whatever a caller must tell apart,** carrying a code from [`roomRefusals.ts`](../src/domain/room/roomRefusals.ts) or [`roomList.ts`](../src/domain/room/roomList.ts). Convex hides every other error's text in production.
 - **Put a function Convex runs by the clock in [`crons.ts`](crons.ts),** and make it internal, so no phone can call it.
 - **Call `checkPass` first in every function a phone can call,** with the room's id it gave. Convex runs a function without a pass too.
   - **Then add the function to the service tests' `queries` or `mutations`,** which call each with bad passes.
-- **Deploy the functions before the app,** as the Vercel build does, so no new phone calls a function the server lacks.
+- **Keep a changed function working for the app before it.** The Vercel build puts the functions live a moment before the app that calls them, as [Deployment](../docs/engineering/deployment.md#convex) says.
 - **Name the table in each `ctx.db.get`, `patch`, `replace` and `delete`,** as in `ctx.db.patch('here', id, …)`. Convex's best practices say it will be required.
 - **Import nothing from Convex's generated code.** `convex/_generated/` isn't committed, so a fresh checkout must type-check without it.
 - **Use nothing of Node's in a function:** none of its modules, and none of its globals but `process.env`. Convex's runtime has the web's globals. `npm run lint` refuses the rest here, and refuses a Node module in each module outside this folder that a function loads. [`.oxlintrc.json`](../.oxlintrc.json) lists those, so add a module there when a function starts to load it.
@@ -64,7 +66,9 @@ Anyone with a room's link, as before. A phone asks our own server, at `/api/room
 ## What it can't do yet
 
 - **Tell who sends an update.** A pass shows that a phone has the room's link, not who holds the phone. So anyone with the link can read the room and write anything to it, as [Sync](../docs/engineering/sync.md#reading-the-document) expects.
-- **Hold a room over 1 MiB.** Convex refuses a larger document, so `take` fails, and phones keep their edits unsent.
+- **Hold a room over [`MOST_ROOM_BYTES`](../src/domain/room/roomRefusals.ts),** 768 KiB. `take` refuses the update that would pass it, and phones keep their edits unsent.
+- **Stop someone with the link filling a room to that limit,** after which nobody can add to it.
+- **Give a phone more than 100 others on a room's list,** though the list holds 200.
 - **Shrink a room.** Yjs keeps a marker for everything deleted, so a room only grows.
 - **Delete old rooms.** Every room stays until deleted by hand.
 

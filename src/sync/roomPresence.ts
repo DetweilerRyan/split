@@ -1,7 +1,7 @@
 import type { ParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { Scheduler } from '@/utils/scheduler';
 
-import type { ConvexRoom, Here } from './convexRoomServer';
+import type { ConvexRoom } from './convexRoomServer';
 import { hereKeeper } from './hereKeeper';
 import { type PhonePage, followPhone } from './phoneSignals';
 
@@ -109,27 +109,5 @@ export function joinRoomPresence(
         leave();
       });
     },
-  };
-}
-
-/**
- * Who's on the room's list as a phone sees it: each person once, however many phones they have,
- * which of them are away, and how many phones nobody has joined on. Null until the list holds the phone itself. Until then it
- * may hold phones that left long ago: the first thing a phone says also takes those off.
- */
-export function peopleOn(here: readonly Here[]): {
-  readonly people: readonly string[];
-  /** Those of `people` with no phone whose page shows. */
-  readonly away: readonly string[];
-  readonly unnamed: number;
-} | null {
-  if (!here.some(({ mine }) => mine)) return null;
-  const named = here.flatMap(({ person }) => (person === null ? [] : [person]));
-  const present = new Set(here.flatMap((each) => (each.away ? [] : (each.person ?? []))));
-  const people = [...new Set(named)];
-  return {
-    people,
-    away: people.filter((person) => !present.has(person)),
-    unnamed: here.length - named.length,
   };
 }

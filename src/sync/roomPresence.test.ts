@@ -4,7 +4,7 @@ import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { fakePage } from './phoneSignals.testing';
-import { joinRoomPresence, peopleOn } from './roomPresence';
+import { joinRoomPresence } from './roomPresence';
 
 const ana = personIdFor('Ana');
 
@@ -273,33 +273,5 @@ describe('joinRoomPresence', () => {
     send('pagehide');
     await done();
     expect(onError).toHaveBeenCalledExactlyOnceWith(new Error('offline'));
-  });
-});
-
-describe('peopleOn', () => {
-  it('gives each person once, and counts the phones nobody has joined on', () => {
-    const here = [
-      { phone: 'b', person: null, mine: true, away: false },
-      { phone: 'a', person: 'ana', mine: false, away: false },
-      { phone: 'c', person: 'bob', mine: false, away: false },
-      { phone: 'd', person: 'ana', mine: false, away: false },
-    ];
-    expect(peopleOn(here)).toEqual({ people: ['ana', 'bob'], away: [], unnamed: 1 });
-  });
-
-  it('says a person is away only when every phone they’re on is', () => {
-    const here = [
-      { phone: 'b', person: null, mine: true, away: false },
-      { phone: 'a', person: 'ana', mine: false, away: true },
-      { phone: 'c', person: 'bob', mine: false, away: true },
-      { phone: 'd', person: 'ana', mine: false, away: false },
-    ];
-    expect(peopleOn(here)).toEqual({ people: ['ana', 'bob'], away: ['bob'], unnamed: 1 });
-  });
-
-  it('gives nothing until this phone is on the list, which may be old', () => {
-    expect(peopleOn([])).toBeNull();
-    // Another holder's phone, even one under this phone's id, isn't this phone.
-    expect(peopleOn([{ phone: 'b', person: 'ana', mine: false, away: false }])).toBeNull();
   });
 });

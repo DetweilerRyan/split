@@ -25,6 +25,7 @@ function fakeServer({ reached = true } = {}) {
   const failing = new Map<Asked, Error>();
   const asked: Asked[] = [];
   const taken: Uint8Array[] = [];
+  const lacked: { readonly vector: Uint8Array; readonly sent: Uint8Array }[] = [];
   /** Each phone watching the version, and the `rev` it last heard, or null before it hears any. */
   const watching = new Map<(version: RoomVersion) => void, number | null>();
   const watchErrors = new Set<(error: unknown) => void>();
@@ -67,7 +68,12 @@ function fakeServer({ reached = true } = {}) {
         watchErrors.delete(onError);
       };
     },
-    missing: (vector) => answer('missing', () => Y.encodeStateAsUpdate(copy, vector.slice())),
+    missing: (vector) =>
+      answer('missing', () => {
+        const sent = Y.encodeStateAsUpdate(copy, vector.slice());
+        lacked.push({ vector: vector.slice(), sent });
+        return sent;
+      }),
     take: (update) =>
       answer('take', () => {
         taken.push(update.slice());
@@ -83,6 +89,8 @@ function fakeServer({ reached = true } = {}) {
     asked,
     /** Each update the server was asked to take, in turn. */
     taken,
+    /** Each state vector the server was asked what's missing from, and what it sent, in turn. */
+    lacked,
     version,
     /** How many phones watch the server's version. */
     watching: () => watching.size,
@@ -270,6 +278,27 @@ describe('syncRoomDoc', () => {
 
       expect(read(doc)).toStrictEqual({ title: 'Dinner', tip: 4 });
       expect(room.asked).toStrictEqual(['missing', 'missing', 'missing']);
+    });
+
+    it('asks for what its own document lacks, so the server sends only that, not the whole room again', async () => {
+      const room = fakeServer();
+      write(room.copy, 'title', 'Dinner');
+      write(room.copy, 'tax', 2);
+      const { doc } = phone(room);
+      await room.quiet();
+      const held = Y.encodeStateVector(doc);
+
+      write(room.copy, 'tip', 4);
+      await room.quiet();
+
+      expect(room.lacked.map(({ vector }) => vector)).toStrictEqual([
+        Y.encodeStateVector(new Y.Doc()),
+        held,
+      ]);
+      expect(room.lacked.map(({ sent }) => Y.decodeUpdate(sent).structs.length)).toStrictEqual([
+        2, 1,
+      ]);
+      expect(read(doc)).toStrictEqual({ title: 'Dinner', tax: 2, tip: 4 });
     });
 
     it('does not send back what it fetched from the server', async () => {

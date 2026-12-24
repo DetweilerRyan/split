@@ -35,6 +35,13 @@
   - **Option not taken: watching the room.** That sends all of it to every phone at each change.
 - **A phone sends the whole difference from the server's state vector,** never each edit alone, as [`yjsRoomSync.ts`](../src/sync/yjsRoomSync.ts) does. A request that's lost is then made good by the next, and the server never holds an edit without the ones before it.
   - **Cost:** each send carries the document's whole record of deletions, since no vector says which of them the server has.
+- **`take` refuses an update that leaves Yjs holding edits back.** A phone sends everything the server's state vector lacks, so an honest update never does.
+  - **Evidence:** on 2026-12-24 a review sent one edit that merges with 200 kB that depended on an edit never sent. The row kept the 200 kB, and each phone's next fetch and next send carried it.
+  - **It also makes a phone send again when the server's copy went backwards,** as when a local backend restarts with a tab open. `take` once answered success there and stored nothing.
+- **A room is held to 768 KiB by a check of ours,** under the 1 MiB Convex takes in one row, so the refusal carries a code a caller can read.
+  - **Cost:** anyone with the link can still fill a room to the limit, in one call or many. A pass says only that a phone has the link.
+  - **Reopen when:** a real receipt's room comes near it.
+- **A refusal a caller acts on is a `ConvexError` with a code,** not an error's text. Convex gives a production caller "Server Error" for any other, read in its error-handling documentation on 2026-12-24.
 - **Each update isn't kept in a row of its own.** The room's row is enough to answer `missing`, which reads the bytes without loading the document.
 - **The app's server makes a room in one call, `rooms:create`, with a pass it signs for itself.** It needs no key of Convex's, and a room is never left half-made.
   - **Option not taken: a deploy key, or an internal function.** Either gives the app's server more than the one thing it does.
@@ -52,8 +59,8 @@
 ## Testing a function
 
 - **The functions' rules are unit-tested on `convex-test`, Convex's own mock backend.** A test on a real backend waits in real time. On 2026-12-22 the service tests took 162 s, and two waited 26 s each for the 25 s limit on a quiet phone.
-  - **Evidence:** on 2026-12-22, 31 unit tests of `here.ts` and `rooms.ts` ran in under a second. With each of 18 rules broken in turn, a test failed.
-  - **Evidence:** on 2026-12-23 a review planted 95 bugs in the two files, and 77 failed a test. Eleven of the rest were rules no test held to, such as a row found without its room or its holder. Each of those now fails one.
+  - **Evidence:** on 2026-12-22, the unit tests of `here.ts` ran in under a second. With each of its rules broken in turn, a test failed.
+  - **Evidence:** on 2026-12-24 a review planted 118 bugs in `rooms.ts`, `pass.ts` and the phone's sync modules. Of those, 107 failed a test, and the 2 real gaps in `rooms.ts`, a stale state vector stored by `take` and by `create`, each now fail one.
   - **A test of who owns a row names its holders,** in an order it chooses. A holder made at random for each browser never put one holder in two rooms, and left a search by phone alone finding the right row by luck.
   - **Option not taken: plain functions that take the time, with the handlers left untested.** That tests each rule's arithmetic. The handlers' logic is in their queries and indexes, which it wouldn't run.
   - **Option not taken: the service tests alone.** They keep the waits, and their coverage can't count, since a test on real time is no unit test.

@@ -6,8 +6,8 @@ export type RoomLoader<Room> = (roomId: RoomId) => Promise<Room>;
 
 /**
  * An open room, and how to disconnect it for a while, connect it again, and leave it for good.
- * `whenIdle` calls back once the server has every edit this phone made, or has given up on the
- * connection, so it's safe to disconnect.
+ * `whenIdle` calls back once the server has every edit this phone made, or at once when the room
+ * has no connection, so it's safe to disconnect.
  */
 export type OpenedRoom<Room> = {
   readonly value: Room;

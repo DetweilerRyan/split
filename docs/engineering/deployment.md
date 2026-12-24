@@ -27,12 +27,18 @@ A preview serves the app's [Storybook](stories.md) beside the app, at `/storyboo
 
 ## Convex
 
-Rooms sync through [Convex](../../convex/README.md). Every Vercel build deploys `convex/` first, then builds the app against that deployment, through `npm run build:vercel`.
+Rooms sync through [Convex](../../convex/README.md). Every Vercel build runs `npm run build:vercel`, which is Convex's `convex deploy`. It finds the deployment, builds the app against that deployment's address, then pushes `convex/` to it. Vercel puts the build live only after all of that succeeds.
 
 - **Production deploys to the Convex project's production deployment,** and each preview to a deployment of its own, named after its branch. The deploy key says which.
 - **Give Vercel's Production environment a production deploy key, and Preview a preview deploy key,** each as `CONVEX_DEPLOY_KEY`. A build without one fails.
 - **Never set `NEXT_PUBLIC_CONVEX_URL` in Vercel.** The deploy step gives the build its own deployment's address.
 - **Set up the keys for [room passes](../../convex/README.md#who-may-open-a-room) in both environments,** as below. A deployment without the public key refuses to deploy, and a build without the private key fails.
+- **Nothing checks that the two keys are a pair.** With a mismatch every build passes and no room opens: the MCP tool then answers that the server isn't set up, and `/api/room-pass` still gives passes Convex refuses. After setting or replacing keys, open a room on the deploy.
+- **Nothing refuses a preview deploy key in Production.** Production would then deploy to a preview deployment, which Convex deletes. Convex refuses only the opposite, a production key in a preview build.
+- **The functions go live before the app that calls them,** so for a moment the app before it calls the new ones. Change a function so that the last app still works with it, or change it in two deploys.
+- **A preview's Convex deployment is deleted after 5 days,** or 14 on a paid plan, as [Convex's documentation](https://docs.convex.dev/production/multiple-deployments) says. An older preview then opens no room until it's redeployed.
+- **Every phone with a room showing calls Convex every 10 seconds,** to stay on the room's list: about 8,640 calls a day for each. Convex's free plan allows 1,000,000 function calls a month, which is about 115 days of one phone, as its [limits](https://docs.convex.dev/production/state/limits) said on 2026-12-24.
+- **`CONVEX_DEPLOY_KEY` is also in the running app's environment,** since Vercel gives a function every variable of its environment. The app never reads it.
 
 ### Setting up the keys
 

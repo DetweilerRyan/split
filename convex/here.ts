@@ -102,7 +102,6 @@ type Phone = { readonly roomId: string; readonly phone: string };
 
 /** The holder's row for the phone on the room's list, or null. */
 async function hereRow(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
   db: GenericDatabaseReader<DataModel>,
   owner: string,
   { roomId, phone }: Phone,
@@ -115,7 +114,6 @@ async function hereRow(
 
 /** The holder's row of when the phone last spoke, or null. */
 async function heardRow(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
   db: GenericDatabaseReader<DataModel>,
   owner: string,
   { roomId, phone }: Phone,
@@ -175,7 +173,6 @@ async function takeOffQuiet(
 
 /** Fails when the room's list has no place for another of the holder's phones. */
 async function checkPlaceFor(
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
   db: GenericDatabaseReader<DataModel>,
   owner: string,
   roomId: string,

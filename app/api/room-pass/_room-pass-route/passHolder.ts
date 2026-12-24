@@ -94,34 +94,32 @@ async function holderOfLastPass(
   return pass.exp * 1000 > now() - LAST_PASS_GOOD_FOR_MS ? pass.sub : null;
 }
 
-/**
- * The id this server gave the browser before: the one in the first of its cookies this server
- * signed, or else on the last pass it sends for `roomId`. Null for a browser with neither.
- */
-async function knownHolder(
-  request: Asked,
-  deps: PassHolderDeps,
-  roomId: RoomId,
-): Promise<SessionUserId | null> {
+/** The id in the first of the browser's cookies this server signed, or null with none. */
+async function holderInCookie(request: Asked, deps: PassHolderDeps): Promise<SessionUserId | null> {
   const secure = isSecure(request, deps.alwaysSecure);
   for (const sent of cookiesIn(request.headers.get('cookie'), secure)) {
     const holder = holderSchema.safeParse(await readSignedJwt(sent, deps.key(), deps.subtle)).data;
     if (holder !== undefined) return holder.sub;
   }
-  return holderOfLastPass(request, deps, roomId);
+  return null;
 }
 
 /**
- * The id of the browser that sent `request` for a pass to `roomId`: the one this server gave it
- * before, or else a new one. `setCookie` is the header that has the browser keep it for a year from now. Throws what
- * `key` throws.
+ * The id of the browser that sent `request` for a pass to `roomId`: the one in its cookie, or else
+ * on the last pass it sends for the room, or else a new one. `setCookie` is the header that has
+ * the browser keep it for a year from now. It's null for an id taken from a pass: a pass counts
+ * for its own room and a day, and a cookie made from one would count for every room, for a year.
+ * Throws what `key` throws.
  */
 export async function passHolder(
   request: Asked,
   deps: PassHolderDeps,
   roomId: RoomId,
-): Promise<{ readonly id: SessionUserId; readonly setCookie: string }> {
-  const id = (await knownHolder(request, deps, roomId)) ?? deps.newId();
+): Promise<{ readonly id: SessionUserId; readonly setCookie: string | null }> {
+  const kept = await holderInCookie(request, deps);
+  const onLastPass = kept === null ? await holderOfLastPass(request, deps, roomId) : null;
+  if (onLastPass !== null) return { id: onLastPass, setCookie: null };
+  const id = kept ?? deps.newId();
   const token = await signJwt({ aud: HOLDER_AUDIENCE, sub: id }, deps.key(), deps.subtle);
   // A page served over plain HTTP, as in development, can't be sent a `Secure` cookie.
   const secure = isSecure(request, deps.alwaysSecure);
@@ -135,7 +133,7 @@ export async function passHolder(
 /**
  * What issues passes to the browser that sent `request`, whatever id it asks under: `issue` gives
  * `issuer`'s pass for the browser's own id. `setCookie` then gives the header that has the browser
- * keep its id, or null when no pass was issued.
+ * keep its id, or null when no pass was issued, or its id came from its last pass.
  */
 export function issuerForHolder(
   request: Asked,

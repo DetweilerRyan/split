@@ -147,7 +147,8 @@ async function leaveOverHttp(
   args: { readonly roomId: RoomId; readonly phone: string },
 ): Promise<void> {
   if (token === null) return;
-  const answer = await post(`${url}/api/mutation`, {
+  // From the deployment's root, whatever slash the address ends in.
+  const answer = await post(new URL('/api/mutation', url).href, {
     method: 'POST',
     keepalive: true,
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },

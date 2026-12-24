@@ -4,6 +4,13 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
+import {
+  MOST_ROOM_BYTES,
+  NO_PASS,
+  ROOM_EXISTS,
+  ROOM_IS_TOO_LARGE,
+  UPDATE_IS_INCOMPLETE,
+} from '@/domain/room/roomRefusals';
 
 import { testBackend } from './schema.testing';
 
@@ -39,6 +46,19 @@ function docWith(names: Readonly<Record<string, string>>, from?: Y.Doc): Y.Doc {
   return doc;
 }
 
+/** A document whose one value takes about `bytes` bytes. */
+function docOf(bytes: number): Y.Doc {
+  return docWith({ big: 'x'.repeat(bytes) });
+}
+
+/** A phone's second edit without its first, which no document that lacks the first can take. */
+function laterEditAlone(): Uint8Array {
+  const doc = docWith({ a: 'Ana' });
+  const before = Y.encodeStateVector(doc);
+  doc.getMap('people').set('b', 'Bob');
+  return Y.encodeStateAsUpdate(doc, before);
+}
+
 function peopleIn(doc: Y.Doc): unknown {
   return doc.getMap('people').toJSON();
 }
@@ -60,6 +80,8 @@ function backendWith() {
         server.mutation(take, { roomId, update: bufferOf(Y.encodeStateAsUpdate(doc)) }),
       take: async (update: Readonly<Uint8Array>) =>
         server.mutation(take, { roomId, update: bufferOf(update) }),
+      createWith: async (update: Readonly<Uint8Array>) =>
+        server.mutation(create, { roomId, update: bufferOf(update) }),
       create: async (doc: Y.Doc) =>
         server.mutation(create, { roomId, update: bufferOf(Y.encodeStateAsUpdate(doc)) }),
       sent,
@@ -101,6 +123,11 @@ describe("the server's copy of a room", () => {
 
     const { vector } = await server.version();
     expect(new Uint8Array(vector)).toEqual(Y.encodeStateVector(ana));
+
+    // And of what it holds after each later change.
+    const both = docWith({ b: 'Bob' }, ana);
+    await server.send(both);
+    expect(new Uint8Array((await server.version()).vector)).toEqual(Y.encodeStateVector(both));
   });
 
   it('keeps each room apart', async () => {
@@ -173,16 +200,65 @@ describe('making a room', () => {
     expect(peopleIn(await server.fetched())).toEqual({ a: 'Ana' });
   });
 
+  it('gives the state vector of what it was made with', async () => {
+    const server = backendWith().browser(newRoomId());
+    const ana = docWith({ a: 'Ana' });
+    await server.create(ana);
+
+    expect(new Uint8Array((await server.version()).vector)).toEqual(Y.encodeStateVector(ana));
+  });
+
+  it('refuses an update it can’t take whole, and one too large to keep, and makes no room', async () => {
+    const server = backendWith().browser(newRoomId());
+
+    await expect(server.createWith(laterEditAlone())).rejects.toMatchObject({
+      data: UPDATE_IS_INCOMPLETE,
+    });
+    await expect(server.create(docOf(MOST_ROOM_BYTES))).rejects.toMatchObject({
+      data: ROOM_IS_TOO_LARGE,
+    });
+    expect((await server.version()).rev).toBe(0);
+  });
+
   it('fails for a room that exists, and leaves it as it was', async () => {
     const server = backendWith().browser(newRoomId());
     await server.send(docWith({ a: 'Ana' }));
 
-    await expect(server.create(docWith({ b: 'Bob' }))).rejects.toThrow('already exists');
+    await expect(server.create(docWith({ b: 'Bob' }))).rejects.toMatchObject({ data: ROOM_EXISTS });
     expect(peopleIn(await server.fetched())).toEqual({ a: 'Ana' });
   });
 });
 
 describe('what the server refuses', () => {
+  it('refuses an update that depends on edits it lacks, and keeps the room', async () => {
+    const server = backendWith().browser(newRoomId());
+    await server.send(docWith({ a: 'Ana' }));
+
+    await expect(server.take(laterEditAlone())).rejects.toMatchObject({
+      data: UPDATE_IS_INCOMPLETE,
+    });
+    expect((await server.version()).rev).toBe(1);
+    expect(peopleIn(await server.fetched())).toEqual({ a: 'Ana' });
+  });
+
+  it('refuses an update that would make the room too large to keep, and keeps the room', async () => {
+    const server = backendWith().browser(newRoomId());
+    await server.send(docWith({ a: 'Ana' }));
+
+    await expect(server.send(docOf(MOST_ROOM_BYTES))).rejects.toMatchObject({
+      data: ROOM_IS_TOO_LARGE,
+    });
+    expect(peopleIn(await server.fetched())).toEqual({ a: 'Ana' });
+  });
+
+  it('takes a room of nearly the most it keeps', async () => {
+    const server = backendWith().browser(newRoomId());
+
+    await server.send(docOf(MOST_ROOM_BYTES - 4096));
+
+    expect((await server.version()).rev).toBe(1);
+  });
+
   it("refuses a room id that isn't one, to write or to make", async () => {
     const backend = backendWith();
     const bad = 'not a room' as RoomId;
@@ -210,10 +286,16 @@ describe('a caller without a pass for the room', () => {
     const { asNobody } = backendWith();
     const roomId = newRoomId();
 
-    await expect(asNobody.query(version, { roomId })).rejects.toThrow('no pass');
-    await expect(asNobody.query(missing, { roomId, vector })).rejects.toThrow('no pass');
-    await expect(asNobody.mutation(take, { roomId, update })).rejects.toThrow('no pass');
-    await expect(asNobody.mutation(create, { roomId, update })).rejects.toThrow('no pass');
+    await expect(asNobody.query(version, { roomId })).rejects.toMatchObject({ data: NO_PASS });
+    await expect(asNobody.query(missing, { roomId, vector })).rejects.toMatchObject({
+      data: NO_PASS,
+    });
+    await expect(asNobody.mutation(take, { roomId, update })).rejects.toMatchObject({
+      data: NO_PASS,
+    });
+    await expect(asNobody.mutation(create, { roomId, update })).rejects.toMatchObject({
+      data: NO_PASS,
+    });
   });
 
   it('is refused by every function, with a pass for another room', async () => {
@@ -221,9 +303,11 @@ describe('a caller without a pass for the room', () => {
     const roomId = newRoomId();
     const other = backend.as(newRoomId());
 
-    await expect(other.query(version, { roomId })).rejects.toThrow('no pass');
-    await expect(other.query(missing, { roomId, vector })).rejects.toThrow('no pass');
-    await expect(other.mutation(take, { roomId, update })).rejects.toThrow('no pass');
-    await expect(other.mutation(create, { roomId, update })).rejects.toThrow('no pass');
+    await expect(other.query(version, { roomId })).rejects.toMatchObject({ data: NO_PASS });
+    await expect(other.query(missing, { roomId, vector })).rejects.toMatchObject({ data: NO_PASS });
+    await expect(other.mutation(take, { roomId, update })).rejects.toMatchObject({ data: NO_PASS });
+    await expect(other.mutation(create, { roomId, update })).rejects.toMatchObject({
+      data: NO_PASS,
+    });
   });
 });

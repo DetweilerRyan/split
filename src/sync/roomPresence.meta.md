@@ -5,7 +5,7 @@ The reasons for [room presence](roomPresence.readme.md). Where an entry cites th
 ## Why our own
 
 - **The module is ours, not `@convex-dev/presence` 0.4.1.** That works the same way, but brings about 1,900 lines and a background worker, and it's a further dependency to approve. Its call to leave is guarded by a token the server gives each session.
-- **It lists people, not phones.** A reloaded page is a new phone. On 2026-12-17, with phones listed, reloading two real phones showed three people in the room for about 30 s.
+- **A caller shows people, not phones,** as [`yjsProvider.ts`](yjsProvider.ts) does. A reloaded page is a new phone. On 2026-12-17, with phones shown, reloading two real phones showed three people in the room for about 30 s.
 
 ## Noticing a dead connection
 

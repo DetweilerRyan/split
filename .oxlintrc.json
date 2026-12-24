@@ -2018,6 +2018,7 @@
         "src/domain/room/roomId.ts",
         "src/domain/room/roomList.ts",
         "src/domain/room/roomPass.ts",
+        "src/domain/room/roomRefusals.ts",
         "src/domain/user/sessionUserId.ts"
       ],
       "rules": {

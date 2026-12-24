@@ -503,7 +503,7 @@ describe("who's here", () => {
     link.lists([mine, row(bea.id)]);
     expect(store.getSnapshot().whoIsHere).toStrictEqual({
       status: 'online',
-      here: [{ id: `${bea.id} 1`, name: 'Bea', participantId: bea.id }],
+      here: [{ id: bea.id, name: 'Bea', participantId: bea.id }],
     });
     room.leave();
   });
@@ -519,7 +519,7 @@ describe("who's here", () => {
     room.leave();
   });
 
-  it('lists each other phone that has said who it is, by the name the receipt gives its person, or as a guest', async () => {
+  it('lists each other person once, however many phones they are on, by the name the receipt gives them or as a guest', async () => {
     const { store, link, room } = await opened();
     const bea = named(store, 'Bea');
     const carlo = named(store, 'Carlo');
@@ -541,11 +541,10 @@ describe("who's here", () => {
     expect(store.getSnapshot().whoIsHere).toStrictEqual({
       status: 'online',
       here: [
-        { id: `${carlo.id} 1`, name: 'Carlo', participantId: carlo.id },
-        { id: `${bea.id} 1`, name: 'Bea', participantId: bea.id },
-        { id: `${carlo.id} 2`, name: 'Carlo', participantId: carlo.id },
-        { id: `${stranger} 1`, name: 'Guest', participantId: stranger },
-        { id: 'not a person id 1', name: 'Guest' },
+        { id: carlo.id, name: 'Carlo', participantId: carlo.id },
+        { id: bea.id, name: 'Bea', participantId: bea.id },
+        { id: stranger, name: 'Guest', participantId: stranger },
+        { id: 'not a person id', name: 'Guest' },
       ],
     });
     room.leave();
@@ -573,8 +572,8 @@ describe("who's here", () => {
     expect(store.getSnapshot().whoIsHere).toStrictEqual({
       status: 'online',
       here: [
-        { id: `${bea.id} 1`, name: 'Bea', participantId: bea.id },
-        { id: `${carlo.id} 1`, name: 'Carlo', participantId: carlo.id },
+        { id: bea.id, name: 'Bea', participantId: bea.id },
+        { id: carlo.id, name: 'Carlo', participantId: carlo.id },
       ],
     });
 
@@ -587,7 +586,7 @@ describe("who's here", () => {
     const { store, link, scheduler, room } = await opened();
     const bea = named(store, 'Bea');
     const carlo = named(store, 'Carlo');
-    const beaHere = { id: `${bea.id} 1`, name: 'Bea', participantId: bea.id };
+    const beaHere = { id: bea.id, name: 'Bea', participantId: bea.id };
     link.up();
     link.lists([mine, row(bea.id)]);
 
@@ -625,7 +624,7 @@ describe("who's here", () => {
 
     expect(store.getSnapshot().whoIsHere).toStrictEqual({
       status: 'online',
-      here: [{ id: `${carlo.id} 1`, name: 'Carlo', participantId: carlo.id }],
+      here: [{ id: carlo.id, name: 'Carlo', participantId: carlo.id }],
     });
     room.leave();
   });
@@ -699,7 +698,7 @@ describe("who's here", () => {
     link.lists([mine, row(bea.id)]);
     expect(store.getSnapshot().whoIsHere).toStrictEqual({
       status: 'online',
-      here: [{ id: `${bea.id} 1`, name: 'Bea', participantId: bea.id }],
+      here: [{ id: bea.id, name: 'Bea', participantId: bea.id }],
     });
     room.leave();
   });
@@ -732,6 +731,28 @@ describe("who's here", () => {
 
     expect(made.onError.mock.calls).toStrictEqual([[error]]);
     expect(room.provider.store.getSnapshot().whoIsHere).toStrictEqual({ status: 'opening' });
+    room.leave();
+  });
+
+  it('shows who is here to a phone the server keeps off its list for another reason', async () => {
+    const made = setup();
+    const refusal = new Error('One browser has at most 8 phones in a room.');
+    made.convex.refuses(refusal);
+    const room = await made.open();
+    const { store } = room.provider;
+    const bea = named(store, 'Bea');
+    const link = made.convex.connection();
+    await settled();
+    expect(store.getSnapshot().whoIsHere).toStrictEqual({ status: 'opening' });
+
+    link.up();
+    link.lists([row(bea.id)]);
+
+    expect(made.onError.mock.calls).toStrictEqual([[refusal]]);
+    expect(store.getSnapshot().whoIsHere).toStrictEqual({
+      status: 'online',
+      here: [{ id: bea.id, name: 'Bea', participantId: bea.id }],
+    });
     room.leave();
   });
 
@@ -769,7 +790,7 @@ describe("a present person's name", () => {
 
     expect(store.getSnapshot().whoIsHere).toStrictEqual({
       status: 'online',
-      here: [{ id: `${ana.id} 1`, name: 'Ana', participantId: ana.id }],
+      here: [{ id: ana.id, name: 'Ana', participantId: ana.id }],
     });
   });
 
@@ -783,7 +804,7 @@ describe("a present person's name", () => {
 
     expect(store.getSnapshot().whoIsHere).toStrictEqual({
       status: 'online',
-      here: [{ id: `${ana.id} 1`, name: 'Anna', participantId: ana.id }],
+      here: [{ id: ana.id, name: 'Anna', participantId: ana.id }],
     });
   });
 
@@ -799,6 +820,20 @@ describe("a present person's name", () => {
     store.renameParticipant(ana.id, 'Anna');
 
     expect(store.getSnapshot().whoIsHere).toBe(offline);
+  });
+
+  it("is followed no more once the room's connection is closed", async () => {
+    const { store, link, room } = await opened();
+    const ana = named(store, 'Ana');
+    link.up();
+    link.lists([mine, row(ana.id)]);
+    room.disconnect();
+    expect(store.getSnapshot().whoIsHere).toStrictEqual({ status: 'opening' });
+
+    store.renameParticipant(ana.id, 'Anna');
+
+    expect(store.getSnapshot().whoIsHere).toStrictEqual({ status: 'opening' });
+    room.leave();
   });
 });
 
@@ -986,6 +1021,31 @@ describe("closing the room's connection, and opening it again", () => {
     room.leave();
   });
 
+  it('stops keeping the phone on the list before it closes the connection, so by then it follows the page no more', async () => {
+    const { convex, page, deps } = setup();
+    /** How many of the page's events the room followed each time it closed a connection. */
+    const followed: number[] = [];
+    const room = await openRoom(roomId, roomConfig, {
+      ...deps,
+      connect: (id) => {
+        const link = convex.connect(id);
+        return {
+          ...link,
+          close: async () => {
+            followed.push(page.listening());
+            return link.close();
+          },
+        };
+      },
+    });
+    expect(page.listening()).toBeGreaterThan(0);
+
+    room.disconnect();
+
+    expect(followed).toStrictEqual([0]);
+    room.leave();
+  });
+
   it('closes a connection only once, however often it is told to', async () => {
     const { link, room } = await opened();
 
@@ -1051,6 +1111,27 @@ describe("closing the room's connection, and opening it again", () => {
     room.leave();
   });
 
+  it('no longer says who is here once its connection is closed, however long it stays so', async () => {
+    const { scheduler, link, store, room } = await opened();
+    const bea = named(store, 'Bea');
+    link.up();
+    link.lists([mine, row(bea.id)]);
+    expect(store.getSnapshot().whoIsHere).toMatchObject({ status: 'online' });
+
+    room.disconnect();
+    expect(store.getSnapshot().whoIsHere).toStrictEqual({ status: 'opening' });
+    scheduler.advance(100_000);
+    expect(store.getSnapshot().whoIsHere).toStrictEqual({ status: 'opening' });
+
+    // Opened again with no network, it's offline once the wait for a connection is up.
+    room.reconnect();
+    scheduler.advance(LOST_AFTER_MS - 1);
+    expect(store.getSnapshot().whoIsHere).toStrictEqual({ status: 'opening' });
+    scheduler.advance(1);
+    expect(store.getSnapshot().whoIsHere).toStrictEqual({ status: 'offline', wereHere: [] });
+    room.leave();
+  });
+
   it('shows who is here over the new connection once it is up and lists the phone under its new id', async () => {
     const { convex, link, store, room } = await opened();
     const bea = named(store, 'Bea');
@@ -1060,15 +1141,15 @@ describe("closing the room's connection, and opening it again", () => {
     room.reconnect();
     const next = convex.connection(2);
 
-    // The old connection says nothing more to the room.
+    // The old connection says nothing more to the room, which no longer knows who's here.
     link.lists([mine, row(bea.id)]);
-    expect(store.getSnapshot().whoIsHere).toStrictEqual({ status: 'online', here: [] });
+    expect(store.getSnapshot().whoIsHere).toStrictEqual({ status: 'opening' });
 
     next.up();
     next.lists([{ ...mine, phone: 'phone-2' }, row(bea.id)]);
     expect(store.getSnapshot().whoIsHere).toStrictEqual({
       status: 'online',
-      here: [{ id: `${bea.id} 1`, name: 'Bea', participantId: bea.id }],
+      here: [{ id: bea.id, name: 'Bea', participantId: bea.id }],
     });
     room.leave();
   });

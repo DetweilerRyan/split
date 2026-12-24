@@ -6,10 +6,16 @@ import {
   mutationGeneric,
   queryGeneric,
 } from 'convex/server';
-import { v } from 'convex/values';
+import { ConvexError, v } from 'convex/values';
 import * as Y from 'yjs';
 
 import { parseRoomId } from '@/domain/room/roomId';
+import {
+  MOST_ROOM_BYTES,
+  ROOM_EXISTS,
+  ROOM_IS_TOO_LARGE,
+  UPDATE_IS_INCOMPLETE,
+} from '@/domain/room/roomRefusals';
 
 import { checkPass } from './pass';
 import type schema from './schema';
@@ -70,24 +76,33 @@ export const missing = query({
   },
 });
 
-/** The document `stored` makes, and whether applying `update` to it changes anything. */
+/**
+ * The document `stored` makes with `update` applied, and whether that changed anything. It refuses
+ * an update the document can't take whole, and one that makes the room too large to keep.
+ */
 function merged(stored: ArrayBuffer | null, update: ArrayBuffer) {
-  const doc = new Y.Doc();
-  if (stored !== null) Y.applyUpdate(doc, new Uint8Array(stored));
-  let changed = false;
-  doc.on('update', () => {
-    changed = true;
+  const room = new Y.Doc();
+  if (stored !== null) Y.applyUpdate(room, new Uint8Array(stored));
+  const seen = { changed: false };
+  room.on('update', () => {
+    seen.changed = true;
   });
-  Y.applyUpdate(doc, new Uint8Array(update));
-  return {
-    changed,
-    doc: bufferOf(Y.encodeStateAsUpdate(doc)),
-    vector: bufferOf(Y.encodeStateVector(doc)),
-  };
+  Y.applyUpdate(room, new Uint8Array(update));
+  // Yjs holds back what depends on edits it hasn't got, and would store and send it on for good.
+  // An honest phone sends everything the server lacks, so nothing of its update is held back.
+  if (room.store.pendingStructs !== null || room.store.pendingDs !== null) {
+    throw new ConvexError(UPDATE_IS_INCOMPLETE);
+  }
+  const doc = bufferOf(Y.encodeStateAsUpdate(room));
+  const vector = bufferOf(Y.encodeStateVector(room));
+  if (seen.changed && doc.byteLength + vector.byteLength > MOST_ROOM_BYTES) {
+    throw new ConvexError(ROOM_IS_TOO_LARGE);
+  }
+  return { changed: seen.changed, doc, vector };
 }
 
 function checkRoomId(roomId: string): void {
-  if (parseRoomId(roomId) === null) throw new Error(`"${roomId}" isn't a room's id.`);
+  if (parseRoomId(roomId) === null) throw new Error("That isn't a room's id.");
 }
 
 /**
@@ -119,9 +134,7 @@ export const create = mutation({
   handler: async function create(ctx, { roomId, update }) {
     await checkPass(ctx.auth, roomId);
     checkRoomId(roomId);
-    if ((await rowOf(ctx.db, roomId)) !== null) {
-      throw new Error(`The room "${roomId}" already exists.`);
-    }
+    if ((await rowOf(ctx.db, roomId)) !== null) throw new ConvexError(ROOM_EXISTS);
     const { doc, vector } = merged(null, update);
     await ctx.db.insert('rooms', { roomId, doc, vector, rev: 1 });
     return null;

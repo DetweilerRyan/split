@@ -61,6 +61,8 @@ Each [CI](../ci.md) run runs every one.
 
 If a run won't start with "Convex's backend isn't downloaded", run `node test-environment/prepareConvexBackend.ts`.
 
+If it won't start with "Port … is taken", a run that was killed outright left its backend going. The message gives the command that stops it.
+
 ## Changing this document
 
 The reasons for these rules are in [service-testing.meta.md](service-testing.meta.md). Read it only when changing or questioning a rule here.

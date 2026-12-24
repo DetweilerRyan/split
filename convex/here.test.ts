@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
 import { ROOM_IS_FULL } from '@/domain/room/roomList';
+import { NO_PASS } from '@/domain/room/roomRefusals';
 import { type SessionUserId, createSessionUserId } from '@/domain/user/sessionUserId';
 
 import { testBackend } from './schema.testing';
@@ -385,9 +386,11 @@ describe('a caller without a pass for the room', () => {
     const { roomId, server } = calling(newRoomId());
     const phone = { roomId, phone: 'a' };
 
-    await expect(server.query(list, phone)).rejects.toThrow(/has no pass for the room/);
-    await expect(server.mutation(say, { ...phone, person: null })).rejects.toThrow(/no pass/);
-    await expect(server.mutation(away, phone)).rejects.toThrow(/no pass/);
-    await expect(server.mutation(leave, phone)).rejects.toThrow(/no pass/);
+    await expect(server.query(list, phone)).rejects.toMatchObject({ data: NO_PASS });
+    await expect(server.mutation(say, { ...phone, person: null })).rejects.toMatchObject({
+      data: NO_PASS,
+    });
+    await expect(server.mutation(away, phone)).rejects.toMatchObject({ data: NO_PASS });
+    await expect(server.mutation(leave, phone)).rejects.toMatchObject({ data: NO_PASS });
   });
 });

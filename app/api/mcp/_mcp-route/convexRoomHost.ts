@@ -6,6 +6,7 @@ import { convexToJson } from 'convex/values';
 import { z } from 'zod';
 
 import type { RoomId } from '@/domain/room/roomId';
+import { NO_PASS, ROOM_EXISTS } from '@/domain/room/roomRefusals';
 
 /**
  * The server isn't set up to make rooms: a setting is missing or malformed, or Convex refused the
@@ -24,8 +25,15 @@ export function isServerNotSetUp(error: unknown): boolean {
 /** What Convex answers a function called over HTTP: that it ran, or why it didn't. */
 const answerSchema = z.union([
   z.object({ status: z.literal('success') }),
-  z.object({ status: z.literal('error'), errorMessage: z.string() }),
+  // `errorData` is what a function refused with, as src/domain/room/roomRefusals.ts lists.
+  z.object({
+    status: z.literal('error'),
+    errorMessage: z.string(),
+    errorData: z.unknown().optional(),
+  }),
 ]);
+
+type Answer = z.infer<typeof answerSchema>;
 
 export type ConvexRoomHostDeps = {
   /** The Convex deployment's address. Throws a `ServerNotSetUpError` when it isn't set. */
@@ -56,27 +64,23 @@ export type ConvexRoomHost = {
   readonly create: (roomId: RoomId, update: Readonly<Uint8Array>) => Promise<void>;
 };
 
-/** What Convex said, as text, however it answered. */
-function reasonIn(status: number, body: string): string {
-  let parsed: unknown = null;
+/** Convex's answer, read, or null when it's none this knows. */
+function answerIn(body: string): Answer | null {
   try {
-    parsed = JSON.parse(body);
+    return answerSchema.safeParse(JSON.parse(body)).data ?? null;
   } catch {
-    // Not JSON: the text itself says what there is to say.
+    // Not JSON.
+    return null;
   }
-  const answer = answerSchema.safeParse(parsed).data;
-  const said = answer?.status === 'error' ? answer.errorMessage : body;
-  return `Convex answered "${String(status)}" with ${JSON.stringify(said)}.`;
 }
 
-/** Whether Convex's answer says `rooms:create` ran. */
-function ranIn(status: number, body: string): boolean {
-  if (status !== 200) return false;
-  try {
-    return answerSchema.safeParse(JSON.parse(body)).data?.status === 'success';
-  } catch {
-    return false;
+/** What Convex said, as text, however it answered. */
+function reasonIn(status: number, body: string, answer: Answer | null): string {
+  if (answer?.status === 'error' && answer.errorData === ROOM_EXISTS) {
+    return 'The room already exists.';
   }
+  const said = answer?.status === 'error' ? answer.errorMessage : body;
+  return `Convex answered "${String(status)}" with ${JSON.stringify(said)}.`;
 }
 
 /** A room host over the Convex deployment `deps.url` names, read on each call. */
@@ -97,10 +101,12 @@ export function convexRoomHost(deps: ConvexRoomHostDeps): ConvexRoomHost {
         signal: AbortSignal.timeout(deps.timeoutMs),
       });
       const body = await answer.text();
-      if (ranIn(answer.status, body)) return;
-      const reason = reasonIn(answer.status, body);
+      const said = answerIn(body);
+      if (answer.status === 200 && said?.status === 'success') return;
+      const reason = reasonIn(answer.status, body, said);
       // Convex takes no pass it can't check: the deployment has no key, or another's.
-      if (answer.status === 401 || answer.status === 403 || body.includes('no pass for the room')) {
+      const refusedPass = said?.status === 'error' && said.errorData === NO_PASS;
+      if (answer.status === 401 || answer.status === 403 || refusedPass) {
         throw new ServerNotSetUpError(`Convex refused the pass this server signed: ${reason}`);
       }
       throw new Error(reason);

@@ -74,7 +74,7 @@ export async function createReceiptRoom(
   };
 }
 
-/** The error for a server set up wrong, such as a missing or refused secret key. */
+/** The error for a server set up wrong, such as a missing key, or one Convex doesn't take. */
 function notSetUp(error: unknown): CallToolResult {
   return toolError(
     `SplitSmart's server isn't set up to create rooms: ${reason(error)} No link was made. Tell the user, and don't retry.`,

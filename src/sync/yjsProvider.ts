@@ -80,28 +80,26 @@ export type OpenRoomDeps = {
 } & NewIds;
 
 /**
- * The other people on the server's list, leaving out this phone's own row and any phone that
- * hasn't said who it is yet, so a newcomer stays out of presence until they've joined. Each phone
- * is listed, so a person with two shows twice. A person the receipt doesn't name shows as a guest.
+ * The other people on the server's list, each once however many phones they're on: a reloaded
+ * page is a new phone, and its old row may stay for a while. It leaves out this phone's own row,
+ * and any phone that hasn't said who it is yet, so a newcomer stays out of presence until they've
+ * joined. A person the receipt doesn't name shows as a guest.
  */
 function othersOn(
   here: readonly Here[],
   store: Pick<ReceiptStore, 'getSnapshot'>,
 ): readonly Person[] {
   const { participants } = store.getSnapshot();
-  const phones = new Map<string, number>();
-  return here.flatMap(({ mine, person }) => {
-    if (mine || person === null) return [];
-    const phone = (phones.get(person) ?? 0) + 1;
-    phones.set(person, phone);
+  const people = new Set(
+    here.flatMap(({ mine, person }) => (mine || person === null ? [] : person)),
+  );
+  return [...people].map((person) => {
     const participantId = parseParticipantId(person);
-    return [
-      {
-        id: `${person} ${String(phone)}`,
-        name: participants.find(({ id }) => id === participantId)?.name ?? 'Guest',
-        ...(participantId !== null ? { participantId } : {}),
-      },
-    ];
+    return {
+      id: person,
+      name: participants.find(({ id }) => id === participantId)?.name ?? 'Guest',
+      ...(participantId !== null ? { participantId } : {}),
+    };
   });
 }
 
@@ -171,11 +169,21 @@ function followWhoIsHere(
       everListed = false;
       update({ kind: 'refused' });
     },
+    /**
+     * The server put the phone on no list, for another reason than a full one, such as a ninth
+     * tab of one browser. The phone still has the room, so the list counts without it.
+     */
+    keptOff() {
+      everListed = true;
+      check();
+    },
+    /** The connection is closed. Whoever was here is no longer known, until the next one says. */
     stop() {
       stopCountDown();
       stopConnection();
       stopList();
       stopNames();
+      store.setWhoIsHere({ status: 'opening' });
     },
   };
 }
@@ -262,8 +270,12 @@ function connectRoom(
       page: deps.page,
       scheduler,
       onError: (error) => {
-        if (error instanceof ConvexError && error.data === ROOM_IS_FULL) who.refused();
-        else onError(error);
+        if (error instanceof ConvexError && error.data === ROOM_IS_FULL) {
+          who.refused();
+          return;
+        }
+        who.keptOff();
+        onError(error);
       },
     },
   );

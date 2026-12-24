@@ -140,6 +140,20 @@ describe('passHolder', () => {
       expect((await withLast(await passOf({ exp: seconds - 23 * 3600 }))).id).toBe(id);
     });
 
+    it('gives no cookie for an id it took from a pass, which would count for every room, for a year', async () => {
+      expect((await withLast(await passOf({}))).setCookie).toBeNull();
+    });
+
+    it('goes by its cookie over the last pass it sends, and keeps the cookie', async () => {
+      const first = await holderOf(requestWith(null));
+      const both = await holderOf(
+        requestWith(sentBack(first.setCookie), undefined, { [LAST_PASS_HEADER]: await passOf({}) }),
+      );
+
+      expect(both.id).toBe(first.id);
+      expect(both.setCookie).toContain(`${SECURE_HOLDER_COOKIE}=`);
+    });
+
     it.each<readonly [string, () => Promise<string>]>([
       ['another key signed', async () => passOf({}, keyOf(newRoomPassKeys().privateKey))],
       ['ended over a day ago', async () => passOf({ exp: seconds - 25 * 3600 })],

@@ -10,15 +10,15 @@ const presence = joinRoomPresence(
   { server, page: window, scheduler, onError: reportError },
 );
 presence.as(person); // once they've joined
-server.watchHere(phone, (here) => show(peopleOn(here)), reportError);
+server.watchHere(phone, (here) => show(here), reportError);
 presence.stop(); // as the room closes, before `server.close()`
 ```
 
 - **`phone`** is an id made for the list alone, such as a new UUID, of at most 64 characters. The list gives a phone's id only to its own browser.
 - **`server`** comes from `connectToConvex`, whose `socket` is `createDroppableSocket(window)`.
-- **Show nobody while `peopleOn` gives null.** The list may then hold phones that left long ago.
-- **Show `unnamed` phones as someone who hasn't joined.**
-- **Show each person in `away` as away,** not gone. Their page is hidden, as when their phone is locked. The server takes them off after 2 minutes of it.
+- **Show nobody until the list holds the phone's own row,** the one with `mine`. Until then it may hold phones that left long ago.
+- **Show each person once,** however many rows name them. A reloaded page is a new phone, and its old row may stay for 25 seconds.
+- **A row with `away` is a phone whose page is hidden,** as when it's locked. The server takes it off after 2 minutes of that. [`yjsProvider.ts`](yjsProvider.ts) shows such a person as here.
 - **Ask for passes with `requestRoomToken`,** giving it `signal`, and `last` in the header [`LAST_PASS_HEADER`](../domain/room/roomPass.ts) when it isn't null. `newAbort` is `() => new AbortController()`.
 - **`stop` takes the phone off once the server has answered what it last said,** or after a second without that answer. A page that closes can't wait, so its phone may stay listed for 25 s, or for 2 minutes if it was hidden first.
 

@@ -72,6 +72,8 @@ In testing conventions, [Fixing a bug](testing-conventions.md#fixing-a-bug) appl
 
 If the app won't start with "Convex's backend isn't downloaded", run `node test-environment/prepareConvexBackend.ts`.
 
+If it won't start with "Port … is taken", a run that was killed outright left its backend going. The message gives the command that stops it.
+
 ## Changing this document
 
 The reasons for these rules, their sources, and the options not taken are in [end-to-end-testing.meta.md](end-to-end-testing.meta.md). Read it only when changing or questioning a rule here.

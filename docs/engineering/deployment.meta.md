@@ -44,6 +44,10 @@ Why [deployment.md](deployment.md)'s rules are as they are. Read it only when ch
 - **A Vercel build without `ROOM_PASS_PRIVATE_KEY` fails,** production's too. No phone can open a room without a pass, and a deploy that can't open rooms shouldn't go out, as [below](#the-environments-variables).
 - **A preview deploy key in Preview, and a production one in Production.** Convex's CLI refuses a production key in a Vercel preview build.
 - **`--typecheck disable` and `--codegen disable`:** the definition of done already checks the types, and the code imports nothing generated.
+- **Storybook builds inside the deploy step's command,** with the app. Storybook loads `next.config.ts`, whose check of the environment needs the Convex deployment's address, and only that command is given it.
+  - **Evidence:** on 2026-12-24, `storybook build` with a preview's variables and no address exited 1, and with the address exited 0.
+  - **Option not taken: a config that skips the check for Storybook.** It would need a way to tell which program loads the config.
+- **The functions are pushed after the app is built,** which is the order `convex deploy --cmd` runs in, read in `convex` 1.51.2's `deploy.ts` on 2026-12-24. Vercel puts the build live only once its command ends, so the functions are still first to go live.
 
 ## The environment's variables
 

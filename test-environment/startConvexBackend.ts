@@ -12,6 +12,9 @@ import { join } from 'node:path';
 import { newRoomPassKeys } from '../scripts/room-pass-keys.ts';
 import { convexBackendProgram } from './convexBackend.ts';
 
+/** How long one run of the backend's or Convex's own command-line program may take. */
+const CLI_TIMEOUT_MS = 120_000;
+
 /** How long the backend may take to start answering. */
 const STARTUP_TIMEOUT_MS = 30_000;
 
@@ -40,6 +43,15 @@ async function freePort(): Promise<number> {
   });
   await new Promise((resolve) => server.close(resolve));
   return port;
+}
+
+/** Whether nothing listens on `port` at `hostname`. */
+async function isFree(port: number, hostname: string): Promise<boolean> {
+  const server = createServer();
+  return new Promise((resolve) => {
+    server.once('error', () => resolve(false));
+    server.listen(port, hostname, () => server.close(() => resolve(true)));
+  });
 }
 
 /** Resolves once `url` answers any request, or rejects after `STARTUP_TIMEOUT_MS`. */
@@ -74,13 +86,26 @@ export async function startConvexBackend(
       "Convex's backend isn't downloaded. Run `node test-environment/prepareConvexBackend.ts`.",
     );
   }
-  const folder = mkdtempSync(join(tmpdir(), `${name}-convex-`));
   const [listenPort, sitePort] = [port ?? (await freePort()), await freePort()];
+  // Another backend on the port, such as one a killed run left, would answer in this one's place.
+  if (!(await isFree(listenPort, hostname))) {
+    throw new Error(
+      `Port ${String(listenPort)} is taken, so Convex's backend can't start. If a killed run left one, \`pkill -f "instance-name ${name}"\` stops it.`,
+    );
+  }
+  const folder = mkdtempSync(join(tmpdir(), `${name}-convex-`));
   const url = `http://127.0.0.1:${String(listenPort)}`;
   const instance = ['--instance-name', name];
   const secret = ['--instance-secret', randomBytes(32).toString('hex')];
-  // The backend refuses to start while TZ is set.
-  const { TZ: _unset, ...env } = process.env;
+  // The backend refuses to start while TZ is set. And nothing here may reach a deployment of
+  // Convex's own: its CLI would take one named in the environment over the backend it's given.
+  const {
+    TZ: _tz,
+    CONVEX_DEPLOY_KEY: _deployKey,
+    CONVEX_DEPLOYMENT: _deployment,
+    CONVEX_DEPLOYMENT_TOKEN: _deploymentToken,
+    ...env
+  } = process.env;
   const backend = spawn(
     convexBackendProgram,
     [
@@ -88,6 +113,8 @@ export async function startConvexBackend(
       `--port=${String(listenPort)}`,
       `--site-proxy-port=${String(sitePort)}`,
       `--local-storage=${join(folder, 'files')}`,
+      // It would otherwise report to Convex now and then, and tests stay on this machine.
+      '--disable-beacon',
       ...instance,
       ...secret,
       join(folder, 'db.sqlite3'),
@@ -98,15 +125,11 @@ export async function startConvexBackend(
     backend.kill();
     rmSync(folder, { recursive: true, force: true });
   }
-  // A backend that stops as it starts, as when another holds its port, mustn't be mistaken for
-  // that other, which would answer in its place.
+  // However this process ends, the backend ends with it.
+  process.once('exit', stop);
   const stoppedEarly = new Promise<never>((_resolve, reject) => {
     backend.once('exit', (code) => {
-      reject(
-        new Error(
-          `Convex's backend stopped as it started, with code ${String(code)}. Is another running on port ${String(listenPort)}, such as one a killed run left? \`pkill -f convex-local-backend\` stops them all.`,
-        ),
-      );
+      reject(new Error(`Convex's backend stopped as it started, with code ${String(code)}.`));
     });
   });
   // Stopping it later is no failure to report.
@@ -114,15 +137,19 @@ export async function startConvexBackend(
   try {
     await Promise.race([answering(url), stoppedEarly]);
     const keygen = ['keygen', 'admin-key', ...instance, ...secret];
-    const adminKey = execFileSync(convexBackendProgram, keygen, { encoding: 'utf8', env }).trim();
-    const convexEnv = {
-      ...env,
-      CONVEX_SELF_HOSTED_URL: url,
-      CONVEX_SELF_HOSTED_ADMIN_KEY: adminKey,
-    };
+    const adminKey = execFileSync(convexBackendProgram, keygen, {
+      encoding: 'utf8',
+      env,
+      timeout: CLI_TIMEOUT_MS,
+    }).trim();
+    /** Convex's CLI, told the backend outright, so it reads no deployment from a file or variable. */
     function convex(...args: readonly string[]) {
       const program = 'node_modules/convex/bin/main.js';
-      execFileSync(process.execPath, [program, ...args], { env: convexEnv, stdio: 'pipe' });
+      execFileSync(process.execPath, [program, ...args, '--url', url, '--admin-key', adminKey], {
+        env,
+        stdio: 'pipe',
+        timeout: CLI_TIMEOUT_MS,
+      });
     }
     const passKeys = newRoomPassKeys();
     convex('env', 'set', 'ROOM_PASS_PUBLIC_KEYS', passKeys.publicKeys);

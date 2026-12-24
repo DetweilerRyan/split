@@ -217,10 +217,11 @@ describe('convexRoomHost', () => {
         status: 200,
         body: JSON.stringify({
           status: 'error',
-          errorMessage: `Uncaught Error: This phone has no pass for the room "${roomId}".`,
+          errorMessage: '[Request ID: 1a2b] Server Error',
+          errorData: 'no-pass',
         }),
       },
-      `Convex refused the pass this server signed: Convex answered "200" with ${JSON.stringify(`Uncaught Error: This phone has no pass for the room "${roomId}".`)}.`,
+      'Convex refused the pass this server signed: Convex answered "200" with "[Request ID: 1a2b] Server Error".',
     ],
   ])("rejects saying the server isn't set up when Convex %s", async (_what, answer, message) => {
     const error = await rejection(hostOver(fakePost(answer)).create(roomId, update));
@@ -228,6 +229,34 @@ describe('convexRoomHost', () => {
     expect(error).toBeInstanceOf(ServerNotSetUpError);
     expect(error).toMatchObject({ name: 'ServerNotSetUpError', message });
     expect(isServerNotSetUp(error)).toBe(true);
+  });
+
+  it('says the room exists when Convex refuses for that, whatever text comes with it', async () => {
+    const answer = {
+      status: 200,
+      body: JSON.stringify({
+        status: 'error',
+        errorMessage: '[Request ID: 1a2b] Server Error',
+        errorData: 'room-exists',
+      }),
+    };
+    const error = await rejection(hostOver(fakePost(answer)).create(roomId, update));
+
+    expect(error).toMatchObject({ name: 'Error', message: 'The room already exists.' });
+    expect(isServerNotSetUp(error)).toBe(false);
+  });
+
+  it('reads no refusal in an error’s text alone', async () => {
+    const answer = {
+      status: 200,
+      body: JSON.stringify({ status: 'error', errorMessage: 'no-pass room-exists' }),
+    };
+    const error = await rejection(hostOver(fakePost(answer)).create(roomId, update));
+
+    expect(error).toMatchObject({
+      name: 'Error',
+      message: 'Convex answered "200" with "no-pass room-exists".',
+    });
   });
 
   it('rejects with the error the address gave, unchanged, asking for no pass and posting nothing', async () => {
