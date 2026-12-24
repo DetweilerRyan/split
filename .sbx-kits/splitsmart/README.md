@@ -1,6 +1,6 @@
 # SplitSmart Docker Sandbox kit
 
-This local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) mixin provisions Node.js 26, installs the dependencies in `package-lock.json`, and installs the headless Chromium and WebKit that the browser tests run in. It also installs stress-ng, and pulls the Liveblocks dev server image that the end-to-end and service tests and `npm run liveblocks` run. It is a v3 kit: current built-in `sbx` agents use v3 and cannot load v2 mixins.
+This local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) mixin provisions Node.js 26, installs the dependencies in `package-lock.json`, and installs the headless Chromium and WebKit that the browser tests run in. It also installs stress-ng, and downloads the Convex backend that the end-to-end and service tests and `npm run dev` run. It is a v3 kit: current built-in `sbx` agents use v3 and cannot load v2 mixins.
 
 ## Start and verify
 
@@ -26,11 +26,11 @@ On every start the script also provisions headless Chromium and WebKit, the brow
 
 Then it installs stress-ng from apt, if it's missing, for the loaded runs of [`npm run test:flaky`](../../docs/engineering/testing/motion-testing.md#measuring-how-often-one-fails). If that fails, the log has a warning and setup goes on.
 
-Then it pulls the image [`test-environment/liveblocksDevServer.ts`](../../test-environment/liveblocksDevServer.ts) names, unless it's already pulled, so a test run never downloads it.
+Last, it downloads the Convex backend that [`test-environment/convexBackend.ts`](../../test-environment/convexBackend.ts) names, about 65 MB, into `~/.cache/splitsmart/`, unless it's already there, so a test run never downloads it.
 
 The kit also sets `TZ=Etc/UTC` for the agent's shells, by adding it once to `/etc/sandbox-persistent.sh`. When that file isn't writable, the log says so, and the shells keep their own zone. The dev container sets the same zone. Node 26's `Temporal` throws when it formats a date under a POSIX zone such as `EST5`.
 
-Later starts skip the download and apt, and the log says so (`Headless Chromium and WebKit are already installed.`). `SplitSmart setup complete` appears only once the launch check passes and the image is pulled. If the launch check fails, the log names any library still missing, for each browser. If the pull fails, check that the sandbox may reach `ghcr.io`.
+Later starts skip the download and apt, and the log says so (`Headless Chromium and WebKit are already installed.`). `SplitSmart setup complete` appears only once the launch check passes and the Convex backend is downloaded. If the launch check fails, the log names any library still missing, for each browser. If the Convex download fails, check that the sandbox may reach `release-assets.githubusercontent.com`.
 
 ```sh
 cat ~/.cache/splitsmart-kit.log
@@ -41,7 +41,7 @@ npm run build
 npm run dev -- --hostname 0.0.0.0
 ```
 
-To reach the development server from the host, run `sbx port publish splitsmart 3000` on the host and use the loopback address shown by `sbx port ls splitsmart`. Storybook's dev server, `npm run storybook`, listens on port 6006 on every interface; publish it with `sbx port publish splitsmart 6006:6006`, so the links agents give use the same port, as [Stories](../../docs/engineering/stories.md#viewing-them) says. Published ports can be accessed by other local processes. Stop forwarding with `sbx port unpublish`; see Docker's [port instructions](https://docs.docker.com/ai/sandboxes/workflows/development/#accessing-services-in-the-sandbox).
+To reach the development server from the host, publish its port and the Convex backend's, as the root [README](../../README.md#running-the-app) says. Storybook's dev server, `npm run storybook`, listens on port 6006 on every interface; publish it with `sbx port publish splitsmart 6006:6006`, so the links agents give use the same port, as [Stories](../../docs/engineering/stories.md#viewing-them) says. Published ports can be accessed by other local processes. Stop forwarding with `sbx port unpublish`; see Docker's [port instructions](https://docs.docker.com/ai/sandboxes/workflows/development/#accessing-services-in-the-sandbox).
 
 ## Clone mode and VS Code
 
@@ -56,7 +56,8 @@ The kit requests runtime access to these hosts:
 - `registry.npmjs.org`, for the lockfile.
 - `github.com` and `api.github.com`, for Git and the GitHub CLI.
 - `cdn.playwright.dev`, `playwright.download.prss.microsoft.com` and `playwright.azureedge.net`, for the browser downloads.
-- `ghcr.io` and `pkg-containers.githubusercontent.com`, for the Liveblocks dev server image.
+- `ghcr.io` and `pkg-containers.githubusercontent.com`, for zizmor's image.
+- `release-assets.githubusercontent.com`, for the Convex backend's download.
 - `registry-1.docker.io`, `auth.docker.io` and `production.cloudfront.docker.com`, for Docker Hub: actionlint's image and the dev container's Node.js image.
 - `www.six-group.com`, for SIX's ISO 4217 lists, which [the ISO 4217 generator](../../scripts/iso4217/README.md) downloads.
 - `storybook.js.org`, for Storybook's dev server: its update check and its What's new notice. Its telemetry, which would reach the same host, is off.

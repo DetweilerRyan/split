@@ -3,7 +3,7 @@
   "rules": [
     {
       "name": "Limit MCP and token requests per IP",
-      "description": "At most 30 POST requests to /api/mcp and /api/liveblocks-auth together per IP a minute, answered with 429. Applied by .github/workflows/firewall.yml.",
+      "description": "At most 30 POST requests to /api/mcp and /api/room-pass together per IP a minute, answered with 429. Applied by .github/workflows/firewall.yml.",
       "active": true,
       "conditionGroup": [
         {
@@ -11,7 +11,7 @@
             {
               "type": "path",
               "op": "inc",
-              "value": ["/api/mcp", "/api/liveblocks-auth"]
+              "value": ["/api/mcp", "/api/room-pass"]
             },
             {
               "type": "method",

@@ -21,21 +21,22 @@ The reasons for [Service testing](service-testing.md)'s rules.
 
 - **The definition of done runs only the service tests a branch could affect,** so each kind of test `npm test` leaves out is run the same way. With none, the command starts no copy of a service.
   - **It saves little today.** On 2026-12-23, `npm run test:service` took about 3 s here: one file, 15 tests.
-  - **It doesn't free the definition of done from Docker.** The end-to-end tests and the workflow lint need it too.
-  - **Option not taken: every service test for every branch.** It's cheap while there's one service. With a second, on [#448](https://github.com/DetweilerRyan/split/pull/448), they took 29 s on 2026-12-23.
+  - **Option not taken: every service test for every branch.** It's cheap while there's one service. With a second, the room on Convex, they took 29 s on 2026-12-23.
 - **It chooses as [motion tests and stories](motion-testing.meta.md#run-only-for-a-change-that-could-affect-them) are chosen,** by what each test loads, through the same code. No folder is left out: a service test checks what its module sends, wherever that's worked out.
 - **What runs every service test:**
-  - **The setup that starts each copy, and what it loads,** which is where a copy's image and version are named.
+  - **The setup that starts each copy, and what it loads,** which is where the copy's release is named.
   - **`tsconfig.json`,** for the reason the [motion tests' sidecar](motion-testing.meta.md#run-only-for-a-change-that-could-affect-them) gives.
   - **`vitest.config.ts` and the plugins it loads,** which set what the `service` project runs and how.
-  - **`@liveblocks/node`, `vitest`, `yjs` and `zod`, when the installed version changes.** They're the service's client, what runs the tests, what the test builds a document with, and what the module under test reads the answers with. The list is a preference for few runs over catching every package a test loads.
+  - **Any file in `convex/`.** The tests of the room on Convex call its functions by name, on a copy the setup deployed them to, so no test loads one.
+    - **Cost:** a change to only that folder's unit tests or documents runs them too. The folders a suite names can't leave a file out.
+  - **`convex`, `vitest`, `yjs` and `zod`, when the installed version changes.** They're the service's client, what runs the tests, what the test builds a document with, and what the module under test reads the answers with. The list is a preference for few runs over catching every package a test loads.
 - **What it misses:** these can change what a service test sees, and choose none. A CI run is what catches them.
-  - **Code a test checks without loading it.** No test did on 2026-12-23. [#448](https://github.com/DetweilerRyan/split/pull/448)'s tests of the Convex functions would: its setup deploys them.
+  - **Code a test checks without loading it,** unless its folder is named.
   - **A file that isn't TypeScript or JavaScript,** even one a service test's module loads. rev-dep 3.3.0 lists no JSON. None loaded one on 2026-12-23.
-  - **A service whose copy changes with no change here.** Liveblocks' image is pinned by digest.
-  - **Node's own version,** whose `fetch` the Liveblocks client sends with.
+  - **A service whose copy changes with no change here.** Convex's backend is pinned by its release, and checked by its SHA-256.
+  - **Node's own version,** whose `fetch` and `WebSocket` the modules under test send with.
   - **A package outside the list.**
-- **Each CI run runs every service test,** one for a pull request too. It catches what choosing misses, and costs seconds there: the job already runs the service for the end-to-end tests.
+- **Each CI run runs every service test,** one for a pull request too. It catches what choosing misses, and costs seconds there: the job already downloads the backend for the end-to-end tests.
   - **Cost:** a pull request without the `ci` label gets no CI run, so nothing runs every service test until the push to `main`.
   - **Option not taken: the chosen ones on a pull request,** as for motion tests and stories. That needs the job to fetch all of the repository's history to find the merge base, to save about 3 s.
   - **Reopen when:** the service tests take long enough in CI to matter.
@@ -47,12 +48,6 @@ The reasons for [Service testing](service-testing.md)'s rules.
 
 ## Writing one
 
-- **A port Docker picks:** Vitest doesn't run its teardown when a run is interrupted, so the container stays. On a fixed port, it then blocked every later run, as the second review of #242 found. Two runs at once, such as from two worktrees, don't collide either.
-- **Fixed keys only:** the dev server accepts only `sk_localdev`, and a real key never enters a sandbox ([Sandbox secrets](../../sandbox/secrets.md)).
-- **A timeout needs a server that never answers.** The dev server answers at once, so it can't show one.
-
-## What the local copy doesn't show
-
-- **Whether real Liveblocks enforces `defaultAccesses` and tokens' permissions.** The dev server stores a room's access, and on 2026-12-11 the tests read it back, but it ignores permissions. A Preview deploy is the first place a browser without a token is refused. The owner accepted that on [#237](https://github.com/DetweilerRyan/split/issues/237#issuecomment-7413500220).
-- **The dev server accepts only the older permission names,** such as `room:write`, and refuses `*:write`. Liveblocks treats `room:write` as `*:write`, so on 2026-12-11 tokens used it.
-- **Real Liveblocks' refusal of an unknown key:** checked by hand on 2026-12-03. Like the dev server, it answers 403, "Invalid secret key".
+- **A port the system picks,** so two runs at once, such as from two worktrees, don't collide. A copy left by an interrupted run doesn't block the next either. On a fixed port one did, as the second review of #242 found: Vitest doesn't run its teardown when a run is interrupted.
+- **Keys made for the run only:** a real key never enters a sandbox ([Sandbox secrets](../../sandbox/secrets.md)).
+- **A timeout needs a server that never answers.** The copy answers at once, so it can't show one.

@@ -34,7 +34,7 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
   - **through `scripts/`:** `scripts/probe-leak.ts` re-exported it, and `app/probe/p7.ts` imported it. No rule kept `app/` out of `scripts/`.
 - **The owner, in a Claude Code session on 2026-12-16,** [recorded on #431](https://github.com/DetweilerRyan/split/pull/431#issuecomment-7757579431): "Close both".
   - **Only a test may import a `*.global-setup.ts`.** Nothing else did on 2026-12-16, and Vitest loads one by path. It left the root rule's entry for an entry of its own, so a global setup still may import no root.
-  - **`scripts/` left `test-environment/`'s importers,** narrowing the rule approved earlier. `scripts/prepare-sandbox.sh` reads the folder in a `node -e` string, which rev-dep doesn't see.
+  - **`scripts/` left `test-environment/`'s importers,** narrowing the rule approved earlier. `scripts/prepare-sandbox.sh` runs one of the folder's files as a program, which is no import.
   - **`*.setup.ts` stayed in the root rule,** the session's call. It may import neither `test-environment/` nor `e2e/`, so it isn't the same door.
 - **A third door, closed under "Close both":** a review of `b390a483` found any file could import the root `playwright.config.ts`. Its default export held the dev server's key, in `webServer`'s `env`, and its URL, in `use`. A probe route importing it passed lint. Nothing imports the config, and Playwright loads it by path, so the rule refuses every importer.
   - **`./` anchors it,** as for `e2e/`'s importers above, so `scripts/oxcrap/features/playwright.config.ts` isn't covered.

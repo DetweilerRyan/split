@@ -4,8 +4,8 @@ import { allowedHosts, hostResolverRules } from './thisMachine';
 
 describe('hostResolverRules', () => {
   it('maps each server to itself, port and all, before failing every other lookup', () => {
-    expect(hostResolverRules(['http://localhost:3100', 'http://dev-server:1153'])).toBe(
-      'MAP localhost:3100 localhost:3100, MAP dev-server:1153 dev-server:1153, MAP * ^NOTFOUND',
+    expect(hostResolverRules(['http://localhost:3100', 'http://127.0.0.1:3211'])).toBe(
+      'MAP localhost:3100 localhost:3100, MAP 127.0.0.1:3211 127.0.0.1:3211, MAP * ^NOTFOUND',
     );
   });
 

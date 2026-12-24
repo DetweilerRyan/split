@@ -1,14 +1,49 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkDeployedEnv, mcpServerUrl, parsePublicEnv, serverEnv, throwawayDistDir } from './env';
+import {
+  checkDeployedEnv,
+  mcpServerUrl,
+  parsePublicEnv,
+  roomPassKey,
+  serverEnv,
+  throwawayDistDir,
+} from './env';
 
-const BASE_URL = 'NEXT_PUBLIC_LIVEBLOCKS_BASE_URL';
-const SECRET = 'LIVEBLOCKS_SECRET_KEY';
+const CONVEX_URL = 'NEXT_PUBLIC_CONVEX_URL';
+const PASS_KEY = 'ROOM_PASS_PRIVATE_KEY';
 const TAP_GUARD = 'NEXT_PUBLIC_TAP_GUARD';
 
+/** A key of the form `node scripts/room-pass-keys.ts` prints, whose `d` is the secret. */
+const key = { kty: 'EC', crv: 'P-256', kid: 'k', x: 'x', y: 'y', d: 'the-secret-d' };
+const keyText = JSON.stringify(key);
+
+const CONVEX_URL_MALFORMED = `- ${CONVEX_URL} must be the http:// or https:// URL of a Convex deployment, such as https://happy-animal-123.convex.cloud.`;
+const PASS_KEY_MALFORMED = `- ${PASS_KEY} must be the private key \`node scripts/room-pass-keys.ts\` prints.`;
+
+/** Texts that aren't an `http://` or `https://` URL, which no Convex deployment has. */
+const notHttpUrls = [
+  'localhost:3210',
+  'happy-animal-123.convex.cloud',
+  'ws://127.0.0.1:3210',
+  'wss://happy-animal-123.convex.cloud',
+  'https://',
+  'shttp://127.0.0.1:3210',
+  'httpx://127.0.0.1:3210',
+];
+
+/** The message of the error `read` throws. */
+function messageOf(read: () => unknown): string {
+  try {
+    read();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  return 'nothing was thrown';
+}
+
 describe('parsePublicEnv', () => {
-  it("uses Liveblocks' own servers when no variable is set", () => {
-    expect(parsePublicEnv({})).toStrictEqual({ liveblocksBaseUrl: null, tapGuard: 'on' });
+  it('names no Convex deployment, and guards taps, when no variable is set', () => {
+    expect(parsePublicEnv({})).toStrictEqual({ convexUrl: null, tapGuard: 'on' });
   });
 
   it.each([
@@ -31,77 +66,114 @@ describe('parsePublicEnv', () => {
     },
   );
 
-  it.each(['', '  '])("reads a blank Liveblocks server, %j, as Liveblocks' own", (url) => {
-    expect(parsePublicEnv({ [BASE_URL]: url }).liveblocksBaseUrl).toBeNull();
+  it.each(['', '  ', '\n'])('reads a blank Convex deployment, %j, as none', (url) => {
+    expect(parsePublicEnv({ [CONVEX_URL]: url }).convexUrl).toBeNull();
   });
 
   it.each([
-    ['http://localhost:1153', 'http://localhost:1153'],
-    [' http://liveblocks:1153\n', 'http://liveblocks:1153'],
-    ['https://liveblocks.example.com', 'https://liveblocks.example.com'],
-  ])('reads the Liveblocks server %j as %j', (url, read) => {
-    expect(parsePublicEnv({ [BASE_URL]: url }).liveblocksBaseUrl).toBe(read);
+    ['http://127.0.0.1:3210', 'http://127.0.0.1:3210'],
+    [' http://convex:3210\n', 'http://convex:3210'],
+    ['https://happy-animal-123.convex.cloud', 'https://happy-animal-123.convex.cloud'],
+  ])('reads the Convex deployment %j as %j', (url, read) => {
+    expect(parsePublicEnv({ [CONVEX_URL]: url }).convexUrl).toBe(read);
   });
 
-  it.each([
-    'localhost:1153',
-    'ws://localhost:1153',
-    'https://',
-    'shttp://localhost:1153',
-    'httpx://localhost:1153',
-  ])(
-    "refuses a Liveblocks server, %j, that isn't an http:// or https:// URL, naming the variable and its form",
+  it.each(notHttpUrls)(
+    "refuses a Convex deployment, %j, that isn't an http:// or https:// URL, naming the variable and its form",
     (url) => {
-      expect(() => parsePublicEnv({ [BASE_URL]: url })).toThrow(
-        new Error(
-          'Some environment variables are malformed:\n' +
-            `- ${BASE_URL} must be an http:// or https:// URL, such as http://localhost:1153, or be left unset for Liveblocks' own servers.`,
-        ),
-      );
-    },
-  );
-});
-
-describe('serverEnv', () => {
-  it.each([
-    ['sk_prod_abc123', 'sk_prod_abc123'],
-    ['sk_localdev', 'sk_localdev'],
-    ['  sk_dev_abc123\n', 'sk_dev_abc123'],
-  ])("reads the secret key %j as %j, with Liveblocks' own servers by default", (key, read) => {
-    expect(serverEnv({ [SECRET]: key })).toStrictEqual({
-      liveblocksSecretKey: read,
-      liveblocksBaseUrl: null,
-    });
-  });
-
-  it('reads the base URL the browser reads', () => {
-    expect(
-      serverEnv({ [SECRET]: 'sk_localdev', [BASE_URL]: 'http://localhost:1153' }),
-    ).toStrictEqual({
-      liveblocksSecretKey: 'sk_localdev',
-      liveblocksBaseUrl: 'http://localhost:1153',
-    });
-  });
-
-  it.each([undefined, '', '  ', 'pk_prod_abc123', 'pk_sk_prod_abc123', 'sk_', 'sk_prod abc'])(
-    "refuses a secret key, %j, that's missing or isn't a Liveblocks secret key, naming the variable",
-    (key) => {
-      expect(() => serverEnv({ [SECRET]: key })).toThrow(
-        new Error(
-          'Some environment variables are malformed:\n' +
-            `- ${SECRET} must be a Liveblocks secret key, such as sk_prod_…, from the Liveblocks project's API keys page.`,
-        ),
+      expect(() => parsePublicEnv({ [CONVEX_URL]: url })).toThrow(
+        new Error(`Some environment variables are malformed:\n${CONVEX_URL_MALFORMED}`),
       );
     },
   );
 
   it('names each malformed variable', () => {
-    expect(() => serverEnv({ [SECRET]: 'pk_prod_abc123', [BASE_URL]: 'ws://a' })).toThrow(
+    expect(() => parsePublicEnv({ [CONVEX_URL]: 'ws://a', [TAP_GUARD]: 'no' })).toThrow(
       new Error(
-        'Some environment variables are malformed:\n' +
-          `- ${SECRET} must be a Liveblocks secret key, such as sk_prod_…, from the Liveblocks project's API keys page.\n` +
-          `- ${BASE_URL} must be an http:// or https:// URL, such as http://localhost:1153, or be left unset for Liveblocks' own servers.`,
+        `Some environment variables are malformed:\n${CONVEX_URL_MALFORMED}\n` +
+          `- ${TAP_GUARD} must be on or off, or be left unset for on.`,
       ),
+    );
+  });
+});
+
+describe('serverEnv', () => {
+  it('reads the key room passes are signed with, and the Convex deployment', () => {
+    expect(
+      serverEnv({ [PASS_KEY]: keyText, [CONVEX_URL]: 'https://happy-animal-123.convex.cloud' }),
+    ).toStrictEqual({ roomPassKey: key, convexUrl: 'https://happy-animal-123.convex.cloud' });
+  });
+
+  it('reads each with or without spaces around it', () => {
+    expect(
+      serverEnv({ [PASS_KEY]: `  ${keyText}\n`, [CONVEX_URL]: ' http://127.0.0.1:3210\n' }),
+    ).toStrictEqual({ roomPassKey: key, convexUrl: 'http://127.0.0.1:3210' });
+  });
+
+  it.each([undefined, '', '  ', ...notHttpUrls])(
+    "refuses a Convex deployment, %j, that's missing or isn't an http:// or https:// URL, naming the variable",
+    (url) => {
+      expect(() => serverEnv({ [PASS_KEY]: keyText, [CONVEX_URL]: url })).toThrow(
+        new Error(`Some environment variables are malformed:\n${CONVEX_URL_MALFORMED}`),
+      );
+    },
+  );
+
+  it.each([
+    undefined,
+    '',
+    '  ',
+    'sk_prod_abc123',
+    '"a-secret"',
+    JSON.stringify({ ...key, d: undefined }),
+    JSON.stringify({ ...key, kid: '' }),
+    JSON.stringify({ ...key, crv: 'P-384' }),
+    JSON.stringify({ ...key, kty: 'RSA' }),
+  ])("refuses a key, %j, that's missing or isn't a key, naming the variable", (text) => {
+    expect(() => serverEnv({ [PASS_KEY]: text, [CONVEX_URL]: 'http://127.0.0.1:3210' })).toThrow(
+      new Error(`Some environment variables are malformed:\n${PASS_KEY_MALFORMED}`),
+    );
+  });
+
+  it('names each malformed variable', () => {
+    expect(() => serverEnv({ [PASS_KEY]: 'sk_prod_abc123', [CONVEX_URL]: 'ws://a' })).toThrow(
+      new Error(
+        `Some environment variables are malformed:\n${PASS_KEY_MALFORMED}\n${CONVEX_URL_MALFORMED}`,
+      ),
+    );
+  });
+
+  it.each([
+    ['a key on another curve', JSON.stringify({ ...key, crv: 'P-384' })],
+    ['a key cut short', keyText.slice(0, -1)],
+    ['text that is no key', 'the-secret-d'],
+  ])("never shows the key's value in its error, for %s", (_what, text) => {
+    const message = messageOf(() => serverEnv({ [PASS_KEY]: text, [CONVEX_URL]: 'ws://a' }));
+
+    expect(message).toContain(PASS_KEY);
+    expect(message).not.toContain('the-secret-d');
+  });
+});
+
+describe('roomPassKey', () => {
+  it('reads the key, with or without spaces around it', () => {
+    const text = `  ${keyText}\n`;
+    expect(roomPassKey({ [PASS_KEY]: text })).toStrictEqual(key);
+  });
+
+  it('reads the key with no Convex deployment set, since signing a pass reaches none', () => {
+    expect(roomPassKey({ [PASS_KEY]: keyText, [CONVEX_URL]: '' })).toStrictEqual(key);
+  });
+
+  it.each([
+    undefined,
+    '',
+    'sk_prod_abc123',
+    JSON.stringify({ ...key, d: undefined }),
+    JSON.stringify({ ...key, crv: 'P-384' }),
+  ])("refuses %j, which isn't a key, naming the variable and not its value", (text) => {
+    expect(() => roomPassKey({ [PASS_KEY]: text })).toThrow(
+      new Error(`Some environment variables are malformed:\n${PASS_KEY_MALFORMED}`),
     );
   });
 });
@@ -193,16 +265,18 @@ describe('throwawayDistDir', () => {
 
 describe('checkDeployedEnv', () => {
   const HOST_MISSING = `- ${PRODUCTION_HOST} must be set: Vercel sets it on production and preview builds.`;
+  /** What a Vercel build needs, all well formed. */
+  const deployed = {
+    [PASS_KEY]: keyText,
+    [CONVEX_URL]: 'https://happy-animal-123.convex.cloud',
+    [PRODUCTION_HOST]: 'split.detweiler.me',
+  };
 
   it.each(['production', 'preview'])(
     "fails a Vercel %s build with no production host, so the home page can't show localhost",
     (deployment) => {
       expect(() => {
-        checkDeployedEnv({
-          VERCEL_ENV: deployment,
-          [SECRET]: 'sk_prod_abc123',
-          [PRODUCTION_HOST]: '',
-        });
+        checkDeployedEnv({ ...deployed, VERCEL_ENV: deployment, [PRODUCTION_HOST]: '' });
       }).toThrow(
         new Error(
           `A Vercel "${deployment}" build needs its environment. Some environment variables are malformed:\n${HOST_MISSING}`,
@@ -211,21 +285,46 @@ describe('checkDeployedEnv', () => {
     },
   );
 
-  it('names both a missing secret key and a missing production host in one error', () => {
+  it.each(['production', 'preview'])(
+    'fails a Vercel %s build with no key to sign room passes with, since no phone could open a room',
+    (deployment) => {
+      expect(() => {
+        checkDeployedEnv({ ...deployed, VERCEL_ENV: deployment, [PASS_KEY]: undefined });
+      }).toThrow(
+        new Error(
+          `A Vercel "${deployment}" build needs its environment. Some environment variables are malformed:\n${PASS_KEY_MALFORMED}`,
+        ),
+      );
+    },
+  );
+
+  it.each([undefined, '', '  ', 'ws://a', 'happy-animal-123.convex.cloud'])(
+    "fails a Vercel build whose Convex deployment, %j, is missing or isn't an http:// or https:// URL",
+    (url) => {
+      expect(() => {
+        checkDeployedEnv({ ...deployed, VERCEL_ENV: 'production', [CONVEX_URL]: url });
+      }).toThrow(
+        new Error(
+          `A Vercel "production" build needs its environment. Some environment variables are malformed:\n${CONVEX_URL_MALFORMED}`,
+        ),
+      );
+    },
+  );
+
+  it('names a missing key, a missing Convex deployment and a missing production host in one error', () => {
     expect(() => {
       checkDeployedEnv({ VERCEL_ENV: 'production' });
     }).toThrow(
       new Error(
         'A Vercel "production" build needs its environment. Some environment variables are malformed:\n' +
-          `- ${SECRET} must be a Liveblocks secret key, such as sk_prod_…, from the Liveblocks project's API keys page.\n` +
-          HOST_MISSING,
+          `${PASS_KEY_MALFORMED}\n${CONVEX_URL_MALFORMED}\n${HOST_MISSING}`,
       ),
     );
   });
 
   it('keeps the error naming each variable as its cause', () => {
     expect(() => {
-      checkDeployedEnv({ VERCEL_ENV: 'production', [SECRET]: 'sk_prod_abc123' });
+      checkDeployedEnv({ ...deployed, VERCEL_ENV: 'production', [PRODUCTION_HOST]: undefined });
     }).toThrow(
       expect.objectContaining({
         cause: new Error(`Some environment variables are malformed:\n${HOST_MISSING}`),
@@ -233,42 +332,41 @@ describe('checkDeployedEnv', () => {
     );
   });
 
-  it('checks the base URL the browser reads too', () => {
-    expect(() => {
+  it("never shows the key's value in its error", () => {
+    const message = messageOf(() => {
       checkDeployedEnv({
+        ...deployed,
         VERCEL_ENV: 'production',
-        [SECRET]: 'sk_prod_abc123',
-        [BASE_URL]: 'ws://a',
-        [PRODUCTION_HOST]: 'split.detweiler.me',
+        [PASS_KEY]: JSON.stringify({ ...key, crv: 'P-384' }),
       });
-    }).toThrow(`- ${BASE_URL} must be an http:// or https:// URL`);
+    });
+
+    expect(message).toContain(PASS_KEY);
+    expect(message).not.toContain('the-secret-d');
   });
 
   it('refuses a Vercel build that turns the tap guard off', () => {
     expect(() => {
-      checkDeployedEnv({
-        VERCEL_ENV: 'preview',
-        [SECRET]: 'sk_prod_abc123',
-        [PRODUCTION_HOST]: 'split.detweiler.me',
-        NEXT_PUBLIC_TAP_GUARD: 'off',
-      });
+      checkDeployedEnv({ ...deployed, VERCEL_ENV: 'preview', [TAP_GUARD]: 'off' });
     }).toThrow(
-      '- NEXT_PUBLIC_TAP_GUARD must not be off: only the end-to-end tests turn the tap guard off',
+      new Error(
+        'A Vercel "preview" build needs its environment. Some environment variables are malformed:\n' +
+          `- ${TAP_GUARD} must not be off: only the end-to-end tests turn the tap guard off.`,
+      ),
     );
   });
 
-  it('passes a Vercel build with a secret key and a production host', () => {
-    expect(() => {
-      checkDeployedEnv({
-        VERCEL_ENV: 'preview',
-        [SECRET]: 'sk_prod_abc123',
-        [PRODUCTION_HOST]: 'split.detweiler.me',
-      });
-    }).not.toThrow();
-  });
+  it.each(['production', 'preview'])(
+    'passes a Vercel %s build with a key, a Convex deployment and a production host',
+    (deployment) => {
+      expect(() => {
+        checkDeployedEnv({ ...deployed, VERCEL_ENV: deployment });
+      }).not.toThrow();
+    },
+  );
 
   it.each([undefined, 'development'])(
-    "skips a build that isn't a Vercel deploy (VERCEL_ENV %s), with no secret or host, as in CI",
+    "skips a build that isn't a Vercel deploy (VERCEL_ENV %s), with no key, deployment or host, as in CI",
     (deployment) => {
       expect(() => {
         checkDeployedEnv({ VERCEL_ENV: deployment });

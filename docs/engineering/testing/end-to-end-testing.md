@@ -30,14 +30,14 @@ An end-to-end test checks a journey that a person or an assistant takes through 
   await expect(actorCalled(guest).answer(BookingRow(booking))).toBeVisible();
   ```
 
-- **End-to-end tests use servers on this machine only:** the app, and Liveblocks' dev server in Docker. In CI, the dev server runs as a service container instead, at the host `LIVEBLOCKS_DEV_SERVER_URL` names.
-- **Read the dev server's address from the actor,** whose cast takes it from the `liveblocksDevServerUrl` option `playwright.config.ts` sets, as [Code layout](../code-layout.md#imports) says.
-- **Every actor's browser may reach only the app and the dev server.** For any other server, by host and port, every actor's browser:
+- **End-to-end tests use servers on this machine only:** the app, and the Convex backend it syncs rooms through. [`test-environment/appWithConvex.ts`](../../../test-environment/appWithConvex.ts) starts both, in CI too.
+- **Read the backend's address from the actor,** whose cast takes it from the `roomServerUrl` option `playwright.config.ts` sets, as [Code layout](../code-layout.md#imports) says.
+- **Every actor's browser may reach only the app and the backend.** For any other server, by host and port, every actor's browser:
   - refuses every HTTP request and WebSocket, a worker's included;
   - registers no service worker;
   - fails to resolve its name or address, so WebTransport and other connections fail too;
   - sends WebRTC no UDP, so it reaches no STUN server, and no TCP to a TURN server or peer.
-- **These blocks cover actors' browsers only.** Nothing stops the app's server, the MCP client, Docker or the build reaching another server. Point each at this machine's servers through its settings, such as the dev server's URL.
+- **These blocks cover actors' browsers only.** Nothing stops the app's server, the MCP client, the backend or the build reaching another server. Point each at this machine's servers through its settings, such as the backend's URL.
 - **The app's tap guard is off in the end-to-end tests' build,** which `playwright.config.ts` sets with `NEXT_PUBLIC_TAP_GUARD=off`. Test when a control takes a tap in component and motion tests, not in a scenario.
   - Wrong: a screenplay task that waits 500 ms after a sheet rises before each tap.
 - **Use receipts in USD,** so nothing fetches an exchange rate. A scenario that needs another outside service waits until a test can replace that service at its edge.
@@ -70,13 +70,9 @@ In testing conventions, [Fixing a bug](testing-conventions.md#fixing-a-bug) appl
 - a step that two definitions match;
 - a step definition no feature uses.
 
-If the dev server won't start with "No such image", run `sh scripts/prepare-sandbox.sh` to pull it.
+If the app won't start with "Convex's backend isn't downloaded", run `node test-environment/prepareConvexBackend.ts`.
 
-If a run won't start because `http://localhost:1154/health` "is already used", an earlier run was killed and left the dev server's container running. Remove it, then run again:
-
-```bash
-docker rm -f splitsmart-e2e-liveblocks
-```
+If it won't start with "Port … is taken", a run that was killed outright left its backend going. The message gives the command that stops it.
 
 ## Changing this document
 

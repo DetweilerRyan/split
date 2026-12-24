@@ -25,9 +25,9 @@ import { serveInstalledPackages } from './scripts/serve-installed-packages';
 // `npm run test:motion:changed` run, as docs/engineering/testing/motion-testing.md#running-them
 // says; `storybook`, the stories, which `npm run test:stories` and `npm run test:stories:changed`
 // run, as docs/engineering/stories.md#running-them says; and `service`, `<module>.service.test.ts`, tests against a local copy of a service the
-// app's server calls, which `npm run test:service` runs, since they need Docker. The tooling's
-// Vitest tests are vitest.tooling.config.ts's and vitest.tooling-real.config.ts's, which `npm run
-// test:tooling` runs.
+// app calls, which `npm run test:service` runs. The tooling's Vitest tests are
+// vitest.tooling.config.ts's and vitest.tooling-real.config.ts's, which `npm run test:tooling`
+// runs.
 const browserTests = ['**/*.browser.test.ts', '**/*.browser.test.tsx'] as const;
 const motionTests = ['**/*.motion.browser.test.ts', '**/*.motion.browser.test.tsx'] as const;
 const realTests = ['**/*.real.test.ts', '**/*.real.property.test.ts'] as const;
@@ -70,11 +70,11 @@ function inBrowsers(test: {
     extends: true,
     // There is no `process` in the browser. Next replaces each `process.env.NEXT_PUBLIC_*` the
     // app reads with its value when it builds, so the room's composition root, which reads one,
-    // can be imported here, as if built with none set: Liveblocks' own server.
+    // can be imported here, as if built with none set: no Convex deployment.
     // The home page renders on the server, where Vercel sets the production host; unset, it
     // shows a local build's MCP address.
     define: {
-      'process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL': 'undefined',
+      'process.env.NEXT_PUBLIC_CONVEX_URL': 'undefined',
       'process.env.VERCEL_PROJECT_PRODUCTION_URL': 'undefined',
     },
     // Logs each request the test server fails, so a test file that fails to import says why (#227).
@@ -156,7 +156,7 @@ export default defineConfig({
   },
   test: {
     // A run with coverage writes coverage/coverage-final.json, which `npm run oxcrap` reads to score
-    // each function in src/ and app/. A run whose tests fail writes no report, and the folder is
+    // each function in src/, app/ and convex/. A run whose tests fail writes no report, and the folder is
     // emptied at the start of each run, so a report never outlives the run that made it.
     coverage: {
       enabled: true,
@@ -167,7 +167,7 @@ export default defineConfig({
       // wider glob would take in the Markdown beside the code, which its parser fails on, printing
       // an error for each file (#423). These are the globs of .oxcraprc.json's `files`, so the
       // report holds what oxCrap scores.
-      include: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
+      include: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}', 'convex/**/*.ts'],
       // Stories aren't tests of themselves, and their project runs with coverage off. Test helpers
       // (`<module>.testing.ts(x)`) are test support code, as tests are, so .oxcraprc.json doesn't
       // score them either.
@@ -224,8 +224,13 @@ export default defineConfig({
           environment: 'node',
           include: [...serviceTests],
           exclude: ignored,
-          // Starts Liveblocks' dev server in Docker, unless CI names its own.
+          // Starts a Convex backend on this machine, with convex/'s functions deployed to it.
           globalSetup: ['app/service-tests.global-setup.ts'],
+          // A suite of these may run its tests at once, since most of their time is spent waiting
+          // on a real clock. Vitest clears every mock's calls as each test starts, which would wipe
+          // those of tests still running. And it starts only 5 at once unless told otherwise.
+          clearMocks: false,
+          maxConcurrency: 50,
         },
       },
       inBrowsers({

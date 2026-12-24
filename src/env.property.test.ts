@@ -6,28 +6,50 @@ import { mcpServerUrl, parsePublicEnv, serverEnv, throwawayDistDir } from './env
 /** Whitespace a setting may carry around its value, which reading it trims. */
 const padding = fc.string({ unit: fc.constantFrom(' ', '\t', '\n') });
 
-describe('parsePublicEnv', () => {
-  /** Letters a URL's scheme may start with, none of them the `h` of `http`. */
-  const schemeStart = fc.string({ unit: fc.constantFrom(...'aZx'), minLength: 1 });
-  /** A character a scheme may hold after its first letter, but no `s`, which turns `http` into `https`. */
-  const schemeCharacter = fc.constantFrom(...'aZ0+-.');
-  /** What may follow `http` or `https` in the scheme: any of those characters, or none. */
-  const schemeRest = fc.string({ unit: schemeCharacter });
+/** Letters a URL's scheme may start with, none of them the `h` of `http`. */
+const schemeStart = fc.string({ unit: fc.constantFrom(...'aZx'), minLength: 1 });
+/** A character a scheme may hold after its first letter, but no `s`, which turns `http` into `https`. */
+const schemeCharacter = fc.constantFrom(...'aZ0+-.');
+/** What may follow `http` or `https` in the scheme: any of those characters, or none. */
+const schemeRest = fc.string({ unit: schemeCharacter });
+/** A URL whose scheme only holds `http` or `https`, with more before or after it. */
+const lookAlikeUrl = fc
+  .tuple(
+    fc.oneof(
+      fc.tuple(schemeStart, schemeRest),
+      fc.tuple(fc.constant(''), fc.string({ unit: schemeCharacter, minLength: 1 })),
+    ),
+    fc.constantFrom('http', 'https'),
+  )
+  .map(([[before, after], scheme]) => `${before}${scheme}${after}://127.0.0.1:3210`);
 
-  it('refuses a server whose scheme only holds http or https, with more before or after it', () => {
+/** A key of the form `node scripts/room-pass-keys.ts` prints. */
+const key = { kty: 'EC', crv: 'P-256', kid: 'k', x: 'x', y: 'y', d: 'd' };
+
+describe('parsePublicEnv', () => {
+  it('refuses a Convex deployment whose scheme only holds http or https, with more before or after it', () => {
+    fc.assert(
+      fc.property(lookAlikeUrl, (url) => {
+        expect(() => parsePublicEnv({ NEXT_PUBLIC_CONVEX_URL: url })).toThrow(
+          'NEXT_PUBLIC_CONVEX_URL must be the http:// or https:// URL of a Convex deployment',
+        );
+      }),
+    );
+  });
+
+  it('reads the Convex deployment on any host, padded or not, as it is written', () => {
     fc.assert(
       fc.property(
-        fc.oneof(
-          fc.tuple(schemeStart, schemeRest),
-          fc.tuple(fc.constant(''), fc.string({ unit: schemeCharacter, minLength: 1 })),
-        ),
         fc.constantFrom('http', 'https'),
-        ([before, after], scheme) => {
-          expect(() =>
-            parsePublicEnv({
-              NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: `${before}${scheme}${after}://localhost:1153`,
-            }),
-          ).toThrow('NEXT_PUBLIC_LIVEBLOCKS_BASE_URL must be an http:// or https:// URL');
+        fc.domain(),
+        fc.option(fc.integer({ min: 1, max: 65_535 }), { nil: undefined }),
+        padding,
+        padding,
+        (scheme, host, port, before, after) => {
+          const url = `${scheme}://${host}${port === undefined ? '' : `:${String(port)}`}`;
+          expect(
+            parsePublicEnv({ NEXT_PUBLIC_CONVEX_URL: `${before}${url}${after}` }),
+          ).toHaveProperty('convexUrl', url);
         },
       ),
     );
@@ -35,20 +57,45 @@ describe('parsePublicEnv', () => {
 });
 
 describe('serverEnv', () => {
-  /** A character a key may hold, other than the `s` a key starts with. */
-  const keyCharacter = fc.constantFrom(...'aZ09_-');
+  /** The whole error for a key that isn't one, which holds nothing of the key. */
+  const KEY_REFUSED = new Error(
+    'Some environment variables are malformed:\n' +
+      '- ROOM_PASS_PRIVATE_KEY must be the private key `node scripts/room-pass-keys.ts` prints.',
+  );
+  /** A field of the key, and a value it can't have: left out, blank, or not text. */
+  const brokenField = fc.record({
+    field: fc.constantFrom(...Object.keys(key)),
+    value: fc.constantFrom(undefined, '', 0, null),
+  });
+  /** Text that isn't a key: any text, any JSON, or a key with one field broken. */
+  const notAKey = fc.oneof(
+    fc.string(),
+    fc.json(),
+    brokenField.map(({ field, value }) => JSON.stringify({ ...key, [field]: value })),
+  );
 
-  it('refuses a secret key with a word before sk_', () => {
+  it('refuses a Convex deployment whose scheme only holds http or https, with more before or after it', () => {
     fc.assert(
-      fc.property(
-        fc.string({ unit: keyCharacter, minLength: 1 }),
-        fc.string({ unit: keyCharacter, minLength: 1 }),
-        (before, rest) => {
-          expect(() => serverEnv({ LIVEBLOCKS_SECRET_KEY: `${before}sk_${rest}` })).toThrow(
-            'LIVEBLOCKS_SECRET_KEY must be a Liveblocks secret key',
-          );
-        },
-      ),
+      fc.property(lookAlikeUrl, (url) => {
+        expect(() =>
+          serverEnv({ ROOM_PASS_PRIVATE_KEY: JSON.stringify(key), NEXT_PUBLIC_CONVEX_URL: url }),
+        ).toThrow(
+          'NEXT_PUBLIC_CONVEX_URL must be the http:// or https:// URL of a Convex deployment',
+        );
+      }),
+    );
+  });
+
+  it("gives the same error for anything that isn't a key, so it shows none of the key's value", () => {
+    fc.assert(
+      fc.property(notAKey, padding, padding, (text, before, after) => {
+        expect(() =>
+          serverEnv({
+            ROOM_PASS_PRIVATE_KEY: `${before}${text}${after}`,
+            NEXT_PUBLIC_CONVEX_URL: 'http://127.0.0.1:3210',
+          }),
+        ).toThrow(KEY_REFUSED);
+      }),
     );
   });
 });

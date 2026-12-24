@@ -40,7 +40,7 @@ The `app/`, `src/components/`, `src/hooks/` and `src/components/ui/` rows are UI
 - **Keep a React component or hook out of any module a `unit` test loads,** directly or through another import. Give it a module of its own. The `unit` project builds code without the React Compiler, so such a file's coverage would split in two.
 - **Display code is UI,** so it goes beside the UI that uses it, by the rule above, not in `src/utils/` or `src/domain/`.
 - **The app's environment variables are parsed in `src/env.ts`,** as [types and schemas](types-and-schemas.md#the-environment) says. It sits at `src/`'s root, outside the layers.
-- **A fact about a service the test suites run against goes in `test-environment/`,** at the repository's root, such as a dev server's image, port or fixed key. Neither suite owns it.
+- **A fact about a service the test suites run against goes in `test-environment/`,** at the repository's root, such as a backend's release, port or keys. Neither suite owns it.
 - **A new folder under `src/` that a layer rule should cover** needs a rule, added as [Adding or changing a rule](dependency-direction.md#adding-or-changing-a-rule) says, and a row in the table above.
 
 ## Imports

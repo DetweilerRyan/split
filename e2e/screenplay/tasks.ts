@@ -198,10 +198,10 @@ function BeInTheRoomAs(name: string): Task {
 
 /**
  * How long, at most, the others in a room take to hear about a phone once it hears them: both
- * presences go out as it connects. About 300 ms on the dev server on 2026-12-14, measured from when
- * the opening phone's joining screen showed to when Share's faces counted it, with unjoined phones
- * counted for the measurement. The wait now starts later, once that phone hears the actor here
- * now, so 1 s leaves more room than the measurement needs.
+ * presences go out as it connects. About 300 ms on Liveblocks' dev server on 2026-12-14, measured
+ * from when the opening phone's joining screen showed to when Share's faces counted it, with
+ * unjoined phones counted for the measurement. The wait now starts later, once that phone hears
+ * the actor here now, so 1 s leaves more room than the measurement needs.
  */
 const PRESENCE_ARRIVES_WITHIN_MS = 1000;
 
@@ -210,8 +210,7 @@ const PRESENCE_ARRIVES_WITHIN_MS = 1000;
  * phone has connected and its presence is live, then long enough for that phone's own presence to
  * reach the actor's. The second wait is a wait of its own, against the testing rule, because the
  * actor's screen has nothing to wait for: a phone that hasn't joined shows nowhere on it, by
- * design, and the Liveblocks dev server doesn't answer its REST API's active users, as tried on
- * 2026-12-14. A check that no one else shows needs this first, or it passes before the other phone
+ * design. A check that no one else shows needs this first, or it passes before the other phone
  * could have shown.
  */
 export function WaitForTheOthersToBeHeard(others: readonly Actor[]): Task {
@@ -477,26 +476,62 @@ export function JoinRoomOf(host: Actor): Task {
 }
 
 /**
- * The code a room's server closes a phone's connection with when the room already holds as many
- * as it can: `MAX_NUMBER_OF_CONCURRENT_CONNECTIONS_PER_ROOM` in `@liveblocks/core` 3.25.1
- * (dist/index.js, line 1455), whose message is "Room is already full". Written out here, not
- * imported from the app, so a wrong code in the app fails this test.
+ * The most phones a room lists at once, and the most one browser may have on a room's list.
+ * Written out here, not imported from the app, so a wrong limit in the app fails this test.
  */
-const ROOM_IS_FULL = 4005;
+const MOST_PHONES_IN_A_ROOM = 200;
+const MOST_PHONES_FOR_ONE_BROWSER = 8;
+
+/** Asks the app for a room pass as a browser of its own would: with no cookie, so it's a new one. */
+async function passFor(baseURL: string, roomId: string): Promise<string> {
+  const answer = await fetch(new URL('/api/room-pass', baseURL), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      room: roomId,
+      userId: `urn:split:user:session:${crypto.randomUUID()}`,
+    }),
+  });
+  const { token } = (await answer.json()) as { readonly token: string };
+  return token;
+}
+
+/** Puts a phone on the room's list, as the app's own does. Gives whether the server took it. */
+async function sayHere(roomServerUrl: string, pass: string, roomId: string): Promise<boolean> {
+  const answer = await fetch(new URL('/api/mutation', roomServerUrl), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${pass}` },
+    body: JSON.stringify({
+      path: 'here:say',
+      args: { roomId, phone: crypto.randomUUID(), person: null },
+      format: 'json',
+    }),
+  });
+  const { status } = (await answer.json()) as { readonly status: string };
+  return status === 'success';
+}
 
 /**
- * Opens the room another actor is in, while it's full. The dev server lets any number of phones
- * in, so the room's server is replaced at the edge for this actor only: every connection to it is
- * closed as a full room closes one.
+ * Opens the room another actor is in, while it's full. The room is filled for real first: phones
+ * are put on its list, a browser's worth at a time, until the server takes no more. They stay
+ * listed for 25 seconds after, which the step that follows has to read the notice in.
  */
 export function JoinFullRoomOf(host: Actor): Task {
   return async (actor) => {
     const page = await actor.browseTheWeb();
-    const roomServer = new URL(actor.liveblocksDevServerUrl).host;
-    await page.context().routeWebSocket(
-      (url) => url.host === roomServer,
-      (socket) => socket.close({ code: ROOM_IS_FULL, reason: 'Room is already full' }),
-    );
+    const link = new URL(host.page.url());
+    const roomId = parseRoomPath(link.pathname);
+    if (roomId === null) throw new Error(`"${link.href}" isn't a room's link.`);
+    const browsers = Math.ceil(MOST_PHONES_IN_A_ROOM / MOST_PHONES_FOR_ONE_BROWSER);
+    let refused = 0;
+    for (let browser = 0; browser < browsers; browser += 1) {
+      const pass = await passFor(link.origin, roomId);
+      for (let phone = 0; phone < MOST_PHONES_FOR_ONE_BROWSER; phone += 1) {
+        if (!(await sayHere(actor.roomServerUrl, pass, roomId))) refused += 1;
+      }
+    }
+    // The host's own phone is on the list, so the last of these found it full.
+    expect(refused).toBeGreaterThan(0);
     await page.goto(host.page.url());
   };
 }

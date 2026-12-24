@@ -5,16 +5,14 @@ import { createMcpHandler } from 'mcp-handler';
 
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { createParticipantId } from '@/domain/receipt/roomSnapshot';
+import { createSessionUserId } from '@/domain/user/sessionUserId';
 import { serverEnv } from '@/env';
 import { seedUpdate } from '@/sync/seedCodec';
 
-import {
-  isServerNotSetUp,
-  keepClientOnFirstUse,
-  liveblocksRoomProvisioner,
-} from '../_liveblocks/liveblocks';
 import { isRateLimited } from '../_request-limits/rateLimit';
 import { readCapped } from '../_request-limits/readCapped';
+import { roomPassIssuer } from '../_room-pass/roomPassIssuer';
+import { ServerNotSetUpError, convexRoomHost, isServerNotSetUp } from './_mcp-route/convexRoomHost';
 import {
   type CreateReceiptRoomDeps,
   createReceiptRoom,
@@ -26,29 +24,50 @@ import { type GuardMcpConfig, guardMcp } from './_mcp-route/mcpGuard';
 const SKILL_URI = 'skill://receipt-generation/SKILL.md';
 
 /**
- * How long one Liveblocks call may take. The route has `maxDuration`'s 30 s: three calls that each
- * time out still leave time to answer, so a failed write deletes its room and the agent hears why.
+ * How long the call to Convex may take. The route has `maxDuration`'s 30 s, so a call that times
+ * out leaves time to answer, and the agent hears why.
  */
-const LIVEBLOCKS_CALL_TIMEOUT_MS = 8_000;
+const CONVEX_CALL_TIMEOUT_MS = 8_000;
 
 /** The guard's cap on a body, and its limit of 30 tool calls a minute for each client. */
 const guardConfig: GuardMcpConfig = { maxBodyBytes: 64 * 1024, limit: 30, windowMs: 60_000 };
 
 // The route is the composition root, so it reads the environment and the clock (#299). It reads
-// the environment on the first tool call, since `next build` runs without the secret. It names each
-// variable in full, so Next inlines the base URL at build time, as it does in the browser, and both
-// reach the same Liveblocks server.
+// the environment on each tool call, since `next build` runs without the secret. It names each
+// variable in full, so Next inlines the deployment's address at build time, as it does in the
+// browser, and both reach the same Convex deployment.
+function env() {
+  try {
+    return serverEnv({
+      ROOM_PASS_PRIVATE_KEY: process.env.ROOM_PASS_PRIVATE_KEY,
+      NEXT_PUBLIC_CONVEX_URL: process.env.NEXT_PUBLIC_CONVEX_URL,
+    });
+  } catch (error) {
+    throw new ServerNotSetUpError(error instanceof Error ? error.message : String(error), {
+      cause: error,
+    });
+  }
+}
+
+const passIssuer = roomPassIssuer({
+  key: () => env().roomPassKey,
+  now: () => Temporal.Now.instant().epochMilliseconds,
+  subtle: crypto.subtle,
+});
+
 const roomDeps: CreateReceiptRoomDeps = {
   provisioner: {
-    ...liveblocksRoomProvisioner(
-      keepClientOnFirstUse(() =>
-        serverEnv({
-          LIVEBLOCKS_SECRET_KEY: process.env.LIVEBLOCKS_SECRET_KEY,
-          NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
-        }),
-      ),
-      LIVEBLOCKS_CALL_TIMEOUT_MS,
-    ),
+    ...convexRoomHost({
+      url: () => env().convexUrl,
+      // A pass of the server's own for each room it makes, issued to nobody's browser.
+      pass: (roomId) =>
+        passIssuer.issue(
+          roomId,
+          createSessionUserId(() => crypto.randomUUID()),
+        ),
+      post: (url, init) => fetch(url, init),
+      timeoutMs: CONVEX_CALL_TIMEOUT_MS,
+    }),
     isNotSetUp: isServerNotSetUp,
   },
   randomUUID: () => crypto.randomUUID(),

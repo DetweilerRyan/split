@@ -75,7 +75,7 @@ describe('createRoomLoads', () => {
   });
 
   it('rejects a failed load as the room it couldn’t open, until the rest delay passes, then opens it again', async () => {
-    const refused = new Error('Liveblocks refused the token.');
+    const refused = new Error('The server refused the pass.');
     const load = vi
       .fn<RoomLoader<OpenedRoom<Room>>>()
       .mockRejectedValueOnce(refused)

@@ -1,22 +1,18 @@
-import { type LiveblocksErrorContext, createClient } from '@liveblocks/client';
-import { getYjsProviderForRoom } from '@liveblocks/yjs';
+import { ConvexError } from 'convex/values';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
-import { z } from 'zod';
 
 import { type ParticipantId, type Person, parseParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
+import { BROWSER_HAS_TOO_MANY_PHONES, ROOM_IS_FULL } from '@/domain/room/roomList';
 import { type Scheduler, timerDelay } from '@/utils/scheduler';
-import { storedTextSchema } from '@/utils/schemas/storedText';
 
-import type { liveblocksAuthEndpoint } from './liveblocksAuth';
+import type { ConvexRoom, Here } from './convexRoomServer';
+import type { PhonePage } from './phoneSignals';
 import { type NewIds, ReceiptStore } from './receiptStore';
-import {
-  type LiveblocksStatus,
-  type LostConnectionEvent,
-  type RoomSignal,
-  nextWhoIsHere,
-} from './whoIsHere';
+import { joinRoomPresence } from './roomPresence';
+import { LOST_AFTER_MS, type RoomSignal, nextWhoIsHere } from './whoIsHere';
+import { isEmptyDoc, syncRoomDoc } from './yjsRoomSync';
 
 export type RoomProvider = {
   readonly doc: Y.Doc;
@@ -39,15 +35,14 @@ export function indexedDbName(roomId: RoomId): IndexedDbName {
 
 /**
  * An open room: its provider, and how to close its connection for a while or leave it for good.
- * Each open enters the room once, so each must be left once.
+ * Each open is its own, so each must be left once.
  */
 export type OpenRoom = {
   readonly provider: RoomProvider;
   /**
-   * Calls `done` once the room's connection has nothing left to do: once Liveblocks has every edit
-   * this phone made to the room's document, or has given up connecting, such as when it turned this
-   * phone away from a full room. It calls it at once if so, and at most once. Returns a function
-   * that stops waiting.
+   * Calls `done` once the server has every edit this phone made to the room's document, or at once
+   * while the room's connection is closed. It calls it at most once. Returns a function that stops
+   * waiting.
    */
   readonly whenIdle: (done: () => void) => () => void;
   /**
@@ -55,169 +50,153 @@ export type OpenRoom = {
    * document, so `reconnect` picks up where it left off.
    */
   readonly disconnect: () => void;
-  /** Opens the room's connection again after `disconnect`, or after Liveblocks gave up on it. */
+  /** Opens the room's connection again after `disconnect`. */
   readonly reconnect: () => void;
   /**
-   * Leaves the room for good. Once every open of it has left, Liveblocks closes its connection and
-   * destroys its Yjs provider and document, which closes its IndexedDB persistence.
+   * Leaves the room for good: it closes the connection and destroys the document, which closes
+   * its IndexedDB persistence.
    */
   readonly leave: () => void;
 };
 
-/**
- * Where the Liveblocks client is kept, set on first use. The composition root passes `globalThis`,
- * so it survives Next's Fast Refresh, as it says beside its call.
- */
-export type RoomCache = {
-  // oxlint-disable-next-line readonly/types -- a slot, set on first use, so every room shares one Liveblocks client.
-  __splitLiveblocksClient?: ReturnType<typeof createClient>;
-};
-
 /** The values the composition root sets for opening a room. */
 export type OpenRoomConfig = {
-  /** Liveblocks' address, or `null` for its hosted service. */
-  readonly liveblocksBaseUrl: string | null;
   /** How long restoring the room from IndexedDB may take before opening the room fails. */
   readonly restoreWithinMs: number;
 };
 
 /** What a room's provider reaches outside itself for. The composition root passes the real ones. */
 export type OpenRoomDeps = {
-  readonly cache: RoomCache;
-  /** Times restoring the room from IndexedDB. */
-  readonly scheduler: Pick<Scheduler, 'after'>;
-  /** Liveblocks' auth callback, which gets each room's token. */
-  readonly auth: ReturnType<typeof liveblocksAuthEndpoint>;
+  /** Times restoring the room from IndexedDB, and each wait of the connection's. */
+  readonly scheduler: Scheduler;
+  /** Opens a connection to the server's copy of a room, such as with `connectToConvex`. */
+  readonly connect: (roomId: RoomId) => ConvexRoom;
+  /** What the phone says about itself, which the composition root passes its `window` for. */
+  readonly page: PhonePage;
+  /** Makes the id this open of the room is listed under, of at most 64 characters. */
+  readonly newPhoneId: () => string;
+  /** Told each time the server refuses or can't be asked. The room tries again by itself. */
+  readonly onError: (error: unknown) => void;
 } & NewIds;
 
 /**
- * The part of a peer's awareness state the peer list shows. A `null` user is a phone that hasn't
- * said who it is yet, as every phone starts. Any peer can set it to anything, so a state that
- * doesn't fit shows as a guest.
+ * The other people on the server's list, each once however many phones they're on: a reloaded
+ * page is a new phone, and its old row may stay for a while. It leaves out this phone's own row,
+ * and any phone that hasn't said who it is yet, so a newcomer stays out of presence until they've
+ * joined. A person the receipt doesn't name shows as a guest.
  */
-const peerState = z
-  .object({
-    user: z
-      .object({
-        id: z.unknown().optional(),
-        name: z.string().optional(),
-        color: z.string().optional(),
-      })
-      .nullable()
-      .optional(),
-  })
-  .catch({});
-const participantColors = [
-  '#4f46e5',
-  '#059669',
-  '#d97706',
-  '#e11d48',
-  '#7c3aed',
-  '#0891b2',
-  '#c026d3',
-] as const;
-
-/**
- * The room's Liveblocks room, entered without connecting, and the Yjs provider over it. Every room
- * shares one Liveblocks client, which gets each room's token from the app's token route.
- */
-function enterLiveblocksRoom(roomId: RoomId, liveblocksBaseUrl: string | null, deps: OpenRoomDeps) {
-  deps.cache.__splitLiveblocksClient ??= createClient({
-    authEndpoint: deps.auth,
-    ...(liveblocksBaseUrl !== null ? { baseUrl: liveblocksBaseUrl } : {}),
+function othersOn(
+  here: readonly Here[],
+  store: Pick<ReceiptStore, 'getSnapshot'>,
+): readonly Person[] {
+  const { participants } = store.getSnapshot();
+  const people = new Set(
+    here.flatMap(({ mine, person }) => (mine || person === null ? [] : person)),
+  );
+  return [...people].map((person) => {
+    const participantId = parseParticipantId(person);
+    return {
+      id: person,
+      name: participants.find(({ id }) => id === participantId)?.name ?? 'Guest',
+      ...(participantId !== null ? { participantId } : {}),
+    };
   });
-  const { room, leave } = deps.cache.__splitLiveblocksClient.enterRoom(roomId, {
-    autoConnect: false,
-    initialPresence: { user: null },
-  });
-  return { room, leave, yjs: getYjsProviderForRoom(room) };
 }
 
-/** What the room reads and sets of Liveblocks' awareness. */
-type PeerAwareness = {
-  readonly getStates: () => ReadonlyMap<number, unknown>;
-  readonly on: (event: 'change', listener: () => void) => void;
-  readonly setLocalStateField: (field: 'user', user: SharedUser | null) => void;
-};
-
-/** The user a peer shares through its awareness: its identity, with the color it's shown in. */
-type SharedUser = NonNullable<Parameters<RoomProvider['setIdentity']>[0]> & {
-  readonly color: (typeof participantColors)[number] | undefined;
-};
-
-/**
- * What the room reads of an error the Liveblocks room reports: what it's about, and for an error
- * of its connection, the code Liveblocks closed it with.
- */
-type LiveblocksRoomError = {
-  readonly context:
-    | { readonly type: 'ROOM_CONNECTION_ERROR'; readonly code: number }
-    | { readonly type: Exclude<LiveblocksErrorContext['type'], 'ROOM_CONNECTION_ERROR'> };
-};
-
-/**
- * What the room reads of the Liveblocks room: its status, when it loses its connection, and the
- * errors it reports, such as a full room's.
- */
-type LiveblocksRoom = {
-  readonly getStatus: () => LiveblocksStatus;
-  readonly subscribe: {
-    (event: 'status', listener: (status: LiveblocksStatus) => void): () => void;
-    (event: 'lost-connection', listener: (event: LostConnectionEvent) => void): unknown;
-    (event: 'error', listener: (error: LiveblocksRoomError) => void): unknown;
+/** A wait of `ms` that calls `done` when it's up, unless stopped first. Started twice, it's one. */
+function countdown(scheduler: Pick<Scheduler, 'after'>, ms: number, done: () => void) {
+  let cancel: (() => void) | null = null;
+  return {
+    start() {
+      cancel ??= scheduler.after(ms, () => {
+        cancel = null;
+        done();
+      });
+    },
+    stop() {
+      cancel?.();
+      cancel = null;
+    },
   };
-};
-
-/**
- * The other people in the room, as their awareness states read now, leaving out this phone's own,
- * the state `selfId`, the document's client id, is shared under, and any phone that hasn't said who
- * it is yet, so a newcomer stays out of presence until they've joined. A state that doesn't fit
- * shows as a guest.
- */
-function othersIn(awareness: PeerAwareness, selfId: number): readonly Person[] {
-  return Array.from(awareness.getStates().entries())
-    .filter(([clientId]) => clientId !== selfId)
-    .flatMap(([clientId, state]) => {
-      const { user } = peerState.parse(state);
-      if (user === null) return [];
-      const participantId = parseParticipantId(user?.id);
-      return [
-        {
-          id: String(clientId),
-          name: storedTextSchema('Guest').parse(user?.name),
-          ...(user?.color !== undefined && user.color !== '' ? { color: user.color } : {}),
-          ...(participantId !== null ? { participantId } : {}),
-        },
-      ];
-    });
 }
 
 /**
- * Keeps the store's `whoIsHere` in step with Liveblocks: its status, its `lost-connection` events,
- * its connection's errors and the awareness, now and as each changes. It reads the awareness
- * afresh on each, since the awareness says nothing when Liveblocks forgets the others on losing
- * the connection.
+ * Keeps the store's `whoIsHere` in step with the server: its connection, and its list of the
+ * phones in the room. The list counts only once it has held this phone, since until a phone first
+ * says it's here, the list may hold phones that left long ago.
  */
 function followWhoIsHere(
-  room: LiveblocksRoom,
-  awareness: PeerAwareness,
-  selfId: number,
-  store: Pick<ReceiptStore, 'getSnapshot' | 'setWhoIsHere'>,
+  server: Pick<ConvexRoom, 'isConnected' | 'onConnection' | 'watchHere'>,
+  phone: string,
+  store: Pick<ReceiptStore, 'getSnapshot' | 'setWhoIsHere' | 'subscribe'>,
+  { scheduler, onError }: Pick<OpenRoomDeps, 'scheduler' | 'onError'>,
 ) {
+  let listed: readonly Here[] = [];
+  let others: readonly Person[] = [];
+  let everListed = false;
+  let stopped = false;
+  const lost = countdown(scheduler, LOST_AFTER_MS, () => update({ kind: 'lost' }));
+
   function update(signal: RoomSignal) {
-    const others = othersIn(awareness, selfId);
+    // An answer to something asked before the connection closed may still come.
+    if (stopped) return;
     store.setWhoIsHere(nextWhoIsHere(store.getSnapshot().whoIsHere, signal, others));
   }
-  update({ kind: 'status', status: room.getStatus() });
-  room.subscribe('status', (status) => update({ kind: 'status', status }));
-  room.subscribe('lost-connection', (event) => update({ kind: 'lostConnection', event }));
-  room.subscribe('error', (error) => {
-    // The room's other errors, such as a comment's, say nothing about its connection.
-    if (error.context.type === 'ROOM_CONNECTION_ERROR') {
-      update({ kind: 'connectionError', code: error.context.code });
+  function check() {
+    if (server.isConnected() && everListed) update({ kind: 'inRoom' });
+  }
+
+  if (!server.isConnected()) lost.start();
+  const stopConnection = server.onConnection((connected) => {
+    if (connected) {
+      lost.stop();
+      check();
+    } else {
+      update({ kind: 'disconnected' });
+      lost.start();
     }
   });
-  awareness.on('change', () => update({ kind: 'awarenessChanged' }));
+  const stopList = server.watchHere(
+    phone,
+    (here) => {
+      listed = here;
+      others = othersOn(here, store);
+      if (here.some(({ mine }) => mine)) everListed = true;
+      check();
+    },
+    onError,
+  );
+  // A person's name is the receipt's, which may arrive after the list does, or change under it.
+  const stopNames = store.subscribe(() => {
+    const named = othersOn(listed, store);
+    if (named.every(({ name }, index) => name === others[index]?.name)) return;
+    others = named;
+    check();
+  });
+  return {
+    /** The server put the phone on no list, since the room's is full. */
+    refused() {
+      everListed = false;
+      update({ kind: 'refused' });
+    },
+    /**
+     * The server put the phone on no list because its browser has as many there as one may, as
+     * with a ninth tab. The phone still has the room, so the list counts without it.
+     */
+    keptOff() {
+      everListed = true;
+      check();
+    },
+    /** The connection is closed. Whoever was here is no longer known, until the next one says. */
+    stop() {
+      stopped = true;
+      lost.stop();
+      stopConnection();
+      stopList();
+      stopNames();
+      store.setWhoIsHere({ status: 'opening' });
+    },
+  };
 }
 
 /**
@@ -276,111 +255,117 @@ async function restoreInTime(
 }
 
 /**
- * Keeps the store's `copy` in step with the room's document: `saved` when IndexedDB restored a copy
- * this phone kept, and `current` once Liveblocks has synced it, which it never undoes. Liveblocks'
- * Yjs provider is `loading` until its first sync since the room opened.
+ * The room's connection: its document kept in step with the server's, and this phone kept on the
+ * server's list as `person`, until stopped.
  */
-function followCopy(doc: Y.Doc, yjs: YjsSyncStatus, store: Pick<ReceiptStore, 'setCopy'>): void {
-  // A document nothing was ever written to has an empty state vector, which encodes as one byte.
-  store.setCopy(Y.encodeStateVector(doc).byteLength > 1 ? 'saved' : 'none');
-  function check() {
-    if (yjs.getStatus() === 'loading') return;
-    yjs.off('status', check);
-    store.setCopy('current');
-  }
-  yjs.on('status', check);
-  check();
-}
-
-/** What the room reads of the Yjs provider's sync status. */
-type YjsSyncStatus = {
-  readonly getStatus: () => 'loading' | 'synchronizing' | 'synchronized';
-  readonly on: (event: 'status', listener: (status: string) => void) => void;
-  readonly off: (event: 'status', listener: (status: string) => void) => void;
-};
-
-/**
- * Calls `done` once `yjs` says Liveblocks has every edit this phone made, at once if it has. A
- * room that has never synced since it opened is `loading`, and may hold edits made offline, so it
- * waits too. Returns a function that stops waiting.
- */
-function whenIdle(
-  room: Pick<LiveblocksRoom, 'getStatus' | 'subscribe'>,
-  yjs: YjsSyncStatus,
-  done: () => void,
-): () => void {
-  // `disconnected` is Liveblocks giving up for good, as `whoIsHere.ts` says; this module's own
-  // `disconnect` leaves the room `initial`.
-  function idle() {
-    return yjs.getStatus() === 'synchronized' || room.getStatus() === 'disconnected';
-  }
-  if (idle()) {
-    done();
-    return () => {};
-  }
-  let unsubscribe: (() => void) | undefined;
-  function stop() {
-    yjs.off('status', check);
-    unsubscribe?.();
-  }
-  function check() {
-    if (!idle()) return;
-    stop();
-    done();
-  }
-  yjs.on('status', check);
-  unsubscribe = room.subscribe('status', check);
-  return stop;
+function connectRoom(
+  roomId: RoomId,
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a Yjs document, which the sync writes what it fetches to.
+  doc: Y.Doc,
+  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the store, which this tells who's here and which copy the phone holds.
+  store: ReceiptStore,
+  person: ParticipantId | null,
+  deps: OpenRoomDeps,
+) {
+  const { scheduler, onError } = deps;
+  const server = deps.connect(roomId);
+  const sync = syncRoomDoc(doc, { server, scheduler, onError });
+  // Never undone: a phone that has fetched the room once holds the room, connected or not.
+  const stopFetched = sync.whenFetched(() => store.setCopy('current'));
+  const phone = deps.newPhoneId();
+  const who = followWhoIsHere(server, phone, store, deps);
+  const presence = joinRoomPresence(
+    { phone, person },
+    {
+      server,
+      page: deps.page,
+      scheduler,
+      onError: (error) => {
+        const refusal: unknown = error instanceof ConvexError ? error.data : null;
+        if (refusal === ROOM_IS_FULL) {
+          who.refused();
+          return;
+        }
+        // Only this refusal says the list is good without the phone. Any other failure may pass.
+        if (refusal === BROWSER_HAS_TOO_MANY_PHONES) who.keptOff();
+        onError(error);
+      },
+    },
+  );
+  return {
+    whenIdle: sync.whenIdle,
+    as: (next: ParticipantId | null) => presence.as(next),
+    stop() {
+      stopFetched();
+      who.stop();
+      sync.stop();
+      // Before the connection closes, as roomPresence.readme.md asks.
+      presence.stop();
+      server.close().catch(onError);
+    },
+  };
 }
 
 /**
- * The room at `roomId`, restored from IndexedDB and then connected, through the Liveblocks server
- * at `liveblocksBaseUrl`, such as the local dev server, or Liveblocks' own when it's `null`. Each
- * call enters the room afresh, so its caller keeps one open per room, and leaves it once done. A
- * setup that fails, such as when IndexedDB can't be opened, leaves the room before it rejects, so
- * the next call starts again.
+ * The room at `roomId`, restored from IndexedDB and then connected to the server `deps.connect`
+ * reaches. Each call opens the room afresh, so its caller keeps one open per room, and leaves it
+ * once done. A setup that fails, such as when IndexedDB can't be opened, destroys the document
+ * before it rejects, so the next call starts again.
  */
 export async function openRoom(
   roomId: RoomId,
   config: OpenRoomConfig,
   deps: OpenRoomDeps,
 ): Promise<OpenRoom> {
-  // Checked before entering the room, so a delay no timer keeps fails before anything is opened.
+  // Checked before anything is opened, so a delay no timer keeps fails first.
   timerDelay(config.restoreWithinMs);
-  const liveblocks = enterLiveblocksRoom(roomId, config.liveblocksBaseUrl, deps);
-  const doc = liveblocks.yjs.getYDoc();
+  const doc = new Y.Doc();
   try {
     await restoreInTime(roomId, doc, config.restoreWithinMs, deps.scheduler);
   } catch (error) {
-    liveblocks.leave();
+    doc.destroy();
     throw error;
   }
 
   const store = new ReceiptStore(doc, deps);
-  followCopy(doc, liveblocks.yjs, store);
-  const { awareness } = liveblocks.yjs;
-  followWhoIsHere(liveblocks.room, awareness, doc.clientID, store);
-  liveblocks.room.connect();
+  // `saved` when IndexedDB restored a copy this phone kept, until the server has answered.
+  store.setCopy(isEmptyDoc(doc) ? 'none' : 'saved');
+  let person: ParticipantId | null = null;
+  let connection: ReturnType<typeof connectRoom> | null;
+  try {
+    connection = connectRoom(roomId, doc, store, person, deps);
+  } catch (error) {
+    doc.destroy();
+    throw error;
+  }
+  function disconnect() {
+    connection?.stop();
+    connection = null;
+  }
 
   return {
     provider: {
       doc,
       store,
       setIdentity: (identity) => {
-        awareness.setLocalStateField(
-          'user',
-          identity !== null
-            ? {
-                ...identity,
-                color: participantColors[identity.colorIdx % participantColors.length],
-              }
-            : null,
-        );
+        person = identity?.id ?? null;
+        connection?.as(person);
       },
     },
-    whenIdle: (done) => whenIdle(liveblocks.room, liveblocks.yjs, done),
-    disconnect: () => liveblocks.room.disconnect(),
-    reconnect: () => liveblocks.room.connect(),
-    leave: liveblocks.leave,
+    // A room with no connection sends nothing more until it has one, so it has nothing left to do.
+    whenIdle: (done) => {
+      if (connection !== null) return connection.whenIdle(done);
+      done();
+      return () => undefined;
+    },
+    disconnect,
+    reconnect: () => {
+      if (connection !== null) return;
+      connection = connectRoom(roomId, doc, store, person, deps);
+    },
+    leave: () => {
+      disconnect();
+      doc.destroy();
+    },
   };
 }

@@ -396,7 +396,7 @@ describe('.rev-dep.config.jsonc', () => {
       expectRefused({ ...target(service), ...importers }, Object.keys(importers), `${service}.ts`);
     });
 
-    // The suite's root holds the dev server's key and URL in its config, so nothing may import it,
+    // The suite's root holds the backend's address in its config, so nothing may import it,
     // from the owner's "Close both" on #431. Playwright loads it by path.
     it('fails every importer of the root playwright.config.ts', () => {
       const importers = {
