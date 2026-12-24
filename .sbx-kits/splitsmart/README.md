@@ -57,6 +57,7 @@ The kit requests runtime access to these hosts:
 - `github.com` and `api.github.com`, for Git and the GitHub CLI.
 - `cdn.playwright.dev`, `playwright.download.prss.microsoft.com` and `playwright.azureedge.net`, for the browser downloads.
 - `ghcr.io` and `pkg-containers.githubusercontent.com`, for the Liveblocks dev server image.
+- `release-assets.githubusercontent.com`, for the backend `npm run convex:codegen` runs, which Convex's CLI downloads from a GitHub release once.
 - `registry-1.docker.io`, `auth.docker.io` and `production.cloudfront.docker.com`, for Docker Hub: actionlint's image and the dev container's Node.js image.
 - `www.six-group.com`, for SIX's ISO 4217 lists, which [the ISO 4217 generator](../../scripts/iso4217/README.md) downloads.
 - `storybook.js.org`, for Storybook's dev server: its update check and its What's new notice. Its telemetry, which would reach the same host, is off.

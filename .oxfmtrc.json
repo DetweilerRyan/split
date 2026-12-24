@@ -3,7 +3,8 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "singleQuote": true,
-  "ignorePatterns": ["package-lock.json"],
+  // convex/_generated/ is Convex's own output, which `npx convex dev` writes again in its own format.
+  "ignorePatterns": ["package-lock.json", "convex/_generated/"],
   // Sorts imports in oxfmt's default groups, as the owner decided on
   // https://github.com/DetweilerRyan/split/issues/174. A side-effect import, such as a stylesheet,
   // keeps its place, but other imports may move past it. A comment directly above an import moves

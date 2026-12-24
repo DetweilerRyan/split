@@ -4,7 +4,7 @@
   // scores oxCrap itself. The options are in
   // scripts/oxcrap/README.md; how to respond to a finding is in docs/engineering/testing/crap-testing-practices.md.
   // vitest.config.ts's `coverage.include` must match `files`, so the report covers what's scored.
-  "files": ["src/**/*.{ts,tsx}", "app/**/*.{ts,tsx}"],
+  "files": ["src/**/*.{ts,tsx}", "app/**/*.{ts,tsx}", "convex/*.ts"],
   // The default list, plus stories and test helpers (`*.testing.*`), which vitest.config.ts leaves
   // out of the coverage report: test support code, as tests are.
   "ignorePatterns": ["node_modules/", ".*/", "*.test.*", "*.spec.*", "*.stories.*", "*.testing.*"],
