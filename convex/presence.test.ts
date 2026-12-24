@@ -1,4 +1,3 @@
-// @vitest-environment edge-runtime
 /// <reference types="vite/client" />
 import presenceComponent from '@convex-dev/presence/test';
 import { convexTest } from 'convex-test';
