@@ -6,17 +6,12 @@ import { roomLink } from '@/domain/room/roomPath';
 import { linkHrefSchema } from '@/utils/schemas/linkHref';
 
 /**
- * What the tool needs to make a room: create it, write the receipt in, and delete it if the write
- * fails. Each call rejects when the rooms' server refuses it. `isNotSetUp` tells which refusals
- * mean the server isn't set up to reach it.
+ * What the tool needs to make a room. The call rejects when the rooms' server refuses it.
+ * `isNotSetUp` tells which refusals mean the server isn't set up to reach it.
  */
 export type RoomHost = {
-  /** Creates the room. Rejects if it already exists. */
-  readonly create: (roomId: RoomId) => Promise<void>;
-  /** Applies an update to the room's document. Rejects if the room doesn't exist. */
-  readonly write: (roomId: RoomId, update: Readonly<Uint8Array>) => Promise<void>;
-  /** Deletes the room and its document. */
-  readonly delete: (roomId: RoomId) => Promise<void>;
+  /** Makes the room, holding `update` as its document. Rejects if it already exists. */
+  readonly create: (roomId: RoomId, update: Readonly<Uint8Array>) => Promise<void>;
   readonly isNotSetUp: (error: unknown) => boolean;
 };
 
@@ -55,8 +50,9 @@ const TRY_AGAIN =
  * update, named by a UUID `deps.randomUUID` makes, and the tool's answer: the room's link, under
  * `origin`, as text and as `structuredContent`. The answer is a tool error with no link when
  * `deps.provisioner.isNotSetUp` says the server isn't set up to reach the rooms' server, or when
- * that server can't be reached or refuses a call. A room that was created is deleted first, so
- * nothing half-made stays behind.
+ * that server can't be reached or refuses the call. The room is made with its receipt in one
+ * step, so none is ever left half-made. One whose answer never came may exist, with a name nobody
+ * was given.
  */
 export async function createReceiptRoom(
   deps: CreateReceiptRoomDeps,
@@ -66,37 +62,16 @@ export async function createReceiptRoom(
   const { provisioner } = deps;
   const roomId = createRoomId(deps.randomUUID);
   try {
-    await provisioner.create(roomId);
+    await provisioner.create(roomId, seedUpdate);
   } catch (error) {
     if (provisioner.isNotSetUp(error)) return notSetUp(error);
-    // A call that timed out may still have created the room, and deleting one that doesn't exist
-    // succeeds, so delete it either way.
-    return toolError(
-      `The room could not be created: ${reason(error)}${await deleted(provisioner, roomId)} ${TRY_AGAIN}`,
-    );
-  }
-  try {
-    await provisioner.write(roomId, seedUpdate);
-  } catch (error) {
-    return toolError(
-      `The receipt could not be written into a new room: ${reason(error)}${await deleted(provisioner, roomId)} ${TRY_AGAIN}`,
-    );
+    return toolError(`The room could not be created: ${reason(error)} ${TRY_AGAIN}`);
   }
   const roomUrl = roomLink(origin, roomId);
   return {
     content: [{ type: 'text', text: `${LINK_INTRO}${roomUrl}\n${COPY_EXACTLY}` }],
     structuredContent: { roomUrl },
   };
-}
-
-/** Deletes the half-made room, and what the error adds about it: nothing, or that it's left. */
-async function deleted(provisioner: RoomHost, roomId: RoomId): Promise<string> {
-  try {
-    await provisioner.delete(roomId);
-    return '';
-  } catch (error) {
-    return ` The empty room "${roomId}" could not be deleted either: ${reason(error)}`;
-  }
 }
 
 /** The error for a server set up wrong, such as a missing or refused secret key. */

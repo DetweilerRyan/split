@@ -1,4 +1,4 @@
-import { assert, describe, expect, it } from 'vitest';
+import { assert, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSeed';
@@ -7,7 +7,6 @@ import { parseRoomPath } from '@/domain/room/roomPath';
 import { personIdsInTurn } from '@/sync/receiptStore.testing';
 import { seedUpdate } from '@/sync/seedCodec';
 
-import { ServerNotSetUpError } from '../../_liveblocks/liveblocks';
 import {
   type RoomHost,
   createReceiptRoom,
@@ -38,40 +37,30 @@ const seed: ReceiptSeed = receiptSeedSchema.parse({
   items: [{ id: 'item-0', name: 'Pane', en: 'Bread', eur: 2 }],
 });
 
-/** Which of Liveblocks' calls refuse, and the error, or its message, each refuses with. */
-type Refusal = string | Error;
-type Refusals = { readonly create?: Refusal; readonly write?: Refusal; readonly delete?: Refusal };
-
-function refused(refusal: Refusal): Promise<never> {
-  return Promise.reject(typeof refusal === 'string' ? new Error(refusal) : refusal);
+/** The error a host rejects with when the server isn't set up to reach it. */
+class NotSetUpError extends Error {
+  override readonly name = 'NotSetUpError';
 }
 
 /**
- * A room provisioner in memory, keeping the contract the route relies on: creating a room that
- * exists, or writing to one that doesn't, is refused, as Liveblocks refuses it.
+ * A room host in memory, keeping the contract the tool relies on: it makes a room holding the
+ * update in one step, and refuses to make one that exists. `refusal` makes every call reject with
+ * that error, or with an error of that message.
  */
-function fakeProvisioner(refusals: Refusals = {}) {
+function fakeProvisioner(refusal?: string | Error) {
   const docs = new Map<RoomId, Y.Doc>();
   const provisioner: RoomHost = {
-    create: (roomId) => {
-      if (refusals.create !== undefined) return refused(refusals.create);
+    create: (roomId, update) => {
+      if (refusal !== undefined) {
+        return Promise.reject(typeof refusal === 'string' ? new Error(refusal) : refusal);
+      }
       if (docs.has(roomId)) return Promise.reject(new Error(`Room ${roomId} already exists`));
-      docs.set(roomId, new Y.Doc());
+      const doc = new Y.Doc();
+      Y.applyUpdate(doc, update.slice());
+      docs.set(roomId, doc);
       return Promise.resolve();
     },
-    write: (roomId, update) => {
-      if (refusals.write !== undefined) return refused(refusals.write);
-      const doc = docs.get(roomId);
-      if (doc === undefined) return Promise.reject(new Error(`Room ${roomId} not found`));
-      Y.applyUpdate(doc, update);
-      return Promise.resolve();
-    },
-    delete: (roomId) => {
-      if (refusals.delete !== undefined) return refused(refusals.delete);
-      docs.delete(roomId);
-      return Promise.resolve();
-    },
-    isNotSetUp: (error) => error instanceof ServerNotSetUpError,
+    isNotSetUp: (error) => error instanceof NotSetUpError,
   };
   return { docs, provisioner };
 }
@@ -153,7 +142,9 @@ describe('creating a receipt room', () => {
     expect([...docs.keys()]).toStrictEqual(uuids.map((uuid) => `urn:split:room:${uuid}`));
     const [roomId] = [...docs.keys()];
     assert(roomId !== undefined, 'a room was created');
-    await expect(provisioner.create(roomId)).rejects.toThrow(`Room ${roomId} already exists`);
+    await expect(provisioner.create(roomId, seedUpdate(seed, personIdsInTurn()))).rejects.toThrow(
+      `Room ${roomId} already exists`,
+    );
   });
 
   it('creates a room converting nothing for a receipt whose display currency is its own currency', async () => {
@@ -184,10 +175,12 @@ describe('creating a receipt room', () => {
     });
   });
 
-  it("answers with an error, and makes no room, when the server can't open Liveblocks", async () => {
-    const { docs, provisioner } = fakeProvisioner({
-      create: new ServerNotSetUpError('LIVEBLOCKS_SECRET_KEY must be a Liveblocks secret key.'),
-    });
+  it("answers with an error, and makes no room, when the server isn't set up to reach the rooms' server", async () => {
+    const { docs, provisioner } = fakeProvisioner(
+      new NotSetUpError(
+        'Some environment variables are malformed:\n- ROOM_PASS_PRIVATE_KEY must be the private key `node scripts/room-pass-keys.ts` prints.',
+      ),
+    );
 
     expect(
       await createReceiptRoom(
@@ -200,19 +193,19 @@ describe('creating a receipt room', () => {
       content: [
         {
           type: 'text',
-          text: "SplitSmart's server isn't set up to create rooms: LIVEBLOCKS_SECRET_KEY must be a Liveblocks secret key. No link was made. Tell the user, and don't retry.",
+          text: "SplitSmart's server isn't set up to create rooms: Some environment variables are malformed:\n- ROOM_PASS_PRIVATE_KEY must be the private key `node scripts/room-pass-keys.ts` prints. No link was made. Tell the user, and don't retry.",
         },
       ],
     });
     expect(docs.size).toBe(0);
   });
 
-  it('answers with a setup error, and makes no room, when Liveblocks refuses the secret key', async () => {
-    const { docs, provisioner } = fakeProvisioner({
-      create: new ServerNotSetUpError(
-        'Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "403" with "Invalid secret key".',
+  it("answers with a setup error, and makes no room, when the rooms' server refuses the server's pass", async () => {
+    const { docs, provisioner } = fakeProvisioner(
+      new NotSetUpError(
+        'Convex refused the pass this server signed: Convex answered "401" with "Could not verify OIDC token claim".',
       ),
-    });
+    );
 
     expect(
       await createReceiptRoom(
@@ -225,15 +218,15 @@ describe('creating a receipt room', () => {
       content: [
         {
           type: 'text',
-          text: 'SplitSmart\'s server isn\'t set up to create rooms: Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "403" with "Invalid secret key". No link was made. Tell the user, and don\'t retry.',
+          text: 'SplitSmart\'s server isn\'t set up to create rooms: Convex refused the pass this server signed: Convex answered "401" with "Could not verify OIDC token claim". No link was made. Tell the user, and don\'t retry.',
         },
       ],
     });
     expect(docs.size).toBe(0);
   });
 
-  it('answers with an error when Liveblocks refuses to create the room', async () => {
-    const { docs, provisioner } = fakeProvisioner({ create: 'Service unavailable' });
+  it("answers with an error it can retry, and makes no room, when the rooms' server refuses to create the room", async () => {
+    const { docs, provisioner } = fakeProvisioner('Service unavailable');
 
     expect(
       await createReceiptRoom(
@@ -254,9 +247,7 @@ describe('creating a receipt room', () => {
   });
 
   it('adds no second full stop to a reason that already ends a sentence', async () => {
-    const { provisioner } = fakeProvisioner({
-      create: 'Liveblocks answered "409" with "Room exists".',
-    });
+    const { provisioner } = fakeProvisioner('Convex answered "200" with "Room exists".');
 
     expect(
       await createReceiptRoom(
@@ -269,19 +260,19 @@ describe('creating a receipt room', () => {
       content: [
         {
           type: 'text',
-          text: 'The room could not be created: Liveblocks answered "409" with "Room exists". No link was made. Try again in a minute; if it keeps failing, tell the user SplitSmart can\'t create rooms right now.',
+          text: 'The room could not be created: Convex answered "200" with "Room exists". No link was made. Try again in a minute; if it keeps failing, tell the user SplitSmart can\'t create rooms right now.',
         },
       ],
     });
   });
 
-  it('deletes the room, and answers with an error, when creating it times out after Liveblocks made it', async () => {
+  it('answers with an error and no link when creating the room times out, though the room was made', async () => {
     const { docs, provisioner } = fakeProvisioner();
     const timingOut: RoomHost = {
       ...provisioner,
-      create: (roomId: RoomId) =>
+      create: (roomId, update) =>
         provisioner
-          .create(roomId)
+          .create(roomId, update)
           .then(() =>
             Promise.reject(
               new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
@@ -304,50 +295,21 @@ describe('creating a receipt room', () => {
         },
       ],
     });
-    expect(docs.size).toBe(0);
+    // The room stays, under a name nobody was given: one step leaves nothing half-made to delete.
+    expect(docs.size).toBe(1);
   });
 
-  it('deletes the new room, and answers with an error, when the receipt cannot be written into it', async () => {
-    const { docs, provisioner } = fakeProvisioner({ write: 'Request timed out' });
+  it('asks the host once for each receipt, with the receipt whole, and never again when refused', async () => {
+    const { provisioner } = fakeProvisioner('Service unavailable');
+    const create = vi.fn(provisioner.create);
+    const update = seedUpdate(seed, personIdsInTurn());
 
-    expect(
-      await createReceiptRoom(
-        { provisioner, randomUUID: aUUID },
-        origin,
-        seedUpdate(seed, personIdsInTurn()),
-      ),
-    ).toStrictEqual({
-      isError: true,
-      content: [
-        {
-          type: 'text',
-          text: "The receipt could not be written into a new room: Request timed out. No link was made. Try again in a minute; if it keeps failing, tell the user SplitSmart can't create rooms right now.",
-        },
-      ],
-    });
-    expect(docs.size).toBe(0);
-  });
-
-  it('names the room it leaves behind when the write and the delete both fail', async () => {
-    const { docs, provisioner } = fakeProvisioner({
-      write: 'Request timed out',
-      delete: 'Forbidden',
-    });
-
-    const result = await createReceiptRoom(
-      { provisioner, randomUUID: aUUID },
+    await createReceiptRoom(
+      { provisioner: { ...provisioner, create }, randomUUID: aUUID },
       origin,
-      seedUpdate(seed, personIdsInTurn()),
+      update,
     );
-    const [roomId] = [...docs.keys()];
-    expect(result).toStrictEqual({
-      isError: true,
-      content: [
-        {
-          type: 'text',
-          text: `The receipt could not be written into a new room: Request timed out. The empty room "${roomId}" could not be deleted either: Forbidden. No link was made. Try again in a minute; if it keeps failing, tell the user SplitSmart can't create rooms right now.`,
-        },
-      ],
-    });
+
+    expect(create.mock.calls).toStrictEqual([[`urn:split:room:${aUUID()}`, update]]);
   });
 });

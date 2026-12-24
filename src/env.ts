@@ -8,6 +8,9 @@
 
 import { z } from 'zod';
 
+import { parseJson } from './utils/parseJson.ts';
+import { type Es256PrivateKey, es256PrivateKeySchema } from './utils/signJwt.ts';
+
 /** The environment's variables, by name, as `process.env` holds them. */
 export type EnvVariables = Readonly<Record<string, string | undefined>>;
 
@@ -17,21 +20,19 @@ const settingText = z
   .optional()
   .transform((text) => text?.trim() ?? '');
 
+/** A Convex deployment's address, as text: an `http://` or `https://` URL. */
+const convexUrlText = z.url({
+  protocol: /^https?$/,
+  error:
+    'must be the http:// or https:// URL of a Convex deployment, such as https://happy-animal-123.convex.cloud',
+});
+
 /**
- * The Liveblocks server the browser connects to: an `http://` or `https://` URL, such as the local
- * dev server's `http://localhost:1153`. `null` when it's not set, for Liveblocks' own servers.
+ * The Convex deployment the browser syncs rooms through, such as the local backend's
+ * `http://127.0.0.1:3210`. `null` when it's not set, as in a build that opens no room.
  */
-const liveblocksBaseUrlSchema = settingText
-  .pipe(
-    z.union([
-      z.literal(''),
-      z.url({
-        protocol: /^https?$/,
-        error:
-          "must be an http:// or https:// URL, such as http://localhost:1153, or be left unset for Liveblocks' own servers",
-      }),
-    ]),
-  )
+const convexUrlSchema = settingText
+  .pipe(z.union([z.literal(''), convexUrlText]))
   .transform((url) => (url === '' ? null : url));
 
 /**
@@ -46,50 +47,55 @@ const tapGuardSchema = settingText
 /** The public environment, keyed by each variable's name, so an error names the variable. */
 const publicEnvSchema = z
   .object({
-    NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: liveblocksBaseUrlSchema,
+    NEXT_PUBLIC_CONVEX_URL: convexUrlSchema,
     NEXT_PUBLIC_TAP_GUARD: tapGuardSchema,
   })
   .transform((variables) => ({
-    liveblocksBaseUrl: variables.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
+    convexUrl: variables.NEXT_PUBLIC_CONVEX_URL,
     tapGuard: variables.NEXT_PUBLIC_TAP_GUARD,
   }))
   .readonly();
 
 /**
- * The public environment, checked: the Liveblocks server, or `null` for Liveblocks' own, and
- * whether the tap guard is on.
+ * The public environment, checked: the Convex deployment, or `null` when none is set, and whether
+ * the tap guard is on.
  */
 export type PublicEnv = z.output<typeof publicEnvSchema>;
 
 /**
- * A Liveblocks secret key, such as `sk_prod_…` or the dev server's `sk_localdev`: `sk_` and the
- * rest, with no space. Required: the server can't create a room without it.
+ * The private key room passes are signed with, as the JSON scripts/room-pass-keys.ts prints.
+ * Required: no phone can open a room without a pass. The error never shows the value, which is a
+ * secret.
  */
-const liveblocksSecretKeySchema = settingText.pipe(
-  z.string().regex(/^sk_\S+$/, {
-    error:
-      "must be a Liveblocks secret key, such as sk_prod_…, from the Liveblocks project's API keys page",
-  }),
-);
+const roomPassPrivateKeySchema = settingText.transform((text, context) => {
+  const key = es256PrivateKeySchema.safeParse(parseJson(text));
+  if (key.success) return key.data;
+  context.addIssue({
+    code: 'custom',
+    message: 'must be the private key `node scripts/room-pass-keys.ts` prints',
+  });
+  return z.NEVER;
+});
 
 /** Each server variable's schema, by its name, shared by the server's and a deploy's checks. */
 const serverVariables = {
-  LIVEBLOCKS_SECRET_KEY: liveblocksSecretKeySchema,
-  NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: liveblocksBaseUrlSchema,
+  ROOM_PASS_PRIVATE_KEY: roomPassPrivateKeySchema,
+  // Required here: the server makes each new room on the deployment the browser syncs through.
+  NEXT_PUBLIC_CONVEX_URL: settingText.pipe(convexUrlText),
 };
 
 /** The server's environment, keyed by each variable's name, so an error names the variable. */
 const serverEnvSchema = z
   .object(serverVariables)
   .transform((variables) => ({
-    liveblocksSecretKey: variables.LIVEBLOCKS_SECRET_KEY,
-    liveblocksBaseUrl: variables.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
+    roomPassKey: variables.ROOM_PASS_PRIVATE_KEY,
+    convexUrl: variables.NEXT_PUBLIC_CONVEX_URL,
   }))
   .readonly();
 
 /**
- * The server's environment, checked: the Liveblocks secret key, and the Liveblocks server, or
- * `null` for Liveblocks' own. The server reaches the same Liveblocks server the browser does.
+ * The server's environment, checked: the key room passes are signed with, and the Convex
+ * deployment, which is the one the browser reaches.
  */
 export type ServerEnv = z.output<typeof serverEnvSchema>;
 
@@ -175,7 +181,7 @@ export function parsePublicEnv(variables: EnvVariables): PublicEnv {
 
 /**
  * `variables` checked as the server's environment, or an error naming each variable that's
- * missing or malformed and the form it takes. An unset or blank base URL means Liveblocks' own.
+ * missing or malformed and the form it takes.
  * A route calls it when it first needs the environment, not when its module loads, since the
  * browser loads this module too, and `next build` runs without the secret.
  */
@@ -185,11 +191,25 @@ export function serverEnv(variables: EnvVariables): ServerEnv {
   throw malformed(result.error.issues);
 }
 
+/** The key room passes are signed with, keyed by its variable's name. */
+const roomPassEnvSchema = z.object({ ROOM_PASS_PRIVATE_KEY: roomPassPrivateKeySchema });
+
+/**
+ * `variables` checked for the key room passes are signed with, or an error naming the variable.
+ * It's a parser of its own, not a field of `serverEnv`'s, since signing a pass reaches no
+ * deployment, so the pass route needs no address.
+ */
+export function roomPassKey(variables: EnvVariables): Es256PrivateKey {
+  const result = roomPassEnvSchema.safeParse(variables);
+  if (result.success) return result.data.ROOM_PASS_PRIVATE_KEY;
+  throw malformed(result.error.issues);
+}
+
 /**
  * `variables` checked for the MCP server's address: `https://<host>/api/mcp` on production's host,
  * or the local server's when it's unset or blank. An error names a malformed host. The home page
  * renders it at build time, so it stays static. It's a parser of its own, not a field of
- * `serverEnv`'s, since that needs the Liveblocks secret, and `next build` runs without it in CI and
+ * `serverEnv`'s, since that needs the server's secret, and `next build` runs without it in CI and
  * locally.
  */
 export function mcpServerUrl(variables: EnvVariables): string {
