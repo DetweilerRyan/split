@@ -1,8 +1,8 @@
 #!/bin/sh
 # Prepares a Docker Sandbox: the dependencies and headless Chromium, then stress-ng, the load
 # beside which `npm run test:flaky` measures a test file, then Liveblocks' dev server image, which
-# the service tests and `npm run liveblocks` run, then Convex's backend, which `npm run convex`
-# and `npm run convex:codegen` run, so a run never downloads either.
+# the end-to-end and service tests and `npm run liveblocks` run, then Convex's backend, which
+# `npm run convex` and `npm run convex:codegen` run, so a run never downloads either.
 set -eu
 
 sh "$(dirname "$0")/prepare-dependencies.sh"
@@ -38,8 +38,7 @@ fi
 # Convex's CLI downloads its backend the first time it runs one, so it runs one here, once, which
 # also deploys convex/ to it and writes its address to .env.local. TZ is unset, since the backend
 # won't start with it.
-if convex_said=$(env -u TZ CONVEX_AGENT_MODE=anonymous npx convex dev --once --typecheck disable \
-  --codegen disable 2>&1); then
+if convex_said=$(env -u TZ CONVEX_AGENT_MODE=anonymous npx convex dev --once --codegen disable 2>&1); then
   echo "Convex's backend is ready."
 else
   echo "$convex_said" >&2

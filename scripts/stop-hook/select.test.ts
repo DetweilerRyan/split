@@ -23,6 +23,7 @@ describe('watched', () => {
         'docs/guide.test.ts',
         'src/grade.ts',
         'app/page.tsx',
+        'convex/rooms.ts',
         'scripts/tool.sh',
         'package.json',
         '.storybook/main.ts',
@@ -33,6 +34,7 @@ describe('watched', () => {
     ).toStrictEqual([
       'src/grade.ts',
       'app/page.tsx',
+      'convex/rooms.ts',
       'scripts/tool.sh',
       'package.json',
       '.storybook/main.ts',

@@ -16,6 +16,7 @@ import { posix } from 'node:path';
 export const APP = [
   'src',
   'app',
+  'convex',
   'instrumentation-client.ts',
   'next.config.ts',
   'tsconfig.json',
@@ -46,7 +47,7 @@ export const TOOLING = [
  * these. A changed file anywhere else, such as `package.json` or a Vitest config, runs only the
  * tests beside it, by name: naming one to `vitest related` would run every test there is.
  */
-const APP_SOURCE = ['src', 'app'] as const;
+const APP_SOURCE = ['src', 'app', 'convex'] as const;
 const TOOLING_SOURCE = ['scripts', 'e2e'] as const;
 const SOURCE = [...APP_SOURCE, ...TOOLING_SOURCE] as const;
 const TEST = /\.test\.tsx?$/;

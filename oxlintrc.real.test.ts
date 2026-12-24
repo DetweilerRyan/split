@@ -8,6 +8,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1568,6 +1569,32 @@ describe("Convex's recommended rules, from @convex-dev/eslint-plugin", () => {
         `${path}:2 [@convex-dev(require-args-validator)]`,
       ]),
     );
+  });
+
+  // The config is JSON, which can't import the plugin's list as Convex's guide for oxlint does.
+  it('are the plugin’s recommended list, for the files it names', () => {
+    type Override = {
+      readonly files: readonly string[];
+      readonly rules: Readonly<Record<string, string>>;
+    };
+    const recommended = createRequire(import.meta.url)('@convex-dev/eslint-plugin') as {
+      readonly configs: { readonly recommended: { readonly overrides: readonly Override[] } };
+    };
+    const [theirs] = recommended.configs.recommended.overrides;
+    const ours = (
+      parse(readFileSync(config, 'utf8')) as { readonly overrides: readonly Override[] }
+    ).overrides.filter(({ rules }) =>
+      Object.keys(rules).some((rule) => rule.startsWith('@convex-dev/')),
+    );
+
+    expect(ours).toEqual([
+      {
+        files: theirs?.files,
+        rules: Object.fromEntries(
+          Object.entries(theirs?.rules ?? {}).filter(([, level]) => level !== 'off'),
+        ),
+      },
+    ]);
   });
 
   it('leave code outside convex/ alone', () => {

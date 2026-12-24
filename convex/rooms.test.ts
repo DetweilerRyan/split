@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { convexTest } from 'convex-test';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
@@ -12,6 +13,9 @@ import {
 
 import { api } from './_generated/api';
 import schema from './schema';
+
+// The functions under test, found from this file, as Convex's convex-test guide shows.
+const modules = import.meta.glob('./**/*.ts');
 
 function newRoomId() {
   return createRoomId(() => crypto.randomUUID());
@@ -44,7 +48,7 @@ function laterEditAlone(): Uint8Array {
 
 /** A backend, and a room on it as a phone calls it. */
 function backend() {
-  const server = convexTest(schema);
+  const server = convexTest(schema, modules);
   function room(roomId: RoomId = newRoomId()) {
     async function stored(): Promise<ArrayBuffer | null> {
       return server.query(api.rooms.get, { roomId });
