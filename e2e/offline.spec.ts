@@ -8,12 +8,12 @@ import { chromium, expect, test as base } from '@playwright/test';
 import { createActor, serversFrom } from './screenplay/actor';
 import type { CastOptions } from './screenplay/fixtures';
 
-// Every actor's browser may reach only the app and the dev server
+// Every actor's browser may reach only the app and the room server
 // (docs/engineering/testing/end-to-end-testing.md): this checks that an actor's browser can't
 // reach another server by any way a page has. The other host is a second address on
 // this machine's loopback, which the actor treats as any other server, so the test sees what
 // reaches it without anything leaving the machine. Another port on localhost stands for a server
-// on this machine that's neither the app nor the dev server.
+// on this machine that's neither the app nor the room server.
 const otherHost = '127.0.0.2';
 
 /** What reaches them when nothing stops it: one entry for each way `reachEveryWay` tries. */
@@ -261,7 +261,7 @@ async function serveProbePage(others: OtherServers) {
   };
 }
 
-/** Playwright's test, with the dev server's address playwright.config.ts sets, as the cast has. */
+/** Playwright's test, with the room server's address playwright.config.ts sets, as the cast has. */
 const test = base.extend<object, Pick<CastOptions, 'roomServerUrl'>>({
   roomServerUrl: ['', { option: true, scope: 'worker' }],
 });

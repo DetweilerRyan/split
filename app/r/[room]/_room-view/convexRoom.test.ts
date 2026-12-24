@@ -9,23 +9,27 @@ const roomId = createRoomId(() => 'f47ac10b-58cc-4372-a567-0e02b2c3d479');
 
 /** Convex's client, as far as a room reads it: one watched query, mutations and its connection. */
 function fakeClient() {
-  const held: { result: ArrayBuffer | null | undefined; onUpdate: () => void } = {
-    result: undefined,
-    onUpdate: () => {},
-  };
+  const held: {
+    result: ArrayBuffer | null | undefined;
+    failure: Error | null;
+    onUpdate: () => void;
+  } = { result: undefined, failure: null, onUpdate: () => {} };
   const connection = { isWebSocketConnected: false, hasEverConnected: false };
   const unwatched = vi.fn<() => void>();
   const unsubscribed = vi.fn<() => void>();
   const watchQuery = vi.fn<(query: unknown, args: unknown) => unknown>(() => ({
-    localQueryResult: () => held.result,
+    localQueryResult() {
+      if (held.failure !== null) throw held.failure;
+      return held.result;
+    },
     onUpdate(listener: () => void) {
       held.onUpdate = listener;
       return unwatched;
     },
   }));
-  const mutation = vi.fn<(reference: unknown, args: unknown) => Promise<null>>(async () =>
-    Promise.resolve(null),
-  );
+  const mutation = vi.fn<
+    (reference: unknown, args: { readonly update: ArrayBuffer }) => Promise<null>
+  >(async () => Promise.resolve(null));
   const listeners: (() => void)[] = [];
   // oxlint-disable-next-line typescript/consistent-type-assertions -- a fake of the four members a room reads, which only a cast can pass for Convex's client.
   const client = {
@@ -37,6 +41,11 @@ function fakeClient() {
       return unsubscribed;
     },
   } as unknown as Parameters<typeof convexRoomDocServer>[0];
+  /** The server fails the watched query, as Convex's client reports it: by throwing on a read. */
+  function fails(failure: Readonly<Error>): void {
+    held.failure = failure;
+    held.onUpdate();
+  }
   /** The server answers the watched query, or answers it again. */
   function answers(result: ArrayBuffer | null): void {
     held.result = result;
@@ -52,6 +61,7 @@ function fakeClient() {
     unsubscribed,
     listeners,
     answers,
+    fails,
   };
 }
 
@@ -77,7 +87,7 @@ describe("a room's document on Convex", () => {
     const { client, watchQuery, answers } = fakeClient();
     const onDoc = vi.fn<(doc: ArrayBuffer | null) => void>();
 
-    convexRoomDocServer(client, roomId).watch(onDoc);
+    convexRoomDocServer(client, roomId, () => {}).watch(onDoc);
     expect(watchQuery).toHaveBeenCalledExactlyOnceWith(api.rooms.get, { roomId });
     expect(onDoc).not.toHaveBeenCalled();
 
@@ -93,7 +103,7 @@ describe("a room's document on Convex", () => {
     held.result = null;
     const onDoc = vi.fn<(doc: ArrayBuffer | null) => void>();
 
-    convexRoomDocServer(client, roomId).watch(onDoc);
+    convexRoomDocServer(client, roomId, () => {}).watch(onDoc);
 
     expect(onDoc).toHaveBeenCalledExactlyOnceWith(null);
   });
@@ -101,7 +111,7 @@ describe("a room's document on Convex", () => {
   it('stops being watched with what Convex gave to stop it', () => {
     const { client, unwatched } = fakeClient();
 
-    expect(convexRoomDocServer(client, roomId).watch(() => {})).toBe(unwatched);
+    expect(convexRoomDocServer(client, roomId, () => {}).watch(() => {})).toBe(unwatched);
   });
 
   it('is sent an update as exactly its bytes', async () => {
@@ -109,12 +119,33 @@ describe("a room's document on Convex", () => {
     // A view of part of a larger buffer, as Yjs may give.
     const update = new Uint8Array([9, 1, 2, 3, 9]).subarray(1, 4);
 
-    await convexRoomDocServer(client, roomId).push(update);
+    await convexRoomDocServer(client, roomId, () => {}).push(update);
 
-    expect(mutation).toHaveBeenCalledExactlyOnceWith(api.rooms.push, {
-      roomId,
-      update: new Uint8Array([1, 2, 3]).buffer,
-    });
+    expect(mutation).toHaveBeenCalledExactlyOnceWith(
+      api.rooms.push,
+      expect.objectContaining({ roomId }),
+    );
+    // Compared as bytes: two `ArrayBuffer`s are equal to `toEqual` whatever they hold.
+    const sent = mutation.mock.calls[0]?.[1].update ?? new ArrayBuffer(0);
+    expect([...new Uint8Array(sent)]).toEqual([1, 2, 3]);
+  });
+
+  it('reports a read Convex fails, and passes nothing on, then goes on listening', () => {
+    const { client, held, answers, fails } = fakeClient();
+    const onDoc = vi.fn<(doc: ArrayBuffer | null) => void>();
+    const onError = vi.fn<(error: unknown) => void>();
+    const refused = new Error('ArgumentValidationError');
+    convexRoomDocServer(client, roomId, onError).watch(onDoc);
+
+    expect(() => {
+      fails(refused);
+    }).not.toThrow();
+    expect(onError).toHaveBeenCalledExactlyOnceWith(refused);
+    expect(onDoc).not.toHaveBeenCalled();
+
+    held.failure = null;
+    answers(null);
+    expect(onDoc).toHaveBeenCalledExactlyOnceWith(null);
   });
 });
 

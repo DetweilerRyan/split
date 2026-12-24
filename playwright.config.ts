@@ -58,7 +58,7 @@ export default defineConfig<object, CastOptions>({
     roomServerUrl: convexTestUrl,
     trace: 'retain-on-failure',
     // What e2e/screenplay/actor.ts's routes don't see. The resolver rules fail every lookup but
-    // the app's and the dev server's, which stops a worker's WebSocket, WebTransport and WebRTC
+    // the app's and the room server's, which stops a worker's WebSocket, WebTransport and WebRTC
     // over TCP. They don't stop WebRTC sending UDP to an IP address, which the policy stops.
     launchOptions: {
       args: [
@@ -77,7 +77,7 @@ export default defineConfig<object, CastOptions>({
       use: { browserLacksTemporal: true },
       grepInvert: /@no-browser/,
     },
-    // The check that an actor's browser reaches no server but the app and the dev server, by host
+    // The check that an actor's browser reaches no server but the app and the room server, by host
     // and port, by any way a page has. It's a tooling test (docs/engineering/testing/tooling-testing.md), run here
     // because it needs the real browser, the actors and the app.
     { name: 'offline', testDir: 'e2e', testMatch: 'offline.spec.ts' },

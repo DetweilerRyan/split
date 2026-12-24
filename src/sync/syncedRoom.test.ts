@@ -7,9 +7,12 @@ import { idsInTurn } from './receiptStore.testing';
 import { fakeRoomDocServer } from './roomDocSync.testing';
 import { type ServerLink, openSyncedRoom } from './syncedRoom';
 
-/** A link to the server that a test takes up and down by hand. It starts never having connected. */
-function fakeLink() {
-  const state = { connected: false, everConnected: false };
+/**
+ * A link to the server that a test takes up and down by hand. It starts never having connected,
+ * unless `up`.
+ */
+function fakeLink(up = false) {
+  const state = { connected: up, everConnected: up };
   const listeners = new Set<() => void>();
   const link: ServerLink = {
     state: () => ({ ...state }),
@@ -23,13 +26,17 @@ function fakeLink() {
     state.everConnected ||= connected;
     for (const listener of listeners) listener();
   }
-  return { link, goes, listening: () => listeners.size };
+  /** The link says it may have changed, as Convex's does on each try to reconnect, and hasn't. */
+  function repeats(): void {
+    goes(state.connected);
+  }
+  return { link, goes, repeats, listening: () => listeners.size };
 }
 
 /** A room opened on a phone, against a fake server, link and clock. */
-async function opened(options: { readonly saved?: Y.Doc } = {}) {
+async function opened(options: { readonly saved?: Y.Doc; readonly linkUp?: boolean } = {}) {
   const server = fakeRoomDocServer();
-  const { link, goes, listening } = fakeLink();
+  const { link, goes, repeats, listening } = fakeLink(options.linkUp);
   const scheduler = fakeScheduler();
   const onRefused = vi.fn<(error: unknown) => void>();
   const room = await openSyncedRoom(
@@ -47,7 +54,7 @@ async function opened(options: { readonly saved?: Y.Doc } = {}) {
     },
   );
   const { store } = room.provider;
-  return { room, store, server, goes, listening, scheduler, onRefused };
+  return { room, store, server, goes, repeats, listening, scheduler, onRefused };
 }
 
 /** Lets every push already started finish. */
@@ -227,6 +234,53 @@ describe("who's here", () => {
     expect(scheduler.pending()).toBe(0);
   });
 
+  it('counts its wait from when the phone lost touch, however often the link says it may have changed', async () => {
+    const { store, goes, repeats, scheduler } = await opened();
+    goes(true);
+    goes(false);
+    scheduler.advance(4000);
+
+    repeats();
+    scheduler.advance(1000);
+
+    expect(store.getSnapshot().whoIsHere.status).toBe('offline');
+
+    repeats();
+
+    expect(store.getSnapshot().whoIsHere.status).toBe('offline');
+  });
+
+  it('is online from the start on a link that is already up', async () => {
+    const { store } = await opened({ linkUp: true });
+
+    expect(store.getSnapshot().whoIsHere).toEqual({ status: 'online', here: [] });
+  });
+
+  it('starts its wait when woken on a link that is already down', async () => {
+    const { room, store, goes, scheduler } = await opened();
+    goes(true);
+    room.disconnect();
+    goes(false);
+
+    room.reconnect();
+    expect(store.getSnapshot().whoIsHere.status).toBe('reconnecting');
+    scheduler.advance(5000);
+
+    expect(store.getSnapshot().whoIsHere.status).toBe('offline');
+  });
+
+  it('starts its wait again when woken on a link that is still down', async () => {
+    const { room, store, goes, scheduler } = await opened();
+    goes(true);
+    goes(false);
+    room.disconnect();
+
+    room.reconnect();
+    scheduler.advance(5000);
+
+    expect(store.getSnapshot().whoIsHere.status).toBe('offline');
+  });
+
   it('starts its wait afresh each time the phone loses touch', async () => {
     const { store, goes, scheduler } = await opened();
     goes(true);
@@ -271,6 +325,27 @@ describe('an open room', () => {
     await settled();
 
     expect(later).toHaveBeenCalledOnce();
+  });
+
+  it('says so once, and not while an edit is still unsent', async () => {
+    const { room, store, server } = await opened();
+    server.net.offline = true;
+    store.addParticipant('Ana');
+    await settled();
+    const done = vi.fn<() => void>();
+    room.whenIdle(done);
+
+    // Another edit, and neither has reached the server.
+    store.addParticipant('Bob');
+    await settled();
+    expect(done).not.toHaveBeenCalled();
+
+    server.online();
+    await settled();
+    store.addParticipant('Cal');
+    await settled();
+
+    expect(done).toHaveBeenCalledOnce();
   });
 
   it('stops waiting to say so when told to', async () => {

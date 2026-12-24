@@ -101,9 +101,11 @@ export async function openSyncedRoom(
   const here: {
     onlineIds: readonly string[];
     you: ParticipantId | null;
+    /** Whether the link was up when last heard from, or null while the room isn't following it. */
+    connected: boolean | null;
     lost: boolean;
     stopLostTimer: () => void;
-  } = { onlineIds: [], you: null, lost: false, stopLostTimer: () => {} };
+  } = { onlineIds: [], you: null, connected: null, lost: false, stopLostTimer: () => {} };
 
   /** Works out who's here afresh, from the link, the server's list and the receipt's people. */
   function follow(): void {
@@ -115,15 +117,23 @@ export async function openSyncedRoom(
     if (!sameWhoIsHere(whoIsHere, next)) store.setWhoIsHere(next);
   }
 
-  /** Counts the room as offline once the link has been down for `offlineAfterMs`. */
+  /**
+   * Counts the room as offline once the link has been down for `offlineAfterMs`. The link says it
+   * may have changed far more often than it goes up or down, as on each try to reconnect, so the
+   * wait starts only when it goes down, and ends only when it comes back.
+   */
   function onLink(): void {
-    here.stopLostTimer();
-    here.lost = false;
-    if (!deps.link.state().connected) {
-      here.stopLostTimer = deps.scheduler.after(config.offlineAfterMs, () => {
-        here.lost = true;
-        follow();
-      });
+    const { connected } = deps.link.state();
+    if (connected !== here.connected) {
+      here.connected = connected;
+      here.stopLostTimer();
+      here.lost = false;
+      if (!connected) {
+        here.stopLostTimer = deps.scheduler.after(config.offlineAfterMs, () => {
+          here.lost = true;
+          follow();
+        });
+      }
     }
     follow();
   }
@@ -145,6 +155,7 @@ export async function openSyncedRoom(
     open.sync = null;
     open.unlink();
     here.stopLostTimer();
+    here.connected = null;
   }
 
   // The receipt's people can change who's shown as here: a rename, or someone removed.

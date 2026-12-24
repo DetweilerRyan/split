@@ -1,5 +1,5 @@
-// The servers an actor's browser may reach: the app, at the tests' base URL, and the Liveblocks dev
-// server, which in CI is a service container rather than localhost. Each function takes their URLs,
+// The servers an actor's browser may reach: the app, at the tests' base URL, and the room server,
+// Convex's backend on this machine. Each function takes their URLs,
 // which playwright.config.ts names. e2e/screenplay/actor.ts routes everything else away, and
 // playwright.config.ts stops the browser resolving any other host and port.
 

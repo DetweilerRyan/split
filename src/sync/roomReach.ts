@@ -13,7 +13,7 @@ import {
 export type Reach = {
   /** Whether it reaches the server now, as far as it can tell. */
   readonly connected: boolean;
-  /** Whether it has reached the server since the room opened. */
+  /** Whether it has ever reached the server, since the page loaded. */
   readonly everConnected: boolean;
   /** Whether it has been out of reach long enough to count as offline. */
   readonly lost: boolean;
