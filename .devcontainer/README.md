@@ -36,7 +36,7 @@ Don't use the GitHub Pull Requests extension's **Checkout in Worktree** (or **Ch
 [`devcontainer.json`](devcontainer.json) configures the container, and [`Dockerfile`](Dockerfile) builds its image.
 
 - **Image:** the Node.js image, plus the system libraries headless Chromium and WebKit need, and jq for a script the tooling tests run. After the Dockerfile changes, run **Dev Containers: Rebuild Container**. The container's user has no `sudo`, so the image installs them at build time. The `playwright` version in `package.json` decides which libraries.
-- **Post-create command:** `sh scripts/prepare-dependencies.sh`. It's the sandbox's setup without Liveblocks' dev server image or stress-ng. It checks the same lockfile as the sandbox, and installs the dependencies and the browsers only if they're missing or out of date. The [browser tests](../docs/engineering/testing/testing-conventions.md#which-browsers-the-tests-run-in) then run in both, as in the sandbox and CI.
+- **Post-create command:** `sh scripts/prepare-dependencies.sh`. It's the sandbox's setup without stress-ng or the Convex backend. It checks the same lockfile as the sandbox, and installs the dependencies and the browsers only if they're missing or out of date. The [browser tests](../docs/engineering/testing/testing-conventions.md#which-browsers-the-tests-run-in) then run in both, as in the sandbox and CI.
 - **Extensions and settings:** listed under `customizations.vscode` in `devcontainer.json`, each with a comment saying what it's for.
 - **Workspace:** mounted at its existing path in the sandbox.
 - **Host source:** `/run/sandbox/source` is mounted read-only at the same path. Git needs it to resolve the clone's object alternates, which point into the host checkout. Mounting it read-only means Git doesn't rewrite them or race the host's Git operations. The container can read the host source through it, as the sandbox can.
@@ -46,11 +46,11 @@ Don't use the GitHub Pull Requests extension's **Checkout in Worktree** (or **Ch
 
 ## What runs where
 
-The container is for editing, reviewing agents' worktrees and the quick checks. Commands that need Docker run in the sandbox instead.
+The container is for editing, reviewing agents' worktrees and the quick checks. Commands that need Docker or the Convex backend run in the sandbox instead.
 
 - **In the container:** `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run test:motion`, `npm run test:motion:changed`, `npm run test:stories`, `npm run test:stories:changed`, `npm run test:tooling`, `npm run oxcrap`, `npm run build`, `npm run build-storybook` and `npm run check:entry-imports`.
 - **Storybook's dev server, `npm run storybook`, runs in the sandbox,** where `sbx port publish` reaches it, as [Stories](../docs/engineering/stories.md#viewing-them) says.
-- **In the sandbox:** `npm run test:e2e` and `npm run test:service`, which start Liveblocks' dev server in Docker, and `npm run lint:workflows`, which runs zizmor's and actionlint's images. `npm run test:service:changed` starts the dev server too, when it chooses a test. Open a terminal there with **Remote-SSH: Connect to Host…** and `<name>.sbx`, without reopening in the container. Agents and CI run it too.
+- **In the sandbox:** `npm run dev`, `npm run test:e2e` and `npm run test:service`, which start the Convex backend the sandbox's setup downloads. `npm run test:service:changed` starts it too, when it chooses a test. `npm run lint:workflows` runs zizmor's and actionlint's images in Docker. Open a terminal there with **Remote-SSH: Connect to Host…** and `<name>.sbx`, without reopening in the container. Agents and CI run it too.
 
 ## Troubleshooting
 

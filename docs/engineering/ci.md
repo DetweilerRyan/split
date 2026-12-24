@@ -72,7 +72,7 @@ Follow [GitHub workflows](github-workflows.md) for any workflow change. These ru
   curl -s https://mcr.microsoft.com/v2/playwright/tags/list | grep -o '"v<version>-noble"'
   ```
 
-- **The Liveblocks dev server's image moves as one.** The `liveblocks` service in `ci.yml` and the `liveblocks` script in `package.json` must name the image [`test-environment/liveblocksDevServer.ts`](../../test-environment/liveblocksDevServer.ts) names, by the same reference: tag and digest. Change all three in the same commit.
+- **Download Convex's backend before the end-to-end and service tests,** in the `Definition of done` job, with `node test-environment/prepareConvexBackend.ts`. Both suites run it as a program. [`test-environment/convexBackend.ts`](../../test-environment/convexBackend.ts) names its release.
 - **Run the entry imports check after the production build,** in the `Definition of done` job.
 - **Run the Storybook build after the entry imports check,** in the `Definition of done` job.
 - **Run every tooling test, and oxCrap's score of itself, in the `Tooling tests` job only.** Keep the other checks in the `Definition of done` job.
@@ -80,7 +80,7 @@ Follow [GitHub workflows](github-workflows.md) for any workflow change. These ru
 - **Run every motion test and every story on each push to `main`,** in the `Motion tests and stories` job, never in `Definition of done`. That run catches what choosing by a branch's changes misses.
   - **Run the stories even when a motion test fails,** so one failure doesn't hide the other.
   - Wrong: running only the changed ones on `main`.
-- **Run every service test in the `Definition of done` job, for a pull request too,** with `npm run test:service`. The job already runs their service, and the run catches what [choosing by a branch's changes](testing/service-testing.md#running-them) misses. [Service testing's sidecar](testing/service-testing.meta.md#run-only-for-a-change-that-could-affect-them) has the reasons.
+- **Run every service test in the `Definition of done` job, for a pull request too,** with `npm run test:service`. The job already downloads their backend for the end-to-end tests, and the run catches what [choosing by a branch's changes](testing/service-testing.md#running-them) misses. [Service testing's sidecar](testing/service-testing.meta.md#run-only-for-a-change-that-could-affect-them) has the reasons.
   - Wrong: `npm run test:service:changed` in the job.
 - **Never run in CI what [Testing conventions](testing/testing-conventions.md#runs-to-make-only-by-hand) says to run only by hand,** such as `npm run test:flaky`.
 - **Split another check into its own job only when a measured run shows it holding the others up, or slowed by them.** Say which in the pull request.

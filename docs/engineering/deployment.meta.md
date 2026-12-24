@@ -8,7 +8,7 @@ Why [deployment.md](deployment.md)'s rules are as they are. Read it only when ch
 
 ## Environments
 
-- **Why local and CI builds have no secrets:** the [sandbox secrets](../sandbox/secrets.md) rules keep the Liveblocks secret key out of sandboxes, and on 2026-12-08 CI built without it. Both must still build and test.
+- **Why local and CI builds have no secrets:** the [sandbox secrets](../sandbox/secrets.md) rules keep the key that signs room passes out of sandboxes, and on 2026-12-24 CI built without it. Both must still build and test.
 
 - **`NEXT_PUBLIC_TAP_GUARD` is set only by the end-to-end tests' build,** which turns the tap guard off, from the owner's decision on [#441](https://github.com/DetweilerRyan/split/issues/441) on 2026-12-16 ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781336886)). It's a build-time setting, so the tests' build differs from a deploy in that one way. `checkDeployedEnv` refuses it `off` on a Vercel build, from #451's review on 2026-12-16. **(house choice)**
 
@@ -38,6 +38,12 @@ Why [deployment.md](deployment.md)'s rules are as they are. Read it only when ch
 - **How a build did it,** on 2026-12-13: `vercel.json`'s `buildCommand` ran `npm run build:vercel`. That deleted `public/storybook/`, and on a preview ran `npm run build-storybook` and moved `storybook-static/` there, before `next build`. `.gitignore` listed `/public/storybook/`.
 - **No test of `build:vercel`:** its only decision is one string comparison of `VERCEL_ENV`. A check after its first production deploy, that `/storybook/index.html` answers 404 there, guards it instead.
 - **What would reopen it:** a preview build that outgrows Vercel's build time or output limits, or a production need for Storybook.
+
+## Convex
+
+- **A Vercel build without `ROOM_PASS_PRIVATE_KEY` fails,** production's too. No phone can open a room without a pass, and a deploy that can't open rooms shouldn't go out, as [below](#the-environments-variables).
+- **A preview deploy key in Preview, and a production one in Production.** Convex's CLI refuses a production key in a Vercel preview build.
+- **`--typecheck disable` and `--codegen disable`:** the definition of done already checks the types, and the code imports nothing generated.
 
 ## The environment's variables
 

@@ -4,12 +4,12 @@ How SplitSmart's environments differ, and what a build checks before it deploys.
 
 ## Environments
 
-- **Local runs and CI** build and test with no secrets and no `VERCEL_ENV`. They use Liveblocks' dev server.
+- **Local runs and CI** build and test with no secrets and no `VERCEL_ENV`. They use a Convex backend that runs on the machine, which [`test-environment/appWithConvex.ts`](../../test-environment/appWithConvex.ts) starts beside the app.
 - **Previews and production** are Vercel deploys. Vercel sets `VERCEL_ENV` to `preview` or `production`, and gives the build that environment's variables. It sets `VERCEL_ENV` only while the project keeps its system variables on, as [README's deploy section](../../README.md#deploying) says.
 - **Leave `NEXT_PUBLIC_TAP_GUARD` unset everywhere but the end-to-end tests' build,** which turns the tap guard off, as [End-to-end testing](testing/end-to-end-testing.md#how-the-conventions-apply) says. A Vercel build fails when it's `off`.
 - **Keep local and CI builds running without secrets.** Skip only the checks that need a secret there, and keep every other check.
 
-Which Liveblocks project each Vercel environment uses is in [Sandbox secrets](../sandbox/secrets.md).
+Which Convex deployment each Vercel environment uses is [below](#convex), and its keys are in [Sandbox secrets](../sandbox/secrets.md).
 
 ## Which branches deploy
 
@@ -24,6 +24,28 @@ A preview serves the app's [Storybook](stories.md) beside the app, at `/storyboo
 - **Build Storybook only when `VERCEL_ENV` is `preview`, and delete any older copy before every build.** Production, local builds and CI then never serve one.
 - **Give its address with `index.html`.** `/storybook/` redirects to `/storybook`, which isn't found.
 - **Don't let `next.config.ts` or a `proxy.ts` rewrite, redirect or block `/storybook/` and what's under it, or set a header there that stops framing.** Storybook's page shows each story in an iframe from the same host. An app-wide Content Security Policy, or `X-Frame-Options: DENY`, would leave that iframe blank. A rewrite or redirect would break the paths to its own files, which are relative to its page.
+
+## Convex
+
+Rooms sync through [Convex](../../convex/README.md). Every Vercel build deploys `convex/` first, then builds the app against that deployment, through `npm run build:vercel`.
+
+- **Production deploys to the Convex project's production deployment,** and each preview to a deployment of its own, named after its branch. The deploy key says which.
+- **Give Vercel's Production environment a production deploy key, and Preview a preview deploy key,** each as `CONVEX_DEPLOY_KEY`. A build without one fails.
+- **Never set `NEXT_PUBLIC_CONVEX_URL` in Vercel.** The deploy step gives the build its own deployment's address.
+- **Set up the keys for [room passes](../../convex/README.md#who-may-open-a-room) in both environments,** as below. A deployment without the public key refuses to deploy, and a build without the private key fails.
+
+### Setting up the keys
+
+Do this on your own machine, not in a sandbox. Make one pair for production and another for previews.
+
+1. Run `node scripts/room-pass-keys.ts`, which prints two values.
+2. In Convex, add `ROOM_PASS_PUBLIC_KEYS`:
+   - for production, to the production deployment's environment variables;
+   - for previews, in Project Settings, as a default variable for preview deployments. Apply it to existing previews too.
+3. In Vercel, add `ROOM_PASS_PRIVATE_KEY` to the matching environment, marked sensitive.
+4. Redeploy.
+
+To replace a key, make a new pair and set both values. Phones holding an old pass get a new one by themselves.
 
 ## The environment's variables
 

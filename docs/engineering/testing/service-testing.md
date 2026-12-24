@@ -2,10 +2,11 @@
 
 ## What this kind of test is
 
-A test of a module that calls a third-party service from the app's server, run against a local copy of that service. Its file is `<module>.service.test.ts`, beside the module it covers. It runs in Vitest's `service` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) says.
+A test of a module that calls a third-party service from the app's server, or that syncs with one, run against a local copy of that service. Its file is `<module>.service.test.ts`, beside the module it covers. It runs in Vitest's `service` project, as [the project table](testing-conventions.md#which-project-a-test-belongs-in) says.
 
-- **`npm test` and the Stop hook run none.** The copy runs in Docker, which the dev container lacks. [Running them](#running-them) says which command to use.
-- **[`app/service-tests.global-setup.ts`](../../../app/service-tests.global-setup.ts) starts each service's local copy** before the tests and stops it after. Liveblocks' copy, for example, is its [dev server](https://liveblocks.io/docs/tools/dev-server). CI runs the copy as a service instead, and names it in an environment variable.
+- **`npm test` and the Stop hook run none.** [Running them](#running-them) says which command to use.
+- **[`app/service-tests.global-setup.ts`](../../../app/service-tests.global-setup.ts) starts each service's local copy** before the tests and stops it after.
+- **Convex's copy is its own backend program,** which the global setup starts with an empty database, and deploys [`convex/`](../../../convex/README.md)'s functions to. CI runs it the same way.
 
 ## How the conventions apply
 
@@ -21,7 +22,7 @@ A test of a module that calls a third-party service from the app's server, run a
   await expect(buckets.create(bucketName)).resolves.toBeUndefined();
   ```
 
-- **It reaches only the local copy,** as [Tests stay offline](testing-conventions.md#tests-stay-offline) says. Use the copy's fixed keys, such as `sk_localdev`, never a real one.
+- **It reaches only the local copy,** as [Tests stay offline](testing-conventions.md#tests-stay-offline) says. Use the keys the global setup makes for the run, never a real one.
 - **Read the copy's address and keys with `inject()`,** from what the global setup provides, as [Code layout](../code-layout.md#imports) says.
 - **It's the module's contract test.** It checks what the fakes of the module promise, as [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) says.
 
@@ -29,7 +30,7 @@ A test of a module that calls a third-party service from the app's server, run a
 
 ### When to write one
 
-Write one for each module that calls a third-party service from the app's server. Test each behaviour that the code using the module relies on, refusals and timeouts included. Test the code that uses the module over a fake, in its own unit test.
+Write one for each module that calls a third-party service from the app's server, or that syncs with one. Test each behaviour that the code using the module relies on, refusals and timeouts included. Test the code that uses the module over a fake, in its own unit test.
 
 ### Writing one
 
@@ -46,25 +47,19 @@ The [definition of done](../../../AGENTS.md#definition-of-done) runs the first o
 | `npm run test:service:changed` | The service tests this branch could affect, uncommitted changes included. With none, it says so. |
 | `npm run test:service`         | Every service test, or only the files you name after `--`.                                       |
 
-- **With none to run, the first starts no copy of a service,** so it needs no Docker.
+- **With none to run, the first starts no copy of a service.**
 - **While you write or fix a service test, run its file alone:** `npm run test:service -- <file>`.
 - **When the command chooses no test for a change that could alter what a service is sent, or how it answers, name the test yourself.** The command chooses each service test that loads a changed TypeScript file, in any folder. [Its script](../../../scripts/service-tests.ts) lists what runs them all, the setup that starts each copy among them.
-  - **A test that doesn't load the code it checks needs that code named in the script,** such as functions the setup deploys to the copy. Add its folder to the script's `sharedFolders` with the test.
+  - **A test that doesn't load the code it checks needs that code named in the script,** as [`convex/`](../../../convex/README.md) is: the setup deploys its functions to the copy. Add such a folder to the script's `sharedFolders` with the test.
 - Wrong: running every service test for a change that no service test loads.
 
 Each [CI](../ci.md) run runs every one.
 
 ### When one fails
 
-[Fixing a bug](testing-conventions.md#fixing-a-bug) in testing conventions applies as written. If it fails after the copy's image was updated, check the real service's documentation before changing the module.
+[Fixing a bug](testing-conventions.md#fixing-a-bug) in testing conventions applies as written. If it fails after the copy's release was updated, check the real service's documentation before changing the module.
 
-If the dev server won't start with "No such image", run `sh scripts/prepare-sandbox.sh` to pull it.
-
-An interrupted run leaves its dev server's container running. It doesn't block the next run, but remove it:
-
-```bash
-docker rm -f $(docker ps -q --filter label=split-service-tests)
-```
+If a run won't start with "Convex's backend isn't downloaded", run `node test-environment/prepareConvexBackend.ts`.
 
 ## Changing this document
 
