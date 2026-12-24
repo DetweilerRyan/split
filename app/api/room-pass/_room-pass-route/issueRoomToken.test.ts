@@ -3,23 +3,31 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RoomId } from '@/domain/room/roomId';
 import type { SessionUserId } from '@/domain/user/sessionUserId';
 
-import { ServerNotSetUpError } from '../../_liveblocks/liveblocks';
 import { type RoomTokenGranter, issueRoomToken } from './issueRoomToken';
 
 const roomId = 'urn:split:room:3f2b1c4d-1111-4222-8333-444455556666';
 const userId = 'urn:split:user:session:9a8b7c6d-5555-4666-9777-888899990000';
 const route = {
-  path: '/api/liveblocks-auth',
-  routePath: '/api/liveblocks-auth',
+  path: '/api/room-pass',
+  routePath: '/api/room-pass',
   routeType: 'route',
   method: 'POST',
 } as const;
 
+/** The error an issuer rejects with when the server isn't set up to issue tokens. */
+class NotSetUpError extends Error {
+  override readonly name = 'NotSetUpError';
+}
+
 /**
  * A token issuer in memory, keeping the contract the route relies on: a token names the room
  * and user it was issued for. Each issued token is recorded; `refusal` makes every issue reject.
+ * `isNotSetUp` says which refusals mean the server isn't set up: a `NotSetUpError`, unless given.
  */
-function fakeTokenIssuer(refusal?: Error) {
+function fakeTokenIssuer(
+  refusal?: Error,
+  isNotSetUp: RoomTokenGranter['isNotSetUp'] = (error) => error instanceof NotSetUpError,
+) {
   const issued: { readonly roomId: RoomId; readonly userId: SessionUserId }[] = [];
   const tokenIssuer: RoomTokenGranter = {
     issue: (room, user) => {
@@ -27,7 +35,7 @@ function fakeTokenIssuer(refusal?: Error) {
       issued.push({ roomId: room, userId: user });
       return Promise.resolve(`token for ${user} in ${room}`);
     },
-    isNotSetUp: (error) => error instanceof ServerNotSetUpError,
+    isNotSetUp,
   };
   return { issued, tokenIssuer };
 }
@@ -96,42 +104,42 @@ describe('issuing a room token', () => {
     expect(issued).toStrictEqual([]);
   });
 
-  it("answers that the server isn't set up, and logs why, when the secret key is missing", async () => {
+  it("answers that the server isn't set up, and logs why, when it has no key to sign with", async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const missing = new ServerNotSetUpError(
-      'LIVEBLOCKS_SECRET_KEY must be a Liveblocks secret key',
-    );
+    const missing = new NotSetUpError('ROOM_PASS_PRIVATE_KEY must be the private key');
     const { tokenIssuer } = fakeTokenIssuer(missing);
 
     const response = await issueRoomToken(tokenIssuer, body({ room: roomId, userId }), route);
 
     expect(response.status).toBe(500);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(await response.text()).toBe("SplitSmart's server isn't set up to open rooms.");
     expect(loggedLine(error.mock.calls)).toMatchObject({
-      name: 'ServerNotSetUpError',
-      message: 'LIVEBLOCKS_SECRET_KEY must be a Liveblocks secret key',
+      name: 'NotSetUpError',
+      message: 'ROOM_PASS_PRIVATE_KEY must be the private key',
       ...route,
       details: { roomId, userId },
     });
   });
 
-  it("answers that the server isn't set up, and logs why, when Liveblocks refuses the secret key", async () => {
+  it("answers that the server isn't set up, and logs why, for any refusal of an issuer that calls each one that", async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { tokenIssuer } = fakeTokenIssuer(new ServerNotSetUpError('refused'));
+    // As the pass issuer does: signing calls no service, so only its key can fail it.
+    const { tokenIssuer } = fakeTokenIssuer(new Error('refused'), () => true);
 
     const response = await issueRoomToken(tokenIssuer, body({ room: roomId, userId }), route);
 
     expect(response.status).toBe(500);
     expect(await response.text()).toBe("SplitSmart's server isn't set up to open rooms.");
     expect(loggedLine(error.mock.calls)).toMatchObject({
-      name: 'ServerNotSetUpError',
+      name: 'Error',
       message: 'refused',
       ...route,
       details: { roomId, userId },
     });
   });
 
-  it('answers that Liveblocks can be tried again, and logs why, when it issues no token', async () => {
+  it('answers that the server can be tried again, and logs why, when it issues no token', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const unreachable = new Error('fetch failed');
     const { tokenIssuer } = fakeTokenIssuer(unreachable);
@@ -139,7 +147,8 @@ describe('issuing a room token', () => {
     const response = await issueRoomToken(tokenIssuer, body({ room: roomId, userId }), route);
 
     expect(response.status).toBe(503);
-    expect(await response.text()).toBe("Liveblocks couldn't issue a token. Try again.");
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(await response.text()).toBe("The server couldn't issue a token. Try again.");
     expect(loggedLine(error.mock.calls)).toMatchObject({
       name: 'Error',
       message: 'fetch failed',

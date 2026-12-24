@@ -8,7 +8,7 @@ export type GuardedTokenRequest =
   | { readonly status: 'refused'; readonly response: Response };
 
 /** What the guard calls to cap a body and count a client's requests, which the route passes in. */
-export type GuardLiveblocksAuthDeps = {
+export type GuardTokenRequestDeps = {
   /** A monotonic clock, whose `now()` is in milliseconds. */
   readonly clock: { readonly now: () => number };
   /** The body as text, or `null` when it's longer than `maxBytes`. */
@@ -18,7 +18,9 @@ export type GuardLiveblocksAuthDeps = {
 };
 
 /** How big a token request the guard lets through, and how many a client may send in a window. */
-export type GuardLiveblocksAuthConfig = {
+export type GuardTokenRequestConfig = {
+  /** The route's name, which its requests are counted under. */
+  readonly route: string;
   /** The longest body, in bytes, a token request may have. */
   readonly maxBodyBytes: number;
   /** How many token requests one client may send in each window. */
@@ -28,17 +30,17 @@ export type GuardLiveblocksAuthConfig = {
 };
 
 /**
- * Caps the token route's body and rate limits it per IP, as `config` sets, counted apart from the
- * MCP route's limit, on `deps.clock`'s time. The firewall rule in vercel/firewall.json limits both
- * routes together, across instances.
+ * Caps a token route's body and rate limits it per IP, as `config` sets, counted apart from other
+ * routes' limits, on `deps.clock`'s time. The firewall rule in vercel/firewall.json limits them all
+ * together, across instances.
  */
-export async function guardLiveblocksAuth(
+export async function guardTokenRequest(
   request: Request,
-  deps: GuardLiveblocksAuthDeps,
-  config: GuardLiveblocksAuthConfig,
+  deps: GuardTokenRequestDeps,
+  config: GuardTokenRequestConfig,
 ): Promise<GuardedTokenRequest> {
   const { clock, readCapped, isRateLimited } = deps;
-  const { maxBodyBytes, limit, windowMs } = config;
+  const { route, maxBodyBytes, limit, windowMs } = config;
   const body = await readCapped(request, maxBodyBytes);
   if (body === null) {
     return { status: 'refused', response: new Response('Request body too large', { status: 413 }) };
@@ -48,7 +50,7 @@ export async function guardLiveblocksAuth(
   if (
     rawIp !== undefined &&
     rawIp !== '' &&
-    isRateLimited(`liveblocks-auth ${normalizeIp(rawIp)}`, limit, windowMs, clock.now())
+    isRateLimited(`${route} ${normalizeIp(rawIp)}`, limit, windowMs, clock.now())
   ) {
     return {
       status: 'refused',
