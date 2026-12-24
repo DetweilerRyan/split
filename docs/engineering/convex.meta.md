@@ -30,6 +30,17 @@ Why [convex.md](convex.md) is as it is.
 - **`convex/` may not import a phone's sync, `src/sync/`.** Nothing there is used by a function on 2026-12-29.
   - **Reopen when:** a phone's sync and a function need the same code, and it fits neither `src/domain/` nor `src/utils/`.
 
+## Calling a function from the app
+
+- **Convex's generated code is imported only from `app/`.** `src/` may not import upward out of itself, and its layers take what they need as interfaces a composition root fills, as [Composition roots](composition-roots.md) says.
+- **`convex/react` is imported only in a composition root,** where Convex's React guide has any component call its hooks. Yjs and Liveblocks are held the same way: a component that calls `useQuery` knows which service keeps its data, and has to change when that does.
+  - **Cost:** a module beside the root declares the part of Convex's client it uses in its own words, and the compiler checks the root's client against it.
+- **The room's document is watched with the client's `watchQuery`, and written with its `mutation`,** where Convex's React guide uses `useQuery` and `useMutation`. The room's sync isn't a component: it feeds a Yjs document, and outlives the screen that opened it, for the 5 seconds and 2 minutes [the room's root](../../app/r/[room]/_room-view/RoomView.root.tsx) gives. Who's in the room does come from a hook, the presence component's `usePresence`.
+- **The one client is kept on `globalThis`, made on first use,** where the guide makes it at the top of a module. Fast Refresh runs an edited module again, which would open a second client beside the first, as the root's own comment says, and the URL is checked when it's read.
+- **The MCP route makes a `ConvexHttpClient` for each call,** where Convex's Next.js guide calls `fetchMutation` in a route handler. `fetchMutation` makes the same client underneath, and only the client takes a `fetch`, which the 8-second limit on the call needs.
+  - **Cost:** a line to build the client, and the URL passed by hand.
+  - **Reopen when:** `fetchMutation` takes a time limit or a `fetch`.
+
 ## Running the data service on this machine
 
 - **`npm run data-service`, `npm run data-service:codegen` and sandbox setup set `CONVEX_AGENT_MODE=anonymous`,** where Convex's guide has a bare `npx convex dev`. Set, the CLI runs a backend on this machine and never asks for a login, whatever shell it's run from. Unset, it does that only in a shell with no terminal, by Convex's agent-mode guide for 1.52.0.
