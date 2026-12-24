@@ -16,7 +16,7 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 
 const script = fileURLToPath(new URL('./prepare-sandbox.sh', import.meta.url));
 
-// A repository with this script, a fake dependency setup beside it, and a fake Docker and apt, on a
+// A repository with this script, a fake dependency setup beside it, and a fake Docker, Convex and apt, on a
 // machine that has stress-ng only once apt installs it.
 function fixture() {
   const cwd = mkdtempSync(join(tmpdir(), 'splitsmart-sandbox-'));
@@ -43,6 +43,15 @@ esac
 `,
     { mode: 0o755 },
   );
+  // Convex's CLI, through npx: records each run, with the time zone and the agent mode it was
+  // given, says something on standard error as Convex does, and fails while fail-convex exists.
+  writeFileSync(
+    join(cwd, 'bin/npx'),
+    '#!/bin/sh\necho "npx $* with TZ ${TZ-unset}, as ${CONVEX_AGENT_MODE-nobody}" >> calls\necho "what Convex said" >&2\n[ ! -f fail-convex ]\n',
+    {
+      mode: 0o755,
+    },
+  );
   // apt-get, through sudo: records each call and its configuration, and fails while fail-apt exists.
   writeFileSync(join(cwd, 'bin/sudo'), '#!/bin/sh\nshift\nexec "$@"\n', { mode: 0o755 });
   writeFileSync(
@@ -63,7 +72,8 @@ echo "apt-get $* with $(cat "$APT_CONFIG")" >> calls
     const found = spawnSync('sh', ['-c', `command -v ${program}`], { encoding: 'utf8' });
     symlinkSync(found.stdout.trim(), join(cwd, 'bin', program));
   }
-  const env = { ...process.env, PATH: join(cwd, 'bin') };
+  // A time zone, as a sandbox sets one, which Convex's backend won't start with.
+  const env = { ...process.env, PATH: join(cwd, 'bin'), TZ: 'Europe/Zurich' };
   function run() {
     return spawnSync('sh', ['scripts/prepare-sandbox.sh'], { cwd, env, encoding: 'utf8' });
   }
@@ -74,6 +84,7 @@ echo "apt-get $* with $(cat "$APT_CONFIG")" >> calls
 }
 
 const quick = '-o Acquire::http::Timeout=10 -o Acquire::https::Timeout=10';
+const convexCall = 'npx convex dev --once --codegen disable with TZ unset, as anonymous\n';
 const aptCalls = `apt-get update -qq ${quick} with the apt configuration
 apt-get install -y --no-install-recommends ${quick} stress-ng with the apt configuration
 `;
@@ -83,16 +94,18 @@ describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
     const { run, calls } = fixture();
     expect(run()).toMatchObject({
       status: 0,
-      stdout: "stress-ng installed.\nLiveblocks' dev server image pulled.\n",
+      stdout:
+        "stress-ng installed.\nLiveblocks' dev server image pulled.\nConvex's backend is ready.\n",
       stderr: '',
     });
     expect(run()).toMatchObject({
       status: 0,
-      stdout: "stress-ng is already installed.\nLiveblocks' dev server image is already pulled.\n",
+      stdout:
+        "stress-ng is already installed.\nLiveblocks' dev server image is already pulled.\nConvex's backend is ready.\n",
       stderr: '',
     });
     expect(calls()).toBe(
-      `dependencies\n${aptCalls}pull --quiet example/dev-server@sha256:abc\ndependencies\n`,
+      `dependencies\n${aptCalls}pull --quiet example/dev-server@sha256:abc\n${convexCall}dependencies\n${convexCall}`,
     );
   });
 
@@ -114,7 +127,25 @@ describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
     rmSync(join(cwd, 'fail-pull'));
     expect(run()).toMatchObject({
       status: 0,
-      stdout: "stress-ng is already installed.\nLiveblocks' dev server image pulled.\n",
+      stdout:
+        "stress-ng is already installed.\nLiveblocks' dev server image pulled.\nConvex's backend is ready.\n",
+      stderr: '',
+    });
+  });
+
+  it("fails when Convex's backend cannot be run, and runs it on the next run", () => {
+    const { cwd, run } = fixture();
+    writeFileSync(join(cwd, 'fail-convex'), '');
+    expect(run()).toMatchObject({
+      status: 1,
+      stdout: "stress-ng installed.\nLiveblocks' dev server image pulled.\n",
+      stderr: "what Convex said\nERROR: could not run Convex's backend.\n",
+    });
+    rmSync(join(cwd, 'fail-convex'));
+    expect(run()).toMatchObject({
+      status: 0,
+      stdout:
+        "stress-ng is already installed.\nLiveblocks' dev server image is already pulled.\nConvex's backend is ready.\n",
       stderr: '',
     });
   });
@@ -124,13 +155,14 @@ describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
     writeFileSync(join(cwd, 'fail-apt'), '');
     expect(run()).toMatchObject({
       status: 0,
-      stdout: "Liveblocks' dev server image pulled.\n",
+      stdout: "Liveblocks' dev server image pulled.\nConvex's backend is ready.\n",
       stderr: 'WARNING: could not install stress-ng.\n',
     });
     rmSync(join(cwd, 'fail-apt'));
     expect(run()).toMatchObject({
       status: 0,
-      stdout: "stress-ng installed.\nLiveblocks' dev server image is already pulled.\n",
+      stdout:
+        "stress-ng installed.\nLiveblocks' dev server image is already pulled.\nConvex's backend is ready.\n",
       stderr: '',
     });
   });

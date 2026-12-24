@@ -1,6 +1,6 @@
 # SplitSmart Docker Sandbox kit
 
-This local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) mixin provisions Node.js 26, installs the dependencies in `package-lock.json`, and installs the headless Chromium and WebKit that the browser tests run in. It also installs stress-ng, and pulls the Liveblocks dev server image that the end-to-end and service tests and `npm run liveblocks` run. It is a v3 kit: current built-in `sbx` agents use v3 and cannot load v2 mixins.
+This local [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) mixin provisions Node.js 26, installs the dependencies in `package-lock.json`, and installs the headless Chromium and WebKit that the browser tests run in. It also installs stress-ng, pulls the Liveblocks dev server image that the end-to-end and service tests and `npm run liveblocks` run, and fetches Convex's own backend, which `npm run convex` and `npm run convex:codegen` run. It is a v3 kit: current built-in `sbx` agents use v3 and cannot load v2 mixins.
 
 ## Start and verify
 
@@ -28,9 +28,11 @@ Then it installs stress-ng from apt, if it's missing, for the loaded runs of [`n
 
 Then it pulls the image [`test-environment/liveblocksDevServer.ts`](../../test-environment/liveblocksDevServer.ts) names, unless it's already pulled, so a test run never downloads it.
 
+Last, it runs Convex's backend once, with `npx convex dev --once`, which downloads the backend the first time. If that fails, the log has what Convex said, and setup stops.
+
 The kit also sets `TZ=Etc/UTC` for the agent's shells, by adding it once to `/etc/sandbox-persistent.sh`. When that file isn't writable, the log says so, and the shells keep their own zone. The dev container sets the same zone. Node 26's `Temporal` throws when it formats a date under a POSIX zone such as `EST5`.
 
-Later starts skip the download and apt, and the log says so (`Headless Chromium and WebKit are already installed.`). `SplitSmart setup complete` appears only once the launch check passes and the image is pulled. If the launch check fails, the log names any library still missing, for each browser. If the pull fails, check that the sandbox may reach `ghcr.io`.
+Later starts skip the download and apt, and the log says so (`Headless Chromium and WebKit are already installed.`). `SplitSmart setup complete` appears only once the launch check passes, the image is pulled and Convex's backend has run. If the launch check fails, the log names any library still missing, for each browser. If the pull fails, check that the sandbox may reach `ghcr.io`.
 
 ```sh
 cat ~/.cache/splitsmart-kit.log
@@ -57,6 +59,7 @@ The kit requests runtime access to these hosts:
 - `github.com` and `api.github.com`, for Git and the GitHub CLI.
 - `cdn.playwright.dev`, `playwright.download.prss.microsoft.com` and `playwright.azureedge.net`, for the browser downloads.
 - `ghcr.io` and `pkg-containers.githubusercontent.com`, for the Liveblocks dev server image.
+- `version.convex.dev` and `release-assets.githubusercontent.com`, for Convex's own backend, which setup fetches, and `npm run convex` and `npm run convex:codegen` run. Convex's CLI asks the first which version to get, and downloads it from a GitHub release, once.
 - `registry-1.docker.io`, `auth.docker.io` and `production.cloudfront.docker.com`, for Docker Hub: actionlint's image and the dev container's Node.js image.
 - `www.six-group.com`, for SIX's ISO 4217 lists, which [the ISO 4217 generator](../../scripts/iso4217/README.md) downloads.
 - `storybook.js.org`, for Storybook's dev server: its update check and its What's new notice. Its telemetry, which would reach the same host, is off.

@@ -25,6 +25,11 @@ capabilities:
           # registry, and the storage its layers download from.
           - ghcr.io:443
           - pkg-containers.githubusercontent.com:443
+          # Convex's own backend, which scripts/prepare-sandbox.sh downloads, once, for `npm run
+          # convex` and `npm run convex:codegen` to run on this machine: Convex's CLI asks the first
+          # host which version to get, and GitHub sends a release's download on to the second.
+          - version.convex.dev:443
+          - release-assets.githubusercontent.com:443
           # Docker Hub, for actionlint's image (package.json's lint:workflows:actionlint) and the
           # dev container's Node.js image: the registry, its token service, and the CDN its layers
           # download from.

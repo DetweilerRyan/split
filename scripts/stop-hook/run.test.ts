@@ -98,10 +98,10 @@ function coverageOf(...files: readonly string[]) {
 
 const stop: HookInput = { event: 'Stop', stop_hook_active: false, session_id: 'session-1' };
 const UNIT =
-  'vitest related --run --project unit --passWithNoTests --coverage.reportsDirectory=/work/unit --reporter=default --reporter=json --outputFile.json=/work/unit.json';
+  'vitest related --run --project unit --project convex --passWithNoTests --coverage.reportsDirectory=/work/unit --reporter=default --reporter=json --outputFile.json=/work/unit.json';
 const REAL = 'vitest related --run --project real --coverage.enabled=false --passWithNoTests';
 const BESIDE =
-  'vitest run --project unit --project browser (chromium) --passWithNoTests --coverage.reportsDirectory=/work/browser';
+  'vitest run --project unit --project convex --project browser (chromium) --passWithNoTests --coverage.reportsDirectory=/work/browser';
 const ENDING =
   "The hook checked only what changed since this session's last stop, or its start; the definition of done runs every check.\nThis is advice; the definition of done fails on each of these.";
 
@@ -337,7 +337,7 @@ describe('run, as a session stops', () => {
   it('doesn’t run failing unit tests again with the browser tests', () => {
     const { tools, calls } = fakes(changed('app/card/Card.tsx'), {
       files: ['app/card/Card.tsx', 'app/card/Card.browser.test.tsx'],
-      vitestFails: 'related --run --project unit',
+      vitestFails: 'related --run --project unit --project convex',
       reports: { '/work/unit.json': { testResults: [{ name: '/repo/app/card/useCard.test.ts' }] } },
     });
 
@@ -389,11 +389,13 @@ describe('run, as a session stops', () => {
   });
 
   it('gives the tests’ failures, then why oxCrap didn’t score, and doesn’t record the stop as passed', () => {
-    const { tools, calls } = fakes(changed('src/grade.ts'), { vitestFails: '--project unit' });
+    const { tools, calls } = fakes(changed('src/grade.ts'), {
+      vitestFails: '--project unit --project convex',
+    });
 
     expect(run(stop, '/repo', tools)).toStrictEqual({
       advice:
-        'The unit tests the changes affect fail. Run them again with `npx vitest related --run --project unit --coverage.enabled=false --passWithNoTests src/grade.ts`:\nFAIL adds up\n\n' +
+        'The unit tests the changes affect fail. Run them again with `npx vitest related --run --project unit --project convex --coverage.enabled=false --passWithNoTests src/grade.ts`:\nFAIL adds up\n\n' +
         "oxCrap didn't score src/grade.ts, since a test this stop ran fails. It scores it at the next stop whose tests all pass.\n\n" +
         ENDING,
     });
@@ -430,7 +432,7 @@ describe('run, as a session stops', () => {
     const { advice } = run(stop, '/repo', tools);
 
     expect(advice).toContain(
-      'The tests beside the changes fail. Run them again with `npx vitest run --project unit --project "browser (chromium)" --coverage.enabled=false --passWithNoTests app/card/Card.browser.test.tsx`:\nFAIL adds up',
+      'The tests beside the changes fail. Run them again with `npx vitest run --project unit --project convex --project "browser (chromium)" --coverage.enabled=false --passWithNoTests app/card/Card.browser.test.tsx`:\nFAIL adds up',
     );
     expect(advice).toContain(
       "oxCrap didn't score app/card/Card.tsx, since a test this stop ran fails. It scores it at the next stop whose tests all pass.",
@@ -496,7 +498,7 @@ describe('run, as a session stops', () => {
     run(stop, '/repo', tools);
 
     expect(calls.filter((call) => call.startsWith('vitest'))).toStrictEqual([
-      'vitest run --project unit --project browser (chromium) --passWithNoTests --coverage.reportsDirectory=/work/browser oxlintrc.real.test.ts',
+      'vitest run --project unit --project convex --project browser (chromium) --passWithNoTests --coverage.reportsDirectory=/work/browser oxlintrc.real.test.ts',
       'vitest run -c vitest.tooling-real.config.ts --passWithNoTests oxlintrc.real.test.ts',
     ]);
   });

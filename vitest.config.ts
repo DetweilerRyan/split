@@ -17,8 +17,9 @@ import { serveInstalledPackages } from './scripts/serve-installed-packages';
 // does `<module>.motion.browser.test.ts(x)`, in a project of its own, `motion`, one file at a
 // time; `<module>.real.test.ts` and `<module>.real.property.test.ts` run in Node with
 // real programs and files, and every other `<module>.test.ts(x)` runs in Node,
-// `<module>.property.test.ts` included. Only the unit project and the browser project's Chromium
-// run count towards the coverage report oxCrap reads: `npm test` runs `real`, `polyfill` and the
+// `<module>.property.test.ts` included, apart from those in convex/, which run in a project of their
+// own, `convex`. Only the unit and convex projects and the browser project's Chromium run count
+// towards the coverage report oxCrap reads: `npm test` runs `real`, `polyfill` and the
 // WebKit run in a second pass with coverage off, as
 // docs/engineering/testing/crap-testing-practices.md says, since V8's coverage reads only
 // Chromium. `npm test` leaves out three projects: `motion`, which `npm run test:motion` and
@@ -32,6 +33,8 @@ const browserTests = ['**/*.browser.test.ts', '**/*.browser.test.tsx'] as const;
 const motionTests = ['**/*.motion.browser.test.ts', '**/*.motion.browser.test.tsx'] as const;
 const realTests = ['**/*.real.test.ts', '**/*.real.property.test.ts'] as const;
 const serviceTests = ['**/*.service.test.ts'] as const;
+// The Convex functions' tests, which run in a project of their own.
+const convexTests = ['convex/**/*.test.ts'] as const;
 // Branch worktrees live inside the checkout (docs/delivery/starting-work.md). Without this, a
 // run from one checkout also runs every worktree's copy of the tests.
 const ignored = [
@@ -156,7 +159,7 @@ export default defineConfig({
   },
   test: {
     // A run with coverage writes coverage/coverage-final.json, which `npm run oxcrap` reads to score
-    // each function in src/ and app/. A run whose tests fail writes no report, and the folder is
+    // each function in src/, app/ and convex/. A run whose tests fail writes no report, and the folder is
     // emptied at the start of each run, so a report never outlives the run that made it.
     coverage: {
       enabled: true,
@@ -167,7 +170,7 @@ export default defineConfig({
       // wider glob would take in the Markdown beside the code, which its parser fails on, printing
       // an error for each file (#423). These are the globs of .oxcraprc.json's `files`, so the
       // report holds what oxCrap scores.
-      include: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
+      include: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}', 'convex/*.ts'],
       // Stories aren't tests of themselves, and their project runs with coverage off. Test helpers
       // (`<module>.testing.ts(x)`) are test support code, as tests are, so .oxcraprc.json doesn't
       // score them either.
@@ -180,11 +183,23 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           include: ['**/*.test.ts', '**/*.test.tsx'],
-          exclude: [...ignored, ...browserTests, ...realTests, ...serviceTests],
+          exclude: [...ignored, ...browserTests, ...realTests, ...serviceTests, ...convexTests],
           // Soaks property tests when PROPERTY_SOAK_SECONDS is set, and replays an input when
           // PROPERTY_SEED is; otherwise does nothing.
           // docs/engineering/testing/property-testing.md says when to soak;
           // scripts/property-soak/README.md, how.
+          setupFiles: ['scripts/property-soak/property-soak.setup.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          // The Convex functions' tests, in the environment Convex's guide to convex-test names
+          // (docs/engineering/convex.md).
+          name: 'convex',
+          environment: 'edge-runtime',
+          include: [...convexTests],
+          exclude: ignored,
           setupFiles: ['scripts/property-soak/property-soak.setup.ts'],
         },
       },

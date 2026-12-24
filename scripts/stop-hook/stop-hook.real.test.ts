@@ -112,12 +112,13 @@ console.log('No CRAP findings.');
 `;
 /** How the hook starts each Vitest run, before the files it names. */
 const UNIT =
-  'related --run --project unit --passWithNoTests --coverage.reportsDirectory=<run>/unit --reporter=default --reporter=json --outputFile.json=<run>/unit.json';
+  'related --run --project unit --project convex --passWithNoTests --coverage.reportsDirectory=<run>/unit --reporter=default --reporter=json --outputFile.json=<run>/unit.json';
 /** How the advice shows the unit tests' run, with coverage off. */
-const UNIT_SHOWN = 'related --run --project unit --coverage.enabled=false --passWithNoTests';
+const UNIT_SHOWN =
+  'related --run --project unit --project convex --coverage.enabled=false --passWithNoTests';
 const REAL = 'related --run --project real --coverage.enabled=false --passWithNoTests';
 const BESIDE =
-  'run --project unit --project browser (chromium) --passWithNoTests --coverage.reportsDirectory=<run>/browser';
+  'run --project unit --project convex --project browser (chromium) --passWithNoTests --coverage.reportsDirectory=<run>/browser';
 const TOOLING_UNIT =
   'related --run -c vitest.tooling.config.ts --passWithNoTests --coverage.reportsDirectory=<run>/tooling';
 const TOOLING_REAL = 'related --run -c vitest.tooling-real.config.ts --passWithNoTests';

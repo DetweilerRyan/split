@@ -8,6 +8,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +25,9 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 const config = fileURLToPath(new URL('./.oxlintrc.json', import.meta.url));
 const plugins = fileURLToPath(new URL('./scripts/lint', import.meta.url));
 const oxlint = fileURLToPath(new URL('./node_modules/oxlint/bin/oxlint', import.meta.url));
+const convexPlugin = fileURLToPath(
+  new URL('./node_modules/@convex-dev/eslint-plugin', import.meta.url),
+);
 
 /**
  * What oxlint reports in `files`, with its exit status, in its `unix` format, or as JSON, which
@@ -50,6 +54,9 @@ function runOxlint(files: Readonly<Record<string, string>>, format: 'unix' | 'js
   );
   mkdirSync(join(cwd, 'scripts'));
   symlinkSync(plugins, join(cwd, 'scripts/lint'));
+  // Convex's lint plugin, which the config names as a package, so oxlint looks for it here.
+  mkdirSync(join(cwd, 'node_modules/@convex-dev'), { recursive: true });
+  symlinkSync(convexPlugin, join(cwd, 'node_modules/@convex-dev/eslint-plugin'));
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(cwd, path)), { recursive: true });
     writeFileSync(join(cwd, path), content);
@@ -1540,5 +1547,57 @@ describe('motion/no-raw-touch, motion/no-tight-window and motion/named-timing, f
         'app/Card.browser.test.tsx': busy,
       }),
     ).toEqual([]);
+  });
+});
+
+describe("Convex's recommended rules, from @convex-dev/eslint-plugin", () => {
+  const careless =
+    "import { query } from './_generated/server';\n" +
+    'export const list = query(async (ctx) => ctx.db.query("rooms").collect());\n';
+
+  /** The plugin's problems among `files`' problems. */
+  function convexProblems(files: Readonly<Record<string, string>>) {
+    return lint(files).problems.filter((problem) => problem.includes('[@convex-dev('));
+  }
+
+  it('run on a function in convex/, at any depth', () => {
+    expect(
+      convexProblems({ 'convex/rooms.ts': careless, 'convex/lib/rooms.ts': careless }),
+    ).toEqual(
+      ['convex/lib/rooms.ts', 'convex/rooms.ts'].flatMap((path) => [
+        `${path}:2 [@convex-dev(no-old-registered-function-syntax)]`,
+        `${path}:2 [@convex-dev(require-args-validator)]`,
+      ]),
+    );
+  });
+
+  // The config is JSON, which can't import the plugin's list as Convex's guide for oxlint does.
+  it('are the plugin’s recommended list, for the files it names', () => {
+    type Override = {
+      readonly files: readonly string[];
+      readonly rules: Readonly<Record<string, string>>;
+    };
+    const recommended = createRequire(import.meta.url)('@convex-dev/eslint-plugin') as {
+      readonly configs: { readonly recommended: { readonly overrides: readonly Override[] } };
+    };
+    const [theirs] = recommended.configs.recommended.overrides;
+    const ours = (
+      parse(readFileSync(config, 'utf8')) as { readonly overrides: readonly Override[] }
+    ).overrides.filter(({ rules }) =>
+      Object.keys(rules).some((rule) => rule.startsWith('@convex-dev/')),
+    );
+
+    expect(ours).toEqual([
+      {
+        files: theirs?.files,
+        rules: Object.fromEntries(
+          Object.entries(theirs?.rules ?? {}).filter(([, level]) => level !== 'off'),
+        ),
+      },
+    ]);
+  });
+
+  it('leave code outside convex/ alone', () => {
+    expect(convexProblems({ 'src/sync/rooms.ts': careless, 'app/rooms.ts': careless })).toEqual([]);
   });
 });
