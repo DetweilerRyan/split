@@ -35,15 +35,34 @@ type SortedOf<Id extends string, Shown, Handle, Initial> = {
 
 /**
  * Whether what `a` is sorted by comes before what `b` is. Numbers go before text, by size, and one
- * that isn't a number last of them. Text goes by code units. So any two compare one way, on every
- * phone, whatever a sort is given.
+ * that isn't a number last of them. Text goes by code units, and an item with nothing to sort by
+ * after all the rest. So any two compare one way, on every phone, whatever a sort is given.
  */
-function compareBy(a: string | number, b: string | number): number {
+function compareBy(a: string | number | undefined, b: string | number | undefined): number {
+  // One with nothing to sort by goes after all that have.
+  if (a === undefined || b === undefined) return Number(a === undefined) - Number(b === undefined);
   if (typeof a === 'number' && typeof b === 'number' && (Number.isNaN(a) || Number.isNaN(b))) {
     return Number(Number.isNaN(a)) - Number(Number.isNaN(b));
   }
   // Not by subtracting: two that are both without end would give no number at all.
   return compareMembers(a, b);
+}
+
+/**
+ * What `by` gives for `shown`, or undefined when it throws or gives neither a number nor text. Its
+ * type refuses those, but a cast lets them by, and so does a value of unknown shape that a phone
+ * stored with no description: a read mustn't throw for it, or order it as its engine likes.
+ */
+function sortedBy<Shown>(
+  by: (shown: Shown) => string | number,
+  shown: Shown,
+): string | number | undefined {
+  try {
+    const given: unknown = by(shown);
+    return typeof given === 'number' || typeof given === 'string' ? given : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function isSorted<Id extends string>(
@@ -112,7 +131,7 @@ function sortedOfSpec<Id extends string, Shown, Handle, Initial>(
                 id,
                 value: sorted.item[core].read(entry.node),
               }));
-              return [{ item, by: sorted.by(item.value) }];
+              return [{ item, by: sortedBy(sorted.by, item.value) }];
             })
             // Two that sort alike go by id, so no two are ever left to the sort to order.
             .toSorted((a, b) => {
@@ -131,7 +150,8 @@ function sortedOfSpec<Id extends string, Shown, Handle, Initial>(
 
 /**
  * Items each under an id of its own, in the order of what `by` gives for each: a number or text,
- * worked out from what the item shows, and from nothing else. Two that sort alike go by id. No
+ * worked out from what the item shows, and from nothing else. Two that sort alike go by id, and
+ * one for which `by` throws, or gives anything else, goes last. No
  * order is stored, so an item moves when what it's sorted by changes. An item taken out as another
  * phone writes in it stays out, unless `.resolve(addWins)` says otherwise.
  */

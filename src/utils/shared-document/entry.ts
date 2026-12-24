@@ -1,7 +1,7 @@
 import { writtenIn } from './copy';
 import type { Part } from './part';
 import type { Entry, Node } from './state';
-import { entryId } from './state';
+import { entryId, entryKey } from './state';
 import { type Primitive, type Resolve, checkedBy } from './value';
 
 // What the collections share: parts whose entries come and go. An entry is in or out by its own
@@ -91,4 +91,19 @@ export function memberAt<Of extends Member>(
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The key `member` is stored under, or undefined when it isn't one of `part`'s, or wouldn't read
+ * back as itself: an infinity, which JSON writes as null, or a key whose brand gives something new
+ * each time it's asked. Stored, such a key would never show.
+ */
+export function keyFor<Of extends Member>(
+  part: Primitive<Of, unknown>,
+  member: Of,
+): string | undefined {
+  const checked = checkedBy(part, member);
+  if (checked === undefined) return undefined;
+  const key = memberKey(checked);
+  return memberAt(entryKey(key), part) === undefined ? undefined : key;
 }

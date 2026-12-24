@@ -818,6 +818,57 @@ describe('a sorted set', () => {
     });
   });
 
+  describe('a function that gives nothing to sort by', () => {
+    const scored = shared.sortedSet(
+      shared.record({ rank: shared.unknown() }),
+      // A value of unknown shape, as a parent would check: read here with no check at all.
+      ({ rank }) => (rank as { readonly points: number }).points,
+    );
+    /** Items a, b and c hold ranks to sort by, and x, y and z hold something else. */
+    function mixed(order: readonly string[]): SharedCopy {
+      const ranks: Readonly<Record<string, unknown>> = {
+        a: { points: 2 },
+        b: { points: 1 },
+        c: { points: 3 },
+        // Reading `points` of null throws, and of the others gives no number.
+        x: null,
+        y: { points: { not: 'a number' } },
+        z: 'text',
+      };
+      return order.reduce(
+        (copy, id) => made(scored.on(copy, 'm').add(id, { rank: ranks[id] })),
+        emptyCopy(),
+      );
+    }
+
+    it('reads without throwing, and puts those items last, by id, on copies built in any order', () => {
+      for (const order of [
+        ['a', 'b', 'c', 'x', 'y', 'z'],
+        ['z', 'y', 'x', 'c', 'b', 'a'],
+        ['y', 'a', 'z', 'c', 'x', 'b'],
+      ]) {
+        expect(scored.read(mixed(order)).map(({ id }) => id)).toStrictEqual([
+          'b',
+          'a',
+          'c',
+          'x',
+          'y',
+          'z',
+        ]);
+      }
+    });
+
+    it('still lets such an item be written and taken out', () => {
+      const copy = mixed(['a', 'x']);
+      const mended = made(scored.on(copy, 'm').at('x').rank.set({ points: 0 }));
+
+      expect(scored.read(mended).map(({ id }) => id)).toStrictEqual(['x', 'a']);
+      expect(scored.read(made(scored.on(copy, 'm').remove('x'))).map(({ id }) => id)).toStrictEqual(
+        ['a'],
+      );
+    });
+  });
+
   describe('what a hostile phone stored', () => {
     it('isn’t shown, written to, taken out or put in under an id that fails the checks ids are given', () => {
       const shelf = shared.sortedSet(player, ({ score }) => score, bookId);

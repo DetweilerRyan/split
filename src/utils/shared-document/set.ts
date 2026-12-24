@@ -1,13 +1,6 @@
-import {
-  type Collection,
-  type Member,
-  compareMembers,
-  isEntryIn,
-  memberAt,
-  memberKey,
-} from './entry';
+import { type Collection, type Member, compareMembers, isEntryIn, keyFor, memberAt } from './entry';
 import { type Writes, partOf, remembered, together } from './part';
-import { type Primitive, type Resolve, addWins, checkedBy } from './value';
+import { type Primitive, type Resolve, addWins } from './value';
 import type { Path } from './write';
 
 // A set: members with no order, each text, a number, true or false.
@@ -31,8 +24,8 @@ function setOfSpec<Of extends Member>(
   const { member, resolve } = spec;
   /** The write that puts `one` in or takes it out, or null when it isn't one of this set's. */
   function written(path: Path, one: Of, kind: 'add' | 'remove'): Writes | null {
-    const checked = checkedBy(member, one);
-    return checked === undefined ? null : [{ kind, path: [...path, [memberKey(checked)]] }];
+    const key = keyFor(member, one);
+    return key === undefined ? null : [{ kind, path: [...path, [key]] }];
   }
   return {
     ...partOf<readonly Of[], SetHandle<Of>, readonly Of[]>({

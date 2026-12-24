@@ -321,6 +321,23 @@ describe('a map', () => {
       expect(titles.read(copy)).toStrictEqual([{ key: 'a', value: 'A' }]);
     });
 
+    it('refuses a key that wouldn’t read back as itself, in every action', () => {
+      const endless = shared.map(shared.literal(Infinity, -Infinity, 5), shared.string());
+      const growing = shared.map(
+        shared.string().brand((text) => `${text}!`),
+        shared.string(),
+      );
+      const held = made(endless.on(emptyCopy(), 'a').set(5, 'five'));
+
+      // JSON writes an infinity as null, which is no key of this map.
+      expect(endless.on(held, 'a').set(Infinity, 'plus')).toBeNull();
+      expect(endless.on(held, 'a').at(-Infinity).set('minus')).toBeNull();
+      expect(endless.on(held, 'a').remove(Infinity)).toBeNull();
+      expect(endless.read(held)).toStrictEqual([{ key: 5, value: 'five' }]);
+      // Stored under "k!!", this key would read back as "k!!!".
+      expect(growing.on(emptyCopy(), 'a').set('k!', 'x')).toBeNull();
+    });
+
     it('shows an entry nothing put in, for a value stored inside it, only where putting in wins', () => {
       // A write with no description, inside an entry no phone ever set. It speaks for the entry
       // as what's left inside a removed one does, and against it stands only that nothing put it in.

@@ -63,7 +63,8 @@ function idOf(item: unknown): string | number | undefined {
   if (!Object.hasOwn(item, 'key')) return undefined;
   const key: unknown = Reflect.get(item, 'key');
   const isKey = typeof key === 'string' || typeof key === 'number' || typeof key === 'boolean';
-  // Marked, and written as JSON, so `1` and `'1'` are two keys and neither reads as an id.
+  // Marked, and written as JSON, so `1` and `'1'` are two keys. An id that is that very text
+  // would match one, and the list then holds two alike and is matched by place.
   return isKey ? `key ${JSON.stringify(key)}` : undefined;
 }
 

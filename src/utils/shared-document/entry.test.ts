@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import { type Member, compareMembers, idIn, isEntryIn, memberAt, memberKey } from './entry';
+import { type Member, compareMembers, idIn, isEntryIn, keyFor, memberAt, memberKey } from './entry';
 import { shared } from './sharedDocument';
 import { type Entry, entryKey } from './state';
 
@@ -278,6 +278,35 @@ describe('the key a member is stored under', () => {
       expect(memberAt(entryKey(memberKey(member)), any)).toBe(member);
     },
   );
+});
+
+describe('the key a member may be stored under', () => {
+  it('is the JSON of what its part makes of it', () => {
+    const tidy = shared.string().brand((text) => text.trim());
+
+    expect(keyFor(shared.number(), 7)).toBe('7');
+    expect(keyFor(shared.string(), 'a')).toBe('"a"');
+    expect(keyFor(shared.boolean(), true)).toBe('true');
+    // A brand that settles gives one key for two spellings.
+    expect([keyFor(tidy, ' a '), keyFor(tidy, 'a')]).toStrictEqual(['"a"', '"a"']);
+  });
+
+  it('is none for a member that fails its part’s checks', () => {
+    expect(keyFor(shared.number().int(), 1.5)).toBeUndefined();
+  });
+
+  it.each([Infinity, -Infinity])('is none for %s, which JSON writes as null', (endless) => {
+    // A literal takes it, where `shared.number()` wouldn't. Stored, it would never read back.
+    expect(keyFor(shared.literal(Infinity, -Infinity, 5), endless)).toBeUndefined();
+    expect(keyFor(shared.literal(Infinity, -Infinity, 5), 5)).toBe('5');
+  });
+
+  it('is none where a brand gives something new each time it’s asked', () => {
+    const growing = shared.string().brand((text) => `${text}!`);
+
+    // Stored under "k!!", it would read back as "k!!!", which isn't the key it's under.
+    expect(keyFor(growing, 'k!')).toBeUndefined();
+  });
 });
 
 describe('the member stored under a key', () => {

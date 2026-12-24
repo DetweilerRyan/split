@@ -107,11 +107,12 @@ queue.on(copy, phone).add('t1', { due: 20 });
 
 - **A list shows `{ id, value }` for each item,** in order. Give `shared.list(item, ids)` a value part to check and brand its ids.
 - **A new item goes last,** after any the list has held. Its place never changes: nothing puts an item at a chosen place, or moves one.
+  - **Give a new item an id no other phone could give it.** Where two phones each put one new id in at once, every copy keeps one of their two places, so the item moves on the copy whose place it wasn't.
 - **A set shows false before true, then numbers by size, then text by code units,** which isn't a dictionary's order. `1` and `'1'` are two members.
 - **A set's `add` and `remove` always write,** even for a member that's in or out already, so each counts against a write made at once. A list's `insert` and `remove` refuse those.
 - **A map shows `{ key, value }` for each entry,** in the order of its keys: false before true, then numbers by size, then text by code units. `1` and `'1'` are two keys.
 - **A map's `set` puts an entry in place of any under that key:** nothing its phone had heard there is left, so a part `set` isn't given shows its fallback. Use `at(key)` to change one part.
-- **A sorted set shows `{ id, value }` for each item, in the order of what its function gives:** numbers by size, then text by code units, and two that sort alike by id. Nothing stores the order, so an item moves when what it's sorted by changes, and no two phones can disagree on it.
+- **A sorted set shows `{ id, value }` for each item, in the order of what its function gives:** numbers by size, with one that isn't a number last of them, then text by code units, and two that sort alike by id. An item for which the function throws, or gives anything else, goes after all the rest. Nothing stores the order, so an item moves when what it's sorted by changes, and no two phones can disagree on it.
   - **Give the function nothing but the item to read,** and no locale's order: `localeCompare` sorts differently on two phones.
 - **Taking an entry out replaces what the phone had heard of it,** and frees it. What another phone wrote there without hearing of the removal stays stored.
 - **Which wins, in or out, is the collection's resolver,** given true for each write that put the entry in and false for each that took it out. What was written inside a removed entry counts as putting it in.
@@ -195,7 +196,8 @@ const server = receive(emptyCopy(), messageFor(phone, {}));
 - **Merge text two people type together.** It keeps one of the two texts.
 - **Put a list's item at a chosen place, or move one.** [#528](https://github.com/DetweilerRyan/split/issues/528) has why. A sorted set gives an order that can change, from a value each item holds.
 - **Hold a part more than 12 parts and entries deep.** An action that would write deeper throws, since no value it's given could mend that.
-- **Hold a set's member or a map's key that takes more than 200 characters to write as JSON,** which is 198 of text with nothing to escape, or a list's id over 200. `add` and `insert` refuse one.
+- **Hold a set's member or a map's key that takes more than 200 characters to write as JSON,** which is 198 of text with nothing to escape, or a list's or sorted set's id over 200. `add`, `insert` and a map's `set` refuse one.
+- **Hold a member or a key that wouldn't read back as itself:** an infinity, which JSON writes as null, or one whose brand gives something new each time it's asked. They're refused the same way.
 - **Check a whole state against the changes it counts.** It's trusted, so take one only from the document's server, as `convex/rooms.ts` does of phones. That must change before phones sync with no server: [the sidecar](sharedDocument.meta.md#whole-states-are-trusted) says how.
 - **Say who made a change.** Any phone can write under any id, and one that lies can erase values. [The sidecar](sharedDocument.meta.md#what-one-still-can) lists what a hostile phone can still do.
 - **Say which of two writes was made first,** by the clock or any counter. A write is after only those its phone had heard.

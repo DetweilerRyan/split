@@ -1,11 +1,4 @@
-import {
-  type Collection,
-  type Member,
-  compareMembers,
-  isEntryIn,
-  memberAt,
-  memberKey,
-} from './entry';
+import { type Collection, type Member, compareMembers, isEntryIn, memberAt, keyFor } from './entry';
 import {
   type Cursor,
   type Part,
@@ -17,7 +10,7 @@ import {
   together,
 } from './part';
 import { type Entry, type Node, entryAt, entryKey } from './state';
-import { type Primitive, type Resolve, checkedBy, removeWins } from './value';
+import { type Primitive, type Resolve, removeWins } from './value';
 
 // A map: parts under keys, in the order of the keys. It stores no order, so two phones that each
 // put an entry in can't disagree on where it goes.
@@ -49,9 +42,8 @@ function entryFor<Key extends Member>(
   { path, node }: Seat,
   key: Key,
 ): (Seat & { readonly entry: Entry | undefined }) | null {
-  const checked = checkedBy(keys, key);
-  if (checked === undefined) return null;
-  const stored = memberKey(checked);
+  const stored = keyFor(keys, key);
+  if (stored === undefined) return null;
   const entry = entryAt(node?.entries, entryKey(stored));
   return { path: [...path, [stored]], node: entry?.node, entry };
 }
