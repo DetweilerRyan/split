@@ -90,7 +90,7 @@ export class ReceiptStore {
     this.publish();
   }
 
-  /** Who's in the room with you now, which the room's provider works out from Liveblocks. */
+  /** Who's in the room with you now, which the room's provider works out from the server's list. */
   setWhoIsHere(whoIsHere: WhoIsHere): void {
     this.whoIsHere = whoIsHere;
     this.publish();

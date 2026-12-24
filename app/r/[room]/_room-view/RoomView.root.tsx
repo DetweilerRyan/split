@@ -5,17 +5,18 @@ import { installTapGuard } from '@/components/ui/tapGuard';
 import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
 import { createParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
+import { MOST_PHONES_IN_A_ROOM } from '@/domain/room/roomList';
 import { parsePublicEnv } from '@/env';
 import { getExchangeRate, rateSources, refreshExchangeRate } from '@/services/exchangeRates';
+import { connectToConvex } from '@/sync/convexRoomServer';
 import { createDeviceStorage } from '@/sync/deviceStorage';
-import { liveblocksAuthEndpoint } from '@/sync/liveblocksAuth';
+import { createDroppableSocket } from '@/sync/droppableSocket';
 import { createRememberedName } from '@/sync/rememberedName';
+import { roomPassRequest } from '@/sync/roomPassRequest';
 import { createSavedIdentity } from '@/sync/savedIdentity';
-import { MOST_PHONES_IN_A_ROOM } from '@/sync/whoIsHere';
 import {
   type OpenRoomConfig,
   type OpenRoomDeps,
-  type RoomCache,
   type RoomProvider,
   openRoom,
 } from '@/sync/yjsProvider';
@@ -36,9 +37,9 @@ import { type ViewerLocale, ViewerLocaleContext } from './viewerLocale';
  * How long the tab keeps a room it no longer shows, such as after moving to another room or to `/`
  * (#378). The owner chose these delays: "5 s disconnect, 2 min cache"
  * (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7666673403). The disconnect runs
- * from when Liveblocks has every edit this phone made, or has given up on the connection, so a
- * phone that left with edits not yet sent stays connected until they are: the owner's "Wait for
- * sync" (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7666754622). The 2 minutes
+ * from when the server has every edit this phone made, so a phone that left with edits not yet
+ * sent stays connected until they are: the owner's "Wait for sync"
+ * (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7666754622). The 2 minutes
  * run from when the room stops showing, sent or not, and the edits stay saved on the phone: the
  * owner's "Stop after 2 minutes"
  * (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7667072705).
@@ -49,7 +50,7 @@ const roomsConfig: RetainedCacheConfig = {
   // (docs/user-experience/sync-and-collaboration.md). Long enough that leaving and coming straight
   // back, such as a tap on the wrong link, keeps the connection. The same delay drops a failed
   // load, long enough for React to show its error, so opening the room again retries. It must stay
-  // well above the 200 ms Liveblocks' sync status can lag an edit, which `createRoomLoads` checks.
+  // at or above the shortest delay `createRoomLoads` takes.
   restAfterMs: 5000,
   // Keeps the room's document for a while longer, so coming back shows it at once.
   evictAfterMs: 2 * 60 * 1000,
@@ -88,10 +89,9 @@ const slotsConfig: RoomSlotsConfig = {
     // The wait before showing progress that docs/user-experience/sync-and-collaboration.md asks
     // for, so a receipt that arrives at once shows no flash of it.
     progressAfterMs: 400,
-    // As long as Liveblocks waits before it calls a lost connection lost (its
-    // `lostConnectionTimeout`, 5 s by default, as src/sync/whoIsHere.ts says), so a phone that
-    // can't reach the room shows its saved copy's names, saying so, as soon as a phone that lost
-    // the room would show it offline.
+    // As long as the room waits before it calls a lost connection lost (`LOST_AFTER_MS` in
+    // src/sync/whoIsHere.ts), so a phone that can't reach the room shows its saved copy's names,
+    // saying so, as soon as a phone that lost the room would show it offline.
     offlineAfterMs: 5000,
     // The bar's wait, so the screen says reconnecting only when the bar does.
     statusSettlesMs: STATUS_SETTLES_MS,
@@ -126,19 +126,19 @@ function browserServices() {
   };
   const device = createDeviceStorage(window);
   const sources = rateSources(window);
-  // The rooms this tab opens and the Liveblocks client live on globalThis, set on first use, so
-  // they survive Next's Fast Refresh in `next dev`. Fast Refresh re-runs an edited module and the
-  // modules that import it (node_modules/next/dist/docs/03-architecture/fast-refresh.md). Kept in
-  // a module, an edit to one it imports would open a second Liveblocks client and enter each room
-  // again, while the old ones stay connected. That's why they're the named exception to least
+  // The rooms this tab opens live on globalThis, set on first use, so they survive Next's Fast
+  // Refresh in `next dev`. Fast Refresh re-runs an edited module and the modules that import it
+  // (node_modules/next/dist/docs/03-architecture/fast-refresh.md). Kept in a module, an edit to
+  // one it imports would open each room again, with a connection of its own, while the old ones
+  // stay connected. That's why they're the named exception to least
   // power's ban on writing to a global (docs/engineering/nextjs.md). Shared on purpose (contained
   // state, docs/engineering/code-design-principles.md): every `RoomRoot` reads the same rooms,
   // since React discards a `RoomRoot`'s state while it suspends.
-  const cache: typeof globalThis & RoomCache & RoomsCache = globalThis;
+  const cache: typeof globalThis & RoomsCache = globalThis;
   // Next inlines a `NEXT_PUBLIC_` value into the browser's bundle only where it's read in full, as
   // `process.env.NAME`, so each is named here rather than passing `process.env` (#299).
   const env = parsePublicEnv({
-    NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL,
+    NEXT_PUBLIC_CONVEX_URL: process.env.NEXT_PUBLIC_CONVEX_URL,
     NEXT_PUBLIC_TAP_GUARD: process.env.NEXT_PUBLIC_TAP_GUARD,
   });
   const scheduler = createScheduler(window);
@@ -163,18 +163,41 @@ function browserServices() {
     },
     pagePlace: createPagePlace({ window, document }),
   };
-  const providerConfig: OpenRoomConfig = {
-    liveblocksBaseUrl: env.liveblocksBaseUrl,
-    restoreWithinMs: RESTORE_WITHIN_MS,
-  };
+  const providerConfig: OpenRoomConfig = { restoreWithinMs: RESTORE_WITHIN_MS };
+  /** The room goes on trying by itself, so an error is only written down. */
+  function onError(error: unknown) {
+    console.error(error);
+  }
+  const { convexUrl } = env;
   const providerDeps: OpenRoomDeps = {
-    cache,
     scheduler,
-    auth: liveblocksAuthEndpoint({
-      fetch: (url, init) => fetch(url, init),
-      storage: device.storage,
-      randomUUID: () => crypto.randomUUID(),
-    }),
+    connect: (roomId) => {
+      if (convexUrl === null) {
+        throw new Error('NEXT_PUBLIC_CONVEX_URL is not set, so no room can be opened.');
+      }
+      return connectToConvex(
+        { url: convexUrl, roomId },
+        {
+          askForPass: roomPassRequest(roomId, {
+            fetch: (url, init) => fetch(url, init),
+            storage: device.storage,
+            randomUUID: () => crypto.randomUUID(),
+          }),
+          newAbort: () => new AbortController(),
+          scheduler,
+          // A clock that counts while the phone sleeps, as the scheduler's may not.
+          clock: () => Temporal.Now.instant().epochMilliseconds,
+          random: () => Math.random(),
+          onError,
+          socket: createDroppableSocket(window),
+          onSilence: () => undefined,
+          post: (url, init) => fetch(url, init),
+        },
+      );
+    },
+    page: { window, document, navigator },
+    newPhoneId: () => crypto.randomUUID(),
+    onError,
     newPersonId: () => createParticipantId(() => crypto.randomUUID()),
   };
   const slotsDeps: Omit<RoomSlotsDeps, 'store'> = {

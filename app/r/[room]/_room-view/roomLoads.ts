@@ -52,10 +52,8 @@ export class RoomLoadError extends Error {
 }
 
 /**
- * The shortest `restAfterMs` the rooms' cache takes. Liveblocks' Yjs provider says it has every
- * edit up to 200 ms after one it hasn't sent (`DEBOUNCE_INTERVAL_MS` in `@liveblocks/yjs`), so the
- * cache's check, when its rest delay ends, that a room is still idle catches a late edit only when
- * that delay is well above 200 ms.
+ * The shortest `restAfterMs` the rooms' cache takes: a margin for a room's sync to say it holds an
+ * unsent edit before the cache's check, when its rest delay ends, that the room is still idle.
  */
 const SHORTEST_REST_AFTER_MS = 1000;
 

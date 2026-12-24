@@ -70,4 +70,18 @@ describe('the simulated table', () => {
     expect(names(table.current().whoIsHere)).toStrictEqual(shown);
     expect(table.current()).toMatchObject({ canJoin: false, canLeave: false });
   });
+
+  it.each([
+    [{ status: 'opening' }],
+    [{ status: 'reconnecting', here: theTable.slice(0, 1) }],
+    [{ status: 'offline', wereHere: theTable.slice(0, 1) }],
+  ] as const)(
+    'shows a phone that starts as %j nobody coming or going, since it follows the table only while online',
+    async (start) => {
+      const table = await simulate(start);
+      await table.act(() => table.current().join());
+      await table.act(() => table.current().leaveFirst());
+      expect(table.current().whoIsHere).toStrictEqual(start);
+    },
+  );
 });

@@ -1,92 +1,117 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import type { Person, WhoIsHere } from '@/domain/receipt/roomSnapshot';
+import { type Person, type WhoIsHere, peopleHeldBy } from '@/domain/receipt/roomSnapshot';
 
 import { type RoomSignal, nextWhoIsHere } from './whoIsHere';
 
-/** Other people as the awareness might read them at any moment. */
-const others = fc.array(fc.record({ id: fc.nat().map(String), name: fc.string() }), {
-  maxLength: 5,
-});
-
-/** Anything Liveblocks might say, in any order, as each status, event and awareness change. */
-const signal: fc.Arbitrary<RoomSignal> = fc.oneof(
-  fc
-    .constantFrom('initial', 'connecting', 'connected', 'reconnecting', 'disconnected')
-    .map((status) => ({ kind: 'status', status }) as const),
-  fc
-    .constantFrom('lost', 'restored', 'failed')
-    .map((event) => ({ kind: 'lostConnection', event }) as const),
-  fc.constant({ kind: 'awarenessChanged' } as const),
-  // A full room's code, the other codes Liveblocks names, and any other.
-  fc
-    .oneof(fc.constantFrom(4005, -1, 4001, 4006, 4999), fc.integer())
-    .map((code) => ({ kind: 'connectionError', code }) as const),
+/** Other people as the server's list might read at any moment. */
+const others: fc.Arbitrary<readonly Person[]> = fc.array(
+  fc.record({ id: fc.nat().map(String), name: fc.string() }),
+  { maxLength: 5 },
 );
 
-/** Whether `signal` says a full room turned the phone away. */
-function turnedAway(next: RoomSignal) {
-  return next.kind === 'connectionError' && next.code === 4005;
-}
+/** Who's here, in every state a room can be in. */
+const whoIsHere: fc.Arbitrary<WhoIsHere> = fc.oneof(
+  fc.constant({ status: 'opening' } as const),
+  others.map((here) => ({ status: 'online', here }) as const),
+  others.map((here) => ({ status: 'reconnecting', here }) as const),
+  others.map((wereHere) => ({ status: 'offline', wereHere }) as const),
+  fc.constant({ status: 'full' } as const),
+);
 
-/** Whether `signal` brings the connection back, the only thing that ends being offline. */
-function reconnects(next: RoomSignal) {
-  return (
-    (next.kind === 'status' && next.status === 'connected') ||
-    (next.kind === 'lostConnection' && next.event === 'restored')
-  );
-}
+/** What the connection says when it goes down, or has been down a while. */
+const down: fc.Arbitrary<RoomSignal> = fc
+  .constantFrom('disconnected', 'lost')
+  .map((kind) => ({ kind }));
+
+/** Anything the room's connection or its list might say. */
+const signal: fc.Arbitrary<RoomSignal> = fc
+  .constantFrom('inRoom', 'disconnected', 'lost', 'refused')
+  .map((kind) => ({ kind }));
 
 describe('nextWhoIsHere', () => {
-  it('never changes who were here while offline, until the connection is back or the room is full', () => {
+  it("is online with exactly the others on the server's list once the phone is in the room, whatever it was", () => {
     fc.assert(
-      fc.property(fc.array(fc.tuple(signal, others), { maxLength: 30 }), (steps) => {
-        let whoIsHere: WhoIsHere = { status: 'opening' };
-        for (const [next, reading] of steps) {
-          const before = whoIsHere;
-          whoIsHere = nextWhoIsHere(whoIsHere, next, reading);
-          if (before.status === 'offline' && !reconnects(next) && !turnedAway(next)) {
-            expect(whoIsHere).toStrictEqual(before);
-          }
-        }
+      fc.property(whoIsHere, others, (before, reading) => {
+        expect(nextWhoIsHere(before, { kind: 'inRoom' }, reading)).toStrictEqual({
+          status: 'online',
+          here: reading,
+        });
       }),
     );
   });
 
-  it('follows the awareness only while online, and always once the connection is back', () => {
+  it('leaves an offline or full room unchanged while the connection is down', () => {
     fc.assert(
-      fc.property(fc.array(fc.tuple(signal, others), { maxLength: 30 }), (steps) => {
-        let whoIsHere: WhoIsHere = { status: 'opening' };
-        for (const [next, reading] of steps) {
-          const wasOnline = whoIsHere.status === 'online';
-          const before: readonly Person[] | null =
-            whoIsHere.status === 'reconnecting' ? whoIsHere.here : null;
-          whoIsHere = nextWhoIsHere(whoIsHere, next, reading);
-          if (wasOnline && next.kind === 'awarenessChanged') {
-            expect(whoIsHere).toStrictEqual({ status: 'online', here: reading });
-          }
-          if (reconnects(next)) {
-            expect(whoIsHere).toStrictEqual({ status: 'online', here: reading });
-          }
-          if (whoIsHere.status === 'reconnecting' && before !== null) {
-            expect(whoIsHere.here).toBe(before);
-          }
-        }
+      fc.property(
+        fc.oneof(
+          others.map((wereHere) => ({ status: 'offline', wereHere }) as const),
+          fc.constant({ status: 'full' } as const),
+        ),
+        down,
+        others,
+        (before, next, reading) => {
+          expect(nextWhoIsHere(before, next, reading)).toBe(before);
+        },
+      ),
+    );
+  });
+
+  it('holds the same people, in the same order, however the connection goes down', () => {
+    fc.assert(
+      fc.property(whoIsHere, down, others, (before, next, reading) => {
+        expect(peopleHeldBy(nextWhoIsHere(before, next, reading))).toStrictEqual(
+          peopleHeldBy(before),
+        );
       }),
     );
   });
 
-  it('is full exactly when a full room turned the phone away and the connection has not been back since', () => {
+  it("reads the server's list only once the phone is in the room", () => {
+    fc.assert(
+      fc.property(
+        whoIsHere,
+        fc.constantFrom('disconnected', 'lost', 'refused').map((kind) => ({ kind })),
+        others,
+        others,
+        (before, next, reading, another) => {
+          expect(nextWhoIsHere(before, next, reading)).toStrictEqual(
+            nextWhoIsHere(before, next, another),
+          );
+        },
+      ),
+    );
+  });
+
+  it('is full exactly when a full room turned the phone away and it has not been in the room since', () => {
     fc.assert(
       fc.property(fc.array(fc.tuple(signal, others), { maxLength: 30 }), (steps) => {
-        let whoIsHere: WhoIsHere = { status: 'opening' };
+        let now: WhoIsHere = { status: 'opening' };
         let shutOut = false;
         for (const [next, reading] of steps) {
-          whoIsHere = nextWhoIsHere(whoIsHere, next, reading);
-          if (turnedAway(next)) shutOut = true;
-          if (reconnects(next)) shutOut = false;
-          expect(whoIsHere.status === 'full').toBe(shutOut);
+          now = nextWhoIsHere(now, next, reading);
+          if (next.kind === 'refused') shutOut = true;
+          if (next.kind === 'inRoom') shutOut = false;
+          expect(now.status === 'full').toBe(shutOut);
+        }
+      }),
+    );
+  });
+
+  it('is offline only after the connection is lost, and until the phone is back in the room or turned away', () => {
+    fc.assert(
+      fc.property(fc.array(fc.tuple(signal, others), { maxLength: 30 }), (steps) => {
+        let now: WhoIsHere = { status: 'opening' };
+        for (const [next, reading] of steps) {
+          const before = now;
+          now = nextWhoIsHere(now, next, reading);
+          if (before.status !== 'offline' && now.status === 'offline') {
+            expect(next.kind).toBe('lost');
+          }
+          if (before.status === 'offline' && now.status !== 'offline') {
+            expect(['inRoom', 'refused']).toContain(next.kind);
+          }
         }
       }),
     );
