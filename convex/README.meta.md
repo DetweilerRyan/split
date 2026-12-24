@@ -7,6 +7,18 @@
   - **Cost:** nothing limits how often a caller calls. A pass didn't either: one allowed any number of calls for an hour.
   - **Reopen when:** rooms need to tell people apart, or a caller abuses the functions. Convex's `@convex-dev/rate-limiter` limits calls from inside a function.
 
+## Who's in a room
+
+- **Convex's presence component keeps the list.** Convex's guide named it for a list of who's online when read on 2026-12-24, and Convex's team maintains it.
+  - **Option not taken: tables and functions of our own.** [#531](https://github.com/DetweilerRyan/split/pull/531) had them on 2026-12-24, in about 600 lines with their client: heartbeats, a sweep of quiet phones, a cap for each browser and a room limit. It lost as code to keep that the component's maintainers keep for us.
+  - **Option not taken: Yjs's awareness,** which Liveblocks carried. It needs a transport of our own over Convex, which is most of what #531 wrote.
+  - **Cost:** a person is counted by the id their phone gives, which nothing checks. The component's limits are its own: 104 people listed, and a person counted offline after two and a half intervals.
+  - **Reopen when:** the list must hold more than the component can, or must be trusted.
+- **No limit on how many may be in a room.** The component has none of its own to enforce.
+- **`heartbeat` checks its arguments, where the component's README passes them straight on.** The component (0.4.1, read on 2026-12-24) checks none. An interval of `Infinity` or `NaN` made its one worker throw about once a minute for good on `convex-test` that day, and a person in another room then took 32 to 57 seconds to go offline, where 25 is right.
+  - **Cost:** a phone can't choose an interval outside 1 to 60 seconds, or an id over 300 characters. The app's ids are 53.
+  - **Not tested:** that the interval given is the one the component uses. Seeing a person go offline needs Vitest's fake timers, which the repository's lint refuses.
+
 ## The room's document
 
 - **The server loads the document to merge an update,** with Yjs itself, where it could join the bytes with `Y.mergeUpdates`. Loaded, Yjs says whether an update changed anything and whether it held any of it back, and drops the content of what was deleted.
