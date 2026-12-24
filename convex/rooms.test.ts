@@ -121,7 +121,16 @@ describe('what phones send', () => {
 
     await room.send(doc);
 
-    expect(await room.stored()).toEqual(before);
+    // As bytes: Vitest finds any two `ArrayBuffer`s equal.
+    expect(new Uint8Array((await room.stored()) ?? [])).toEqual(new Uint8Array(before ?? []));
+  });
+
+  it('makes no room from an update that holds nothing', async () => {
+    const room = backend().room();
+
+    await room.send(new Y.Doc());
+
+    expect(await room.stored()).toBeNull();
   });
 
   it('keeps each room apart', async () => {
@@ -168,6 +177,7 @@ describe('what the server refuses', () => {
 
     await expect(room.push(update)).rejects.toThrow("isn't a room's id");
     await expect(room.create(update)).rejects.toThrow("isn't a room's id");
+    expect(await room.stored()).toBeNull();
   });
 
   it('refuses bytes that are no update, and keeps the room', async () => {
@@ -186,6 +196,30 @@ describe('what the server refuses', () => {
       data: UPDATE_IS_INCOMPLETE,
     });
     expect(await room.people()).toEqual({ a: 'Ana' });
+  });
+
+  it('refuses a deletion of what it lacks, and keeps the room', async () => {
+    const room = backend().room();
+    await room.send(docWith({ a: 'Ana' }));
+    // A phone adds Bob and deletes him, and sends only the deletion.
+    const doc = docWith({ b: 'Bob' });
+    const before = Y.encodeStateVector(doc);
+    doc.getMap('people').delete('b');
+    const deletion = Y.encodeStateAsUpdate(doc, before);
+
+    await expect(room.push(deletion)).rejects.toMatchObject({ data: UPDATE_IS_INCOMPLETE });
+    expect(await room.people()).toEqual({ a: 'Ana' });
+  });
+
+  it('refuses the small update that takes a room past the most it keeps', async () => {
+    const room = backend().room();
+    const half = Math.ceil(MOST_ROOM_BYTES / 2);
+    await room.send(docWith({ first: 'x'.repeat(half) }));
+
+    await expect(room.send(docWith({ second: 'x'.repeat(half) }))).rejects.toMatchObject({
+      data: ROOM_IS_TOO_LARGE,
+    });
+    expect(Object.keys((await room.people()) ?? {})).toEqual(['first']);
   });
 
   it('refuses an update that would make the room too large to keep, and keeps the room', async () => {

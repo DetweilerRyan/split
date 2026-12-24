@@ -18,7 +18,7 @@ import { type QueryCtx, mutation, query } from './_generated/server';
 async function rowOf(ctx: QueryCtx, roomId: string) {
   return ctx.db
     .query('rooms')
-    .withIndex('by_room', (q) => q.eq('roomId', roomId))
+    .withIndex('by_roomId', (q) => q.eq('roomId', roomId))
     .unique();
 }
 
@@ -84,7 +84,8 @@ export const push = mutation({
 
 /**
  * Makes a room holding `update`, as the app's server does for a new receipt. It fails when the
- * room exists, so a receipt is never merged into another's room.
+ * room exists, so a receipt is never merged into another's room. A caller that hears no answer
+ * can't tell whether its room was made, and makes another under a new id.
  */
 export const create = mutation({
   args: { roomId: v.string(), update: v.bytes() },
