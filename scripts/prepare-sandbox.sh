@@ -1,8 +1,9 @@
 #!/bin/sh
 # Prepares a Docker Sandbox: the dependencies and headless Chromium, then stress-ng, the load
 # beside which `npm run test:flaky` measures a test file, then Liveblocks' dev server image, which
-# the end-to-end and service tests and `npm run liveblocks` run, then the program that runs the data service here, which
-# `npm run data-service` and `npm run data-service:codegen` run, so a run never downloads either.
+# the service tests and `npm run liveblocks` run, then the program that runs the data service
+# here, which the end-to-end tests, `npm run data-service` and `npm run data-service:codegen` run, so
+# a run never downloads either.
 set -eu
 
 sh "$(dirname "$0")/prepare-dependencies.sh"

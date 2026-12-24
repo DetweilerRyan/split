@@ -16,7 +16,7 @@ Convex's own instructions for coding agents are [`node_modules/convex/AGENTS.md`
 
 Do each of these, where a guide says otherwise:
 
-- **Run Convex's CLI with `CONVEX_AGENT_MODE=anonymous` set and `TZ` unset,** as the npm scripts [below](#running-the-data-service-on-this-machine) and sandbox setup do. In a terminal, use those scripts, never a bare `npx convex dev`.
+- **Run Convex's CLI with `CONVEX_AGENT_MODE=anonymous` set and `TZ` unset,** as the npm scripts [below](#running-the-data-service-on-this-machine), sandbox setup and [the end-to-end tests' command](../../test-environment/convexBackend.ts) do. In a terminal, use those scripts, never a bare `npx convex dev`.
 - **Keep the lint rules listed in [`.oxlintrc.json`](../../.oxlintrc.json),** not in an `oxlint.config.ts`.
 - **Keep [`convex/tsconfig.json`](../../convex/tsconfig.json) extending the repository's.**
 - **Keep `aiFiles` off in [`convex.json`](../../convex.json),** so Convex's CLI writes no block of its own into `AGENTS.md`. "Convex's guides" above takes its place.
@@ -36,13 +36,22 @@ Do each of these, where a guide says otherwise:
 - **Keep what a function decides, beyond a check of its arguments, in plain TypeScript under [`convex/model/`](../../convex/model/), and its `query` or `mutation` short,** as Best practices says under "Use helper functions to write shared code".
 - **Import nothing from the app, its UI, `src/services/` or `src/sync/` in `convex/`.** [Dependency direction](dependency-direction.md#the-rules) has the rule. `src/domain/` and `src/utils/` are allowed.
 
+## Calling a function from the app
+
+- **Import `convex/_generated/` only from `app/`, relatively,** as [Code layout](code-layout.md#imports) says. `src/` takes what it needs of the data service as an interface, which a composition root fills.
+- **Import `convex/react`, and a Convex component's React entry such as `@convex-dev/presence/react`, only in a composition root or a test.** `npm run lint` refuses them in every other file of the repository. A component, a hook or a module beside the root takes what it needs in its own terms, and the root passes it in, as [Composition roots](composition-roots.md) says.
+- **Make one `ConvexReactClient` for a tab,** in the room's composition root, kept on `globalThis`, and give it to React with `ConvexProvider`.
+- **For what isn't a component, such as the room's sync, use the client's `watchQuery` and `mutation`,** where Convex's [React guide](../../node_modules/convex/docs/client/react/overview.mdx) uses hooks.
+- **In a route, call a function with a `ConvexHttpClient` whose `fetch` has a time limit,** where Convex's Next.js guide uses `fetchMutation`.
+- **Read `NEXT_PUBLIC_CONVEX_URL` with `dataServiceUrl` from [`src/env.ts`](../../src/env.ts),** in the browser and on the server, as [Types and schemas](types-and-schemas.md#the-environment) says of any setting.
+
 ## Running the data service on this machine
 
 Convex's CLI runs Convex's own backend here, with no account, as its guides to [local deployments](../../node_modules/convex/docs/cli/local-deployments-for-dev.mdx) and [agent mode](../../node_modules/convex/docs/cli/background-agents.mdx) describe. It keeps the backend's data in `.convex/`, and writes its address to `.env.local`. Git ignores both.
 
 - **`npm run data-service` runs it until stopped,** at `http://127.0.0.1:3210`. It deploys `convex/` to it, and writes the generated code again, each time a file there changes.
 - **`npm run data-service:codegen` runs it once,** to write the generated code. Run it after adding, removing or renaming a file in `convex/`, or updating `convex` or a component, unless `npm run data-service` is running.
-- **Run one at a time, in one checkout at a time.**
+- **Run one at a time, in one checkout at a time.** The end-to-end tests run it too, so stop `npm run data-service` before them.
 
 ## Lint
 
