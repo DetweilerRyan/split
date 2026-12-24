@@ -18,9 +18,14 @@ function backend() {
   const server = convexTest(schema, modules);
   presenceComponent.register(server);
   const roomId = createRoomId(() => crypto.randomUUID());
-  /** A phone of `userId`'s says it's in the room. */
-  async function says(userId: string, sessionId: string) {
-    return server.mutation(api.presence.heartbeat, { roomId, userId, sessionId, interval: 10_000 });
+  /** A phone of `userId`'s says it's in the room, or in `inRoom`. */
+  async function says(userId: string, sessionId: string, inRoom: string = roomId) {
+    return server.mutation(api.presence.heartbeat, {
+      roomId: inRoom,
+      userId,
+      sessionId,
+      interval: 10_000,
+    });
   }
   /** Each person on the list a `roomToken` is for and whether they're online, by name. */
   async function here(roomToken: string) {
@@ -48,6 +53,63 @@ describe("who's in a room", () => {
     await server.mutation(api.presence.disconnect, { sessionToken });
 
     expect(await here(roomToken)).toEqual({ ana: true, bob: false });
+  });
+
+  it('keeps each room apart', async () => {
+    const { says, here } = backend();
+    const { roomToken } = await says('ana', 'phone 1');
+    const other = await says(
+      'bob',
+      'phone 2',
+      createRoomId(() => crypto.randomUUID()),
+    );
+
+    expect(await here(roomToken)).toEqual({ ana: true });
+    expect(await here(other.roomToken)).toEqual({ bob: true });
+  });
+
+  it.each([0, -10_000, 999, 60_001, Infinity, NaN])(
+    'refuses a heartbeat every %d milliseconds, which would harm every room',
+    async (interval) => {
+      const { server } = backend();
+      const roomId = createRoomId(() => crypto.randomUUID());
+
+      await expect(
+        server.mutation(api.presence.heartbeat, {
+          roomId,
+          userId: 'ana',
+          sessionId: 'phone 1',
+          interval,
+        }),
+      ).rejects.toThrow("isn't an interval");
+    },
+  );
+
+  it.each([
+    ['userId', { userId: 'a'.repeat(301), sessionId: 'phone 1' }],
+    ['sessionId', { userId: 'ana', sessionId: 'p'.repeat(301) }],
+  ])('refuses a %s too long to keep', async (_name, ids) => {
+    const { server } = backend();
+    const roomId = createRoomId(() => crypto.randomUUID());
+
+    await expect(
+      server.mutation(api.presence.heartbeat, { roomId, ...ids, interval: 10_000 }),
+    ).rejects.toThrow('too long');
+  });
+
+  it('takes the longest ids and the shortest and longest intervals it allows', async () => {
+    const { server } = backend();
+    const roomId = createRoomId(() => crypto.randomUUID());
+    const ids = { userId: 'a'.repeat(300), sessionId: 'p'.repeat(300) };
+
+    await server.mutation(api.presence.heartbeat, { roomId, ...ids, interval: 1000 });
+    const { roomToken } = await server.mutation(api.presence.heartbeat, {
+      roomId,
+      ...ids,
+      interval: 60_000,
+    });
+
+    expect(await server.query(api.presence.list, { roomToken })).toHaveLength(1);
   });
 
   it("refuses a room id that isn't one", async () => {
