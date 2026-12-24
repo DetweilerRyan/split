@@ -1,5 +1,3 @@
-// @vitest-environment edge-runtime
-/// <reference types="vite/client" />
 import { convexTest } from 'convex-test';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -9,8 +7,6 @@ import { createRoomId } from '@/domain/room/roomId';
 
 import { api } from './_generated/api';
 import schema from './schema';
-
-const modules = import.meta.glob('./**/*.ts');
 
 /** A name set under `key` of a document's `people` map, or with null, whatever is under it deleted. */
 type Edit = { readonly key: string; readonly name: string | null };
@@ -59,7 +55,7 @@ describe("the server's copy of a room", () => {
   it('is the merge of everything phones sent, in whatever order and however often', async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(step, { maxLength: 12 }), async (steps) => {
-        const server = convexTest(schema, modules);
+        const server = convexTest(schema);
         const roomId = createRoomId(() => crypto.randomUUID());
         const phones = [1, 2, 3].map((clientID) => {
           const doc = new Y.Doc();

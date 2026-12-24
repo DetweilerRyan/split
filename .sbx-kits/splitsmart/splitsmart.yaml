@@ -25,8 +25,8 @@ capabilities:
           # registry, and the storage its layers download from.
           - ghcr.io:443
           - pkg-containers.githubusercontent.com:443
-          # Convex's own backend, which `npm run convex:codegen` runs on this machine and downloads
-          # once: Convex's CLI asks the first host which version to get, and GitHub sends a release's
+          # Convex's own backend, which scripts/prepare-sandbox.sh downloads, once, for `npm run
+          # convex` and `npm run convex:codegen` to run on this machine: Convex's CLI asks the first host which version to get, and GitHub sends a release's
           # download on to the second.
           - version.convex.dev:443
           - release-assets.githubusercontent.com:443

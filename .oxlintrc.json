@@ -13,7 +13,9 @@
     "./scripts/lint/intl.ts",
     "./scripts/lint/naming.ts",
     "./scripts/lint/ambient.ts",
-    "./scripts/lint/motion.ts"
+    "./scripts/lint/motion.ts",
+    // Convex's own lint rules, which the override for convex/ below turns on (convex/README.md).
+    "@convex-dev/eslint-plugin"
   ],
   // The owner's decision (#120): type-aware linting, with tsrs as its backend. oxlint uses tsrs
   // because it's the only backend installed; don't also install oxlint-tsgolint.
@@ -1735,6 +1737,23 @@
             "message": "Pass the code the variables, or the value it needs, instead of changing process.env, which every module that reads it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
           }
         ]
+      }
+    },
+    // Convex's recommended rules, at the levels its plugin gives them
+    // (node_modules/convex/docs/linting/oxlint.mdx). Its other three rules are off there too:
+    // import-wrong-runtime, no-collect-in-query and require-access-control.
+    {
+      "files": ["convex/**/*.ts"],
+      "rules": {
+        "@convex-dev/no-old-registered-function-syntax": "error",
+        "@convex-dev/require-args-validator": "error",
+        "@convex-dev/explicit-table-ids": "error",
+        "@convex-dev/no-filter-in-query": "warn",
+        "@convex-dev/no-top-of-hour-crons": "warn",
+        "@convex-dev/no-schema-import-cycle": "error",
+        "@convex-dev/no-duplicate-indexes": "error",
+        "@convex-dev/no-process-env": "error",
+        "@convex-dev/no-time-or-random-in-queries": "warn"
       }
     }
   ]

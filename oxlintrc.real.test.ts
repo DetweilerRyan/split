@@ -24,6 +24,9 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 const config = fileURLToPath(new URL('./.oxlintrc.json', import.meta.url));
 const plugins = fileURLToPath(new URL('./scripts/lint', import.meta.url));
 const oxlint = fileURLToPath(new URL('./node_modules/oxlint/bin/oxlint', import.meta.url));
+const convexPlugin = fileURLToPath(
+  new URL('./node_modules/@convex-dev/eslint-plugin', import.meta.url),
+);
 
 /**
  * What oxlint reports in `files`, with its exit status, in its `unix` format, or as JSON, which
@@ -50,6 +53,9 @@ function runOxlint(files: Readonly<Record<string, string>>, format: 'unix' | 'js
   );
   mkdirSync(join(cwd, 'scripts'));
   symlinkSync(plugins, join(cwd, 'scripts/lint'));
+  // Convex's lint plugin, which the config names as a package, so oxlint looks for it here.
+  mkdirSync(join(cwd, 'node_modules/@convex-dev'), { recursive: true });
+  symlinkSync(convexPlugin, join(cwd, 'node_modules/@convex-dev/eslint-plugin'));
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(cwd, path)), { recursive: true });
     writeFileSync(join(cwd, path), content);
@@ -1540,5 +1546,31 @@ describe('motion/no-raw-touch, motion/no-tight-window and motion/named-timing, f
         'app/Card.browser.test.tsx': busy,
       }),
     ).toEqual([]);
+  });
+});
+
+describe("Convex's recommended rules, from @convex-dev/eslint-plugin", () => {
+  const careless =
+    "import { query } from './_generated/server';\n" +
+    'export const list = query(async (ctx) => ctx.db.query("rooms").collect());\n';
+
+  /** The plugin's problems among `files`' problems. */
+  function convexProblems(files: Readonly<Record<string, string>>) {
+    return lint(files).problems.filter((problem) => problem.includes('[@convex-dev('));
+  }
+
+  it('run on a function in convex/, at any depth', () => {
+    expect(
+      convexProblems({ 'convex/rooms.ts': careless, 'convex/lib/rooms.ts': careless }),
+    ).toEqual(
+      ['convex/lib/rooms.ts', 'convex/rooms.ts'].flatMap((path) => [
+        `${path}:2 [@convex-dev(no-old-registered-function-syntax)]`,
+        `${path}:2 [@convex-dev(require-args-validator)]`,
+      ]),
+    );
+  });
+
+  it('leave code outside convex/ alone', () => {
+    expect(convexProblems({ 'src/sync/rooms.ts': careless, 'app/rooms.ts': careless })).toEqual([]);
   });
 });

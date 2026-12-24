@@ -52,12 +52,12 @@ Which files count as the app and which as tooling is `APP` and `TOOLING` in [`se
 9. **Stops there if either fails.** The advice gives their errors, and says the tests and oxCrap didn't run, and run once they're fixed, at the follow-up stop in step 1. If they still fail then, they run at the session's next stop, after this turn, that changes a file. Wrong: running the tests while lint or the type check fails.
 10. **Runs the tests the changed files need,** each run only when it has a file to name:
 
-    | Changed file                                    | What runs                                                                                                                 |
-    | :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
-    | In `src/` or `app/`                             | `vitest related` in the `unit` project, with coverage, then in the `real` project, on the file and the tests beside it    |
-    | In `scripts/`, or `e2e/thisMachine`'s two files | `vitest related` with `vitest.tooling.config.ts`, with coverage, then with `vitest.tooling-real.config.ts`, on the same   |
-    | A browser test, or a file beside one            | `vitest run` on that test by name, in `unit` and `browser (chromium)`, with coverage                                      |
-    | Anywhere else, such as `package.json`           | `vitest run` on the tests beside it by name, in `unit` and `browser (chromium)`, and with `vitest.tooling-real.config.ts` |
+    | Changed file                                    | What runs                                                                                                                            |
+    | :---------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
+    | In `src/` or `app/`                             | `vitest related` in the `unit` and `convex` projects, with coverage, then in the `real` project, on the file and the tests beside it |
+    | In `scripts/`, or `e2e/thisMachine`'s two files | `vitest related` with `vitest.tooling.config.ts`, with coverage, then with `vitest.tooling-real.config.ts`, on the same              |
+    | A browser test, or a file beside one            | `vitest run` on that test by name, in `unit`, `convex` and `browser (chromium)`, with coverage                                       |
+    | Anywhere else, such as `package.json`           | `vitest run` on the tests beside it by name, in `unit`, `convex` and `browser (chromium)`, and with `vitest.tooling-real.config.ts`  |
     - **A test is beside a file when it's in the same folder and named for the same module.** A module's name is the file's name up to its first dot. `Voucher.test.ts` and `Voucher.browser.test.tsx` are beside `Voucher.tsx` and `Voucher.testing.ts`.
     - **A story never runs,** whether it changed, sits beside a change or imports a changed helper, so a stop finds no axe violation. [Stories](../../docs/engineering/stories.md#running-them) says when they run. Wrong: running the story beside a changed component at a stop.
     - **A motion test never runs,** whether it changed, sits beside a change or imports a changed helper. [Motion testing](../../docs/engineering/testing/motion-testing.md#running-them) says when they run. Wrong: running the motion test beside a changed component at a stop.
@@ -65,7 +65,7 @@ Which files count as the app and which as tooling is `APP` and `TOOLING` in [`se
     - **A browser test that imports a changed module from another folder doesn't run,** nor one beside it under another name: only those beside it by name do. The owner decided on #464 not to run them for now, and to revisit after [#467](https://github.com/DetweilerRyan/split/issues/467). Wrong: running every browser test at every stop, 60 s.
     - **A changed test helper (`*.testing.*`) runs the tests and helpers that import it,** and those importing such a helper in turn, in whichever runs they belong to. It finds them with `rev-dep imported-by`, which reads new files too, and follows `tsconfig.json`'s `@/` alias.
     - **A deleted or renamed module's importers' tests don't run:** nothing is left to name to `vitest related`. Lint and the type check, in the definition of done, find what still imports it.
-    - **Coverage comes from the projects `npm test` takes it from:** `unit`, and `browser` in Chromium, or the tooling unit tests. Never from `real` tests. Each run with coverage writes its report in the hook's own folder, never in `coverage/`, and the hook deletes it after oxCrap has read it.
+    - **Coverage comes from the projects `npm test` takes it from:** `unit`, `convex`, and `browser` in Chromium, or the tooling unit tests. Never from `real` tests. Each run with coverage writes its report in the hook's own folder, never in `coverage/`, and the hook deletes it after oxCrap has read it.
     - **When the unit tests and a browser test both ran for a changed file that oxCrap scores, the browser run runs those unit tests again,** so one report holds both. Two reports don't merge into what one run writes.
     - **It never runs WebKit, oxCrap's features, `npm test` or `npm run test:tooling`.** Wrong: running `npm test` at a stop, to give CRAP findings their full coverage.
     - **A file that can affect every test runs only the tests beside it,** such as `package.json`, a Vitest config or a file in `.storybook/`. Wrong: running the whole suite at a stop because `package.json` changed.
@@ -89,7 +89,7 @@ Which files count as the app and which as tooling is `APP` and `TOOLING` in [`se
 ## What Claude sees
 
 ```text
-The unit tests the changes affect fail. Run them again with `npx vitest related --run --project unit --coverage.enabled=false --passWithNoTests src/vouchers/redeem.ts`:
+The unit tests the changes affect fail. Run them again with `npx vitest related --run --project unit --project convex --coverage.enabled=false --passWithNoTests src/vouchers/redeem.ts`:
  FAIL  |unit| src/vouchers/redeem.test.ts > redeem > refuses a spent voucher
 AssertionError: expected 'redeemed' to be 'refused'
 

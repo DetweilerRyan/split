@@ -16,14 +16,10 @@ A document and an update cross as bytes, as Yjs encodes them.
 
 ## Rules
 
-- **Read [`what-to-use-when.md`](../node_modules/convex/docs/what-to-use-when.md) before writing a function, a table or a client for one.** It's Convex's own list of what its packages already do, for the version installed.
-- **Call a function through the generated `api`,** from `convex/_generated/api`.
-  - Wrong: `makeFunctionReference('rooms:push')`, which names it as text and loses its types.
-- **Commit `convex/_generated/`,** as Convex writes it.
-  - Wrong: listing it in `.gitignore`, which leaves a fresh checkout unable to type-check.
-- **Run `npm run convex:codegen` after adding, removing or renaming a file in `convex/`, or updating `convex`.** It runs Convex's own backend on this machine, with no account, and writes the generated code again. It unsets `TZ`, which the sandbox sets and that backend won't start with.
+[Convex](../docs/engineering/convex.md) has the rules for any Convex code, starting with Convex's own guides. These are this folder's:
+
 - **Check a room id with `parseRoomId` before writing under it.**
-- **Refuse with a `ConvexError` whatever a caller must tell apart,** carrying a code from [`roomRefusals.ts`](../src/domain/room/roomRefusals.ts). Convex hides every other error's text in production.
+- **Carry a code from [`roomRefusals.ts`](../src/domain/room/roomRefusals.ts) in each `ConvexError`.**
 - **Refuse an update the document can't take whole,** with `UPDATE_IS_INCOMPLETE`. Yjs would hold back the part that depends on edits it lacks, and the server would store that part and send it to every phone for good.
 
 ## What it can't do yet
@@ -38,7 +34,7 @@ A document and an update cross as bytes, as Yjs encodes them.
 
 ## Testing a function
 
-[`rooms.test.ts`](rooms.test.ts) runs each function on [`convex-test`](https://docs.convex.dev/testing/convex-test), Convex's mock of its backend, as that page shows. It runs no real backend, so it doesn't show that a function deploys.
+[`rooms.test.ts`](rooms.test.ts) runs each function on `convex-test`, as [Convex](../docs/engineering/convex.md#tests) says.
 
 ## Changing this folder
 
