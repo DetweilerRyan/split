@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { nextConfig } from './next.config';
 
 const BASE_URL = 'NEXT_PUBLIC_LIVEBLOCKS_BASE_URL';
-const SECRET_KEY = 'LIVEBLOCKS_SECRET_KEY';
+const CONVEX_URL = 'NEXT_PUBLIC_CONVEX_URL';
 const PRODUCTION_HOST = 'VERCEL_PROJECT_PRODUCTION_URL';
 describe('next.config.ts', () => {
   it('checks the environment, so a malformed value fails the build (#183)', () => {
@@ -13,16 +13,16 @@ describe('next.config.ts', () => {
   });
 
   it.each(['production', 'preview'])(
-    'fails a Vercel %s build with no secret key, since it could not open rooms (#243)',
+    'fails a Vercel %s build with no Convex URL, since it could not open rooms (#243)',
     (deployment) => {
       expect(() =>
         nextConfig({
           VERCEL_ENV: deployment,
-          [SECRET_KEY]: '',
+          [CONVEX_URL]: '',
           [PRODUCTION_HOST]: 'split.detweiler.me',
         }),
       ).toThrow(
-        `A Vercel "${deployment}" build needs its environment. Some environment variables are malformed:\n- ${SECRET_KEY} must be a Liveblocks secret key`,
+        `A Vercel "${deployment}" build needs its environment. Some environment variables are malformed:\n- ${CONVEX_URL} must be the Convex deployment's URL`,
       );
     },
   );
@@ -31,40 +31,44 @@ describe('next.config.ts', () => {
     "fails a Vercel %s build with no production host, so the home page can't show localhost (#283)",
     (deployment) => {
       expect(() =>
-        nextConfig({ VERCEL_ENV: deployment, [SECRET_KEY]: 'sk_dev_123', [PRODUCTION_HOST]: '' }),
+        nextConfig({
+          VERCEL_ENV: deployment,
+          [CONVEX_URL]: 'https://happy-otter-123.convex.cloud',
+          [PRODUCTION_HOST]: '',
+        }),
       ).toThrow(
         `A Vercel "${deployment}" build needs its environment. Some environment variables are malformed:\n- ${PRODUCTION_HOST} must be set: Vercel sets it on production and preview builds.`,
       );
     },
   );
 
-  it('names both a missing secret key and a missing production host', () => {
+  it('names both a missing Convex URL and a missing production host', () => {
     expect(() =>
-      nextConfig({ VERCEL_ENV: 'production', [SECRET_KEY]: '', [PRODUCTION_HOST]: '' }),
-    ).toThrow(new RegExp(`- ${SECRET_KEY} must be .*\\n- ${PRODUCTION_HOST} must be set`));
+      nextConfig({ VERCEL_ENV: 'production', [CONVEX_URL]: '', [PRODUCTION_HOST]: '' }),
+    ).toThrow(new RegExp(`- ${CONVEX_URL} must be .*\\n- ${PRODUCTION_HOST} must be set`));
   });
 
-  it('fails a Vercel build with a malformed secret key', () => {
-    expect(() => nextConfig({ VERCEL_ENV: 'production', [SECRET_KEY]: 'pk_prod_123' })).toThrow(
-      `- ${SECRET_KEY} must be a Liveblocks secret key`,
-    );
+  it('fails a Vercel build with a malformed Convex URL', () => {
+    expect(() =>
+      nextConfig({ VERCEL_ENV: 'production', [CONVEX_URL]: 'happy-otter-123.convex.cloud' }),
+    ).toThrow(`- ${CONVEX_URL} must be the Convex deployment's URL`);
   });
 
-  it('gives the config on a Vercel build with a secret key and a production host', () => {
+  it('gives the config on a Vercel build with a Convex URL and a production host', () => {
     expect(
       nextConfig({
         VERCEL_ENV: 'preview',
-        [SECRET_KEY]: 'sk_dev_123',
+        [CONVEX_URL]: 'https://happy-otter-123.convex.cloud',
         [PRODUCTION_HOST]: 'split.detweiler.me',
       }),
     ).toHaveProperty('agentRules', false);
   });
 
   it.each([undefined, 'development'])(
-    "gives the config with no secret key or production host when it isn't a Vercel deploy (VERCEL_ENV %s), as in CI",
+    "gives the config with no Convex URL or production host when it isn't a Vercel deploy (VERCEL_ENV %s), as in CI",
     (deployment) => {
       expect(
-        nextConfig({ VERCEL_ENV: deployment, [SECRET_KEY]: '', [PRODUCTION_HOST]: '' }),
+        nextConfig({ VERCEL_ENV: deployment, [CONVEX_URL]: '', [PRODUCTION_HOST]: '' }),
       ).toHaveProperty('agentRules', false);
     },
   );

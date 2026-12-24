@@ -262,16 +262,16 @@ async function serveProbePage(others: OtherServers) {
 }
 
 /** Playwright's test, with the dev server's address playwright.config.ts sets, as the cast has. */
-const test = base.extend<object, Pick<CastOptions, 'liveblocksDevServerUrl'>>({
-  liveblocksDevServerUrl: ['', { option: true, scope: 'worker' }],
+const test = base.extend<object, Pick<CastOptions, 'roomServerUrl'>>({
+  roomServerUrl: ['', { option: true, scope: 'worker' }],
 });
 
 test("an actor's browser reaches no other server, by any way a page has", async ({
   browser,
   baseURL,
-  liveblocksDevServerUrl,
+  roomServerUrl,
 }) => {
-  const servers = serversFrom(baseURL, liveblocksDevServerUrl);
+  const servers = serversFrom(baseURL, roomServerUrl);
 
   await test.step('every way reaches them from a browser nothing blocks', async () => {
     const other = await listenForOtherServers();

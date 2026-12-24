@@ -43,6 +43,30 @@ const tapGuardSchema = settingText
   .pipe(z.enum(['', 'on', 'off'], { error: 'must be on or off, or be left unset for on' }))
   .transform((setting) => (setting === 'off' ? 'off' : 'on'));
 
+/**
+ * The Convex deployment the browser and the server reach the rooms on: an `http://` or `https://`
+ * URL, such as `https://<name>.convex.cloud`, or the local backend's `http://127.0.0.1:3210`.
+ * Required: no room opens without it.
+ */
+const convexUrlSchema = settingText.pipe(
+  z.url({
+    protocol: /^https?$/,
+    error:
+      "must be the Convex deployment's URL, such as https://<name>.convex.cloud, which `npm run dev` sets for the local backend",
+  }),
+);
+
+/** The Convex deployment's URL, keyed by its variable's name, so an error names the variable. */
+const convexEnvSchema = z.object({ NEXT_PUBLIC_CONVEX_URL: convexUrlSchema });
+
+/**
+ * The Convex deployment's URL, checked. The browser's root and the server's each name the variable
+ * in full, as `process.env.NEXT_PUBLIC_CONVEX_URL`, so both read the value the build inlined.
+ */
+export function convexUrl(variables: EnvVariables): string {
+  return convexEnvSchema.parse(variables).NEXT_PUBLIC_CONVEX_URL;
+}
+
 /** The public environment, keyed by each variable's name, so an error names the variable. */
 const publicEnvSchema = z
   .object({
@@ -111,12 +135,12 @@ const productionHostSchema = settingText.pipe(
 );
 
 /**
- * What a Vercel production or preview build needs: the server's environment, and production's
+ * What a Vercel production or preview build needs: the Convex deployment's URL, and production's
  * host, so the home page can't show the local server's address on a deploy. Vercel sets the host
  * itself.
  */
 const deployedEnvSchema = z.object({
-  ...serverVariables,
+  NEXT_PUBLIC_CONVEX_URL: convexUrlSchema,
   VERCEL_PROJECT_PRODUCTION_URL: productionHostSchema.refine((host) => host !== '', {
     error: 'must be set: Vercel sets it on production and preview builds',
   }),

@@ -1,14 +1,14 @@
 # SplitSmart P2P
 
-A collaborative receipt splitter built with Next.js, React, TypeScript, and Yjs. The MCP server creates each receipt's room in Liveblocks, which stores it and syncs it between browsers. Each browser also keeps a copy in IndexedDB.
+A collaborative receipt splitter built with Next.js, React, TypeScript, and Yjs. The MCP server creates each receipt's room on Convex, which stores it and syncs it between browsers. Each browser also keeps a copy in IndexedDB.
 
 This README is a person's entry point: it gets the project up and running with agents in as few steps as possible.
 
-## Liveblocks sync
+## Convex sync
 
-Browsers sync rooms through Liveblocks, and hold no Liveblocks key. The server holds `LIVEBLOCKS_SECRET_KEY`, a secret key such as `sk_prod_…`. It creates each room with it, open to no one by default. When a browser opens a room, it asks `/api/liveblocks-auth` for a token to that room alone. The route caps bodies at 1 KB, and limits each IP to 30 requests a minute, apart from the MCP server's limit. Each browser sends an anonymous id, `urn:split:user:session:<uuid>`, kept in `localStorage`, so Liveblocks counts each device as one user.
+Browsers sync rooms through [Convex](convex/README.md), and hold no key. A room is one Yjs document, which Convex's functions merge with what browsers send. The MCP server makes each room there. Each browser keeps an anonymous id, `urn:split:user:session:<uuid>`, in `localStorage`. It's the id the browser is listed under in a room until its person joins.
 
-The token route doesn't authenticate anyone: it issues a token for any room id the app makes. So anyone who obtains a room link can open the room and edit its data. New room links use a random UUID, which makes rooms hard to discover, but that is obfuscation, not authorization or encryption. Use it only for non-sensitive receipts.
+Nothing authenticates anyone: Convex's functions take any room id the app makes. So anyone who obtains a room link can open the room and edit its data. New room links use a random UUID, which makes rooms hard to discover, but that is obfuscation, not authorization or encryption. Use it only for non-sensitive receipts. Nothing limits how often a browser calls Convex.
 
 ## Getting started
 
@@ -94,27 +94,27 @@ The dev container runs inside a sandbox, so create the sandbox first. The [dev c
 
 ### Running the app
 
-Run Liveblocks' local dev server and the app in two terminals:
+Run a local Convex backend and the app in two terminals:
 
 ```sh
-npm run liveblocks
+npm run convex
 npm run dev
 ```
 
-The dev server needs Docker, so run both in the sandbox, not the dev container. [`.env.development`](.env.development) points the app at the dev server, with its fixed keys. To open the app from the host, publish both ports, with the same number on both sides. The browser reaches the dev server at `http://localhost:1153`, the address `.env.development` builds into the page.
+`npm run convex` runs Convex's own backend on this machine, with no account, and deploys [`convex/`](convex/README.md)'s functions to it as they change. It writes the backend's address to `.env.local`, which `npm run dev` reads, so start it first. To open the app from the host, publish both ports, with the same number on both sides. The browser reaches the backend at `http://127.0.0.1:3210`, the address in `.env.local`.
 
 ```sh
 sbx port publish <name> 3000:3000
-sbx port publish <name> 1153:1153
+sbx port publish <name> 3210:3210
 ```
 
 ### Deploying
 
-Vercel auto-detects Next.js; use its default output with no SPA rewrites. [`vercel.json`](vercel.json) sets the build command and which branches deploy, as [Deployment](docs/engineering/deployment.md) says. The app uses Next.js's default server/hybrid deployment, and its pages are statically prerendered, and `/api/mcp` and `/api/liveblocks-auth` are served on demand. Configure `LIVEBLOCKS_SECRET_KEY` in the Vercel Preview and Production environments, from the Liveblocks project [secrets](docs/sandbox/secrets.md) names for each. The server reads it to create rooms and issue tokens; browsers need no Liveblocks key. `NEXT_PUBLIC_LIVEBLOCKS_BASE_URL` points the browser at a Liveblocks server other than Liveblocks' own, as an `http://` or `https://` URL; leave it unset on Vercel. The end-to-end tests set it to Liveblocks' local dev server, as [End-to-end testing](docs/engineering/testing/end-to-end-testing.md#how-the-conventions-apply) says. The home page shows the MCP server's address on the host Vercel sets as `VERCEL_PROJECT_PRODUCTION_URL`, production's on previews too; a local build shows `http://localhost:3000/api/mcp`. `src/env.ts` checks these variables. A Vercel production or preview build fails, naming the variable, when `LIVEBLOCKS_SECRET_KEY` is missing or malformed, or when `VERCEL_PROJECT_PRODUCTION_URL` is missing. Keep the Vercel project's "Enable access to System Environment Variables" setting on. Without it, Vercel sets no `VERCEL_ENV`, so the build can't tell it's on Vercel, and neither check runs. Links that carried the receipt itself no longer open a room: `/ingest` says so and asks for a new room link. Neither it nor the home page reads the link it was opened from.
+Vercel auto-detects Next.js; use its default output with no SPA rewrites. [`vercel.json`](vercel.json) sets the build command and which branches deploy, as [Deployment](docs/engineering/deployment.md) says. The app uses Next.js's default server/hybrid deployment, and its pages are statically prerendered, and `/api/mcp` is served on demand. Each build deploys [`convex/`](convex/README.md)'s functions to Convex first, which needs a `CONVEX_DEPLOY_KEY` in the Vercel Preview and Production environments, as [Deployment](docs/engineering/deployment.md#convex) says. That step gives the build `NEXT_PUBLIC_CONVEX_URL`, its deployment's address, which the browser and the server reach rooms on; leave it unset on Vercel. The end-to-end tests set it to a backend on this machine, as [End-to-end testing](docs/engineering/testing/end-to-end-testing.md#how-the-conventions-apply) says. The home page shows the MCP server's address on the host Vercel sets as `VERCEL_PROJECT_PRODUCTION_URL`, production's on previews too; a local build shows `http://localhost:3000/api/mcp`. `src/env.ts` checks these variables. A Vercel production or preview build fails, naming the variable, when `NEXT_PUBLIC_CONVEX_URL` is missing or malformed, or when `VERCEL_PROJECT_PRODUCTION_URL` is missing. Keep the Vercel project's "Enable access to System Environment Variables" setting on. Without it, Vercel sets no `VERCEL_ENV`, so the build can't tell it's on Vercel, and neither check runs. Links that carried the receipt itself no longer open a room: `/ingest` says so and asks for a new room link. Neither it nor the home page reads the link it was opened from.
 
 ## MCP server
 
-`/api/mcp` is an unauthenticated remote MCP server (Streamable HTTP). The `create_receipt_room` tool validates a receipt seed with the shared zod schema in `src/domain/receipt/receiptSeed.ts` (its field descriptions are the extraction rules agents see). It creates a Liveblocks room holding the receipt, and returns the room's `/r/<room>` link, as text and as `structuredContent.roomUrl`. When Liveblocks fails or `LIVEBLOCKS_SECRET_KEY` is missing, it returns a tool error and no link, and deletes a room it created. `skill://receipt-generation/SKILL.md` serves the skill file. POST bodies are capped at 64 KB (413), and `tools/call` is limited to 30/min per client IP (IPv6 by /64, an embedded IPv4 address by that address) with a JSON-RPC 429 and `Retry-After`. The in-app limiter is per-instance and best effort. The per-IP limit across instances is a Vercel Firewall rule: 30 POSTs a minute to `/api/mcp` and `/api/liveblocks-auth` together. [`vercel/firewall.json`](vercel/firewall.json) holds the project's whole firewall configuration, and [the Firewall workflow](docs/engineering/ci.md#the-firewall-workflow) applies it, replacing whatever the dashboard holds. Try it with `npx @modelcontextprotocol/inspector` against `http://localhost:3000/api/mcp`.
+`/api/mcp` is an unauthenticated remote MCP server (Streamable HTTP). The `create_receipt_room` tool validates a receipt seed with the shared zod schema in `src/domain/receipt/receiptSeed.ts` (its field descriptions are the extraction rules agents see). It creates a room on Convex holding the receipt, and returns the room's `/r/<room>` link, as text and as `structuredContent.roomUrl`. When Convex fails or `NEXT_PUBLIC_CONVEX_URL` is missing, it returns a tool error and no link, and no room is made. `skill://receipt-generation/SKILL.md` serves the skill file. POST bodies are capped at 64 KB (413), and `tools/call` is limited to 30/min per client IP (IPv6 by /64, an embedded IPv4 address by that address) with a JSON-RPC 429 and `Retry-After`. The in-app limiter is per-instance and best effort. The per-IP limit across instances is a Vercel Firewall rule: 30 POSTs a minute to `/api/mcp` and `/api/liveblocks-auth` together. [`vercel/firewall.json`](vercel/firewall.json) holds the project's whole firewall configuration, and [the Firewall workflow](docs/engineering/ci.md#the-firewall-workflow) applies it, replacing whatever the dashboard holds. Try it with `npx @modelcontextprotocol/inspector` against `http://localhost:3000/api/mcp`.
 
 Room IDs use the `urn:split:room:<uuid>` format, and a room's link is `/r/<room>`; [Next.js](docs/engineering/nextjs.md#routing-and-the-url) says how the link carries the id. A room path that carries no room id says the link looks incomplete or mistyped. Claims are stored as flat `itemId::participantId` values in Yjs, so peers' claims merge without replacing nested item data. The items, prices, title, currency, total, tax and service charge stay as the room was created with them. Anyone in the room can change the display currency, its rate, the bank charge, and each tip the receipt didn't record.
 
