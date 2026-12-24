@@ -143,11 +143,7 @@ export function changeKey({ phone, seq }: Pick<ChangeStamp, 'phone' | 'seq'>): s
  * must not be taken before them: they replace nothing, and a limit spent on the others would let
  * it be.
  */
-export function sawIn(
-  cells: readonly Cell[],
-  phone: string,
-  awaited: readonly Stamp[] = [],
-): Version {
+export function sawIn(cells: readonly Cell[], phone: string, awaited: readonly Stamp[]): Version {
   const saw = new Map<string, number>();
   /** Last in stamp order first. */
   function lastFirst(stamps: readonly Stamp[]): readonly Stamp[] {

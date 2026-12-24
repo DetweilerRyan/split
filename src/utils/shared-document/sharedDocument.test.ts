@@ -820,6 +820,21 @@ describe('receive', () => {
     }
   });
 
+  it('waits for nobody’s place when a write puts no item after another', () => {
+    // An item whose id is the text "undefined", placed by Bea. Nothing here is put after it.
+    const odd = written(shelf, 'b', [addBook('undefined', 'dune')]);
+    const wrote = written(odd, 'c', [
+      setRoom('Hall'),
+      removeBook('dune'),
+      addBook('first', null),
+      { kind: 'add', path: bookAt('dune') },
+    ]);
+
+    // Only the removal names anyone: Ana, whose word that Dune is in it replaces. Putting Dune
+    // back follows this phone's own removal, and Bea placed nothing that any of them is put after.
+    expect(wrote.log.slice(-4).map(({ saw }) => saw)).toStrictEqual([{}, { a: 2 }, {}, {}]);
+  });
+
   it('holds a write two entries deep until the last word on each entry has come', () => {
     const note: Path = [...bookAt('emma'), 'notes', ['n1']];
     const text: Path = [...note, 'text'];
@@ -1509,6 +1524,19 @@ describe('writes of one value made at once', () => {
 
     expect(sent.state).toStrictEqual(lacking.state);
     expect(cellAt(sent, titleOf('emma')).map(({ value }) => value)).toContain('Old');
+  });
+
+  it('wait for the last 64 in stamp order, of 70 phones that each put the entry in at once', () => {
+    const crowd = Array.from({ length: 70 }, (_, n) =>
+      written(shelf, phoneName(n), [{ kind: 'add', path: bookAt('emma') }]).log.at(-1)!,
+    );
+    const all = receive(shelf, { kind: 'changes', changes: crowd });
+    const last = written(all, 'zoe', [setTitle('emma', 'New')]).log.at(-1)!;
+
+    // Known and accepted: a copy can take this write before the first six of the crowd.
+    expect(Object.keys(last.saw).toSorted()).toStrictEqual(
+      Array.from({ length: 64 }, (_, n) => phoneName(n + 6)),
+    );
   });
 
   it('may show over a phone’s new write while over 64 are left, until it has written them away', () => {
