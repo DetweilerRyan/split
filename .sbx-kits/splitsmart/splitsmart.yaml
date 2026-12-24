@@ -21,10 +21,13 @@ capabilities:
           - cdn.playwright.dev:443
           - playwright.download.prss.microsoft.com:443
           - playwright.azureedge.net:443
-          # Liveblocks' dev server image (test-environment/liveblocksDevServer.ts): the
-          # registry, and the storage its layers download from.
+          # zizmor's image (package.json's lint:workflows:zizmor): the registry, and the storage its
+          # layers download from.
           - ghcr.io:443
           - pkg-containers.githubusercontent.com:443
+          # The Convex backend the tests and `npm run dev` run (test-environment/convexBackend.ts):
+          # GitHub sends a release's download on to this host.
+          - release-assets.githubusercontent.com:443
           # Docker Hub, for actionlint's image (package.json's lint:workflows:actionlint) and the
           # dev container's Node.js image: the registry, its token service, and the CDN its layers
           # download from.

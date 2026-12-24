@@ -86,7 +86,7 @@ Then(
   '{word} is told the room is full, and to try again when someone leaves',
   async ({ actorCalled }, person: string) => {
     await expect(actorCalled(person).answer(RoomFullNotice)).toHaveText(
-      'Up to 10 phones can be in a room at once. Open the room link again when someone leaves.',
+      'Up to 200 phones can be in a room at once. Open the room link again when someone leaves.',
     );
   },
 );

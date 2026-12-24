@@ -34,8 +34,8 @@
           "allow": ["src/sync/**/*", "src/domain/**/*", "src/utils/**/*"],
         },
       ],
-      // Server-only code under app/api/, such as app/api/_liveblocks/, which holds the Liveblocks
-      // secret key's calls: nothing outside app/api/ may import it, so it can't reach a browser
+      // Server-only code under app/api/, such as app/api/_room-pass/, which signs room passes with
+      // the server's key: nothing outside app/api/ may import it, so it can't reach a browser
       // bundle. The owner's decision on #239 (docs/engineering/code-layout.md).
       "restrictedDirectImportersDetection": [
         {
@@ -141,7 +141,7 @@
           "files": ["e2e/**/*"],
           "allowImporters": ["e2e/**/*", "./playwright.config.ts"],
         },
-        // The end-to-end suite's root, whose config holds the dev server's key and URL: nothing may
+        // The end-to-end suite's root, whose config holds the Convex backend's address: nothing may
         // import it. Playwright loads it by path. The owner's decision on #431, "Close both".
         {
           "files": ["./playwright.config.ts"],
@@ -149,7 +149,7 @@
         },
         // test-environment/, the services the test suites run against: only a suite's root, which
         // hands its tests what they need, and its own files may import it. The owner's decisions on
-        // #431. scripts/prepare-sandbox.sh reads it in a shell string, which rev-dep doesn't see.
+        // #431. scripts/prepare-sandbox.sh runs one of its files as a program, which is no import.
         {
           "files": ["test-environment/**/*"],
           "allowImporters": [
