@@ -1,0 +1,19 @@
+{
+  // Convex bundles and type-checks the functions with this file, and its CLI writes its own
+  // version of it when it finds none. It takes the repository's settings, so a function is held
+  // to the rules the rest of the code is, and resolves `@/` as the app does.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    // These are required by Convex.
+    "target": "ESNext",
+    "lib": ["ES2023", "dom"],
+    "forceConsistentCasingInFileNames": true,
+    "module": "ESNext",
+    "isolatedModules": true,
+    "noEmit": true,
+    // A path here is read from this folder, where the root's is read from the root.
+    "paths": { "@/*": ["../src/*"] }
+  },
+  "include": ["./**/*"],
+  "exclude": ["./_generated"]
+}
