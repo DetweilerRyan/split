@@ -30,9 +30,9 @@ An end-to-end test checks a journey that a person or an assistant takes through 
   await expect(actorCalled(guest).answer(BookingRow(booking))).toBeVisible();
   ```
 
-- **End-to-end tests use servers on this machine only:** the app, and Liveblocks' dev server in Docker. In CI, the dev server runs as a service container instead, at the host `LIVEBLOCKS_DEV_SERVER_URL` names.
-- **Read the dev server's address from the actor,** whose cast takes it from the `liveblocksDevServerUrl` option `playwright.config.ts` sets, as [Code layout](../code-layout.md#imports) says.
-- **Every actor's browser may reach only the app and the dev server.** For any other server, by host and port, every actor's browser:
+- **End-to-end tests use servers on this machine only:** the app, and Convex's own backend, which Playwright starts with [`convex/`](../../../convex/README.md)'s functions deployed before it builds the app. [`test-environment/convexBackend.ts`](../../../test-environment/convexBackend.ts) holds its command and address.
+- **Read the backend's address from the actor,** whose cast takes it from the `roomServerUrl` option `playwright.config.ts` sets, as [Code layout](../code-layout.md#imports) says.
+- **Every actor's browser may reach only the app and the backend.** For any other server, by host and port, every actor's browser:
   - refuses every HTTP request and WebSocket, a worker's included;
   - registers no service worker;
   - fails to resolve its name or address, so WebTransport and other connections fail too;
@@ -70,12 +70,13 @@ In testing conventions, [Fixing a bug](testing-conventions.md#fixing-a-bug) appl
 - a step that two definitions match;
 - a step definition no feature uses.
 
-If the dev server won't start with "No such image", run `sh scripts/prepare-sandbox.sh` to pull it.
+If the backend won't start because it can't be downloaded, run `sh scripts/prepare-sandbox.sh`, which fetches it.
 
-If a run won't start because `http://localhost:1154/health` "is already used", an earlier run was killed and left the dev server's container running. Remove it, then run again:
+If a run won't start because a port "is already used", an earlier run was killed and left the app or the backend running. Stop them, then run again:
 
 ```bash
-docker rm -f splitsmart-e2e-liveblocks
+pkill -f convex-local-backend
+pkill -f next-server
 ```
 
 ## Changing this document

@@ -6,6 +6,8 @@ A room is a [Yjs document](../docs/engineering/sync.md), which the server merges
 
 It runs on [Convex](https://docs.convex.dev/), and this folder is Convex's: its functions, its tables and the code Convex generates. [Convex](../docs/engineering/convex.md) has the rules for writing any of it.
 
+A phone reaches it through Convex's client, which [the room's composition root](../app/r/[room]/_room-view/RoomView.root.tsx) binds to [`roomDocSync.ts`](../src/sync/roomDocSync.ts) and to the presence component's `usePresence` hook. The MCP tool makes a room through [`convexRoomHost.ts`](../app/api/_convex/convexRoomHost.ts).
+
 ## What it does for a room
 
 A document and an update cross as bytes, as Yjs encodes them.

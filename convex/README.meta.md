@@ -25,6 +25,10 @@
   - **Its length is limited, to `MOST_KEY`,** though it's the component's. The component's worker reads 64 stored keys at once to find the phones that went quiet (0.4.1, read on 2026-12-30), and Convex lets a function read 16 MiB, by its limits page that day. About 17 keys near the 1 MiB a row takes would stop the worker, and nobody in any room would go offline again.
     - **Cost:** a hook whose key grew past the limit would have every heartbeat refused. It was 156 characters at most in 0.4.1.
   - **Reopen when:** the app needs to tell one open view of a room from another itself.
+- **A phone uses the component's `usePresence` hook,** in the room's composition root, which copies who's online into the room's store.
+  - **Option not taken: a module of ours calling the same three functions,** outside React, where the rest of the room's connection lives. One was written, 99 lines, and reviewed on 2026-12-24. It kept heartbeating on a hidden page, showed a returning phone as offline for up to an interval, swallowed every error, and kept a session token the component had replaced. The hook does each of those right.
+  - **Cost:** the hook reads the browser's timers itself, so only the end-to-end tests run it. It needs an id before a person joins, so a phone is listed under its browser's anonymous id until then, and the room leaves out any id that isn't a person on the receipt.
+- **A person on two phones is listed once,** since the component lists people, where Liveblocks listed phones.
 
 ## The room's document
 
