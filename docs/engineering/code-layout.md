@@ -53,6 +53,7 @@ Each top-level folder that code imports from another, and how:
 | `app/`              | Relatively. It has no alias                                                                     |
 | `e2e/`              | Relatively, only from the files [Dependency direction](dependency-direction.md#the-rules) names |
 | `test-environment/` | Relatively, only from the files [Dependency direction](dependency-direction.md#the-rules) names |
+| `convex/`           | Relatively, and only its `_generated/` folder, from `app/`. `src/` never imports it             |
 
 - **Import a module in another folder of `src/` through the `@/` alias,** such as `@/domain/<subject>/<module>`, from `app/` and from `src/` alike. Within `src/`, import relatively only from the same folder, as `./<module>`, or from a module's own private `_` folders below it. `npm run lint` refuses a `../` import anywhere in `src/`, tests and stories included, as [Dependency direction](dependency-direction.md#when-it-fails) says.
 - Wrong: `import { couponCode } from '../coupon/couponCode'` in `src/domain/basket/basketTotal.ts`. It reads `@/domain/coupon/couponCode`.

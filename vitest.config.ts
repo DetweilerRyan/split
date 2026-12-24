@@ -32,6 +32,8 @@ const browserTests = ['**/*.browser.test.ts', '**/*.browser.test.tsx'] as const;
 const motionTests = ['**/*.motion.browser.test.ts', '**/*.motion.browser.test.tsx'] as const;
 const realTests = ['**/*.real.test.ts', '**/*.real.property.test.ts'] as const;
 const serviceTests = ['**/*.service.test.ts'] as const;
+// The Convex functions' tests, which run in a project of their own.
+const convexTests = ['convex/**/*.test.ts'] as const;
 // Branch worktrees live inside the checkout (docs/delivery/starting-work.md). Without this, a
 // run from one checkout also runs every worktree's copy of the tests.
 const ignored = [
@@ -180,11 +182,26 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           include: ['**/*.test.ts', '**/*.test.tsx'],
-          exclude: [...ignored, ...browserTests, ...realTests, ...serviceTests],
+          exclude: [...ignored, ...browserTests, ...realTests, ...serviceTests, ...convexTests],
           // Soaks property tests when PROPERTY_SOAK_SECONDS is set, and replays an input when
           // PROPERTY_SEED is; otherwise does nothing.
           // docs/engineering/testing/property-testing.md says when to soak;
           // scripts/property-soak/README.md, how.
+          setupFiles: ['scripts/property-soak/property-soak.setup.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          // The Convex functions' tests, in the environment Convex's guide to convex-test names,
+          // which is nearer Convex's runtime than Node (convex/README.md).
+          name: 'convex',
+          environment: 'edge-runtime',
+          include: [...convexTests],
+          exclude: ignored,
+          // convex-test finds the functions with Vite's `import.meta.glob`, which Vite only
+          // fills in for a package it transforms.
+          server: { deps: { inline: ['convex-test'] } },
           setupFiles: ['scripts/property-soak/property-soak.setup.ts'],
         },
       },
