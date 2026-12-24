@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkDeployedEnv, mcpServerUrl, parsePublicEnv, serverEnv, throwawayDistDir } from './env';
+import {
+  checkDeployedEnv,
+  convexUrl,
+  mcpServerUrl,
+  parsePublicEnv,
+  serverEnv,
+  throwawayDistDir,
+} from './env';
 
 const BASE_URL = 'NEXT_PUBLIC_LIVEBLOCKS_BASE_URL';
 const SECRET = 'LIVEBLOCKS_SECRET_KEY';
+const CONVEX_URL = 'NEXT_PUBLIC_CONVEX_URL';
 const TAP_GUARD = 'NEXT_PUBLIC_TAP_GUARD';
 
 describe('parsePublicEnv', () => {
@@ -200,7 +208,7 @@ describe('checkDeployedEnv', () => {
       expect(() => {
         checkDeployedEnv({
           VERCEL_ENV: deployment,
-          [SECRET]: 'sk_prod_abc123',
+          [CONVEX_URL]: 'https://happy-otter-123.convex.cloud',
           [PRODUCTION_HOST]: '',
         });
       }).toThrow(
@@ -211,13 +219,13 @@ describe('checkDeployedEnv', () => {
     },
   );
 
-  it('names both a missing secret key and a missing production host in one error', () => {
+  it('names both a missing Convex URL and a missing production host in one error', () => {
     expect(() => {
       checkDeployedEnv({ VERCEL_ENV: 'production' });
     }).toThrow(
       new Error(
         'A Vercel "production" build needs its environment. Some environment variables are malformed:\n' +
-          `- ${SECRET} must be a Liveblocks secret key, such as sk_prod_…, from the Liveblocks project's API keys page.\n` +
+          `- ${CONVEX_URL} must be the Convex deployment's URL, such as https://<name>.convex.cloud, which \`npm run convex\` sets for the local backend.\n` +
           HOST_MISSING,
       ),
     );
@@ -225,7 +233,10 @@ describe('checkDeployedEnv', () => {
 
   it('keeps the error naming each variable as its cause', () => {
     expect(() => {
-      checkDeployedEnv({ VERCEL_ENV: 'production', [SECRET]: 'sk_prod_abc123' });
+      checkDeployedEnv({
+        VERCEL_ENV: 'production',
+        [CONVEX_URL]: 'https://happy-otter-123.convex.cloud',
+      });
     }).toThrow(
       expect.objectContaining({
         cause: new Error(`Some environment variables are malformed:\n${HOST_MISSING}`),
@@ -233,22 +244,32 @@ describe('checkDeployedEnv', () => {
     );
   });
 
-  it('checks the base URL the browser reads too', () => {
+  it("refuses a Convex URL that isn't an http:// or https:// URL", () => {
     expect(() => {
       checkDeployedEnv({
         VERCEL_ENV: 'production',
-        [SECRET]: 'sk_prod_abc123',
-        [BASE_URL]: 'ws://a',
+        [CONVEX_URL]: 'wss://happy-otter-123.convex.cloud',
         [PRODUCTION_HOST]: 'split.detweiler.me',
       });
-    }).toThrow(`- ${BASE_URL} must be an http:// or https:// URL`);
+    }).toThrow(`- ${CONVEX_URL} must be the Convex deployment's URL`);
+  });
+
+  it('no longer needs a Liveblocks secret key', () => {
+    expect(() => {
+      checkDeployedEnv({
+        VERCEL_ENV: 'production',
+        [CONVEX_URL]: 'https://happy-otter-123.convex.cloud',
+        [PRODUCTION_HOST]: 'split.detweiler.me',
+        [SECRET]: '',
+      });
+    }).not.toThrow();
   });
 
   it('refuses a Vercel build that turns the tap guard off', () => {
     expect(() => {
       checkDeployedEnv({
         VERCEL_ENV: 'preview',
-        [SECRET]: 'sk_prod_abc123',
+        [CONVEX_URL]: 'https://happy-otter-123.convex.cloud',
         [PRODUCTION_HOST]: 'split.detweiler.me',
         NEXT_PUBLIC_TAP_GUARD: 'off',
       });
@@ -257,22 +278,43 @@ describe('checkDeployedEnv', () => {
     );
   });
 
-  it('passes a Vercel build with a secret key and a production host', () => {
+  it('passes a Vercel build with a Convex URL and a production host', () => {
     expect(() => {
       checkDeployedEnv({
         VERCEL_ENV: 'preview',
-        [SECRET]: 'sk_prod_abc123',
+        [CONVEX_URL]: 'https://happy-otter-123.convex.cloud',
         [PRODUCTION_HOST]: 'split.detweiler.me',
       });
     }).not.toThrow();
   });
 
   it.each([undefined, 'development'])(
-    "skips a build that isn't a Vercel deploy (VERCEL_ENV %s), with no secret or host, as in CI",
+    "skips a build that isn't a Vercel deploy (VERCEL_ENV %s), with no Convex URL or host, as in CI",
     (deployment) => {
       expect(() => {
         checkDeployedEnv({ VERCEL_ENV: deployment });
       }).not.toThrow();
     },
   );
+});
+
+describe('convexUrl', () => {
+  it.each([
+    'https://happy-otter-123.convex.cloud',
+    'http://127.0.0.1:3210',
+    '  http://127.0.0.1:3210  ',
+  ])('gives the deployment at "%s", trimmed', (url) => {
+    expect(convexUrl({ [CONVEX_URL]: url })).toBe(url.trim());
+  });
+
+  it.each([
+    undefined,
+    '',
+    '   ',
+    'happy-otter-123.convex.cloud',
+    'wss://happy-otter-123.convex.cloud',
+    'ws://127.0.0.1:3210',
+  ])('refuses "%s", naming the variable, since no room opens without it', (url) => {
+    expect(() => convexUrl({ [CONVEX_URL]: url })).toThrow(CONVEX_URL);
+  });
 });

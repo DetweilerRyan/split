@@ -11,6 +11,7 @@ Each has its reason in the section named.
 - **The commands set `CONVEX_AGENT_MODE=anonymous`, and two fix their ports,** where the guide's setup script is a bare `npx convex dev --once`: [Running a backend](#running-a-backend).
 - **Sandbox setup passes `--codegen disable`:** [Running a backend](#running-a-backend).
 - **The lint rules are written out in `.oxlintrc.json`,** where the guide reads them from the plugin, and an npm override is needed to load it: [Lint](#lint).
+- **The room's document is watched and written outside React,** where the React guide uses hooks; **the client is kept on `globalThis`,** where the guide makes it at a module's top level; and **the MCP route calls Convex with `ConvexHttpClient`,** where the Next.js guide uses `fetchMutation`: [Calling a function from the app](#calling-a-function-from-the-app).
 
 ## Running a backend
 
@@ -21,6 +22,15 @@ Each has its reason in the section named.
 - **Sandbox setup runs the backend once,** as Convex's agent-mode guide has a setup script do, since the CLI downloads the backend the first time it runs one and [a test never downloads](testing/testing-conventions.md#tests-stay-offline).
   - **It passes `--codegen disable`,** so setting up a sandbox never rewrites a file git tracks.
   - **Cost:** it deploys `convex/` to the local backend on every start, about a second, where a check that the backend is already there would skip it. The CLI has no command that only fetches.
+
+## Calling a function from the app
+
+- **Convex's generated code is imported only from `app/`.** `src/` may not import upward out of itself, and its layers take what they need as interfaces a composition root fills, as [Composition roots](composition-roots.md) says.
+- **The room's document is watched with the client's `watchQuery`, and written with its `mutation`,** where Convex's React guide uses `useQuery` and `useMutation`. The room's sync isn't a component: it feeds a Yjs document, and outlives the screen that opened it, for the 5 seconds and 2 minutes [the room's root](../../app/r/[room]/_room-view/RoomView.root.tsx) gives. Who's in the room does come from a hook, the presence component's `usePresence`.
+- **The one client is kept on `globalThis`, made on first use,** where the guide makes it at the top of a module. Fast Refresh runs an edited module again, which would open a second client beside the first, as the root's own comment says, and the URL is checked when it's read.
+- **The MCP route makes a `ConvexHttpClient` for each call,** where Convex's Next.js guide calls `fetchMutation` in a route handler. `fetchMutation` makes the same client underneath, and only the client takes a `fetch`, which the 8-second limit on the call needs.
+  - **Cost:** a line to build the client, and the URL passed by hand.
+  - **Reopen when:** `fetchMutation` takes a time limit or a `fetch`.
 
 ## Lint
 

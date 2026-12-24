@@ -19,6 +19,11 @@
   - **Cost:** a phone can't choose an interval outside 1 to 60 seconds, or an id over 300 characters. The app's ids are 53.
   - **Not tested:** that the interval given is the one the component uses. Seeing a person go offline needs Vitest's fake timers, which the repository's lint refuses.
 
+- **A phone uses the component's `usePresence` hook,** in the room's composition root, which copies who's online into the room's store.
+  - **Option not taken: a module of ours calling the same three functions,** outside React, where the rest of the room's connection lives. One was written, 99 lines, and reviewed on 2026-12-24. It kept heartbeating on a hidden page, showed a returning phone as offline for up to an interval, swallowed every error, and kept a session token the component had replaced. The hook does each of those right.
+  - **Cost:** the hook reads the browser's timers itself, so only the end-to-end tests run it. It needs an id before a person joins, so a phone is listed under its browser's anonymous id until then, and the room leaves out any id that isn't a person on the receipt.
+- **A person on two phones is listed once,** since the component lists people, where Liveblocks listed phones.
+
 ## The room's document
 
 - **The server loads the document to merge an update,** with Yjs itself, where it could join the bytes with `Y.mergeUpdates`. Loaded, Yjs says whether an update changed anything and whether it held any of it back, and drops the content of what was deleted.

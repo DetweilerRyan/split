@@ -6,7 +6,6 @@ import {
   ControlsOutOfReach,
   MenuItem,
   PaidAt,
-  RoomFullNotice,
   RoomTitle,
   WhatRunsOffTheScreen,
 } from '../screenplay/questions';
@@ -15,7 +14,6 @@ import {
   CreateReceiptRoom,
   GiveIds,
   JoinAsThemselves,
-  JoinFullRoomOf,
   JoinRoomOf,
   MoveToLastItem,
   OpenRoomLinkFrom,
@@ -72,22 +70,6 @@ Given(
     await claude.attemptsTo(CreateReceiptRoom);
     await actorCalled(host).attemptsTo(OpenRoomLinkFrom(claude), JoinAsThemselves);
     await actorCalled(guest).attemptsTo(JoinRoomOf(actorCalled(host)));
-  },
-);
-
-When(
-  "{word} tries to join {word}'s room while it's full",
-  async ({ actorCalled }, person: string, host: string) => {
-    await actorCalled(person).attemptsTo(JoinFullRoomOf(actorCalled(host)));
-  },
-);
-
-Then(
-  '{word} is told the room is full, and to try again when someone leaves',
-  async ({ actorCalled }, person: string) => {
-    await expect(actorCalled(person).answer(RoomFullNotice)).toHaveText(
-      'Up to 10 phones can be in a room at once. Open the room link again when someone leaves.',
-    );
   },
 );
 

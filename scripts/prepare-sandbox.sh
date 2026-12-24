@@ -1,7 +1,7 @@
 #!/bin/sh
 # Prepares a Docker Sandbox: the dependencies and headless Chromium, then stress-ng, the load
 # beside which `npm run test:flaky` measures a test file, then Liveblocks' dev server image, which
-# the end-to-end and service tests and `npm run liveblocks` run, then Convex's backend, which
+# the service tests and `npm run liveblocks` run, then Convex's backend, which the end-to-end tests,
 # `npm run convex` and `npm run convex:codegen` run, so a run never downloads either.
 set -eu
 

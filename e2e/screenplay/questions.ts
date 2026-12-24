@@ -299,14 +299,6 @@ export function BrokenRoomLinkNotice({ page }: Actor): Locator {
     .getByRole('paragraph');
 }
 
-/** What a phone is told under the heading "This room is full", when the room it opens is full. */
-export function RoomFullNotice({ page }: Actor): Locator {
-  return page
-    .getByRole('main')
-    .filter({ has: page.getByRole('heading', { name: 'This room is full', exact: true }) })
-    .getByRole('paragraph');
-}
-
 /** The page an old link opens, by its heading. */
 export function OldLinkNotice({ page }: Actor): Locator {
   return page

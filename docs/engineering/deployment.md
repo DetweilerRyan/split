@@ -4,12 +4,23 @@ How SplitSmart's environments differ, and what a build checks before it deploys.
 
 ## Environments
 
-- **Local runs and CI** build and test with no secrets and no `VERCEL_ENV`. They use Liveblocks' dev server.
+- **Local runs and CI** build and test with no secrets and no `VERCEL_ENV`. They use a Convex backend that runs on the machine, which [`npm run convex`](../../README.md#running-the-app) and the end-to-end tests start.
 - **Previews and production** are Vercel deploys. Vercel sets `VERCEL_ENV` to `preview` or `production`, and gives the build that environment's variables. It sets `VERCEL_ENV` only while the project keeps its system variables on, as [README's deploy section](../../README.md#deploying) says.
 - **Leave `NEXT_PUBLIC_TAP_GUARD` unset everywhere but the end-to-end tests' build,** which turns the tap guard off, as [End-to-end testing](testing/end-to-end-testing.md#how-the-conventions-apply) says. A Vercel build fails when it's `off`.
 - **Keep local and CI builds running without secrets.** Skip only the checks that need a secret there, and keep every other check.
 
-Which Liveblocks project each Vercel environment uses is in [Sandbox secrets](../sandbox/secrets.md).
+Which Convex deployment each Vercel environment uses is [below](#convex), and its keys are in [Sandbox secrets](../sandbox/secrets.md).
+
+## Convex
+
+Rooms sync through [Convex](../../convex/README.md). Every Vercel build runs `npm run build:vercel`, which is Convex's `convex deploy`. It finds the deployment, builds the app against that deployment's address, then pushes `convex/` to it. Vercel puts the build live only after all of that succeeds.
+
+- **Give Vercel's Production environment a production deploy key, and Preview a preview deploy key,** each as `CONVEX_DEPLOY_KEY`, from the Convex project's settings. A build without one fails.
+- **Production deploys to the Convex project's production deployment,** and each preview to a deployment of its own, named after its branch. The deploy key says which.
+- **Never set `NEXT_PUBLIC_CONVEX_URL` in Vercel.** The deploy step gives the build its own deployment's address.
+- **A preview's Convex deployment is deleted after 5 days,** or 14 on a paid plan, as [Convex's documentation](https://docs.convex.dev/production/multiple-deployments) said on 2026-12-24. An older preview then opens no room until it's redeployed.
+- **Every phone with a room showing calls Convex every 10 seconds,** to stay on the room's list: about 8,640 calls a day for each. Convex's free plan allowed 1,000,000 function calls a month on 2026-12-24, as its [limits](https://docs.convex.dev/production/state/limits) said, which is about 115 days of one phone.
+- **`CONVEX_DEPLOY_KEY` is also in the running app's environment,** since Vercel gives a function every variable of its environment. The app never reads it.
 
 ## Which branches deploy
 
@@ -30,8 +41,8 @@ A preview serves the app's [Storybook](stories.md) beside the app, at `/storyboo
 These rules apply [Fail fast](error-handling.md#fail-fast) to settings. How the app reads and checks each variable is in [Types and schemas](types-and-schemas.md#the-environment).
 
 - **Fail `next build` on any public variable that's set but malformed.**
-- **Fail a Vercel production or preview build whose server variables are missing or malformed,** or that lacks `VERCEL_PROJECT_PRODUCTION_URL`, which Vercel sets itself while the project keeps its system variables on, as [README's deploy section](../../README.md#deploying) says.
-- **Check the server variables again when the server reads them,** since local and CI builds skip that check. A route then answers with an error, and logs which variable is wrong.
+- **Fail a Vercel production or preview build whose Convex URL is missing or malformed,** or that lacks `VERCEL_PROJECT_PRODUCTION_URL`, which Vercel sets itself while the project keeps its system variables on, as [README's deploy section](../../README.md#deploying) says.
+- **Check the Convex URL again when the server reads it,** since local and CI builds skip that check. A route then answers with an error, and logs which variable is wrong.
 
 ## Changing this document
 

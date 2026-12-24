@@ -19,9 +19,16 @@ Convex's CLI runs Convex's own backend on this machine, with no account. It keep
 
 - **`npm run convex` runs it until stopped,** at `http://127.0.0.1:3210`. It deploys `convex/` to it, and writes the generated code again, each time a file there changes.
 - **`npm run convex:codegen` runs it once,** to write the generated code. Run it after adding, removing or renaming a file in `convex/`, or updating `convex` or a component, unless `npm run convex` is running.
-- **Run one at a time, in one checkout at a time.** Convex's CLI keeps one local backend for a project, and `npm run convex` takes fixed ports.
+- **Run one at a time, in one checkout at a time.** Convex's CLI keeps one local backend for a project, and `npm run convex` takes fixed ports. The end-to-end tests run it too, so stop `npm run convex` before them, as [End-to-end testing](testing/end-to-end-testing.md#how-the-conventions-apply) says.
 - **Both unset `TZ`,** which the sandbox sets and the backend won't start with.
 - **Sandbox setup fetches the backend,** so neither command downloads it: [`scripts/prepare-sandbox.sh`](../../scripts/prepare-sandbox.sh) runs it once.
+
+## Calling a function from the app
+
+- **Import `convex/_generated/` only from `app/`, relatively,** as [Code layout](code-layout.md#imports) says. `src/` takes what it needs of Convex as an interface, which a composition root fills.
+- **Make one `ConvexReactClient` for a tab,** in the room's composition root, and give it to React with `ConvexProvider`.
+- **In a component, use Convex's hooks,** as its [React guide](../../node_modules/convex/docs/client/react/overview.mdx) shows.
+- **Read `NEXT_PUBLIC_CONVEX_URL` with `convexUrl` from [`src/env.ts`](../../src/env.ts),** in the browser and on the server, as [Types and schemas](types-and-schemas.md#the-environment) says of any setting.
 
 ## Lint
 
