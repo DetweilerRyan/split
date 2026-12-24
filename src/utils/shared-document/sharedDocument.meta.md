@@ -79,10 +79,10 @@ The reasons for [the shared document](sharedDocument.readme.md). [#528](https://
   - **Cost:** a change inside an entry names a phone or two more, and waits for them.
 - **What's left inside a removed entry counts as a write that put it in.** Under `addWins`, an edit made without hearing of the removal would otherwise be stored and never shown.
   - **The same holds one entry down.** A removal of the entry above replaces an inner entry's own word that it's in. What's left inside the inner one then stands against that removal: its collection's resolver is given one of each. With no vote at all the inner entry would be out under any resolver, and the outer would come back empty around an edit nobody could see.
-  - **Cost:** under `addWins`, a write stored inside an entry that nothing ever put in could show it, in a collection whose entries need nothing else to be listed. A list's item also needs a place, and a set ignores what's beneath a member, so in neither does it. Only a phone writing with no description makes such a write, and it could as well add the entry.
+  - **Cost:** under `addWins`, a write stored inside an entry that nothing ever put in shows it, in a map or a sorted set, whose entries need nothing else to be listed. A list's item also needs a place, and a set ignores what's beneath a member, so in neither does it. Only a phone writing with no description makes such a write, and it could as well add the entry.
 - **A set's member is in by its own writes alone.** It holds nothing, so anything stored beneath one was put there with no description, and doesn't speak for it.
 - **Putting an entry in replaces as a removal does,** so one put back starts again. Otherwise what a removal's phone hadn't heard would come back with it, long after.
-- **A set's default is `addWins`, and a list's `removeWins`.** A member has nothing inside it to lose, and [Riak](https://docs.riak.com/riak/kv/2.2.3/learn/concepts/crdts) and Pekko's `ORSet` resolve a set so (read 2026-12-23). A list's item is a record, and one that returned would be half filled.
+- **A set's default is `addWins`, and `removeWins` is a list's, a map's and a sorted set's.** A member has nothing inside it to lose, and [Riak](https://docs.riak.com/riak/kv/2.2.3/learn/concepts/crdts) and Pekko's `ORSet` resolve a set so (read 2026-12-23). An entry of the others holds parts, and one that returned would be half filled.
 
 ## Lists
 
@@ -106,9 +106,28 @@ The reasons for [the shared document](sharedDocument.readme.md). [#528](https://
 - **Of the writes a change waits for, the one that placed the item before is named first,** ahead of any entry's word that it's in. It's one name, so the limit of 64 never leaves it out, and an honest item never lists without the one before it.
 - **An entry's key carries a prefix,** since an id may be `__proto__`, which zod drops from a record.
 - **A set's member is stored under the JSON that writes it.** `1` and `'1'` are then two members, and a key reads back as its value.
+  - **One that wouldn't read back as itself is refused,** by a set and by a map: an infinity, which JSON writes as null, or a key whose brand gives something new each time. Stored, it never showed, while the map's `at` and `remove` still found it, as a review showed on 2026-12-23.
 - **A set lists its members by value:** false before true, then numbers by size, then text by code units.
   - **Option not taken: the order of the keys as stored.** JSON puts a quote after text, so `'New York'` listed before `'New'`, and 10 before 2.
   - **Option not taken: a locale's order.** `localeCompare` sorts differently on two phones, so two copies would show differently.
+
+## Maps and sorted sets
+
+- **Neither stores an order.** A map lists by its keys and a sorted set by what each item shows, both worked out on reading. Two phones that each put an entry in then can't disagree on where it goes, and nothing is added to what merges: both are entries that are in or out, as a set's members are.
+- **A sorted set is the answer to an order that changes,** which [a list can't give](#lists). An item's place is a value it holds, merged as any value is.
+  - **Cost:** every read of a changed set sorts it, and its function runs for each item.
+- **A map lists by its keys' own values,** as [a set lists its members](#lists), for the same reasons.
+- **A map's `set` writes an add,** which replaces what its phone had heard under the key. Setting a key then means the same whether or not it's in: the entry is what `set` was given.
+  - **Option not taken: `set` refusing a key that's in,** as a list's `insert` does. A map's use is to say what's under a key.
+  - **Cost:** two phones that set one key at once each fill it, and each part inside resolves on its own. A part only one of them gave shows beside the other's values.
+- **A sorted set sorts numbers before text, and one that isn't a number last of the numbers.** A sort shows the same on every phone only if its comparison orders every pair one way, so it has to.
+- **An item whose function throws, or gives neither a number nor text, sorts after all the rest.** The type refuses such a function, but a cast lets one by, and so does a part of unknown shape that a phone filled with no description. Left alone, a read of the whole set threw for one such item, and two copies of one state listed six items with objects for ranks in two orders, in a review on 2026-12-23.
+  - **Option not taken: throwing a named error.** Anyone with the document's link could then stop every phone reading the set, with one stored value.
+  - **Gap:** nothing checks that the function reads only the item. One that read a clock, or a locale's order, would show differently on two phones.
+  - **Two that are both without end compare as equal, and go by id.** Their difference is not a number, so a comparison by subtracting left them in the order each copy happened to store them: two copies showed them differently in a test, on 2026-12-23.
+- **A map shows `{ key, value }`, and a reader matches a list's items by `key` as well as `id`.** After a whole state arrives, a map's entries would otherwise be matched by place, and those after a key that was added or removed would each come back new.
+  - **Option not taken: a map showing a plain object by key.** A key of `__proto__` can't be held in one safely, a number key reads back as text, and a reader would have nothing to order.
+  - **Option not taken: a `Map`.** A reader can't freeze one, and compares one by identity alone, so it would be new on every change.
 
 ## A reference to something removed
 

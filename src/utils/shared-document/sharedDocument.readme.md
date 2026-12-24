@@ -36,13 +36,15 @@ type Room = Infer<typeof room>; // { title: string; people: readonly { id: strin
 
 Any part goes inside any other, and none knows where it sits, so one part can be used in any number of places.
 
-| Part                          | Holds                                       | When phones write it at once                                  |
-| :---------------------------- | :------------------------------------------ | :------------------------------------------------------------ |
-| **A value**, such as `string` | One value, replaced whole                   | Every write is kept, and the part's resolver picks one        |
-| **`record`**                  | A fixed shape of named parts                | Each part merges on its own                                   |
-| **`list`**                    | Parts in an order, each under an id         | Both items stay, in the order of their phones' ids            |
-| **`set`**                     | Text, numbers, true or false, with no order | Both members stay                                             |
-| An entry put in and taken out | A list's item, or a set's member            | The collection's resolver picks: in for a set, out for a list |
+| Part                          | Holds                                         | When phones write it at once                                    |
+| :---------------------------- | :-------------------------------------------- | :-------------------------------------------------------------- |
+| **A value**, such as `string` | One value, replaced whole                     | Every write is kept, and the part's resolver picks one          |
+| **`record`**                  | A fixed shape of named parts                  | Each part merges on its own                                     |
+| **`list`**                    | Parts in an order, each under an id           | Both items stay, in the order of their phones' ids              |
+| **`set`**                     | Text, numbers, true or false, with no order   | Both members stay                                               |
+| **`map`**                     | Parts under keys, in the order of the keys    | Both entries stay. Under one key, each part inside merges       |
+| **`sortedSet`**               | Parts each under an id, in a worked-out order | Both items stay, each where its own value sorts                 |
+| An entry put in and taken out | An item, a member, or a map's entry           | The collection's resolver picks: in for a set, out for the rest |
 
 - **Store values that only make sense together as one value.** For example, a currency and its rate are one object, so a merge never mixes two phones' halves.
 - **Store values that people change separately as separate parts.**
@@ -87,24 +89,36 @@ Neither of two phones that wrote without hearing each other wrote last. Every wr
 
 Resolving changes what's shown and never what's stored.
 
-### A list or a set
+### A collection
 
 ```ts
 room.on(copy, phone).people.insert('ana', { name: 'Ana' }); // last
 room.on(copy, phone).people.at('ana').name.set('Anna');
 room.on(copy, phone).people.remove('ana');
 room.on(copy, phone).paid.add('ana');
+
+const scores = shared.map(shared.string(), shared.record({ points: shared.number().fallback(0) }));
+scores.on(copy, phone).set('ana', { points: 3 }); // in place of any entry there
+scores.on(copy, phone).at('ana').points.set(4);
+
+const queue = shared.sortedSet(task, (shown) => shown.due); // a number or text
+queue.on(copy, phone).add('t1', { due: 20 });
 ```
 
 - **A list shows `{ id, value }` for each item,** in order. Give `shared.list(item, ids)` a value part to check and brand its ids.
 - **A new item goes last,** after any the list has held. Its place never changes: nothing puts an item at a chosen place, or moves one.
+  - **Give a new item an id no other phone could give it.** Where two phones each put one new id in at once, every copy keeps one of their two places, so the item moves on the copy whose place it wasn't.
 - **A set shows false before true, then numbers by size, then text by code units,** which isn't a dictionary's order. `1` and `'1'` are two members.
 - **A set's `add` and `remove` always write,** even for a member that's in or out already, so each counts against a write made at once. A list's `insert` and `remove` refuse those.
+- **A map shows `{ key, value }` for each entry,** in the order of its keys: false before true, then numbers by size, then text by code units. `1` and `'1'` are two keys.
+- **A map's `set` puts an entry in place of any under that key:** nothing its phone had heard there is left, so a part `set` isn't given shows its fallback. Use `at(key)` to change one part.
+- **A sorted set shows `{ id, value }` for each item, in the order of what its function gives:** numbers by size, with one that isn't a number last of them, then text by code units, and two that sort alike by id. An item for which the function throws, or gives anything else, goes after all the rest. Nothing stores the order, so an item moves when what it's sorted by changes, and no two phones can disagree on it.
+  - **Give the function nothing but the item to read,** and no locale's order: `localeCompare` sorts differently on two phones.
 - **Taking an entry out replaces what the phone had heard of it,** and frees it. What another phone wrote there without hearing of the removal stays stored.
 - **Which wins, in or out, is the collection's resolver,** given true for each write that put the entry in and false for each that took it out. What was written inside a removed entry counts as putting it in.
   - **So it does one collection down:** where an item is taken out as another phone writes inside an item of a list it holds, each list's own resolver says whether its item stays.
   - **`shared.addWins`** is a set's: the entry stays in. It then shows only what was written without hearing of the removal, and the rest shows its fallbacks.
-  - **`shared.removeWins`** is a list's: the entry stays out.
+  - **`shared.removeWins`** is a list's, a map's and a sorted set's: the entry stays out.
   - Say otherwise with `.resolve(…)`, before any `.select` or `.actions`.
 - **An entry put back in starts again:** it holds nothing its phone had heard there. A list's item goes back in its first place, and so does each item of a list inside it: those it held before show in their old order, whatever order they're given in, and then the new ones.
 - **An action on an entry that's out refuses,** and so does one on anything inside it.
@@ -123,13 +137,13 @@ const seen = room.select(({ people, paid, ...rest }) => ({
 - **Hide a reference to what's gone in the `select` of the part that holds both.** A set of ids may name an entry that was taken out, or one a phone hasn't heard of yet. Nothing removes it for you.
 - **Write it as a plain function of what it's given.** Build the whole result each time, and keep nothing between calls. A clock or a random number would show differently on two phones.
 - **Leave one screen's question,** such as what one person owes, to that screen's code.
-- **Give each item of a list an `id` of its own,** text or a number, that no other item in the list has. A reader then matches each item with the one that had its id before.
+- **Give each item of a list an `id` of its own,** text or a number, that no other item in the list has, or a `key`, as a map's entries have. A reader then matches each item with the one that had it before.
 - **Give a tree: no object in two places, and none that holds itself.**
 - **Say `.select` after `.actions`** when the actions need the part's own reads: `read` gives what the part showed when `.actions` was said.
 
 ### What changes a part: actions
 
-Each part comes with the actions that write it: `set` on a value; `insert`, `remove` and `at` on a list; `add` and `remove` on a set; and each named part on a record. `.actions((part, read) => ({ … }))` adds more beside them, or replaces one of the same name.
+Each part comes with the actions that write it: `set` on a value; `insert`, `remove` and `at` on a list; `add` and `remove` on a set; `set`, `remove` and `at` on a map; `add`, `remove` and `at` on a sorted set; and each named part on a record. `.actions((part, read) => ({ … }))` adds more beside them, or replaces one of the same name.
 
 - **An action gives the writes it makes, or `null` to refuse.** Build one from the part's own actions, and join several with `shared.together(…)`, which gives `null` if any refused.
 - **Call one with `.on(copy, phone)`:** it gives the copy after, or `null` with nothing changed when the action refused or wrote nothing. Every write of one action happens together, or none does.
@@ -173,16 +187,17 @@ const server = receive(emptyCopy(), messageFor(phone, {}));
 
 - **A part this app doesn't describe is kept and passed on,** and not shown.
 - **A part another app holds as another kind shows as though nothing were there:** a list where this app has a value or a record, say. Both stay stored, and each app shows its own.
-  - **But not one collection where this app has another.** All of them store entries alike. A list shows only entries with a place, so nothing of a set. A set shows any id of a list that reads as one of its members: a set of numbers over a list with ids `1` and `x` shows 1.
+  - **But not one collection where this app has another.** All of them store entries alike. A list shows only entries with a place, so nothing of a set. A set shows any id of a list that reads as one of its members: a set of numbers over a list with ids `1` and `x` shows 1. A map does the same with its keys, and a sorted set shows a list's items in its own order.
 - **Renaming a part, or changing its kind, has no support yet.** [#528](https://github.com/DetweilerRyan/split/issues/528) has the plan. Until then, break old documents [while the project is in alpha](../../../AGENTS.md#project-stage), or add the new part under a new name and read both in a `select`.
 
 ## What it can't do
 
 - **Keep a rule about the whole document,** such as a cap on a total. Phones that can't hear each other can't keep it. Show the problem instead.
 - **Merge text two people type together.** It keeps one of the two texts.
-- **Put a list's item at a chosen place, or move one.** [#528](https://github.com/DetweilerRyan/split/issues/528) has why.
+- **Put a list's item at a chosen place, or move one.** [#528](https://github.com/DetweilerRyan/split/issues/528) has why. A sorted set gives an order that can change, from a value each item holds.
 - **Hold a part more than 12 parts and entries deep.** An action that would write deeper throws, since no value it's given could mend that.
-- **Hold a set's member that takes more than 200 characters to write as JSON,** which is 198 of text with nothing to escape, or a list's id over 200. `add` and `insert` refuse one.
+- **Hold a set's member or a map's key that takes more than 200 characters to write as JSON,** which is 198 of text with nothing to escape, or a list's or sorted set's id over 200. `add`, `insert` and a map's `set` refuse one.
+- **Hold a member or a key that wouldn't read back as itself:** an infinity, which JSON writes as null, or one whose brand gives something new each time it's asked. They're refused the same way.
 - **Check a whole state against the changes it counts.** It's trusted, so take one only from the document's server, as `convex/rooms.ts` does of phones. That must change before phones sync with no server: [the sidecar](sharedDocument.meta.md#whole-states-are-trusted) says how.
 - **Say who made a change.** Any phone can write under any id, and one that lies can erase values. [The sidecar](sharedDocument.meta.md#what-one-still-can) lists what a hostile phone can still do.
 - **Say which of two writes was made first,** by the clock or any counter. A write is after only those its phone had heard.
@@ -196,7 +211,7 @@ Most needs don't change it: a new part of a document is a new name in a descript
 - **What a caller describes with, each part in a file named for it:**
   - `part.ts` says what every part is, and gives `select`, `actions` and readers;
   - `value.ts` says what every value part is, with the resolvers, and `string.ts`, `number.ts`, `boolean.ts`, `literal.ts`, `unknown.ts` and `temporal.ts` each have one kind;
-  - `record.ts`, `list.ts` and `set.ts` each have one, and `entry.ts` what the collections share: whether an entry is in;
+  - `record.ts`, `list.ts`, `set.ts`, `map.ts` and `sortedSet.ts` each have one, and `entry.ts` what the collections share: whether an entry is in;
   - `sharing.ts` keeps a reader's results the same objects, and freezes them.
 - **What merges, which knows nothing of a description:**
   - `write.ts` says what can be written, and `state.ts` what's stored and how two states merge;

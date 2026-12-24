@@ -1,10 +1,12 @@
 import { boolean } from './boolean';
 import { listOf } from './list';
 import { literal } from './literal';
+import { mapOf } from './map';
 import { number } from './number';
 import { together } from './part';
 import { recordOf } from './record';
 import { setOf } from './set';
+import { sortedSetOf } from './sortedSet';
 import { string } from './string';
 import {
   duration,
@@ -45,6 +47,8 @@ export const shared = {
   record: recordOf,
   list: listOf,
   set: setOf,
+  map: mapOf,
+  sortedSet: sortedSetOf,
   either,
   addWins,
   removeWins,
@@ -66,6 +70,7 @@ export {
   versionOf,
 } from './copy';
 export type { Collection, Listed } from './entry';
+export type { Keyed } from './map';
 export type { Infer, Part, Recorded, Writes } from './part';
 export type { Narrowable, Primitive, Resolve } from './value';
 export { type Version, missing, readVersion } from './version';

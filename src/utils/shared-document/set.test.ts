@@ -300,6 +300,22 @@ describe('a set', () => {
     },
   );
 
+  describe('a member that wouldn’t read back as itself', () => {
+    it('is refused where JSON would write it as null', () => {
+      const marks = shared.set(shared.literal(Infinity, 5));
+
+      expect(marks.on(emptyCopy(), 'a').add(Infinity)).toBeNull();
+      expect(marks.on(emptyCopy(), 'a').remove(Infinity)).toBeNull();
+      expect(marks.read(made(marks.on(emptyCopy(), 'a').add(5)))).toStrictEqual([5]);
+    });
+
+    it('is refused where its brand gives something new each time', () => {
+      const growing = shared.set(shared.string().brand((text) => `${text}!`));
+
+      expect(growing.on(emptyCopy(), 'a').add('k!')).toBeNull();
+    });
+  });
+
   describe('filled as a new item of a list', () => {
     const shelves = shared.list(tags);
 
