@@ -9,7 +9,7 @@ import { createParticipantId } from '@/domain/receipt/roomSnapshot';
 import { convexUrl } from '@/env';
 import { seedUpdate } from '@/sync/seedCodec';
 
-import { convexRoomHost, onFirstUse } from '../_convex/convexRoomHost';
+import { convexRoomHost } from '../_convex/convexRoomHost';
 import { isRateLimited } from '../_request-limits/rateLimit';
 import { readCapped } from '../_request-limits/readCapped';
 import {
@@ -23,8 +23,8 @@ import { type GuardMcpConfig, guardMcp } from './_mcp-route/mcpGuard';
 const SKILL_URI = 'skill://receipt-generation/SKILL.md';
 
 /**
- * How long the call to Convex may take. The route has `maxDuration`'s 30 s, so one that times out
- * still leaves time to answer, and the agent hears why.
+ * How long the call to Convex may take. The route has `maxDuration`'s 30 s, and each tool call has
+ * a client of its own, so one that times out still leaves time to answer, and the agent hears why.
  */
 const CONVEX_CALL_TIMEOUT_MS = 8_000;
 
@@ -37,16 +37,12 @@ const guardConfig: GuardMcpConfig = { maxBodyBytes: 64 * 1024, limit: 30, window
 // reach the same Convex deployment.
 const roomDeps: CreateReceiptRoomDeps = {
   provisioner: convexRoomHost(
-    onFirstUse(
-      () =>
-        new ConvexHttpClient(
-          convexUrl({ NEXT_PUBLIC_CONVEX_URL: process.env.NEXT_PUBLIC_CONVEX_URL }),
-          {
-            fetch: async (input, init) =>
-              fetch(input, { ...init, signal: AbortSignal.timeout(CONVEX_CALL_TIMEOUT_MS) }),
-          },
-        ),
-    ),
+    () => convexUrl({ NEXT_PUBLIC_CONVEX_URL: process.env.NEXT_PUBLIC_CONVEX_URL }),
+    (url) =>
+      new ConvexHttpClient(url, {
+        fetch: async (input, init) =>
+          fetch(input, { ...init, signal: AbortSignal.timeout(CONVEX_CALL_TIMEOUT_MS) }),
+      }),
   ),
   randomUUID: () => crypto.randomUUID(),
 };

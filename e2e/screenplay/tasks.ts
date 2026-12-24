@@ -198,10 +198,11 @@ function BeInTheRoomAs(name: string): Task {
 
 /**
  * How long, at most, the others in a room take to hear about a phone once it hears them: both
- * presences go out as it connects. About 300 ms on the dev server on 2026-12-14, measured from when
- * the opening phone's joining screen showed to when Share's faces counted it, with unjoined phones
- * counted for the measurement. The wait now starts later, once that phone hears the actor here
- * now, so 1 s leaves more room than the measurement needs.
+ * presences go out as it connects. About 300 ms on Liveblocks' dev server on 2026-12-14, measured
+ * from when the opening phone's joining screen showed to when Share's faces counted it, with
+ * unjoined phones counted for the measurement. Not measured again on Convex's backend, where a
+ * phone's presence takes a heartbeat and then an answer to its query, both on this machine. The
+ * wait starts once that phone hears the actor here now.
  */
 const PRESENCE_ARRIVES_WITHIN_MS = 1000;
 
@@ -210,8 +211,7 @@ const PRESENCE_ARRIVES_WITHIN_MS = 1000;
  * phone has connected and its presence is live, then long enough for that phone's own presence to
  * reach the actor's. The second wait is a wait of its own, against the testing rule, because the
  * actor's screen has nothing to wait for: a phone that hasn't joined shows nowhere on it, by
- * design, and the Liveblocks dev server doesn't answer its REST API's active users, as tried on
- * 2026-12-14. A check that no one else shows needs this first, or it passes before the other phone
+ * design. A check that no one else shows needs this first, or it passes before the other phone
  * could have shown.
  */
 export function WaitForTheOthersToBeHeard(others: readonly Actor[]): Task {

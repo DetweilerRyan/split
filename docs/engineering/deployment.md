@@ -13,7 +13,7 @@ Which Convex deployment each Vercel environment uses is [below](#convex), and it
 
 ## Convex
 
-Rooms sync through [Convex](../../convex/README.md). Every Vercel build runs `npm run build:vercel`, which is Convex's `convex deploy`. It finds the deployment, pushes `convex/` to it, and builds the app against that deployment's address. Vercel puts the build live only after all of that succeeds.
+Rooms sync through [Convex](../../convex/README.md). Every Vercel build runs `npm run build:vercel`, which is Convex's `convex deploy`. It finds the deployment, builds the app against that deployment's address, then pushes `convex/` to it. Vercel puts the build live only after all of that succeeds.
 
 - **Give Vercel's Production environment a production deploy key, and Preview a preview deploy key,** each as `CONVEX_DEPLOY_KEY`, from the Convex project's settings. A build without one fails.
 - **Production deploys to the Convex project's production deployment,** and each preview to a deployment of its own, named after its branch. The deploy key says which.
@@ -41,8 +41,8 @@ A preview serves the app's [Storybook](stories.md) beside the app, at `/storyboo
 These rules apply [Fail fast](error-handling.md#fail-fast) to settings. How the app reads and checks each variable is in [Types and schemas](types-and-schemas.md#the-environment).
 
 - **Fail `next build` on any public variable that's set but malformed.**
-- **Fail a Vercel production or preview build whose server variables are missing or malformed,** or that lacks `VERCEL_PROJECT_PRODUCTION_URL`, which Vercel sets itself while the project keeps its system variables on, as [README's deploy section](../../README.md#deploying) says.
-- **Check the server variables again when the server reads them,** since local and CI builds skip that check. A route then answers with an error, and logs which variable is wrong.
+- **Fail a Vercel production or preview build whose Convex URL is missing or malformed,** or that lacks `VERCEL_PROJECT_PRODUCTION_URL`, which Vercel sets itself while the project keeps its system variables on, as [README's deploy section](../../README.md#deploying) says.
+- **Check the Convex URL again when the server reads it,** since local and CI builds skip that check. A route then answers with an error, and logs which variable is wrong.
 
 ## Changing this document
 

@@ -12,10 +12,10 @@ import { getExchangeRate, rateSources, refreshExchangeRate } from '@/services/ex
 import { createDeviceStorage } from '@/sync/deviceStorage';
 import { sessionUserId } from '@/sync/liveblocksAuth';
 import { createRememberedName } from '@/sync/rememberedName';
+import { restoreInTime } from '@/sync/savedCopy';
 import { createSavedIdentity } from '@/sync/savedIdentity';
 import { type SyncedRoomConfig, type SyncedRoomProvider, openSyncedRoom } from '@/sync/syncedRoom';
 import { MOST_PHONES_IN_A_ROOM } from '@/sync/whoIsHere';
-import { restoreInTime } from '@/sync/yjsProvider';
 import type { RetainedCacheConfig } from '@/utils/retainedCache';
 import { createScheduler } from '@/utils/scheduler';
 
@@ -35,7 +35,7 @@ import { type ViewerLocale, ViewerLocaleContext } from './viewerLocale';
  * How long the tab keeps a room it no longer shows, such as after moving to another room or to `/`
  * (#378). The owner chose these delays: "5 s disconnect, 2 min cache"
  * (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7666673403). The disconnect runs
- * from when Liveblocks has every edit this phone made, or has given up on the connection, so a
+ * from when the server has every edit this phone made, so a
  * phone that left with edits not yet sent stays connected until they are: the owner's "Wait for
  * sync" (https://github.com/DetweilerRyan/split/pull/389#issuecomment-7666754622). The 2 minutes
  * run from when the room stops showing, sent or not, and the edits stay saved on the phone: the
@@ -48,7 +48,7 @@ const roomsConfig: RetainedCacheConfig = {
   // (docs/user-experience/sync-and-collaboration.md). Long enough that leaving and coming straight
   // back, such as a tap on the wrong link, keeps the connection. The same delay drops a failed
   // load, long enough for React to show its error, so opening the room again retries. It must stay
-  // well above the 200 ms Liveblocks' sync status can lag an edit, which `createRoomLoads` checks.
+  // well above the 200 ms `createRoomLoads` checks it against.
   restAfterMs: 5000,
   // Keeps the room's document for a while longer, so coming back shows it at once.
   evictAfterMs: 2 * 60 * 1000,
@@ -63,7 +63,7 @@ const RESTORE_WITHIN_MS = 30_000;
 
 /**
  * How long, in milliseconds, a phone may be out of reach of the server before the room counts as
- * offline: the 5 s Liveblocks waited, which the joining screen's own wait matches.
+ * offline. The joining screen's own wait is the same.
  */
 const OFFLINE_AFTER_MS = 5000;
 
@@ -93,11 +93,10 @@ const slotsConfig: RoomSlotsConfig = {
     // The wait before showing progress that docs/user-experience/sync-and-collaboration.md asks
     // for, so a receipt that arrives at once shows no flash of it.
     progressAfterMs: 400,
-    // As long as Liveblocks waits before it calls a lost connection lost (its
-    // `lostConnectionTimeout`, 5 s by default, as src/sync/whoIsHere.ts says), so a phone that
-    // can't reach the room shows its saved copy's names, saying so, as soon as a phone that lost
-    // the room would show it offline.
-    offlineAfterMs: 5000,
+    // As long as the room waits before it calls a lost connection lost,
+    // so a phone that can't reach the room shows its saved copy's names, saying so, as soon as a
+    // phone that lost the room would show it offline.
+    offlineAfterMs: OFFLINE_AFTER_MS,
     // The bar's wait, so the screen says reconnecting only when the bar does.
     statusSettlesMs: STATUS_SETTLES_MS,
   },
@@ -137,10 +136,10 @@ function browserServices() {
   };
   const device = createDeviceStorage(window);
   const sources = rateSources(window);
-  // The rooms this tab opens and the Liveblocks client live on globalThis, set on first use, so
+  // The rooms this tab opens and the Convex client live on globalThis, set on first use, so
   // they survive Next's Fast Refresh in `next dev`. Fast Refresh re-runs an edited module and the
   // modules that import it (node_modules/next/dist/docs/03-architecture/fast-refresh.md). Kept in
-  // a module, an edit to one it imports would open a second Liveblocks client and enter each room
+  // a module, an edit to one it imports would open a second Convex client and enter each room
   // again, while the old ones stay connected. That's why they're the named exception to least
   // power's ban on writing to a global (docs/engineering/nextjs.md). Shared on purpose (contained
   // state, docs/engineering/code-design-principles.md): every `RoomRoot` reads the same rooms,
@@ -186,7 +185,7 @@ function browserServices() {
   async function open(roomId: RoomId) {
     return openSyncedRoom(roomConfig, {
       restore: async (doc) => restoreInTime(roomId, doc, RESTORE_WITHIN_MS, scheduler),
-      server: convexRoomDocServer(convex, roomId),
+      server: convexRoomDocServer(convex, roomId, window.reportError),
       link,
       scheduler,
       onRefused: (error) => window.reportError(error),
@@ -317,7 +316,9 @@ function RoomPresence({
 }) {
   const listed = usePresence(api.presence, roomId, userId);
   useEffect(() => {
-    onOnline((listed ?? []).filter(({ online }) => online).map((person) => person.userId));
+    // Not known yet, as while the hook signs in again under a new id: keep who was listed.
+    if (listed === undefined) return;
+    onOnline(listed.filter(({ online }) => online).map((person) => person.userId));
   }, [listed, onOnline]);
   return null;
 }
