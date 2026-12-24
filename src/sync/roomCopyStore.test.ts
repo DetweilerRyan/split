@@ -13,7 +13,7 @@ import {
   missing,
   receive,
   versionOf,
-} from '@/utils/sharedDocument';
+} from '@/utils/shared-document/sharedDocument';
 
 import { type RoomCopyStorage, type RoomServer, openRoomCopy } from './roomCopyStore';
 

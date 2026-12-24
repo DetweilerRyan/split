@@ -15,7 +15,7 @@ import {
   readVersion,
   receive,
   versionOf,
-} from '@/utils/sharedDocument';
+} from '@/utils/shared-document/sharedDocument';
 
 // A phone's copy of a room, kept on the device and synced with a server. roomCopyStore.readme.md
 // says how it syncs, and what a caller must do.

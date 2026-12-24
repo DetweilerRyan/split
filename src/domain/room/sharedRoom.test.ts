@@ -11,12 +11,11 @@ import {
   emptyCopy,
   loadCopy,
   messageFor,
-  readCopy,
   joinCopies,
   receive,
-  record,
   storable,
-} from '@/utils/sharedDocument';
+} from '@/utils/shared-document/sharedDocument';
+import { recordRaw, storedAt } from '@/utils/shared-document/sharedDocument.testing';
 
 import { type RoomEdit, editRoom, roomReader, showRoom } from './sharedRoom';
 
@@ -266,14 +265,9 @@ describe('colours', () => {
         at: { phone: 'b', seq: 1 },
         saw: {},
         writes: [
-          {
-            kind: 'addRow',
-            table: 'people',
-            id: ana,
-            after: null,
-            given: { colour },
-            values: { name: 'Ana' },
-          },
+          { kind: 'add', path: ['people', [ana]], after: null },
+          { kind: 'set', path: ['people', [ana], 'name'], value: 'Ana' },
+          { kind: 'set', path: ['people', [ana], 'colour'], value: colour },
         ],
       };
 
@@ -296,10 +290,18 @@ describe('what phones have already stored', () => {
   // sharedRoom.readme.md if it no longer shows the same.
   it('still shows the same', () => {
     const at = ['a', 1, 0];
-    function cells(values: Readonly<Record<string, unknown>>) {
-      return Object.fromEntries(
-        Object.entries(values).map(([key, value]) => [key, [{ value, at }]]),
-      );
+    /** A record's parts, each a value written once. */
+    function parts(values: Readonly<Record<string, unknown>>) {
+      return {
+        parts: Object.fromEntries(
+          Object.entries(values).map(([key, value]) => [key, { cell: [{ value, at }] }]),
+        ),
+      };
+    }
+    /** An entry that's in: a list's, placed first, when it has a `node`. */
+    function entry(node?: object) {
+      const here = [{ value: true, at }];
+      return node === undefined ? { here } : { placed: { after: null, at }, here, node };
     }
     const day = { $type: 'Temporal.PlainDate', $value: '2026-12-01' };
     const exchange = { base: 'EUR', currency: 'GBP', rate: 0.85, date: day };
@@ -308,37 +310,36 @@ describe('what phones have already stored', () => {
       kind: 'dateTime',
       dateTime: { $type: 'Temporal.PlainDateTime', $value: '2026-12-01T20:15:00' },
     };
+    const fries = parts({ name: 'Frites', en: 'Fries', eur: 4.5 });
     const storedRoom = {
       state: {
-        format: 4,
+        format: 5,
         version: { a: 1 },
-        values: cells({
-          title: 'Trattoria',
-          currency: 'EUR',
-          total: 12.5,
-          tax: 1,
-          exchange,
-          website,
-          purchasedAt,
-        }),
-        tables: {
-          people: {
-            [`id:${ana}`]: {
-              added: { after: null, given: { colour: 3 }, at },
-              values: cells({ name: 'Ana' }),
-              removed: false,
+        root: {
+          parts: {
+            details: parts({
+              title: 'Trattoria',
+              currency: 'EUR',
+              total: 12.5,
+              tax: 1,
+              exchange,
+              website,
+              purchasedAt,
+            }),
+            people: {
+              entries: { [`id:${ana}`]: entry(parts({ name: 'Ana', colour: 3 })) },
+            },
+            items: {
+              entries: {
+                'id:fries': entry({
+                  parts: {
+                    ...fries.parts,
+                    claimedBy: { entries: { [`id:${JSON.stringify(ana)}`]: entry() } },
+                  },
+                }),
+              },
             },
           },
-          items: {
-            'id:fries': {
-              added: { after: null, given: {}, at },
-              values: cells({ name: 'Frites', en: 'Fries', eur: 4.5 }),
-              removed: false,
-            },
-          },
-        },
-        links: {
-          claims: { [JSON.stringify(['items', 'fries', 'people', ana])]: cells({ a: true }).a },
         },
       },
       log: [],
@@ -372,6 +373,33 @@ describe('what phones have already stored', () => {
         },
       ],
     });
+  });
+});
+
+describe('what phones stored before the room was made of parts', () => {
+  it('reads no copy from format 4, whose rooms held tables and links', () => {
+    const at = ['a', 1, 0];
+    const format4 = {
+      state: {
+        format: 4,
+        version: { a: 1 },
+        values: { title: [{ value: 'Trattoria', at }] },
+        tables: {
+          people: {
+            [`id:${ana}`]: {
+              added: { after: null, given: { colour: 3 }, at },
+              values: { name: [{ value: 'Ana', at }] },
+              removed: false,
+            },
+          },
+        },
+        links: {},
+      },
+      log: [],
+      compacted: { a: 1 },
+    };
+
+    expect(loadCopy(format4)).toBeNull();
   });
 });
 
@@ -410,11 +438,9 @@ describe('a date in the room, and its website', () => {
   }
 
   it('holds each date as what it is, stored as a tagged object, and the website as its text', () => {
-    const held = readCopy(seeded).values;
-
-    expect(held.website).toBe('daenzoal29.com');
-    expect(held.purchasedAt).toStrictEqual(shown.purchasedAt.value);
-    expect(held.exchange).toMatchObject({ date: day });
+    expect(storedAt(seeded, ['details', 'website'])).toBe('daenzoal29.com');
+    expect(storedAt(seeded, ['details', 'purchasedAt'])).toStrictEqual(shown.purchasedAt.value);
+    expect(storedAt(seeded, ['details', 'exchange'])).toMatchObject({ date: day });
     expect(JSON.stringify(storable(seeded))).toContain(
       '{"$type":"Temporal.PlainDateTime","$value":"2026-12-01T20:15:00"}',
     );
@@ -476,28 +502,29 @@ describe('a date in the room, and its website', () => {
     expect(read(moved).website).toBe(before.website);
     expect(read(reloaded(cleared)).rateDate).toStrictEqual({ kind: 'empty' });
     // None is stored as `''`, as the Yjs room stores it.
-    expect(readCopy(cleared).values.exchange).toMatchObject({ date: '' });
+    expect(storedAt(cleared, ['details', 'exchange'])).toMatchObject({ date: '' });
   });
 
   it('shows whatever is there that isn’t one as unreadable, and keeps it stored', () => {
-    const typed = record(seeded, 'phone-b', [
-      { kind: 'setValues', values: { website: 'n/a', purchasedAt: '2026-12-01' } },
-    ])!;
+    /** `seeded` once a phone has written each of `details` as it is, with no check. */
+    function written(details: Readonly<Record<string, unknown>>) {
+      return recordRaw(
+        seeded,
+        'phone-b',
+        Object.entries(details).map(
+          ([name, value]) => ({ kind: 'set', path: ['details', name], value }) as const,
+        ),
+      )!;
+    }
+    const typed = written({ website: 'n/a', purchasedAt: '2026-12-01' });
     const later = { $type: 'Later.Kind', $value: 'x' };
-    const other = record(seeded, 'phone-b', [
-      {
-        kind: 'setValues',
-        values: {
-          // As an earlier version of this branch stored one.
-          website: { text: 'a.example', url: { $type: 'URL', $value: 'https://b.example/' } },
-          purchasedAt: later,
-          exchange: { base: 'EUR', currency: 'USD', rate: 1.1, date: 7 },
-        },
-      },
-    ])!;
-    const cleared = record(seeded, 'phone-b', [
-      { kind: 'setValues', values: { website: '  ', purchasedAt: null } },
-    ])!;
+    const other = written({
+      // As an earlier version of this branch stored one.
+      website: { text: 'a.example', url: { $type: 'URL', $value: 'https://b.example/' } },
+      purchasedAt: later,
+      exchange: { base: 'EUR', currency: 'USD', rate: 1.1, date: 7 },
+    });
+    const cleared = written({ website: '  ', purchasedAt: null });
 
     // Text is never read as a date here, though it would read as one.
     expect(showRoom(typed)).toMatchObject({
@@ -513,7 +540,7 @@ describe('a date in the room, and its website', () => {
       website: { kind: 'empty' },
       purchasedAt: { kind: 'empty' },
     });
-    expect(storable(other).state.values.purchasedAt?.at(-1)?.value).toStrictEqual(later);
+    expect(storedAt(storable(other), ['details', 'purchasedAt'])).toStrictEqual(later);
   });
 
   it('leaves out what a receipt doesn’t print', () => {
@@ -529,7 +556,7 @@ describe('a date in the room, and its website', () => {
       { kind: 'seed', seed: receiptSeedSchema.decode(plain), people: [ana] },
     ]);
 
-    expect(Object.keys(readCopy(bare).values)).not.toContain('website');
+    expect(storedAt(bare, ['details', 'website'])).toBeUndefined();
     expect(storable(bare)).toBe(bare);
     expect(showRoom(bare)).toMatchObject({
       website: { kind: 'empty' },
@@ -540,22 +567,42 @@ describe('a date in the room, and its website', () => {
 });
 
 describe('a room a newer app changed', () => {
+  /** What a copy that only stores and passes on gives of `copy`: the server's, say. */
+  function passedOn(copy: SharedCopy): SharedCopy {
+    return receive(emptyCopy(), messageFor(compact(copy), {}));
+  }
+
   it('keeps what this app doesn’t know, and shows the rest', () => {
-    const value = { kind: 'setValues', values: { fromNewerApp: 20 } } as const;
-    const field = {
-      kind: 'setRow',
-      table: 'items',
-      id: fries,
-      values: { fromNewerApp: 'shared' },
-    } as const;
-    const row = { kind: 'addRow', table: 'fromNewerApp', id: 's1', given: {}, values: {} } as const;
-    const copy = record(room, 'newer', [value, field, row])!;
+    const copy = recordRaw(room, 'newer', [
+      { kind: 'set', path: ['fromNewerApp'], value: 20 },
+      { kind: 'set', path: ['items', [fries], 'fromNewerApp'], value: 'shared' },
+      { kind: 'add', path: ['fromNewerApp', ['s1']], after: null },
+      { kind: 'add', path: ['details', 'fromNewerApp', ['member']] },
+    ])!;
 
     expect(showRoom(copy)).toStrictEqual(showRoom(room));
-    const passedOn = readCopy(receive(emptyCopy(), messageFor(compact(copy), {})));
-    expect(passedOn.values.fromNewerApp).toBe(20);
-    expect(passedOn.rows('items')[0]?.values.fromNewerApp).toBe('shared');
-    expect(passedOn.rows('fromNewerApp')).toHaveLength(1);
+    const given = passedOn(copy);
+    expect(storedAt(given, ['fromNewerApp'])).toBe(20);
+    expect(storedAt(given, ['items', [fries], 'fromNewerApp'])).toBe('shared');
+    expect(given.state).toStrictEqual(compact(copy).state);
+  });
+
+  it('shows a part a newer app holds as another kind as though nothing were there, and keeps both', () => {
+    // A list where this app has a value, a value where it has a list, and one where it has a record.
+    const copy = recordRaw(room, 'newer', [
+      { kind: 'add', path: ['details', 'title', ['a']], after: null },
+      { kind: 'set', path: ['details', 'title', ['a'], 'text'], value: 'Newer' },
+      { kind: 'set', path: ['people'], value: 'everyone' },
+      { kind: 'set', path: ['details'], value: { title: 'Newer' } },
+      { kind: 'set', path: ['items', [fries], 'claimedBy'], value: [ana] },
+    ])!;
+
+    expect(showRoom(copy)).toStrictEqual(showRoom(room));
+    expect(passedOn(copy).state).toStrictEqual(compact(copy).state);
+    // This app still writes its own kind beside the other.
+    const renamed = editRoom(copy, 'phone-a', { kind: 'renamePerson', person: ana, name: 'Anna' })!;
+    expect(showRoom(renamed).participants[0]).toMatchObject({ name: 'Anna' });
+    expect(storedAt(renamed, ['people'])).toBe('everyone');
   });
 });
 

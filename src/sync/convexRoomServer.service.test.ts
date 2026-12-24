@@ -13,7 +13,12 @@ import { roomPassClaims } from '@/domain/room/roomPass';
 import { type RoomEdit, editRoom } from '@/domain/room/sharedRoom';
 import { sharedRoomIds } from '@/domain/room/sharedRoomIds';
 import { createSessionUserId } from '@/domain/user/sessionUserId';
-import { type SharedCopy, type Version, emptyCopy, messageFor } from '@/utils/sharedDocument';
+import {
+  type SharedCopy,
+  type Version,
+  emptyCopy,
+  messageFor,
+} from '@/utils/shared-document/sharedDocument';
 import { es256PrivateKeySchema, signJwt } from '@/utils/signJwt';
 
 import { type Here, connectToConvex } from './convexRoomServer';
@@ -344,7 +349,7 @@ describe.concurrent('connectToConvex', () => {
       const changes = Array.from({ length: phones }, (_, n) => ({
         at: { phone: `p${String(n)}`, seq: 1 },
         saw: {},
-        writes: [{ kind: 'setValues', values: { title: n } }],
+        writes: [{ kind: 'set', path: ['title'], value: n }],
       }));
       return JSON.stringify({ kind: 'changes', changes });
     }

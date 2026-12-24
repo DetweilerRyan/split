@@ -20,7 +20,7 @@ General-purpose CRDTs such as Yjs merge any shape the same way, so they can't kn
 - **Conflicts that need not exist.** A claim kept per item and person never conflicts with another person's claim. A shared list of claimants would.
 - **What the person saw.** A general-purpose list can't know which colours a phone showed. A join that stores the colour it picked keeps it.
 
-The rules that use this knowledge are in the [shared document](../../src/utils/sharedDocument.readme.md), so a module built on it gets them. They're code and tests there, not prose here, so that keeping a merge right doesn't rest on documentation, prose and review alone.
+The rules that use this knowledge are in the [shared document](../../src/utils/shared-document/sharedDocument.readme.md), so a module built on it gets them. They're code and tests there, not prose here, so that keeping a merge right doesn't rest on documentation, prose and review alone.
 
 ## What others say of writing one's own
 
@@ -41,12 +41,12 @@ On 2026-12-17, two reviews found these in the first module built this way, each 
 - **A phone that reloaded after a failed save** reused sequence numbers, and its copy and the server's differed for good. [Kleppmann](https://martin.kleppmann.com/papers/bft-crdt-papoc22.pdf) shows two copies with "identical version vectors, even though they have delivered different sets of updates".
 - **A change an older app skipped** was never applied after it updated.
 - **A repeated join or item** hid rows, up to the whole list.
-- **A tick of 2^53** made every later stamp equal, so a claim couldn't be undone. It's one reason stamps have no tick, as [the shared document's sidecar](../../src/utils/sharedDocument.meta.md#no-clock-that-phones-share) says. [Hybrid logical clocks](https://cse.buffalo.edu/tech-reports/2014-04.pdf) "ignore reception of messages" too far ahead of the receiver's clock. Kleppmann's paper asks that refusing be "a deterministic function of the update itself", or copies differ.
+- **A tick of 2^53** made every later stamp equal, so a claim couldn't be undone. It's one reason stamps have no tick, as [the shared document's sidecar](../../src/utils/shared-document/sharedDocument.meta.md#no-clock-that-phones-share) says. [Hybrid logical clocks](https://cse.buffalo.edu/tech-reports/2014-04.pdf) "ignore reception of messages" too far ahead of the receiver's clock. Kleppmann's paper asks that refusing be "a deterministic function of the update itself", or copies differ.
 - **Item ids such as `constructor`** threw, and a whole room was merged unchecked.
 
 ## How to change the shape later
 
-The rules are in the READMEs of the [shared document](../../src/utils/sharedDocument.readme.md#change-how-a-document-is-stored) and the [shared room](../../src/domain/room/sharedRoom.readme.md#change-what-a-value-means). Findings of 2026-12-17:
+The rules are in the READMEs of the [shared document](../../src/utils/shared-document/sharedDocument.readme.md#change-how-a-document-is-stored) and the [shared room](../../src/domain/room/sharedRoom.readme.md#change-what-a-value-means). Findings of 2026-12-17:
 
 - **A kind or a format may change, and an old one stops being read after a time.**
   - **Option not taken: every released kind and format readable for good, and none ever changed.** Those rules suit a library whose users can't be updated. Here they'd stop fields changing as the app does.

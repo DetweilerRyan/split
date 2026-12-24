@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Fails when a module builds on the shared document, `src/utils/sharedDocument.ts`, without a merge
+// Fails when a module builds on the shared document, `src/utils/shared-document/sharedDocument.ts`, without a merge
 // test beside it, or reaches past it into its private parts. A module builds on it when it imports
-// `record`, which is how a document is changed, or describes one with `document`, whose actions
-// change it. `npm run lint` runs it from the repository root.
+// `shared`, whose parts describe a document and give the actions that change one. `npm run lint`
+// runs it from the repository root.
 //
 // Usage: node scripts/check-merge-tests.ts
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
@@ -17,13 +17,20 @@ const FOLDERS = ['src', 'app', 'convex'] as const;
 export type Code = { readonly file: string; readonly text: string };
 
 const GUIDE = 'docs/engineering/testing/merge-testing.md';
-const RECORDS = /import\s*\{[^}]*\brecord\b[^}]*\}\s*from\s*'[^']*\/sharedDocument'/;
-/** Describing a document, from `src/utils/sharedDefinition.ts`: by name, or as a namespace. */
+/**
+ * Describing a document, with `shared` from the shared document's module: by name, as a namespace,
+ * or by an `import()`, which could take anything.
+ */
 const DESCRIBES =
-  /import\s*(?:\{[^}]*\bdocument\b[^}]*\}|\*\s*as\s+\w+)\s*from\s*'[^']*\/sharedDefinition'/;
-/** The shared document's own modules, which the kit's tests of the document cover. */
-const OWN = /^src\/utils\/shared(?:Document|Definition)\.ts$/;
-const PRIVATE = /from\s*'[^']*\/_shared-document\//;
+  /import\s*(?:\{[^}]*\bshared\b[^}]*\}|\*\s*as\s+\w+)\s*from\s*['"][^'"]*\/sharedDocument['"]|\bimport\s*\(\s*['"`][^'"`]*\/sharedDocument['"`]/;
+/** The shared document's own folder, which the kit's tests of the document cover. */
+const OWN = 'src/utils/shared-document/';
+/**
+ * An import of anything in the shared document's folder but its module and its test kit: with
+ * `from`, with `import()`, or for its effects alone.
+ */
+const PRIVATE =
+  /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)['"`][^'"`]*\/shared-document\/(?!sharedDocument(?:\.testing)?['"`])/;
 const RUNS_THE_KIT = /^\s*describeMerging\b/m;
 
 function isTest(file: string): boolean {
@@ -34,18 +41,17 @@ function isTest(file: string): boolean {
 export function problems(files: readonly Code[]): readonly string[] {
   const texts = new Map(files.map(({ file, text }) => [file, text]));
   return files.flatMap(({ file, text }) => {
-    if (PRIVATE.test(text) && !file.startsWith('src/utils/')) {
+    if (PRIVATE.test(text) && !file.startsWith(OWN)) {
       return [
-        `${file} imports a private part of the shared document. Import src/utils/sharedDocument.ts.`,
+        `${file} imports a private part of the shared document. Import src/utils/shared-document/sharedDocument.ts.`,
       ];
     }
-    const builds = RECORDS.test(text) || DESCRIBES.test(text);
-    if (isTest(file) || OWN.test(file) || !builds) return [];
+    if (isTest(file) || file.startsWith(OWN) || !DESCRIBES.test(text)) return [];
     const test = file.replace(/\.tsx?$/, '.merge.property.test.ts');
     return RUNS_THE_KIT.test(texts.get(test) ?? '')
       ? []
       : [
-          `${file} changes a shared document, but ${test} doesn't call describeMerging. Add it as ${GUIDE} says.`,
+          `${file} describes a shared document, but ${test} doesn't call describeMerging. Add it as ${GUIDE} says.`,
         ];
   });
 }

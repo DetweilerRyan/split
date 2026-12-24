@@ -14,7 +14,7 @@ import {
   roomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
-import { type SharedCopy, emptyCopy } from '@/utils/sharedDocument';
+import { type SharedCopy, emptyCopy } from '@/utils/shared-document/sharedDocument';
 
 import * as today from './roomDocument';
 import { type RoomEdit, editRoom, showRoom } from './sharedRoom';

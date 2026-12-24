@@ -1,0 +1,37 @@
+{
+  "$schema": "../../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "src/utils/shared-document/vitest.mutation.config.ts",
+    "related": false
+  },
+  "tsconfigFile": "stryker-has-no-tsconfig.json",
+  "mutate": [
+    "src/utils/shared-document/*.ts",
+    "!src/utils/shared-document/*.test.ts",
+    "!src/utils/shared-document/*.testing.ts",
+    "!src/utils/shared-document/*.config.ts"
+  ],
+  "disableTypeChecks": false,
+  "concurrency": 8,
+  "timeoutMS": 60000,
+  "reporters": ["clear-text", "progress", "json"],
+  "jsonReporter": {
+    "fileName": "reports/mutation/merge.json"
+  },
+  "tempDirName": ".stryker-tmp",
+  "ignorePatterns": [
+    "/.claude",
+    "/.features-gen",
+    "/coverage",
+    "/coverage-tooling",
+    "/reports",
+    "/test-results",
+    "/.next"
+  ],
+  "thresholds": {
+    "high": 97,
+    "low": 95,
+    "break": 95
+  }
+}

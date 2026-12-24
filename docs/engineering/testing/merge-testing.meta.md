@@ -7,7 +7,7 @@ Why [merge-testing.md](merge-testing.md)'s rules are as they are. Read it only w
 - **Most of what a merge test must do is in the kit, not in the merge-testing guide,** so a less capable model can keep the tests up without relying on documentation, prose and review.
   - **How phones are simulated** is in the kit's `plans.testing.ts` and `phones.testing.ts`.
   - **The list of promises** is the kit's tests, which run for every module.
-  - **The share of runs that must race** is a test in the kit. It works out the races from the writes it sees, so a new table or link is counted with nothing added.
+  - **The share of runs that must race** is a test in the kit. It works out the races from the writes it sees, so a new part is counted with nothing added.
   - **Planting a bug for each promise** is `npm run test:mutation:merge`.
 - **The kit compares each copy with what the same edits come to,** worked out from what each phone had heard, as the [sources](#sources) advise.
   - **Option not taken: a test of every pair of changes.** It paired the fixed kinds of change the earlier module had.
@@ -43,6 +43,8 @@ Measured on 2026-12-16 on [#448](https://github.com/DetweilerRyan/split/pull/448
 
 ## The test that edits race often enough
 
+- **A subject with many kinds of edit is split, not excused.** A run makes a fixed number of edits, so each kind's share falls as kinds are added. With 18 in one run of the parts' own test, three races fell to between 2.8% and 4.8%; as halves of 10 and 11, the rarest were 23.8% and 13.0% (measured 2026-12-23).
+- **The kind an edit keeps for itself is read from the part of its number that didn't decide it keeps one.** Read from the number itself, a multiple of 3, a subject with 3, 6 or 9 kinds gave those kept choices to a third of its kinds: with 18, some were made in 50% to 65% of runs and the rest in 17% to 30% (measured 2026-12-23).
 - **The threshold is 5%.** The lowest measured share was 11.4%, so 5% of 1,000 runs fails a generator that stops reaching a race, and almost never fails by chance.
 - **Its seed is fixed,** so it fails only when the edits or the kit change. With it, each race showed in at least 8% of runs.
   - **Option not taken: a random seed.** A race in 6% of runs then failed it now and then.
