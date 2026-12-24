@@ -4,7 +4,7 @@ import * as Y from 'yjs';
 
 import { type ParticipantId, type Person, parseParticipantId } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
-import { ROOM_IS_FULL } from '@/domain/room/roomList';
+import { BROWSER_HAS_TOO_MANY_PHONES, ROOM_IS_FULL } from '@/domain/room/roomList';
 import { type Scheduler, timerDelay } from '@/utils/scheduler';
 
 import type { ConvexRoom, Here } from './convexRoomServer';
@@ -103,6 +103,23 @@ function othersOn(
   });
 }
 
+/** A wait of `ms` that calls `done` when it's up, unless stopped first. Started twice, it's one. */
+function countdown(scheduler: Pick<Scheduler, 'after'>, ms: number, done: () => void) {
+  let cancel: (() => void) | null = null;
+  return {
+    start() {
+      cancel ??= scheduler.after(ms, () => {
+        cancel = null;
+        done();
+      });
+    },
+    stop() {
+      cancel?.();
+      cancel = null;
+    },
+  };
+}
+
 /**
  * Keeps the store's `whoIsHere` in step with the server: its connection, and its list of the
  * phones in the room. The list counts only once it has held this phone, since until a phone first
@@ -117,33 +134,26 @@ function followWhoIsHere(
   let listed: readonly Here[] = [];
   let others: readonly Person[] = [];
   let everListed = false;
-  let cancelLost: (() => void) | null = null;
+  let stopped = false;
+  const lost = countdown(scheduler, LOST_AFTER_MS, () => update({ kind: 'lost' }));
 
   function update(signal: RoomSignal) {
+    // An answer to something asked before the connection closed may still come.
+    if (stopped) return;
     store.setWhoIsHere(nextWhoIsHere(store.getSnapshot().whoIsHere, signal, others));
   }
   function check() {
     if (server.isConnected() && everListed) update({ kind: 'inRoom' });
   }
-  function countDown() {
-    cancelLost ??= scheduler.after(LOST_AFTER_MS, () => {
-      cancelLost = null;
-      update({ kind: 'lost' });
-    });
-  }
-  function stopCountDown() {
-    cancelLost?.();
-    cancelLost = null;
-  }
 
-  if (!server.isConnected()) countDown();
+  if (!server.isConnected()) lost.start();
   const stopConnection = server.onConnection((connected) => {
     if (connected) {
-      stopCountDown();
+      lost.stop();
       check();
     } else {
       update({ kind: 'disconnected' });
-      countDown();
+      lost.start();
     }
   });
   const stopList = server.watchHere(
@@ -170,8 +180,8 @@ function followWhoIsHere(
       update({ kind: 'refused' });
     },
     /**
-     * The server put the phone on no list, for another reason than a full one, such as a ninth
-     * tab of one browser. The phone still has the room, so the list counts without it.
+     * The server put the phone on no list because its browser has as many there as one may, as
+     * with a ninth tab. The phone still has the room, so the list counts without it.
      */
     keptOff() {
       everListed = true;
@@ -179,7 +189,8 @@ function followWhoIsHere(
     },
     /** The connection is closed. Whoever was here is no longer known, until the next one says. */
     stop() {
-      stopCountDown();
+      stopped = true;
+      lost.stop();
       stopConnection();
       stopList();
       stopNames();
@@ -270,11 +281,13 @@ function connectRoom(
       page: deps.page,
       scheduler,
       onError: (error) => {
-        if (error instanceof ConvexError && error.data === ROOM_IS_FULL) {
+        const refusal: unknown = error instanceof ConvexError ? error.data : null;
+        if (refusal === ROOM_IS_FULL) {
           who.refused();
           return;
         }
-        who.keptOff();
+        // Only this refusal says the list is good without the phone. Any other failure may pass.
+        if (refusal === BROWSER_HAS_TOO_MANY_PHONES) who.keptOff();
         onError(error);
       },
     },

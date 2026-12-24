@@ -33,7 +33,7 @@ Anyone with a room's link, as before. A phone asks our own server, at `/api/room
 ## Rules
 
 - **Find a row on the list by its holder and phone together,** never by phone alone. `checkPass` gives the holder, from the pass. One holder lists at most 8, and a room [`MOST_PHONES_IN_A_ROOM`](../src/domain/room/roomList.ts).
-- **Refuse a phone the list has no place for with `ConvexError(ROOM_IS_FULL)`,** which the phone tells from any other failure, to say the room is full.
+- **Refuse a phone the list has no place for with `ConvexError(ROOM_IS_FULL)`,** which the phone tells from any other failure, to say the room is full. Refuse a browser's ninth with `BROWSER_HAS_TOO_MANY_PHONES`, which tells the phone the list is good without it.
 - **Tell a phone of a change by `rev`, never by the state vector alone.** A deletion leaves a Yjs state vector as it was.
 - **Write nothing for an update that changes nothing.** Every watching phone fetches when `rev` changes.
 - **Refuse an update the document can't take whole,** with `UPDATE_IS_INCOMPLETE`. Yjs would hold back the part that depends on edits it lacks, and the server would store that part and send it to every phone for good.
@@ -68,6 +68,7 @@ Anyone with a room's link, as before. A phone asks our own server, at `/api/room
 - **Tell who sends an update.** A pass shows that a phone has the room's link, not who holds the phone. So anyone with the link can read the room and write anything to it, as [Sync](../docs/engineering/sync.md#reading-the-document) expects.
 - **Hold a room over [`MOST_ROOM_BYTES`](../src/domain/room/roomRefusals.ts),** 768 KiB. `take` refuses the update that would pass it, and phones keep their edits unsent.
 - **Stop someone with the link filling a room to that limit,** after which nobody can add to it.
+- **Limit what an update costs to merge.** A small update can be made slow for Yjs to apply, and the room then stays slow to load. Convex stops a mutation that runs past its time limit.
 - **Give a phone more than 100 others on a room's list,** though the list holds 200.
 - **Shrink a room.** Yjs keeps a marker for everything deleted, so a room only grows.
 - **Delete old rooms.** Every room stays until deleted by hand.

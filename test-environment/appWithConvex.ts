@@ -36,10 +36,16 @@ async function run(mode: 'dev' | 'start', options: readonly string[]): Promise<v
   // it started: so the handlers come first. The backend stops as this process exits, as
   // startConvexBackend.ts has it.
   const running: { program: ChildProcess | null } = { program: null };
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+  // Each ends with the code a shell gives a program that signal stopped.
+  for (const [signal, code] of [
+    ['SIGINT', 130],
+    ['SIGTERM', 143],
+    ['SIGHUP', 129],
+  ] as const) {
     process.once(signal, () => {
-      running.program?.kill(signal);
-      process.exit(0);
+      // Next stops its own server for SIGINT and SIGTERM, and leaves it running on SIGHUP.
+      running.program?.kill(signal === 'SIGHUP' ? 'SIGTERM' : signal);
+      process.exit(code);
     });
   }
   // The backend listens where the app does, so a browser that reaches one reaches the other.

@@ -14,7 +14,11 @@ import {
 import { ConvexError, type GenericId, v } from 'convex/values';
 import 'temporal-polyfill/global';
 
-import { MOST_PHONES_IN_A_ROOM, ROOM_IS_FULL } from '@/domain/room/roomList';
+import {
+  BROWSER_HAS_TOO_MANY_PHONES,
+  MOST_PHONES_IN_A_ROOM,
+  ROOM_IS_FULL,
+} from '@/domain/room/roomList';
 
 import { checkPass } from './pass';
 import type schema from './schema';
@@ -182,7 +186,7 @@ async function checkPlaceFor(
     .withIndex('by_phone', (q) => q.eq('roomId', roomId).eq('owner', owner))
     .take(MOST_FOR_ONE_PASS);
   if (mine.length === MOST_FOR_ONE_PASS) {
-    throw new Error(`One browser has at most ${String(MOST_FOR_ONE_PASS)} phones in a room.`);
+    throw new ConvexError(BROWSER_HAS_TOO_MANY_PHONES);
   }
   // Someone with the room's link can fill a room, and keep others off its list. Without the
   // limit they could grow it without end.

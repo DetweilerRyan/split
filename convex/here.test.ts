@@ -3,7 +3,7 @@ import { makeFunctionReference } from 'convex/server';
 import { describe, expect, it } from 'vitest';
 
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
-import { ROOM_IS_FULL } from '@/domain/room/roomList';
+import { BROWSER_HAS_TOO_MANY_PHONES, ROOM_IS_FULL } from '@/domain/room/roomList';
 import { NO_PASS } from '@/domain/room/roomRefusals';
 import { type SessionUserId, createSessionUserId } from '@/domain/user/sessionUserId';
 
@@ -296,12 +296,12 @@ describe('how many phones a room lists', () => {
     const mine = browser(newRoomId());
     for (let phone = 0; phone < 8; phone++) await mine.say(`p${String(phone)}`);
 
-    await expect(mine.say('p8')).rejects.toThrow(/at most 8 phones in a room/);
+    await expect(mine.say('p8')).rejects.toMatchObject({ data: BROWSER_HAS_TOO_MANY_PHONES });
     // One already there may still speak, and a place opens when one leaves.
     await mine.say('p7', 'ana');
     await mine.leave('p0');
     await mine.say('p8');
-    await expect(mine.say('p9')).rejects.toThrow(/at most 8 phones in a room/);
+    await expect(mine.say('p9')).rejects.toMatchObject({ data: BROWSER_HAS_TOO_MANY_PHONES });
 
     // Alone in the room, with nobody else to take its quiet phones off.
     advance(25_001);

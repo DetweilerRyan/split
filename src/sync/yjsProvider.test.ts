@@ -7,7 +7,7 @@ import { defaultCurrencyCode } from '@/domain/money/currency';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { type RoomId, roomIdSchema } from '@/domain/room/roomId';
-import { ROOM_IS_FULL } from '@/domain/room/roomList';
+import { BROWSER_HAS_TOO_MANY_PHONES, ROOM_IS_FULL } from '@/domain/room/roomList';
 import { createRetainedCache } from '@/utils/retainedCache';
 import { settled } from '@/utils/retainedCache.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
@@ -731,12 +731,39 @@ describe("who's here", () => {
 
     expect(made.onError.mock.calls).toStrictEqual([[error]]);
     expect(room.provider.store.getSnapshot().whoIsHere).toStrictEqual({ status: 'opening' });
+
+    // Nor does it count a list that lacks the phone, which may hold phones long gone.
+    const link = made.convex.connection();
+    link.up();
+    link.lists([row(named(room.provider.store, 'Bea').id)]);
+    expect(room.provider.store.getSnapshot().whoIsHere).toStrictEqual({ status: 'opening' });
+    room.leave();
+  });
+
+  it('says nothing of who is here when a refusal arrives after the connection is closed', async () => {
+    const made = setup();
+    const room = await made.open();
+    const { store } = room.provider;
+    const bea = named(store, 'Bea');
+    const link = made.convex.connection();
+    await settled();
+    link.up();
+    link.lists([row(bea.id)]);
+    expect(store.getSnapshot().whoIsHere).toStrictEqual({ status: 'opening' });
+
+    // The phone says who it is, the room closes its connection, and only then the server answers.
+    made.convex.refuses(new ConvexError(BROWSER_HAS_TOO_MANY_PHONES));
+    room.provider.setIdentity({ id: bea.id, name: 'Bea', colorIdx: 0 });
+    room.disconnect();
+    await settled();
+
+    expect(store.getSnapshot().whoIsHere).toStrictEqual({ status: 'opening' });
     room.leave();
   });
 
   it('shows who is here to a phone the server keeps off its list for another reason', async () => {
     const made = setup();
-    const refusal = new Error('One browser has at most 8 phones in a room.');
+    const refusal = new ConvexError(BROWSER_HAS_TOO_MANY_PHONES);
     made.convex.refuses(refusal);
     const room = await made.open();
     const { store } = room.provider;
