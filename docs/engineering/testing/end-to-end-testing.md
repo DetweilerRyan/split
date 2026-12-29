@@ -31,19 +31,23 @@ An end-to-end test checks a journey that a person or an assistant takes through 
   ```
 
 - **End-to-end tests use servers on this machine only:** the app, and the data service, which Playwright starts with [`convex/`](../../../convex/README.md)'s functions deployed before it builds the app. [`test-environment/convexBackend.ts`](../../../test-environment/convexBackend.ts) holds its command and address.
-- **Read the backend's address from the actor,** whose cast takes it from the `roomServerUrl` option `playwright.config.ts` sets, as [Code layout](../code-layout.md#imports) says.
-- **Every actor's browser may reach only the app and the backend.** For any other server, by host and port, every actor's browser:
+- **Read the data service's address from the actor,** whose cast takes it from the `dataServiceUrl` option `playwright.config.ts` sets, as [Code layout](../code-layout.md#imports) says.
+- **Every actor's browser may reach only the app and the data service.** For any other server, by host and port, every actor's browser:
   - refuses every HTTP request and WebSocket, a worker's included;
   - registers no service worker;
   - fails to resolve its name or address, so WebTransport and other connections fail too;
   - sends WebRTC no UDP, so it reaches no STUN server, and no TCP to a TURN server or peer.
-- **These blocks cover actors' browsers only.** Nothing stops the app's server, the MCP client, Docker or the build reaching another server. Point each at this machine's servers through its settings, such as the dev server's URL.
+- **These blocks cover actors' browsers only.** Nothing stops the app's server, the MCP client, Docker or the build reaching another server. Point each at this machine's servers through its settings, such as the data service's URL.
 - **The app's tap guard is off in the end-to-end tests' build,** which `playwright.config.ts` sets with `NEXT_PUBLIC_TAP_GUARD=off`. Test when a control takes a tap in component and motion tests, not in a scenario.
   - Wrong: a screenplay task that waits 500 ms after a sheet rises before each tap.
 - **Use receipts in USD,** so nothing fetches an exchange rate. A scenario that needs another outside service waits until a test can replace that service at its edge.
 - **Find elements as [testing conventions](testing-conventions.md#what-a-test-checks) says,** by role and accessible name first, and assert the text a user reads.
 
 ## Rules of its own
+
+### Before a run
+
+Stop `npm run data-service`. The tests run the data service themselves, from the same folder, `.convex/`, and only one runs at a time. A room made by the tests or in development shows in both.
 
 ### When to write one
 
@@ -70,11 +74,11 @@ In testing conventions, [Fixing a bug](testing-conventions.md#fixing-a-bug) appl
 - a step that two definitions match;
 - a step definition no feature uses.
 
-If the backend won't start because it can't be downloaded, run `sh scripts/prepare-sandbox.sh`, which fetches it.
+If the data service won't start because the program that runs it can't be downloaded, run `sh scripts/prepare-sandbox.sh`, which fetches it.
 
-Stop `npm run data-service` before a run. The tests' backend and development's are one local deployment, kept in `.convex/`, and Convex's CLI runs one at a time: a second fails with "A local backend is still running". Rooms either makes show in both.
+A run fails with "A local backend is still running" when `npm run data-service` is running, as [Before a run](#before-a-run) says.
 
-If a run fails that way with no `npm run data-service` running, an earlier run was killed and left its backend or the app running. Stop them, then run again:
+If a run fails that way with no `npm run data-service` running, an earlier run was killed and left the data service or the app running. Stop them, then run again:
 
 ```bash
 pkill -f convex-local-backend

@@ -70,6 +70,24 @@ describe('parsePublicEnv', () => {
   );
 });
 
+describe("the data service's URL in any build", () => {
+  it.each(['', '   ', 'https://happy-otter-123.convex.cloud', 'http://127.0.0.1:3210'])(
+    'passes "%s", so a build without one still builds',
+    (url) => {
+      expect(() => parsePublicEnv({ NEXT_PUBLIC_CONVEX_URL: url })).not.toThrow();
+    },
+  );
+
+  it.each(['happy-otter-123.convex.cloud', 'ftp://happy-otter-123.convex.cloud', 'not a url'])(
+    'refuses "%s", naming the variable and its form',
+    (url) => {
+      expect(() => parsePublicEnv({ NEXT_PUBLIC_CONVEX_URL: url })).toThrow(
+        "Some environment variables are malformed:\n- NEXT_PUBLIC_CONVEX_URL must be the data service's URL, such as https://<name>.convex.cloud. `npm run data-service` sets it on this machine, and the deploy step sets it on Vercel.",
+      );
+    },
+  );
+});
+
 describe('serverEnv', () => {
   it.each([
     ['sk_prod_abc123', 'sk_prod_abc123'],
@@ -219,13 +237,13 @@ describe('checkDeployedEnv', () => {
     },
   );
 
-  it('names both a missing Convex URL and a missing production host in one error', () => {
+  it('names both a missing data service URL and a missing production host in one error', () => {
     expect(() => {
       checkDeployedEnv({ VERCEL_ENV: 'production' });
     }).toThrow(
       new Error(
         'A Vercel "production" build needs its environment. Some environment variables are malformed:\n' +
-          `- ${CONVEX_URL} must be the data service's URL, such as https://<name>.convex.cloud, which \`npm run data-service\` sets on this machine.\n` +
+          `- ${CONVEX_URL} must be the data service's URL, such as https://<name>.convex.cloud. \`npm run data-service\` sets it on this machine, and the deploy step sets it on Vercel.\n` +
           HOST_MISSING,
       ),
     );
@@ -244,7 +262,7 @@ describe('checkDeployedEnv', () => {
     );
   });
 
-  it("refuses a Convex URL that isn't an http:// or https:// URL", () => {
+  it("refuses a data service URL that isn't an http:// or https:// URL", () => {
     expect(() => {
       checkDeployedEnv({
         VERCEL_ENV: 'production',
@@ -278,7 +296,7 @@ describe('checkDeployedEnv', () => {
     );
   });
 
-  it('passes a Vercel build with a Convex URL and a production host', () => {
+  it('passes a Vercel build with a data service URL and a production host', () => {
     expect(() => {
       checkDeployedEnv({
         VERCEL_ENV: 'preview',
@@ -289,7 +307,7 @@ describe('checkDeployedEnv', () => {
   });
 
   it.each([undefined, 'development'])(
-    "skips a build that isn't a Vercel deploy (VERCEL_ENV %s), with no Convex URL or host, as in CI",
+    "skips a build that isn't a Vercel deploy (VERCEL_ENV %s), with no data service URL or host, as in CI",
     (deployment) => {
       expect(() => {
         checkDeployedEnv({ VERCEL_ENV: deployment });

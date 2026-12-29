@@ -39,11 +39,17 @@ Do each of these, where a guide says otherwise:
 ## Calling a function from the app
 
 - **Import `convex/_generated/` only from `app/`, relatively,** as [Code layout](code-layout.md#imports) says. `src/` takes what it needs of the data service as an interface, which a composition root fills.
-- **Import `convex/react`, and a Convex component's React entry such as `@convex-dev/presence/react`, only in a composition root or a test.** `npm run lint` refuses them in every other file of the repository. A component, a hook or a module beside the root takes what it needs in its own terms, and the root passes it in, as [Composition roots](composition-roots.md) says.
-- **Make one `ConvexReactClient` for a tab,** in the room's composition root, kept on `globalThis`, and give it to React with `ConvexProvider`.
-- **For what isn't a component, such as the room's sync, use the client's `watchQuery` and `mutation`,** where Convex's [React guide](../../node_modules/convex/docs/client/react/overview.mdx) uses hooks.
-- **In a route, call a function with a `ConvexHttpClient` whose `fetch` has a time limit,** where Convex's Next.js guide uses `fetchMutation`.
 - **Read `NEXT_PUBLIC_CONVEX_URL` with `dataServiceUrl` from [`src/env.ts`](../../src/env.ts),** in the browser and on the server, as [Types and schemas](types-and-schemas.md#the-environment) says of any setting.
+
+Where Convex's [React](../../node_modules/convex/docs/client/react/overview.mdx) and Next.js guides say otherwise, do each of these:
+
+- **Import `convex/react`, and a component such as `@convex-dev/presence`, only in a composition root, a test, or `convex/` for a component.** `npm run lint` refuses them in every other file, and in a test in `src/domain/` or `src/services/`.
+- **Below a root, take what you need in your own terms, and let the root pass it in,** as [Composition roots](composition-roots.md) says. The guide has any component call a hook.
+- **Make one `ConvexReactClient` for a tab, in the room's composition root, kept on `globalThis`,** and give it to React with `ConvexProvider`. The guide makes it at a module's top level.
+- **For what isn't a component, such as the room's sync, use the client's `watchQuery` and `mutation`.** The guide uses hooks.
+- **In a route, call a function with a `ConvexHttpClient` whose `fetch` has a time limit,** as [`convexRoomHost.ts`](../../app/api/_convex/convexRoomHost.ts) does. The guide uses `fetchMutation`.
+
+[Deployment](deployment.md#the-data-service) says how a build deploys `convex/`, and [`test-environment/convexBackend.ts`](../../test-environment/convexBackend.ts) how the end-to-end tests run it.
 
 ## Running the data service on this machine
 
@@ -51,7 +57,7 @@ Convex's CLI runs Convex's own backend here, with no account, as its guides to [
 
 - **`npm run data-service` runs it until stopped,** at `http://127.0.0.1:3210`. It deploys `convex/` to it, and writes the generated code again, each time a file there changes.
 - **`npm run data-service:codegen` runs it once,** to write the generated code. Run it after adding, removing or renaming a file in `convex/`, or updating `convex` or a component, unless `npm run data-service` is running.
-- **Run one at a time, in one checkout at a time.** The end-to-end tests run it too, so stop `npm run data-service` before them.
+- **Run one at a time, in one checkout at a time.** The end-to-end tests run it too, as [End-to-end testing](testing/end-to-end-testing.md#before-a-run) says.
 
 ## Lint
 

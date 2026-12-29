@@ -1,3 +1,5 @@
+import { ConvexError } from 'convex/values';
+
 import type { RoomId } from '@/domain/room/roomId';
 
 import { api } from '../../../../convex/_generated/api';
@@ -5,6 +7,7 @@ import { api } from '../../../../convex/_generated/api';
 // Binds a room's sync to the functions in convex/rooms.ts, through Convex's client, for the
 // room's composition root. It says what it gives in its own terms, since only a root imports
 // src/sync/: the root passes each to the room's sync, which takes exactly these shapes.
+// convexRoom.meta.md has the reasons.
 
 /**
  * What this reads of Convex's client, written out here, since only a composition root imports
@@ -41,7 +44,13 @@ type Browser = {
 /** The server's copy of one room's document: a watch on it, and a way to send it an update. */
 type DocServer = {
   readonly watch: (onDoc: (doc: ArrayBuffer | null) => void) => () => void;
-  readonly push: (update: Readonly<Uint8Array>) => Promise<unknown>;
+  /**
+   * Settles once the server has answered: with `refused` for an update it won't take, and by
+   * rejecting when the call failed for another reason, which may pass.
+   */
+  readonly push: (
+    update: Readonly<Uint8Array>,
+  ) => Promise<{ readonly kind: 'taken' } | { readonly kind: 'refused'; readonly reason: unknown }>;
 };
 
 /** Whether this phone reaches the server now and whether it ever has, and when that may change. */
@@ -51,8 +60,8 @@ type Link = {
 };
 
 /**
- * The server's copy of `roomId`'s document, on Convex. A read Convex fails, as when it's given a
- * room id it refuses, is passed to `onError`, and the room hears nothing.
+ * The server's copy of `roomId`'s document, on Convex. A read Convex fails, as when its function
+ * throws, is passed to `onError`, and the room hears nothing.
  */
 export function convexRoomDocServer(
   client: Client,
@@ -77,8 +86,17 @@ export function convexRoomDocServer(
       return unwatch;
     },
     // Convex takes bytes as an `ArrayBuffer` of exactly them.
-    push: async (update) =>
-      client.mutation(api.rooms.push, { roomId, update: update.slice().buffer }),
+    async push(update) {
+      try {
+        await client.mutation(api.rooms.push, { roomId, update: update.slice().buffer });
+        return { kind: 'taken' };
+      } catch (error) {
+        // A `ConvexError` is the function's own refusal, with its code. Anything else is a call
+        // that failed: Convex's limits, a deploy under way, or a fault of the function's.
+        if (error instanceof ConvexError) return { kind: 'refused', reason: error };
+        throw error;
+      }
+    },
   };
 }
 

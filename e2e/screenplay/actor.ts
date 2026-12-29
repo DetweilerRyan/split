@@ -39,7 +39,7 @@ const phone = { ...devices['Pixel 7'], locale: 'en-US' };
 export type Actor = {
   readonly name: string;
   /** Where the server the app syncs rooms through is. */
-  readonly roomServerUrl: string;
+  readonly dataServiceUrl: string;
   readonly attemptsTo: (...tasks: readonly Task[]) => Promise<void>;
   readonly answer: <T>(question: Question<T>) => T;
   readonly browseTheWeb: () => Promise<Page>;
@@ -86,18 +86,18 @@ export type Servers = {
   /** The app's address. */
   readonly baseURL: string;
   /** The address of the server the app syncs rooms through. */
-  readonly roomServerUrl: string;
+  readonly dataServiceUrl: string;
 };
 
 /**
  * The servers from Playwright's `use` options, or an error naming the option playwright.config.ts
  * left unset.
  */
-export function serversFrom(baseURL: string | undefined, roomServerUrl: string): Servers {
+export function serversFrom(baseURL: string | undefined, dataServiceUrl: string): Servers {
   if (baseURL === undefined || baseURL === '')
     throw new Error('playwright.config.ts must set use.baseURL.');
-  if (roomServerUrl === '') throw new Error('playwright.config.ts must set use.roomServerUrl.');
-  return { baseURL, roomServerUrl };
+  if (dataServiceUrl === '') throw new Error('playwright.config.ts must set use.dataServiceUrl.');
+  return { baseURL, dataServiceUrl };
 }
 
 /**
@@ -107,12 +107,12 @@ export function serversFrom(baseURL: string | undefined, roomServerUrl: string):
 export function createActor(
   name: string,
   browser: Browser,
-  { baseURL, roomServerUrl }: Servers,
+  { baseURL, dataServiceUrl }: Servers,
   traits: BrowserTraits,
 ): Actor {
   let page: Page | undefined;
   let mcp: McpSession | undefined;
-  const servers = allowedHosts([baseURL, roomServerUrl]);
+  const servers = allowedHosts([baseURL, dataServiceUrl]);
   function isElsewhere(url: ReadonlyURL): boolean {
     return !servers.has(url.host);
   }
@@ -175,7 +175,7 @@ export function createActor(
 
   const actor: Actor = {
     name,
-    roomServerUrl,
+    dataServiceUrl,
     attemptsTo,
     answer,
     browseTheWeb,

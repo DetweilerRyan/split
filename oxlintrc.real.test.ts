@@ -112,15 +112,18 @@ const providers = [
 ];
 // The data service's packages, which the domain may not import. The app may, since that's where
 // its generated code is used, in a component and in a route alike.
-const dataService = ['convex/values', 'convex/browser', 'convex-helpers', '@convex-dev/presence'];
-// The data service's React client and a Convex component's hooks, which only a composition root
-// may import.
-const reactClient = [
-  'convex/react',
-  'convex/react-clerk',
+const dataService = ['convex/values', 'convex/browser', 'convex-helpers'];
+// The data service's React client, which only a composition root may import.
+const reactClient = ['convex/react', 'convex/react-clerk'];
+// Its components, by each way one is imported: only a composition root or a function in convex/.
+const components = [
+  '@convex-dev/presence',
   '@convex-dev/presence/react',
+  '@convex-dev/presence/react-native',
+  '@convex-dev/presence/facepile',
   '@convex-dev/another-component/react',
 ];
+const rootsOnly = [...reactClient, ...components];
 const sync = [...yjs, ...providers];
 const storage = ['idb', 'idb-keyval', 'localforage', 'dexie/dist/dexie.mjs'];
 const server = ['next/server', '@vercel/functions', 'mcp-handler', '@modelcontextprotocol/server'];
@@ -129,7 +132,7 @@ const lookalikes = ['zod', 'reactive', 'next-intl', 'yjs-helpers', './y-axis', '
 
 describe('.oxlintrc.json’s package bans', () => {
   it('refuses UI, Yjs, sync-provider, browser-storage and server packages in src/domain/', () => {
-    const banned = [...ui, ...sync, ...dataService, ...reactClient, ...storage, ...server];
+    const banned = [...ui, ...sync, ...dataService, ...rootsOnly, ...storage, ...server];
 
     expect(lint(importsOf('src/domain', banned))).toEqual({
       status: 1,
@@ -183,7 +186,7 @@ describe('.oxlintrc.json’s package bans', () => {
   });
 
   it('refuses UI, sync-provider, browser-storage and server packages in src/domain/room/', () => {
-    const banned = [...ui, ...providers, ...dataService, ...reactClient, ...storage, ...server];
+    const banned = [...ui, ...providers, ...dataService, ...rootsOnly, ...storage, ...server];
 
     expect(lint(importsOf('src/domain/room', banned))).toEqual({
       status: 1,
@@ -246,7 +249,7 @@ describe('.oxlintrc.json’s package bans', () => {
     ).toEqual({ status: 0, problems: [] });
   });
 
-  it('refuses the data service’s React client and a component’s hooks everywhere but a composition root', () => {
+  it('refuses the data service’s React client and its components everywhere but a composition root', () => {
     const below = [
       'app/r/[room]/_room-view',
       'app/api/_rooms',
@@ -255,24 +258,41 @@ describe('.oxlintrc.json’s package bans', () => {
       'src/components',
       'src/services',
       'src/utils',
-      'convex',
       'test-environment',
     ];
     const { status, problems } = lint({
       ...Object.fromEntries(
-        below.flatMap((folder) => Object.entries(importsOf(folder, reactClient))),
+        below.flatMap((folder) => Object.entries(importsOf(folder, rootsOnly))),
       ),
       'app/r/[room]/_room-view/typeonly.ts':
         "import type { ConvexReactClient } from 'convex/react';\nexport type C = ConvexReactClient;\n",
+      // Files that aren't roots, though each sits beside one or helps test one.
+      'app/r/[room]/error.tsx': "import * as p from 'convex/react';\nexport { p };\n",
+      'app/r/[room]/Room.stories.tsx': "import * as p from 'convex/react';\nexport { p };\n",
+      'app/r/[room]/room.testing.ts': "import * as p from 'convex/react';\nexport { p };\n",
+      'src/services/api.test.ts': "import * as p from 'convex/react';\nexport { p };\n",
     });
 
     expect({ status, problems }).toEqual({
       status: 1,
       problems: [
-        ...below.flatMap((folder) => refusals(folder, reactClient)),
+        ...below.flatMap((folder) => refusals(folder, rootsOnly)),
         'app/r/[room]/_room-view/typeonly.ts:1 [eslint(no-restricted-imports)]',
+        'app/r/[room]/error.tsx:1 [eslint(no-restricted-imports)]',
+        'app/r/[room]/Room.stories.tsx:1 [eslint(no-restricted-imports)]',
+        'app/r/[room]/room.testing.ts:1 [eslint(no-restricted-imports)]',
+        'src/services/api.test.ts:1 [eslint(no-restricted-imports)]',
       ].toSorted(),
     });
+  });
+
+  it('lets a function in convex/ import a component, and never the React client', () => {
+    expect(
+      lint({
+        ...importsOf('convex', ['@convex-dev/presence', '@convex-dev/presence/convex.config']),
+        ...importsOf('convex/model', reactClient),
+      }),
+    ).toEqual({ status: 1, problems: refusals('convex/model', reactClient) });
   });
 
   it('lets a route, a page, a layout, a root and a test import the React client and the presence hook', () => {

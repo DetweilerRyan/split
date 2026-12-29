@@ -4,6 +4,7 @@ import * as Y from 'yjs';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { idsInTurn } from './receiptStore.testing';
+import { RETRY_DELAYS_MS } from './roomDocSync';
 import { fakeRoomDocServer } from './roomDocSync.testing';
 import { type ServerLink, openSyncedRoom } from './syncedRoom';
 
@@ -26,7 +27,7 @@ function fakeLink(up = false) {
     state.everConnected ||= connected;
     for (const listener of listeners) listener();
   }
-  /** The link says it may have changed, as Convex's does on each try to reconnect, and hasn't. */
+  /** The link says it may have changed, as the data service's client does on each try to reconnect, and hasn't. */
   function repeats(): void {
     goes(state.connected);
   }
@@ -38,7 +39,8 @@ async function opened(options: { readonly saved?: Y.Doc; readonly linkUp?: boole
   const server = fakeRoomDocServer();
   const { link, goes, repeats, listening } = fakeLink(options.linkUp);
   const scheduler = fakeScheduler();
-  const onRefused = vi.fn<(error: unknown) => void>();
+  const onRefused = vi.fn<(reason: unknown) => void>();
+  const onFailed = vi.fn<(error: unknown) => void>();
   const room = await openSyncedRoom(
     { offlineAfterMs: 5000 },
     {
@@ -50,11 +52,12 @@ async function opened(options: { readonly saved?: Y.Doc; readonly linkUp?: boole
       link,
       scheduler,
       onRefused,
+      onFailed,
       ...idsInTurn(),
     },
   );
   const { store } = room.provider;
-  return { room, store, server, goes, repeats, listening, scheduler, onRefused };
+  return { room, store, server, goes, repeats, listening, scheduler, onRefused, onFailed };
 }
 
 /** Lets every push already started finish. */
@@ -79,6 +82,7 @@ describe('opening a room', () => {
           link,
           scheduler: fakeScheduler(),
           onRefused: () => {},
+          onFailed: () => {},
           ...idsInTurn(),
         },
       ),
@@ -99,6 +103,7 @@ describe('opening a room', () => {
           link: fakeLink().link,
           scheduler: fakeScheduler(),
           onRefused: () => {},
+          onFailed: () => {},
           ...idsInTurn(),
         },
       ),
@@ -120,6 +125,7 @@ describe('which copy of the receipt the phone holds', () => {
         link,
         scheduler: fakeScheduler(),
         onRefused: () => {},
+        onFailed: () => {},
         ...idsInTurn(),
       },
     );
@@ -146,6 +152,7 @@ describe('which copy of the receipt the phone holds', () => {
         link: fakeLink().link,
         scheduler: fakeScheduler(),
         onRefused: () => {},
+        onFailed: () => {},
         ...idsInTurn(),
       },
     );
@@ -174,6 +181,23 @@ describe("who's here", () => {
       status: 'online',
       here: [{ id: bob?.id, name: 'Bob', participantId: bob?.id }],
     });
+  });
+
+  it('shows nobody as here on waking, until the server lists them again', async () => {
+    const { room, store, goes } = await opened();
+    const bob = store.addParticipant('Bob');
+    goes(true);
+    room.provider.setOnline([bob?.id ?? '']);
+    expect(store.getSnapshot().whoIsHere).toMatchObject({ here: [{ name: 'Bob' }] });
+
+    room.disconnect();
+    room.reconnect();
+
+    expect(store.getSnapshot().whoIsHere).toEqual({ status: 'online', here: [] });
+
+    room.provider.setOnline([bob?.id ?? '']);
+
+    expect(store.getSnapshot().whoIsHere).toMatchObject({ here: [{ name: 'Bob' }] });
   });
 
   it('counts you among the others until the room view says who you are', async () => {
@@ -388,12 +412,28 @@ describe('an open room', () => {
 
   it('reports an edit the server refuses', async () => {
     const { store, server, onRefused } = await opened();
-    server.net.refuses = true;
+    server.net.refusals = 1;
 
     store.addParticipant('Ana');
     await settled();
 
     expect(onRefused).toHaveBeenCalledOnce();
+  });
+
+  it('reports an edit that fails to send, and sends it again after a wait', async () => {
+    const { store, server, scheduler, onFailed, onRefused } = await opened();
+    server.net.failures = 1;
+
+    store.addParticipant('Ana');
+    await settled();
+    expect(onFailed).toHaveBeenCalledOnce();
+    expect(server.room.getArray('joinOrder')).toHaveLength(0);
+
+    scheduler.advance(RETRY_DELAYS_MS[0]);
+    await settled();
+
+    expect(server.room.getArray('joinOrder')).toHaveLength(1);
+    expect(onRefused).not.toHaveBeenCalled();
   });
 
   it('stops for good, and closes its document, when left', async () => {

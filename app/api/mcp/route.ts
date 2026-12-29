@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { ConvexHttpClient } from 'convex/browser';
 import { createMcpHandler } from 'mcp-handler';
 
 import { createParticipantId } from '@/domain/receipt/participantId';
@@ -23,27 +22,24 @@ import { type GuardMcpConfig, guardMcp } from './_mcp-route/mcpGuard';
 const SKILL_URI = 'skill://receipt-generation/SKILL.md';
 
 /**
- * How long the call to Convex may take. The route has `maxDuration`'s 30 s, and each tool call has
+ * How long the call to the data service may take. The route has `maxDuration`'s 30 s, and each tool call has
  * a client of its own, so one that times out still leaves time to answer, and the agent hears why.
  */
-const CONVEX_CALL_TIMEOUT_MS = 8_000;
+const DATA_SERVICE_CALL_WITHIN_MS = 8_000;
 
 /** The guard's cap on a body, and its limit of 30 tool calls a minute for each client. */
 const guardConfig: GuardMcpConfig = { maxBodyBytes: 64 * 1024, limit: 30, windowMs: 60_000 };
 
 // The route is the composition root, so it reads the environment and the clock (#299). It reads
-// the environment on the first tool call, since `next build` runs without the secret. It names each
-// variable in full, so Next inlines the URL at build time, as it does in the browser, and both
+// the URL on each tool call, since a local `next build` runs without it. It names the variable in
+// full, so Next inlines the URL at build time, as it does in the browser, and both
 // reach the same deployment of the data service.
 const roomDeps: CreateReceiptRoomDeps = {
-  provisioner: convexRoomHost(
-    () => dataServiceUrl({ NEXT_PUBLIC_CONVEX_URL: process.env.NEXT_PUBLIC_CONVEX_URL }),
-    (url) =>
-      new ConvexHttpClient(url, {
-        fetch: async (input, init) =>
-          fetch(input, { ...init, signal: AbortSignal.timeout(CONVEX_CALL_TIMEOUT_MS) }),
-      }),
-  ),
+  provisioner: convexRoomHost({
+    readUrl: () => dataServiceUrl({ NEXT_PUBLIC_CONVEX_URL: process.env.NEXT_PUBLIC_CONVEX_URL }),
+    fetch: async (input, init) => fetch(input, init),
+    callWithinMs: DATA_SERVICE_CALL_WITHIN_MS,
+  }),
   randomUUID: () => crypto.randomUUID(),
 };
 

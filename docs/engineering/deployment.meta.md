@@ -28,6 +28,13 @@ Why [deployment.md](deployment.md)'s rules are as they are. Read it only when ch
 - **The `preview/` alias:** Vercel's [generated URLs page](https://vercel.com/docs/deployments/generated-urls) gives the branch alias as `<project-name>-git-<branch-name>-<scope-slug>.vercel.app`, and says Vercel truncates a label over 63 characters. It doesn't say how `/` in a branch name is written, so the procedure asks the owner for the alias when Vercel hasn't commented on the pull request.
 - **What would reopen it:** a paid plan, or a deployment limit that previews on every pull request fit within.
 
+## The data service
+
+- **The build runs inside `convex deploy`,** which is how [Convex's guide to Vercel](https://docs.convex.dev/production/hosting/vercel) sets a project up, read on 2026-12-24. It's what gives the build its deployment's address, so a preview reaches a deployment of its own with nothing set by hand.
+  - **Cost:** a build with no `CONVEX_DEPLOY_KEY` fails, so the key has to be in Vercel before the first build that has this.
+- **Checked on 2026-12-24 against a Convex cloud deployment,** with a deploy key: the build command deployed the functions and the presence component, the app built against the address it was given, and 147 end-to-end scenarios passed against it.
+  - **Not checked:** a build on Vercel itself, or a production deployment.
+
 ## Storybook on previews
 
 - **Asked for by the owner** in a Claude Code session on 2026-12-13: "can we have a preview also run storybook so i can test 367". A preview already deploys the branch under review, so the owner can open its stories without running Storybook locally. Production gets nothing from it.

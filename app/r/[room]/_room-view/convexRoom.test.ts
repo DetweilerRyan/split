@@ -1,11 +1,21 @@
+import { type FunctionReference, getFunctionName } from 'convex/server';
+import { ConvexError } from 'convex/values';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createRoomId } from '@/domain/room/roomId';
 
-import { api } from '../../../../convex/_generated/api';
 import { convexLink, convexRoomDocServer } from './convexRoom';
 
 const roomId = createRoomId(() => 'f47ac10b-58cc-4372-a567-0e02b2c3d479');
+
+/**
+ * The name of the function a call was given. Every reference to a function equals every other to
+ * `toEqual`, so a test that compares references can't fail.
+ */
+function named(reference: unknown): string {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- the fake records what it was given as unknown, and Convex's reader takes its own type.
+  return getFunctionName(reference as FunctionReference<'query' | 'mutation'>);
+}
 
 /** Convex's client, as far as a room reads it: one watched query, mutations and its connection. */
 function fakeClient() {
@@ -72,6 +82,10 @@ function fakeBrowser() {
   return {
     navigator,
     listening: (event: string) => heard.filter((entry) => entry.event === event).length,
+    /** The browser goes on or off line, and tells whoever listens for it. */
+    fires(event: 'online' | 'offline') {
+      for (const entry of heard.filter((each) => each.event === event)) entry.listener();
+    },
     addEventListener(event: string, listener: () => void) {
       heard.push({ event, listener });
     },
@@ -88,7 +102,9 @@ describe("a room's document on Convex", () => {
     const onDoc = vi.fn<(doc: ArrayBuffer | null) => void>();
 
     convexRoomDocServer(client, roomId, () => {}).watch(onDoc);
-    expect(watchQuery).toHaveBeenCalledExactlyOnceWith(api.rooms.get, { roomId });
+    expect(watchQuery).toHaveBeenCalledOnce();
+    expect(named(watchQuery.mock.calls[0]?.[0])).toBe('rooms:get');
+    expect(watchQuery.mock.calls[0]?.[1]).toEqual({ roomId });
     expect(onDoc).not.toHaveBeenCalled();
 
     const doc = new Uint8Array([1, 2]).buffer;
@@ -119,15 +135,36 @@ describe("a room's document on Convex", () => {
     // A view of part of a larger buffer, as Yjs may give.
     const update = new Uint8Array([9, 1, 2, 3, 9]).subarray(1, 4);
 
-    await convexRoomDocServer(client, roomId, () => {}).push(update);
+    const answer = await convexRoomDocServer(client, roomId, () => {}).push(update);
 
-    expect(mutation).toHaveBeenCalledExactlyOnceWith(
-      api.rooms.push,
-      expect.objectContaining({ roomId }),
-    );
+    expect(answer).toEqual({ kind: 'taken' });
+    expect(mutation).toHaveBeenCalledOnce();
+    expect(named(mutation.mock.calls[0]?.[0])).toBe('rooms:push');
+    expect(mutation.mock.calls[0]?.[1]).toMatchObject({ roomId });
     // Compared as bytes: two `ArrayBuffer`s are equal to `toEqual` whatever they hold.
     const sent = mutation.mock.calls[0]?.[1].update ?? new ArrayBuffer(0);
     expect([...new Uint8Array(sent)]).toEqual([1, 2, 3]);
+  });
+
+  it('answers that an update was refused when the function refuses it, with its code', async () => {
+    const { client, mutation } = fakeClient();
+    const refusal = new ConvexError('room-is-too-large');
+    mutation.mockRejectedValueOnce(refusal);
+
+    expect(await convexRoomDocServer(client, roomId, () => {}).push(new Uint8Array())).toEqual({
+      kind: 'refused',
+      reason: refusal,
+    });
+  });
+
+  it('rejects when the call fails for any other reason, which may pass', async () => {
+    const { client, mutation } = fakeClient();
+    const failure = new Error('Server Error');
+    mutation.mockRejectedValueOnce(failure);
+
+    await expect(convexRoomDocServer(client, roomId, () => {}).push(new Uint8Array())).rejects.toBe(
+      failure,
+    );
   });
 
   it('reports a read Convex fails, and passes nothing on, then goes on listening', () => {
@@ -184,6 +221,10 @@ describe("a phone's link to Convex", () => {
     const stop = convexLink(client, browser).subscribe(listener);
     expect(listeners).toEqual([listener]);
     expect([browser.listening('online'), browser.listening('offline')]).toEqual([1, 1]);
+
+    browser.fires('offline');
+    browser.fires('online');
+    expect(listener).toHaveBeenCalledTimes(2);
 
     stop();
 

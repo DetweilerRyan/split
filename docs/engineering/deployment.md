@@ -42,7 +42,7 @@ These rules apply [Fail fast](error-handling.md#fail-fast) to settings. How the 
 
 - **Fail `next build` on any public variable that's set but malformed.**
 - **Fail a Vercel production or preview build whose `NEXT_PUBLIC_CONVEX_URL` is missing or malformed,** or that lacks `VERCEL_PROJECT_PRODUCTION_URL`, which Vercel sets itself while the project keeps its system variables on, as [README's deploy section](../../README.md#deploying) says.
-- **Check `NEXT_PUBLIC_CONVEX_URL` again when the server reads it,** since local and CI builds skip that check. A route then answers with an error, and logs which variable is wrong.
+- **Check `NEXT_PUBLIC_CONVEX_URL` again when the server reads it,** since local and CI builds skip that check. A route then answers with an error that names the variable.
 
 ## Changing this document
 

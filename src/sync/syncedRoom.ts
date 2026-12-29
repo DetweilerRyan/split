@@ -32,7 +32,9 @@ export type SyncedRoomDeps = {
   readonly link: ServerLink;
   readonly scheduler: Pick<Scheduler, 'after'>;
   /** Reports a push the server refused, such as one that takes the room past its size limit. */
-  readonly onRefused: (error: unknown) => void;
+  readonly onRefused: (reason: unknown) => void;
+  /** Reports a push that failed, which the room sends again after a wait. */
+  readonly onFailed: (error: unknown) => void;
 } & NewIds;
 
 /** What the room's screens, and what tells it who's here, reach of an open room. */
@@ -142,10 +144,16 @@ export async function openSyncedRoom(
 
   function connect(): void {
     if (open.sync !== null) return;
-    open.sync = syncRoomDoc(doc, deps.server, {
-      serverDoc: () => store.setCopy('current'),
-      refused: deps.onRefused,
-    });
+    open.sync = syncRoomDoc(
+      doc,
+      deps.server,
+      {
+        serverDoc: () => store.setCopy('current'),
+        refused: deps.onRefused,
+        failed: deps.onFailed,
+      },
+      deps.scheduler,
+    );
     open.unlink = deps.link.subscribe(onLink);
     onLink();
   }
@@ -156,6 +164,8 @@ export async function openSyncedRoom(
     open.unlink();
     here.stopLostTimer();
     here.connected = null;
+    // Who was online when the room rested may have left by the time it wakes.
+    here.onlineIds = [];
   }
 
   // The receipt's people can change who's shown as here: a rename, or someone removed.

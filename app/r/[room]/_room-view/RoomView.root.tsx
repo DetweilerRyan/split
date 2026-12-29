@@ -49,7 +49,7 @@ const roomsConfig: RetainedCacheConfig = {
   // (docs/user-experience/sync-and-collaboration.md). Long enough that leaving and coming straight
   // back, such as a tap on the wrong link, keeps the connection. The same delay drops a failed
   // load, long enough for React to show its error, so opening the room again retries. It must stay
-  // well above the 200 ms `createRoomLoads` checks it against.
+  // above the shortest rest `createRoomLoads` takes.
   restAfterMs: 5000,
   // Keeps the room's document for a while longer, so coming back shows it at once.
   evictAfterMs: 2 * 60 * 1000,
@@ -121,7 +121,8 @@ type ConvexCache = {
  * Binds the browser's globals to what the room uses, as `RoomRoot`'s state. React may call it more
  * than once per room: it discards the state of a component that suspends before it mounts, as
  * `RoomRoot` does on first render, and Strict Mode calls it twice. So it only builds objects,
- * and never starts anything. It runs only in the browser, since `RoomApp` loads this root with
+ * and starts nothing: the one thing it writes is this browser's anonymous id, once, which a
+ * second call reads back. It runs only in the browser, since `RoomApp` loads this root with
  * `ssr: false`, so it needs no guard.
  */
 function browserServices() {
@@ -189,7 +190,8 @@ function browserServices() {
       server: convexRoomDocServer(convex, roomId, window.reportError),
       link,
       scheduler,
-      onRefused: (error) => window.reportError(error),
+      onRefused: (reason) => window.reportError(reason),
+      onFailed: (error) => window.reportError(error),
       newPersonId: () => createParticipantId(() => crypto.randomUUID()),
     });
   }
