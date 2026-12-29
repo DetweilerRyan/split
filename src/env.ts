@@ -45,15 +45,14 @@ const tapGuardSchema = settingText
 
 /**
  * Where the browser and the server reach the data service: an `http://` or `https://`
- * URL, such as `https://<name>.convex.cloud`, or the local backend's `http://127.0.0.1:3210`.
+ * URL, such as `https://<name>.convex.cloud`, or `http://127.0.0.1:3210` on this machine.
  * Required: no room opens without it.
  */
+const DATA_SERVICE_URL_FORM =
+  "must be the data service's URL, such as https://<name>.convex.cloud. `npm run data-service` sets it on this machine, and the deploy step sets it on Vercel";
+
 const dataServiceUrlSchema = settingText.pipe(
-  z.url({
-    protocol: /^https?$/,
-    error:
-      "must be the data service's URL, such as https://<name>.convex.cloud, which `npm run data-service` sets on this machine",
-  }),
+  z.url({ protocol: /^https?$/, error: DATA_SERVICE_URL_FORM }),
 );
 
 /** The data service's URL, keyed by its variable's name, so an error names the variable. */
@@ -72,6 +71,10 @@ export function dataServiceUrl(variables: EnvVariables): string {
 /** The public environment, keyed by each variable's name, so an error names the variable. */
 const publicEnvSchema = z
   .object({
+    // Checked when it's set, so a build with a malformed one fails. `dataServiceUrl` reads it.
+    NEXT_PUBLIC_CONVEX_URL: z.union([settingText.pipe(z.literal('')), dataServiceUrlSchema], {
+      error: DATA_SERVICE_URL_FORM,
+    }),
     NEXT_PUBLIC_LIVEBLOCKS_BASE_URL: liveblocksBaseUrlSchema,
     NEXT_PUBLIC_TAP_GUARD: tapGuardSchema,
   })

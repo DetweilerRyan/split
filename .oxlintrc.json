@@ -24,17 +24,18 @@
   // because it's the only backend installed; don't also install oxlint-tsgolint.
   "options": { "typeAware": true },
   "rules": {
-    // Core and shell: the data service's React client, and a Convex component's hooks, are a
-    // composition root's to import (the owner's decisions on #536, docs/engineering/convex.md). An
-    // override lifts this for the roots and for tests. Each override that sets this rule replaces
-    // it, so the one for src/services/ and the one for app/ below a root repeat this pattern.
+    // Core and shell: the data service's React client, and its components, are a composition
+    // root's to import (the owner's decisions on #536, docs/engineering/convex.md). One override
+    // lifts this for the roots and for tests, and one lets a function in convex/ use a component.
+    // Each override that sets this rule replaces it, so the one for src/services/ and the one for
+    // app/ below a root repeat this pattern.
     "no-restricted-imports": [
       "error",
       {
         "patterns": [
           {
-            "regex": "^(convex/react(-[^/]+)?|@convex-dev/[^/]+/react)(/.*)?$",
-            "message": "Only a composition root imports the data service's React client or a Convex component's hooks: a route, page, layout or *.root.tsx. Elsewhere, declare what you need in your own terms and let the root pass it in (docs/engineering/convex.md#calling-a-function-from-the-app)."
+            "regex": "^(convex/react(-[^/]+)?(/.*)?|@convex-dev/.+)$",
+            "message": "Only a composition root imports the data service's React client (convex/react) or one of its components (@convex-dev/<name>): a route, page, layout or *.root.tsx. Elsewhere, declare what you need in your own terms and let the root pass it in (docs/engineering/convex.md#calling-a-function-from-the-app)."
           }
         ]
       }
@@ -1292,9 +1293,9 @@
     // dependency-direction.md lists both. Each regex matches a package and its subpaths, not a
     // relative path such as './y-axis', which a gitignore-style "y-*" group would.
     {
-      // The top-level ban on the data service's React client and a Convex component's hooks is
-      // lifted for a composition root and for a test, which counts as one. The overrides below
-      // replace this for the files they cover.
+      // The top-level ban on the data service's React client and its components is lifted for a
+      // composition root and for a test, which counts as one. The overrides below replace this for
+      // the files they cover, so a test in src/domain/ or src/services/ keeps that folder's ban.
       "files": [
         "app/**/route.ts",
         "app/**/page.tsx",
@@ -1303,6 +1304,25 @@
         "**/*.test.*"
       ],
       "rules": { "no-restricted-imports": "off" }
+    },
+    {
+      // A function mounts and calls a component, so convex/ may import one. It never needs the
+      // React client.
+      "files": ["convex/**"],
+      "excludeFiles": ["**/*.test.*"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^convex/react(-[^/]+)?(/.*)?$",
+                "message": "A function never imports the data service's React client. Only a composition root imports it: a route, page, layout or *.root.tsx. Elsewhere, declare what you need in your own terms and let the root pass it in (docs/engineering/convex.md#calling-a-function-from-the-app)."
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       // #94: no React, Next, icons, Yjs, sync providers, browser storage or server packages in the
@@ -1374,8 +1394,8 @@
                 "message": "src/services/ imports no UI or sync packages (docs/engineering/code-layout.md)."
               },
               {
-                "regex": "^(convex/react(-[^/]+)?|@convex-dev/[^/]+/react)(/.*)?$",
-                "message": "Only a composition root imports the data service's React client or a Convex component's hooks: a route, page, layout or *.root.tsx. Elsewhere, declare what you need in your own terms and let the root pass it in (docs/engineering/convex.md#calling-a-function-from-the-app)."
+                "regex": "^(convex/react(-[^/]+)?(/.*)?|@convex-dev/.+)$",
+                "message": "Only a composition root imports the data service's React client (convex/react) or one of its components (@convex-dev/<name>): a route, page, layout or *.root.tsx. Elsewhere, declare what you need in your own terms and let the root pass it in (docs/engineering/convex.md#calling-a-function-from-the-app)."
               }
             ]
           }
@@ -1385,6 +1405,7 @@
     {
       // #336: only src/sync/ and adapters name Yjs and Liveblocks, so their words stay there
       // (docs/engineering/naming.md). app/api/ holds the server's adapter, and tests build docs.
+      // Since the override after this one, it's the composition roots this one governs.
       "files": ["app/**"],
       "excludeFiles": ["app/api/**", "**/*.test.*"],
       "rules": {
@@ -1424,8 +1445,8 @@
                 "message": "Outside app/api/'s adapters, app/ doesn't name Yjs or Liveblocks. Declare the interface in your own terms and let the root pass in what src/sync/ gives; see docs/engineering/dependency-direction.md."
               },
               {
-                "regex": "^(convex/react(-[^/]+)?|@convex-dev/[^/]+/react)(/.*)?$",
-                "message": "Only a composition root imports the data service's React client or a Convex component's hooks: a route, page, layout or *.root.tsx. Elsewhere, declare what you need in your own terms and let the root pass it in (docs/engineering/convex.md#calling-a-function-from-the-app)."
+                "regex": "^(convex/react(-[^/]+)?(/.*)?|@convex-dev/.+)$",
+                "message": "Only a composition root imports the data service's React client (convex/react) or one of its components (@convex-dev/<name>): a route, page, layout or *.root.tsx. Elsewhere, declare what you need in your own terms and let the root pass it in (docs/engineering/convex.md#calling-a-function-from-the-app)."
               }
             ]
           }

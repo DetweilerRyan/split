@@ -73,8 +73,12 @@ jobs:
       - name: Storybook build
         # Builds every story with the app's Vite setup, so a story that no longer compiles fails here.
         run: npm run build-storybook
+      - name: Data service
+        # Fetches the program that runs the data service on this machine, as sandbox setup does, so
+        # the end-to-end tests download nothing.
+        run: env -u TZ CONVEX_AGENT_MODE=anonymous npx --no-install convex dev --once --codegen disable
       - name: End-to-end tests
-        # Playwright runs the data service beside the app, which Convex's CLI downloads here.
+        # Playwright runs the data service beside the app.
         run: npm run test:e2e
       - name: Service tests
         env:

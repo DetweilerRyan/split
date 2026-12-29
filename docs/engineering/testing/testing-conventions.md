@@ -106,7 +106,7 @@ Two kinds of test sit outside these projects:
   - the exchange-rate service;
   - the npm registry.
 
-  The suite must pass with no network access. Setup downloads the browser; a test never does. A [service test](service-testing.md) reaches a local copy of its service, never the real one.
+  The suite must pass with no network access. Setup downloads the browser, and the program that runs the data service; a test never does. A [service test](service-testing.md) reaches a local copy of its service, never the real one.
 
 - **Run only local programs and temporary files in a `.real.test.ts` or `.real.property.test.ts`,** whichever project runs it. Use a temporary directory, and clean it up.
 - **Set up every piece of state the test reads inside the test.** Never rely on files in the home folder, or on IndexedDB left by an earlier run. Clear `localStorage` before a test that reads it.
