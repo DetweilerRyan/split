@@ -3,7 +3,7 @@
 // docs/engineering/code-layout.md says, since no one suite owns it.
 
 /**
- * The ports the tests' backend listens on, for calls and for HTTP actions. Not `npm run convex`'s
+ * The ports the tests' backend listens on, for calls and for HTTP actions. Not `npm run data-service`'s
  * 3210 and 3211, so a published port of development's never reaches the tests' backend.
  */
 export const CONVEX_TEST_PORT = 3220;

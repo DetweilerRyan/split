@@ -44,27 +44,27 @@ const tapGuardSchema = settingText
   .transform((setting) => (setting === 'off' ? 'off' : 'on'));
 
 /**
- * The Convex deployment the browser and the server reach the rooms on: an `http://` or `https://`
+ * Where the browser and the server reach the data service: an `http://` or `https://`
  * URL, such as `https://<name>.convex.cloud`, or the local backend's `http://127.0.0.1:3210`.
  * Required: no room opens without it.
  */
-const convexUrlSchema = settingText.pipe(
+const dataServiceUrlSchema = settingText.pipe(
   z.url({
     protocol: /^https?$/,
     error:
-      "must be the Convex deployment's URL, such as https://<name>.convex.cloud, which `npm run convex` sets for the local backend",
+      "must be the data service's URL, such as https://<name>.convex.cloud, which `npm run data-service` sets on this machine",
   }),
 );
 
-/** The Convex deployment's URL, keyed by its variable's name, so an error names the variable. */
-const convexEnvSchema = z.object({ NEXT_PUBLIC_CONVEX_URL: convexUrlSchema });
+/** The data service's URL, keyed by its variable's name, so an error names the variable. */
+const dataServiceEnvSchema = z.object({ NEXT_PUBLIC_CONVEX_URL: dataServiceUrlSchema });
 
 /**
- * The Convex deployment's URL, checked. The browser's root and the server's each name the variable
+ * The data service's URL, checked. The browser's root and the server's each name the variable
  * in full, as `process.env.NEXT_PUBLIC_CONVEX_URL`, so both read the value the build inlined.
  */
-export function convexUrl(variables: EnvVariables): string {
-  const result = convexEnvSchema.safeParse(variables);
+export function dataServiceUrl(variables: EnvVariables): string {
+  const result = dataServiceEnvSchema.safeParse(variables);
   if (result.success) return result.data.NEXT_PUBLIC_CONVEX_URL;
   throw malformed(result.error.issues);
 }
@@ -137,12 +137,12 @@ const productionHostSchema = settingText.pipe(
 );
 
 /**
- * What a Vercel production or preview build needs: the Convex deployment's URL, and production's
+ * What a Vercel production or preview build needs: the data service's URL, and production's
  * host, so the home page can't show the local server's address on a deploy. Vercel sets the host
  * itself.
  */
 const deployedEnvSchema = z.object({
-  NEXT_PUBLIC_CONVEX_URL: convexUrlSchema,
+  NEXT_PUBLIC_CONVEX_URL: dataServiceUrlSchema,
   VERCEL_PROJECT_PRODUCTION_URL: productionHostSchema.refine((host) => host !== '', {
     error: 'must be set: Vercel sets it on production and preview builds',
   }),

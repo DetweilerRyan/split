@@ -1,5 +1,3 @@
-import type { ConvexReactClient } from 'convex/react';
-
 import type { RoomId } from '@/domain/room/roomId';
 
 import { api } from '../../../../convex/_generated/api';
@@ -8,11 +6,30 @@ import { api } from '../../../../convex/_generated/api';
 // room's composition root. It says what it gives in its own terms, since only a root imports
 // src/sync/: the root passes each to the room's sync, which takes exactly these shapes.
 
-/** What this reads of Convex's client. */
-type Client = Pick<
-  ConvexReactClient,
-  'watchQuery' | 'mutation' | 'connectionState' | 'subscribeToConnectionState'
->;
+/**
+ * What this reads of Convex's client, written out here, since only a composition root imports
+ * `convex/react`. The root passes Convex's client, and the compiler checks it against this.
+ */
+type Client = {
+  readonly watchQuery: (
+    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
+    query: typeof api.rooms.get,
+    args: { readonly roomId: string },
+  ) => {
+    readonly localQueryResult: () => ArrayBuffer | null | undefined;
+    readonly onUpdate: (listener: () => void) => () => void;
+  };
+  readonly mutation: (
+    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
+    mutation: typeof api.rooms.push,
+    args: { readonly roomId: string; readonly update: ArrayBuffer },
+  ) => Promise<unknown>;
+  readonly connectionState: () => {
+    readonly isWebSocketConnected: boolean;
+    readonly hasEverConnected: boolean;
+  };
+  readonly subscribeToConnectionState: (listener: () => void) => () => void;
+};
 
 /** What this reads of the browser: whether it's online, and when that changes. */
 type Browser = {

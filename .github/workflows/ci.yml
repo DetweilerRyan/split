@@ -74,7 +74,7 @@ jobs:
         # Builds every story with the app's Vite setup, so a story that no longer compiles fails here.
         run: npm run build-storybook
       - name: End-to-end tests
-        # Playwright runs Convex's own backend beside the app, which Convex's CLI downloads here.
+        # Playwright runs the data service beside the app, which Convex's CLI downloads here.
         run: npm run test:e2e
       - name: Service tests
         env:

@@ -33,7 +33,7 @@ Why [convex.md](convex.md) is as it is.
 ## Calling a function from the app
 
 - **Convex's generated code is imported only from `app/`.** `src/` may not import upward out of itself, and its layers take what they need as interfaces a composition root fills, as [Composition roots](composition-roots.md) says.
-- **`convex/react` is imported only in a composition root,** where Convex's React guide has any component call its hooks. Yjs and Liveblocks are held the same way: a component that calls `useQuery` knows which service keeps its data, and has to change when that does.
+- **`convex/react` and every Convex component's React entry are imported only in a composition root,** where Convex's React guide has any component call its hooks. Yjs and Liveblocks are held the same way: a component that calls `useQuery` knows which service keeps its data, and has to change when that does.
   - **Cost:** a module beside the root declares the part of Convex's client it uses in its own words, and the compiler checks the root's client against it.
 - **The room's document is watched with the client's `watchQuery`, and written with its `mutation`,** where Convex's React guide uses `useQuery` and `useMutation`. The room's sync isn't a component: it feeds a Yjs document, and outlives the screen that opened it, for the 5 seconds and 2 minutes [the room's root](../../app/r/[room]/_room-view/RoomView.root.tsx) gives. Who's in the room does come from a hook, the presence component's `usePresence`.
 - **The one client is kept on `globalThis`, made on first use,** where the guide makes it at the top of a module. Fast Refresh runs an edited module again, which would open a second client beside the first, as the root's own comment says, and the URL is checked when it's read.

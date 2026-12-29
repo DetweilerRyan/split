@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   checkDeployedEnv,
-  convexUrl,
+  dataServiceUrl,
   mcpServerUrl,
   parsePublicEnv,
   serverEnv,
@@ -225,7 +225,7 @@ describe('checkDeployedEnv', () => {
     }).toThrow(
       new Error(
         'A Vercel "production" build needs its environment. Some environment variables are malformed:\n' +
-          `- ${CONVEX_URL} must be the Convex deployment's URL, such as https://<name>.convex.cloud, which \`npm run convex\` sets for the local backend.\n` +
+          `- ${CONVEX_URL} must be the data service's URL, such as https://<name>.convex.cloud, which \`npm run data-service\` sets on this machine.\n` +
           HOST_MISSING,
       ),
     );
@@ -251,7 +251,7 @@ describe('checkDeployedEnv', () => {
         [CONVEX_URL]: 'wss://happy-otter-123.convex.cloud',
         [PRODUCTION_HOST]: 'split.detweiler.me',
       });
-    }).toThrow(`- ${CONVEX_URL} must be the Convex deployment's URL`);
+    }).toThrow(`- ${CONVEX_URL} must be the data service's URL`);
   });
 
   it('no longer needs a Liveblocks secret key', () => {
@@ -298,13 +298,13 @@ describe('checkDeployedEnv', () => {
   );
 });
 
-describe('convexUrl', () => {
+describe('dataServiceUrl', () => {
   it.each([
     'https://happy-otter-123.convex.cloud',
     'http://127.0.0.1:3210',
     '  http://127.0.0.1:3210  ',
   ])('gives the deployment at "%s", trimmed', (url) => {
-    expect(convexUrl({ [CONVEX_URL]: url })).toBe(url.trim());
+    expect(dataServiceUrl({ [CONVEX_URL]: url })).toBe(url.trim());
   });
 
   it.each([
@@ -315,6 +315,6 @@ describe('convexUrl', () => {
     'wss://happy-otter-123.convex.cloud',
     'ws://127.0.0.1:3210',
   ])('refuses "%s", naming the variable, since no room opens without it', (url) => {
-    expect(() => convexUrl({ [CONVEX_URL]: url })).toThrow(CONVEX_URL);
+    expect(() => dataServiceUrl({ [CONVEX_URL]: url })).toThrow(CONVEX_URL);
   });
 });

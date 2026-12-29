@@ -6,7 +6,7 @@ import { createMcpHandler } from 'mcp-handler';
 
 import { createParticipantId } from '@/domain/receipt/participantId';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
-import { convexUrl } from '@/env';
+import { dataServiceUrl } from '@/env';
 import { seedUpdate } from '@/sync/seedCodec';
 
 import { convexRoomHost } from '../_convex/convexRoomHost';
@@ -34,10 +34,10 @@ const guardConfig: GuardMcpConfig = { maxBodyBytes: 64 * 1024, limit: 30, window
 // The route is the composition root, so it reads the environment and the clock (#299). It reads
 // the environment on the first tool call, since `next build` runs without the secret. It names each
 // variable in full, so Next inlines the URL at build time, as it does in the browser, and both
-// reach the same Convex deployment.
+// reach the same deployment of the data service.
 const roomDeps: CreateReceiptRoomDeps = {
   provisioner: convexRoomHost(
-    () => convexUrl({ NEXT_PUBLIC_CONVEX_URL: process.env.NEXT_PUBLIC_CONVEX_URL }),
+    () => dataServiceUrl({ NEXT_PUBLIC_CONVEX_URL: process.env.NEXT_PUBLIC_CONVEX_URL }),
     (url) =>
       new ConvexHttpClient(url, {
         fetch: async (input, init) =>

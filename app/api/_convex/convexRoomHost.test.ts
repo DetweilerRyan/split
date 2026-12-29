@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createRoomId } from '@/domain/room/roomId';
-import { convexUrl } from '@/env';
+import { dataServiceUrl } from '@/env';
 
 import { api } from '../../../convex/_generated/api';
 import { ConvexNotSetUpError, convexRoomHost } from './convexRoomHost';
@@ -74,14 +74,14 @@ describe('a room host on Convex', () => {
 
   it("says the server isn't set up when the deployment's URL isn't set, on the first step, naming the setting", async () => {
     const { clientAt, madeFor } = fakeClients();
-    const host = convexRoomHost(() => convexUrl({}), clientAt);
+    const host = convexRoomHost(() => dataServiceUrl({}), clientAt);
 
     const failure = await host.create(roomId).catch((error: unknown) => error);
 
     expect(failure).toBeInstanceOf(ConvexNotSetUpError);
     expect(failure).toMatchObject({
       message:
-        "Some environment variables are malformed:\n- NEXT_PUBLIC_CONVEX_URL must be the Convex deployment's URL, such as https://<name>.convex.cloud, which `npm run convex` sets for the local backend.",
+        "Some environment variables are malformed:\n- NEXT_PUBLIC_CONVEX_URL must be the data service's URL, such as https://<name>.convex.cloud, which `npm run data-service` sets on this machine.",
     });
     expect(host.isNotSetUp(failure)).toBe(true);
     expect(madeFor).toEqual([]);
