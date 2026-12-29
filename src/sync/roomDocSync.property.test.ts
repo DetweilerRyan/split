@@ -2,6 +2,8 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
+import { fakeScheduler } from '@/utils/scheduler.testing';
+
 import { syncRoomDoc } from './roomDocSync';
 import { fakeRoomDocServer, peopleIn } from './roomDocSync.testing';
 
@@ -53,7 +55,12 @@ describe('phones syncing one room', () => {
           const doc = new Y.Doc();
           // Yjs picks an id at random, and the same input should make the same documents each run.
           doc.clientID = clientID;
-          const sync = syncRoomDoc(doc, server, { serverDoc: () => {}, refused: () => {} });
+          const sync = syncRoomDoc(
+            doc,
+            server,
+            { serverDoc: () => {}, refused: () => {}, failed: () => {} },
+            fakeScheduler(),
+          );
           return { doc, sync };
         });
 
