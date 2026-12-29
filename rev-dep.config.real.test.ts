@@ -247,24 +247,34 @@ describe('.rev-dep.config.jsonc', () => {
     },
   );
 
-  it('fails a function in convex/ that imports the app, its UI, its services or a phone’s sync', () => {
+  it('fails a function in convex/ that imports anything but convex/, src/domain/ and src/utils/', () => {
+    const outside = [
+      'app/r/page',
+      'src/components/Button',
+      'src/hooks/useThing',
+      'src/services/api',
+      'src/sync/store',
+      'scripts/tool',
+      'e2e/steps',
+    ];
     const { status, output } = check({
-      ...targets(['app/r/page', 'src/components/Button', 'src/services/api', 'src/sync/store']),
-      'convex/app.ts': "import { o } from '../app/r/page.ts';\nexport const a = o;\n",
-      'convex/ui.ts': "import type { O } from '@/components/Button';\nexport type T = O;\n",
-      'convex/model/services.ts': "export { o } from '../../src/services/api.ts';\n",
-      'convex/model/sync.ts': "import { o } from '@/sync/store';\nexport const s = o;\n",
+      ...targets(outside),
+      ...Object.fromEntries(
+        outside.map((path, index) => [
+          `convex/model/imports${index}.ts`,
+          `import { o } from '../../${path}.ts';\nexport const i${index} = o;\n`,
+        ]),
+      ),
+      'convex/typeonly.ts': "import type { O } from '@/components/Button';\nexport type T = O;\n",
+      'convex/reexport.ts': "export { o } from '../src/services/api.ts';\n",
     });
 
     expect(status).toBe(1);
-    for (const [file, target] of [
-      ['app', 'app/r/page.ts'],
-      ['ui', 'src/components/Button.ts'],
-      ['model/services', 'src/services/api.ts'],
-      ['model/sync', 'src/sync/store.ts'],
-    ]) {
-      expect(output).toContain(`convex/${file}.ts -> ${target} (NOT ALLOWED)`);
+    for (const [index, path] of outside.entries()) {
+      expect(output).toContain(`convex/model/imports${index}.ts -> ${path}.ts (NOT ALLOWED)`);
     }
+    expect(output).toContain('convex/typeonly.ts -> src/components/Button.ts (NOT ALLOWED)');
+    expect(output).toContain('convex/reexport.ts -> src/services/api.ts (NOT ALLOWED)');
   });
 
   it('lets the app, a route and a function use the code generated in convex/_generated/', () => {

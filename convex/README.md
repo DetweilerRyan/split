@@ -22,14 +22,14 @@ A document and an update cross as bytes, as Yjs encodes them.
 
 - **Keep what the server decides in `model/`, and what stores it in the function,** as [Convex](../docs/engineering/convex.md#writing-a-function) says.
 - **Check a room id with `parseRoomId` before writing under it.**
-- **Answer a refusal with one of `model/rooms.ts`'s codes,** which a caller reads to tell which.
+- **Answer a refusal with one of `model/rooms.ts`'s codes,** so a caller can tell which.
 - **Refuse an update the document can't take whole,** with `UPDATE_IS_INCOMPLETE`. Yjs would hold back the part that depends on edits it lacks. The server would then store that part, and send it to every phone for good.
 
 ## What it doesn't do
 
 By decision, with the reason in [the sidecar](README.meta.md):
 
-- **Tell who calls it.** Anyone who knows a room's id can read the room and write anything to it.
+- **Tell who calls it.** Anyone who knows a room's id can read the room and write anything to it. That includes a forged update that makes the server discard one phone's later edits while answering that it took them.
 - **Limit who makes a room.**
 - **Send a phone only what it lacks.** Each change sends every watching phone the whole document.
 - **Hold a room over `MOST_ROOM_BYTES`,** which [`model/rooms.ts`](model/rooms.ts) sets. `push` refuses the update that would pass it.
@@ -39,6 +39,7 @@ Not built yet:
 - **Limit how often it's called** ([#537](https://github.com/DetweilerRyan/split/issues/537)).
 - **Delete old rooms.**
 - **Forget what was deleted.** Yjs drops a deleted value's content and keeps a marker for it.
+- **Refuse bytes that aren't an update in Yjs's first encoding.** Its second encoding, and bytes after a whole update, are taken as an update that changes nothing.
 
 ## Testing
 

@@ -102,7 +102,7 @@ export type Lookup = {
 
 /** What a stop runs: the files each run is given, and the changed files oxCrap scores. */
 export type Plan = {
-  /** For `vitest related` in the `unit` project, then the `real` one. */
+  /** For `vitest related` in the `unit` and `data-service` projects, then the `real` one. */
   readonly unit: readonly string[];
   /** For `vitest run` in the `unit` and `browser` projects. */
   readonly beside: readonly string[];
