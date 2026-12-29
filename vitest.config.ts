@@ -18,7 +18,7 @@ import { serveInstalledPackages } from './scripts/serve-installed-packages';
 // time; `<module>.real.test.ts` and `<module>.real.property.test.ts` run in Node with
 // real programs and files, and every other `<module>.test.ts(x)` runs in Node,
 // `<module>.property.test.ts` included, apart from those in convex/, which run in a project of their
-// own, `convex`. Only the unit and convex projects and the browser project's Chromium run count
+// own, `data-service`. Only the unit and data-service projects and the browser project's Chromium run count
 // towards the coverage report oxCrap reads: `npm test` runs `real`, `polyfill` and the
 // WebKit run in a second pass with coverage off, as
 // docs/engineering/testing/crap-testing-practices.md says, since V8's coverage reads only
@@ -33,8 +33,8 @@ const browserTests = ['**/*.browser.test.ts', '**/*.browser.test.tsx'] as const;
 const motionTests = ['**/*.motion.browser.test.ts', '**/*.motion.browser.test.tsx'] as const;
 const realTests = ['**/*.real.test.ts', '**/*.real.property.test.ts'] as const;
 const serviceTests = ['**/*.service.test.ts'] as const;
-// The Convex functions' tests, which run in a project of their own.
-const convexTests = ['convex/**/*.test.ts'] as const;
+// The tests of the data service's functions, in convex/, which run in a project of their own.
+const dataServiceTests = ['convex/**/*.test.ts'] as const;
 // Branch worktrees live inside the checkout (docs/delivery/starting-work.md). Without this, a
 // run from one checkout also runs every worktree's copy of the tests.
 const ignored = [
@@ -183,7 +183,13 @@ export default defineConfig({
           name: 'unit',
           environment: 'node',
           include: ['**/*.test.ts', '**/*.test.tsx'],
-          exclude: [...ignored, ...browserTests, ...realTests, ...serviceTests, ...convexTests],
+          exclude: [
+            ...ignored,
+            ...browserTests,
+            ...realTests,
+            ...serviceTests,
+            ...dataServiceTests,
+          ],
           // Soaks property tests when PROPERTY_SOAK_SECONDS is set, and replays an input when
           // PROPERTY_SEED is; otherwise does nothing.
           // docs/engineering/testing/property-testing.md says when to soak;
@@ -194,11 +200,11 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          // The Convex functions' tests, in the environment Convex's guide to convex-test names
+          // The tests of the data service's functions, in the environment their guide names
           // (docs/engineering/convex.md).
-          name: 'convex',
+          name: 'data-service',
           environment: 'edge-runtime',
-          include: [...convexTests],
+          include: [...dataServiceTests],
           exclude: ignored,
           setupFiles: ['scripts/property-soak/property-soak.setup.ts'],
         },

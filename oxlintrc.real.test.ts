@@ -110,6 +110,14 @@ const providers = [
   '@liveblocks/client',
   '@liveblocks/client/internal',
 ];
+// The data service's packages, which the domain may not import. The app may, since that's where
+// its generated code is used, in a component and in a route alike.
+const dataService = [
+  'convex/values',
+  'convex/react',
+  'convex-helpers',
+  '@convex-dev/presence/react',
+];
 const sync = [...yjs, ...providers];
 const storage = ['idb', 'idb-keyval', 'localforage', 'dexie/dist/dexie.mjs'];
 const server = ['next/server', '@vercel/functions', 'mcp-handler', '@modelcontextprotocol/server'];
@@ -118,7 +126,7 @@ const lookalikes = ['zod', 'reactive', 'next-intl', 'yjs-helpers', './y-axis', '
 
 describe('.oxlintrc.json’s package bans', () => {
   it('refuses UI, Yjs, sync-provider, browser-storage and server packages in src/domain/', () => {
-    const banned = [...ui, ...sync, ...storage, ...server];
+    const banned = [...ui, ...sync, ...dataService, ...storage, ...server];
 
     expect(lint(importsOf('src/domain', banned))).toEqual({
       status: 1,
@@ -172,7 +180,7 @@ describe('.oxlintrc.json’s package bans', () => {
   });
 
   it('refuses UI, sync-provider, browser-storage and server packages in src/domain/room/', () => {
-    const banned = [...ui, ...providers, ...storage, ...server];
+    const banned = [...ui, ...providers, ...dataService, ...storage, ...server];
 
     expect(lint(importsOf('src/domain/room', banned))).toEqual({
       status: 1,
@@ -222,6 +230,17 @@ describe('.oxlintrc.json’s package bans', () => {
     const allowed = [...ui, ...storage, ...server, ...lookalikes];
 
     expect(lint(importsOf('app/r', allowed))).toEqual({ status: 0, problems: [] });
+  });
+
+  it('lets the app, its routes, src/sync/ and src/services/ import the data service’s packages', () => {
+    expect(
+      lint({
+        ...importsOf('app/r/[room]/_room-view', dataService),
+        ...importsOf('app/api/rooms', dataService),
+        ...importsOf('src/sync', dataService),
+        ...importsOf('src/services', dataService),
+      }),
+    ).toEqual({ status: 0, problems: [] });
   });
 
   it('lets app/api/ and the app’s tests import sync packages', () => {
@@ -1296,6 +1315,7 @@ describe('naming/no-library-words, from scripts/lint/naming.ts', () => {
       [`${folder}/h.ts`]: "export const status = z.enum(['online', 'disconnected']);\n",
       [`${folder}/i.ts`]: "export const gone = z.literal('disconnected');\n",
       [`${folder}/j.ts`]: "export const statuses = ['online', 'disconnected'] as const;\n",
+      [`${folder}/k.ts`]: 'export const convexRoom = 1;\n',
     };
   }
 
@@ -1311,7 +1331,7 @@ describe('naming/no-library-words, from scripts/lint/naming.ts', () => {
         'src/domain/room/a.test.ts': 'export const peers: readonly string[] = [];\n',
       }),
     ).toEqual(
-      ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'a.test']
+      ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'a.test']
         .map((name) => `src/domain/room/${name}.ts:1 [naming(no-library-words)]`)
         .toSorted(),
     );

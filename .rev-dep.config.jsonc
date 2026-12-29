@@ -33,6 +33,13 @@
           "pattern": "src/sync/**/*",
           "allow": ["src/sync/**/*", "src/domain/**/*", "src/utils/**/*"],
         },
+        // The data service's functions, which run on its servers: nothing of the app, its UI or a
+        // phone's sync.
+        {
+          "name": "convex-imports-convex-domain-and-utils",
+          "pattern": "convex/**/*",
+          "allow": ["convex/**/*", "src/domain/**/*", "src/utils/**/*"],
+        },
       ],
       // Server-only code under app/api/, such as app/api/_liveblocks/, which holds the Liveblocks
       // secret key's calls: nothing outside app/api/ may import it, so it can't reach a browser

@@ -1,6 +1,6 @@
 # Convex
 
-How SplitSmart uses Convex: its functions, tables, components and clients, and the tests and lint rules for them. What the functions in `convex/` do is in [that folder's README](../../convex/README.md).
+How SplitSmart writes code for Convex, which runs [the data service](../../convex/README.md): its functions, tables and components, and the tests and lint rules for them. What the data service does for the app is in [that folder's README](../../convex/README.md).
 
 ## Convex's guides
 
@@ -10,31 +10,48 @@ Convex's own instructions for coding agents are [`node_modules/convex/AGENTS.md`
 - **For a component, read the README it ships,** at `node_modules/@convex-dev/<name>/README.md`.
 - **Follow a guide over what you remember of Convex.** Its APIs, conventions and recommended components change between versions.
 - **For a function or a table, follow [Best practices](../../node_modules/convex/docs/understanding/best-practices/best-practices.mdx) and [Other recommendations](../../node_modules/convex/docs/understanding/best-practices/other-recommendations.mdx).**
-- **Where this repository does something another way than a guide, [this document's sidecar](convex.meta.md#departures-from-convexs-guides) lists it with its reason.** Add an entry there before departing from a guide.
-- **Keep `aiFiles` off in [`convex.json`](../../convex.json),** so Convex's CLI writes no block of its own into `AGENTS.md`. This section takes its place.
 
-## Running a backend
+## Where this repository does it another way
 
-Convex's CLI runs Convex's own backend on this machine, with no account. It keeps the backend's data in `.convex/`, and writes its address to `.env.local`. Git ignores both.
+Do each of these, where a guide says otherwise:
 
-- **`npm run convex` runs it until stopped,** at `http://127.0.0.1:3210`. It deploys `convex/` to it, and writes the generated code again, each time a file there changes.
-- **`npm run convex:codegen` runs it once,** to write the generated code. Run it after adding, removing or renaming a file in `convex/`, or updating `convex` or a component, unless `npm run convex` is running.
-- **Run one at a time, in one checkout at a time.** Convex's CLI keeps one local backend for a project, and `npm run convex` takes fixed ports.
-- **Both unset `TZ`,** which the sandbox sets and the backend won't start with.
-- **Sandbox setup fetches the backend,** so neither command downloads it: [`scripts/prepare-sandbox.sh`](../../scripts/prepare-sandbox.sh) runs it once.
+- **Run Convex's CLI through the npm scripts [below](#running-the-data-service-on-this-machine),** never as a bare `npx convex dev`.
+- **Keep the lint rules listed in [`.oxlintrc.json`](../../.oxlintrc.json),** not in an `oxlint.config.ts`.
+- **Keep [`convex/tsconfig.json`](../../convex/tsconfig.json) extending the repository's.**
+- **Keep `aiFiles` off in [`convex.json`](../../convex.json),** so Convex's CLI writes no block of its own into `AGENTS.md`. "Convex's guides" above takes its place.
+- **Before departing from a guide in another way, add the instruction here and its reason to [the sidecar](convex.meta.md).**
+
+## Where its name goes
+
+- **Name Convex only in `convex/`, its settings, the code that calls it, and this document.** Everywhere else, say what it does for the app: it's the data service. [Naming](naming.md#a-domain-states-name) has the rule.
+
+## Writing a function
+
+- **Keep what a function decides in plain TypeScript under [`convex/model/`](../../convex/model/), and its `query` or `mutation` short,** as Best practices says under "Use helper functions to write shared code".
+- **Import nothing from the app, its UI, `src/services/` or `src/sync/` in `convex/`.** [Dependency direction](dependency-direction.md#the-rules) has the rule. `src/domain/` and `src/utils/` are allowed.
+
+## Running the data service on this machine
+
+Convex's CLI runs Convex's own backend here, with no account. It keeps the backend's data in `.convex/`, and writes its address to `.env.local`. Git ignores both.
+
+- **`npm run data-service` runs it until stopped,** at `http://127.0.0.1:3210`. It deploys `convex/` to it, and writes the generated code again, each time a file there changes.
+- **`npm run convex:codegen` runs it once,** to write the generated code. Run it after adding, removing or renaming a file in `convex/`, or updating `convex` or a component, unless `npm run data-service` is running.
+- **Run one at a time, in one checkout at a time.**
 
 ## Lint
 
-`npm run lint` runs Convex's recommended rules on `convex/`, from `@convex-dev/eslint-plugin`, at the levels the plugin gives them. Convex's [linting guide](../../node_modules/convex/docs/linting/overview.mdx) says what each rule wants.
+`npm run lint` runs Convex's recommended rules on `convex/`, from `@convex-dev/eslint-plugin`. Convex's [linting guide](../../node_modules/convex/docs/linting/overview.mdx) says what each rule wants.
 
-- **Fix what a rule reports.** Disable one only on the line it flags, with a comment saying why the rule doesn't fit there, as for any rule.
-- **After updating the plugin, bring the list in [`.oxlintrc.json`](../../.oxlintrc.json) in line with it.** A test in [`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts) fails while the two differ.
+- **After updating the plugin, bring the list in `.oxlintrc.json` in line with it.** A test in [`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts) fails while the two differ.
 
 ## Tests
 
-- **Test a function with `convex-test`,** in a `*.test.ts` file beside it in `convex/`, as [Convex's guide to it](../../node_modules/convex/docs/testing/convex-test.mdx) shows. Its "Limitations" says what such a test can't show.
-- **Tests in `convex/` run in Vitest's `convex` project,** in the `edge-runtime` environment that guide names. `npm test` runs it.
+- **Test what `convex/model/` decides directly,** in a `*.test.ts` file beside it, with no Convex in the test.
+- **Test a function with `convex-test`,** in a `*.test.ts` file beside it, as [Convex's guide to it](../../node_modules/convex/docs/testing/convex-test.mdx) shows. Its "Limitations" says what such a test can't show.
+- **Pass `convexTest` the file's own `import.meta.glob`,** the guide's first example.
+
+[Testing conventions](testing/testing-conventions.md#which-project-a-test-belongs-in) says which Vitest project runs them.
 
 ## Changing this document
 
-The reasons for these rules, and where the repository departs from a Convex guide, are in [convex.meta.md](convex.meta.md). Read it only when changing or questioning a rule here.
+The reasons for these rules are in [convex.meta.md](convex.meta.md). Read it only when changing or questioning a rule here.

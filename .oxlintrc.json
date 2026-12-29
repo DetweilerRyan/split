@@ -1288,8 +1288,8 @@
           {
             "patterns": [
               {
-                "regex": "^(react|react-dom|next|lucide-react|yjs|y-[^/]+|@liveblocks/[^/]+|idb|idb-keyval|localforage|dexie|@vercel/functions|mcp-handler|@modelcontextprotocol/[^/]+)(/.*)?$",
-                "message": "src/domain/ imports only src/domain/, src/utils/ and plain libraries such as zod: no UI, Yjs, sync provider, browser storage or server packages. Only src/domain/room/ may import yjs (docs/engineering/code-layout.md)."
+                "regex": "^(react|react-dom|next|lucide-react|yjs|y-[^/]+|@liveblocks/[^/]+|convex|convex-[^/]+|@convex-dev/[^/]+|idb|idb-keyval|localforage|dexie|@vercel/functions|mcp-handler|@modelcontextprotocol/[^/]+)(/.*)?$",
+                "message": "src/domain/ imports only src/domain/, src/utils/ and plain libraries such as zod: no UI, Yjs, sync provider, data service, browser storage or server packages. Only src/domain/room/ may import yjs (docs/engineering/code-layout.md)."
               }
             ]
           }
@@ -1307,6 +1307,7 @@
               "clientId",
               "disconnected",
               "liveblocks",
+              "convex",
               "yjs"
             ]
           }
@@ -1323,8 +1324,8 @@
           {
             "patterns": [
               {
-                "regex": "^(react|react-dom|next|lucide-react|y-[^/]+|@liveblocks/[^/]+|idb|idb-keyval|localforage|dexie|@vercel/functions|mcp-handler|@modelcontextprotocol/[^/]+)(/.*)?$",
-                "message": "src/domain/room/ imports only src/domain/, src/utils/, yjs and plain libraries such as zod: no UI, sync provider, browser storage or server packages (docs/engineering/code-layout.md)."
+                "regex": "^(react|react-dom|next|lucide-react|y-[^/]+|@liveblocks/[^/]+|convex|convex-[^/]+|@convex-dev/[^/]+|idb|idb-keyval|localforage|dexie|@vercel/functions|mcp-handler|@modelcontextprotocol/[^/]+)(/.*)?$",
+                "message": "src/domain/room/ imports only src/domain/, src/utils/, yjs and plain libraries such as zod: no UI, sync provider, data service, browser storage or server packages (docs/engineering/code-layout.md)."
               }
             ]
           }

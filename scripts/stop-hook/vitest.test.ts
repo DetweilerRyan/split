@@ -10,7 +10,7 @@ describe('argumentsOf', () => {
       '--project',
       'unit',
       '--project',
-      'convex',
+      'data-service',
       '--coverage.enabled=false',
       '--passWithNoTests',
       'src/a.ts',
@@ -27,7 +27,7 @@ describe('argumentsOf', () => {
       '--project',
       'unit',
       '--project',
-      'convex',
+      'data-service',
       '--passWithNoTests',
       '--coverage.reportsDirectory=/work/unit',
       '--reporter=json',
@@ -62,9 +62,9 @@ describe('RUNS', () => {
     );
 
     expect(chosen).toStrictEqual([
-      ['unit', 'convex'],
+      ['unit', 'data-service'],
       ['real'],
-      ['unit', 'convex', 'browser (chromium)'],
+      ['unit', 'data-service', 'browser (chromium)'],
       ['vitest.tooling.config.ts'],
       ['vitest.tooling-real.config.ts'],
       ['vitest.tooling-real.config.ts'],

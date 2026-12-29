@@ -21,7 +21,7 @@ export type VitestRun = { readonly tests: string; readonly args: readonly string
 export const RUNS = {
   unit: {
     tests: 'The unit tests the changes affect',
-    args: ['related', '--run', '--project', 'unit', '--project', 'convex', OFF, QUIET],
+    args: ['related', '--run', '--project', 'unit', '--project', 'data-service', OFF, QUIET],
   },
   real: {
     tests: 'The real tests the changes affect',
@@ -34,7 +34,7 @@ export const RUNS = {
       '--project',
       'unit',
       '--project',
-      'convex',
+      'data-service',
       '--project',
       'browser (chromium)',
       OFF,

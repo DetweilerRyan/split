@@ -49,6 +49,7 @@ const ruled: Readonly<Record<string, string>> = {
   'src/utils/keep.ts': keep,
   'src/services/keep.ts': keep,
   'src/sync/keep.ts': keep,
+  'convex/keep.ts': keep,
   'app/api/_keep/keep.ts': keep,
   'app/keep/route.ts': keep,
   'app/keep/page.tsx': keep,
@@ -245,6 +246,55 @@ describe('.rev-dep.config.jsonc', () => {
       expect(output).not.toContain('Config lint: no issues');
     },
   );
+
+  it('fails a function in convex/ that imports the app, its UI, its services or a phone’s sync', () => {
+    const { status, output } = check({
+      ...targets(['app/r/page', 'src/components/Button', 'src/services/api', 'src/sync/store']),
+      'convex/app.ts': "import { o } from '../app/r/page.ts';\nexport const a = o;\n",
+      'convex/ui.ts': "import type { O } from '@/components/Button';\nexport type T = O;\n",
+      'convex/model/services.ts': "export { o } from '../../src/services/api.ts';\n",
+      'convex/model/sync.ts': "import { o } from '@/sync/store';\nexport const s = o;\n",
+    });
+
+    expect(status).toBe(1);
+    for (const [file, target] of [
+      ['app', 'app/r/page.ts'],
+      ['ui', 'src/components/Button.ts'],
+      ['model/services', 'src/services/api.ts'],
+      ['model/sync', 'src/sync/store.ts'],
+    ]) {
+      expect(output).toContain(`convex/${file}.ts -> ${target} (NOT ALLOWED)`);
+    }
+  });
+
+  it('lets the app, a route and a function use the code generated in convex/_generated/', () => {
+    const { status } = check({
+      'convex/_generated/api.ts':
+        "import type * as rooms from '../rooms.ts';\nexport const api = {} as { rooms: typeof rooms };\n",
+      'convex/_generated/server.ts': 'export const query = 1;\n',
+      'convex/rooms.ts':
+        "import { query } from './_generated/server.ts';\nexport const get = query;\n",
+      'app/r/view.root.tsx':
+        "import { api } from '../../convex/_generated/api.ts';\nexport const a = api;\n",
+      'app/r/_view/list.tsx':
+        "import { api } from '../../../convex/_generated/api.ts';\nexport const b = api;\n",
+      'app/api/rooms/route.ts':
+        "import { api } from '../../../convex/_generated/api.ts';\nexport const c = api;\n",
+    });
+
+    expect(status).toBe(0);
+  });
+
+  it('lets convex/ import its own files, src/domain/ and src/utils/', () => {
+    const { status } = check({
+      ...targets(['src/domain/room', 'src/utils/text']),
+      'convex/model/merge.ts': 'export const m = 1;\n',
+      'convex/rooms.ts':
+        "import { o } from '../src/domain/room.ts';\nimport { o as q } from '@/utils/text';\nimport { m } from './model/merge.ts';\nexport const all = [o, q, m];\n",
+    });
+
+    expect(status).toBe(0);
+  });
 
   it('leaves files outside the ruled folders free to import from anywhere', () => {
     const { status } = check({
