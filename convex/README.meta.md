@@ -16,7 +16,7 @@
   - **Reopen when:** the list must hold more than the component can, or must be trusted.
 - **No limit on how many may be in a room.** The component has none of its own to enforce.
 - **`heartbeat` checks its arguments, where the component's README passes them straight on.** The component (0.4.1, read on 2026-12-24) checks none. An interval of `Infinity` or `NaN` made its one worker throw about once a minute for good on `convex-test` that day, and a person in another room then took 32 to 57 seconds to go offline, where 25 is right.
-  - **Cost:** a phone can't choose an interval outside 1 to 60 seconds, or an id over 300 characters. The app's ids are 53.
+  - **Cost:** a phone can't choose an interval outside 1 to 60 seconds, or an id over 300 characters. On 2026-12-29 a person's id was 53 characters, and a browser's anonymous id 59.
   - **Not tested:** that the interval given is the one the component uses. Seeing a person go offline needs Vitest's fake timers, which the repository's lint refuses.
 
 ## The room's document
