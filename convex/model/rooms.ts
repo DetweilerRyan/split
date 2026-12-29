@@ -13,12 +13,6 @@ export const UPDATE_IS_INCOMPLETE = 'update-is-incomplete';
 /** The room's document would pass `MOST_ROOM_BYTES`. */
 export const ROOM_IS_TOO_LARGE = 'room-is-too-large';
 
-/** Each reason the server gives for refusing a change to a room, as the code a caller reads. */
-export type RoomRefusal =
-  | typeof ROOM_EXISTS
-  | typeof UPDATE_IS_INCOMPLETE
-  | typeof ROOM_IS_TOO_LARGE;
-
 /**
  * The most a room's document may take, in bytes: well under the 1 MiB Convex holds in one row, so
  * a room that would pass it is refused with a code a caller can read.
@@ -29,7 +23,10 @@ export const MOST_ROOM_BYTES = 768 * 1024;
 export type Merge =
   | { readonly kind: 'unchanged' }
   | { readonly kind: 'merged'; readonly doc: ArrayBuffer }
-  | { readonly kind: 'refused'; readonly refusal: RoomRefusal };
+  | {
+      readonly kind: 'refused';
+      readonly refusal: typeof UPDATE_IS_INCOMPLETE | typeof ROOM_IS_TOO_LARGE;
+    };
 
 /** Yjs reads and writes a `Uint8Array`; the document is kept as an `ArrayBuffer` of exactly it. */
 function bufferOf(bytes: Readonly<Uint8Array>): ArrayBuffer {

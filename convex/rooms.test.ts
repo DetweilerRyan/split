@@ -150,6 +150,20 @@ describe('making a room', () => {
     expect(await room.people()).toEqual({ a: 'Ana' });
   });
 
+  it('holds the merged document, not the bytes it was sent', async () => {
+    const room = backend().room();
+    // A phone that kept what it deleted sends more than the room needs to hold.
+    const phone = new Y.Doc({ gc: false });
+    phone.getMap('people').set('big', 'x'.repeat(10_000));
+    phone.getMap('people').delete('big');
+    const update = Y.encodeStateAsUpdate(phone);
+
+    await room.create(update);
+
+    expect(update.byteLength).toBeGreaterThan(10_000);
+    expect((await room.stored())?.byteLength).toBeLessThan(1000);
+  });
+
   it('makes an empty room from an empty document', async () => {
     const room = backend().room();
     await room.create(Y.encodeStateAsUpdate(new Y.Doc()));
@@ -195,6 +209,16 @@ describe('what the server refuses', () => {
     await expect(room.push(laterEditAlone())).rejects.toMatchObject({
       data: UPDATE_IS_INCOMPLETE,
     });
+    expect(await room.people()).toEqual({ a: 'Ana' });
+  });
+
+  it('refuses an update only part of which it can take, and keeps none of it', async () => {
+    const room = backend().room();
+    await room.send(docWith({ a: 'Ana' }));
+
+    await expect(
+      room.push(Y.mergeUpdates([Y.encodeStateAsUpdate(docWith({ z: 'Zed' })), laterEditAlone()])),
+    ).rejects.toMatchObject({ data: UPDATE_IS_INCOMPLETE });
     expect(await room.people()).toEqual({ a: 'Ana' });
   });
 

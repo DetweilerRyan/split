@@ -1617,6 +1617,16 @@ describe("Convex's recommended rules, from @convex-dev/eslint-plugin", () => {
     ]);
   });
 
+  it('leave the generated code alone, which no rule here is run on', () => {
+    expect(
+      lint({
+        'convex/_generated/server.ts': `${careless}export var anything: any;\n`,
+        // A file to lint, since oxlint fails a run that finds none.
+        'convex/schema.ts': 'export const tables = 1;\n',
+      }),
+    ).toEqual({ status: 0, problems: [] });
+  });
+
   it('leave code outside convex/ alone', () => {
     expect(convexProblems({ 'src/sync/rooms.ts': careless, 'app/rooms.ts': careless })).toEqual([]);
   });

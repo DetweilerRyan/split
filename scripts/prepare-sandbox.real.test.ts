@@ -16,7 +16,7 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 
 const script = fileURLToPath(new URL('./prepare-sandbox.sh', import.meta.url));
 
-// A repository with this script, a fake dependency setup beside it, and a fake Docker, Convex and apt, on a
+// A repository with this script, a fake dependency setup beside it, and a fake Docker, data service CLI and apt, on a
 // machine that has stress-ng only once apt installs it.
 function fixture() {
   const cwd = mkdtempSync(join(tmpdir(), 'splitsmart-sandbox-'));
@@ -44,10 +44,10 @@ esac
     { mode: 0o755 },
   );
   // Convex's CLI, through npx: records each run, with the time zone and the agent mode it was
-  // given, says something on standard error as the real one does, and fails while fail-convex exists.
+  // given, says something on standard error as the real one does, and fails while fail-data-service exists.
   writeFileSync(
     join(cwd, 'bin/npx'),
-    '#!/bin/sh\necho "npx $* with TZ ${TZ-unset}, as ${CONVEX_AGENT_MODE-nobody}" >> calls\necho "what the CLI said" >&2\n[ ! -f fail-convex ]\n',
+    '#!/bin/sh\necho "npx $* with TZ ${TZ-unset}, as ${CONVEX_AGENT_MODE-nobody}" >> calls\necho "what the CLI said" >&2\n[ ! -f fail-data-service ]\n',
     {
       mode: 0o755,
     },
@@ -84,7 +84,8 @@ echo "apt-get $* with $(cat "$APT_CONFIG")" >> calls
 }
 
 const quick = '-o Acquire::http::Timeout=10 -o Acquire::https::Timeout=10';
-const convexCall = 'npx convex dev --once --codegen disable with TZ unset, as anonymous\n';
+const dataServiceCall =
+  'npx --no-install convex dev --once --codegen disable with TZ unset, as anonymous\n';
 const aptCalls = `apt-get update -qq ${quick} with the apt configuration
 apt-get install -y --no-install-recommends ${quick} stress-ng with the apt configuration
 `;
@@ -105,7 +106,7 @@ describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
       stderr: '',
     });
     expect(calls()).toBe(
-      `dependencies\n${aptCalls}pull --quiet example/dev-server@sha256:abc\n${convexCall}dependencies\n${convexCall}`,
+      `dependencies\n${aptCalls}pull --quiet example/dev-server@sha256:abc\n${dataServiceCall}dependencies\n${dataServiceCall}`,
     );
   });
 
@@ -135,13 +136,13 @@ describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
 
   it('fails when the data service cannot be run, and runs it on the next run', () => {
     const { cwd, run } = fixture();
-    writeFileSync(join(cwd, 'fail-convex'), '');
+    writeFileSync(join(cwd, 'fail-data-service'), '');
     expect(run()).toMatchObject({
       status: 1,
       stdout: "stress-ng installed.\nLiveblocks' dev server image pulled.\n",
       stderr: 'what the CLI said\nERROR: could not run the data service.\n',
     });
-    rmSync(join(cwd, 'fail-convex'));
+    rmSync(join(cwd, 'fail-data-service'));
     expect(run()).toMatchObject({
       status: 0,
       stdout:

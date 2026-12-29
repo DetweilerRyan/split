@@ -26,7 +26,7 @@ capabilities:
           - ghcr.io:443
           - pkg-containers.githubusercontent.com:443
           # The data service, which is Convex's own backend: scripts/prepare-sandbox.sh downloads it,
-          # once, for `npm run data-service` and `npm run convex:codegen` to run on this machine: Convex's CLI asks the first
+          # once, for `npm run data-service` and `npm run data-service:codegen` to run on this machine: Convex's CLI asks the first
           # host which version to get, and GitHub sends a release's download on to the second.
           - version.convex.dev:443
           - release-assets.githubusercontent.com:443

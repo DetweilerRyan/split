@@ -40,6 +40,15 @@ Why [naming.md](naming.md)'s rules are as they are. Read it only when changing o
 - **What would reopen it:** a library whose states are the domain's own, such that translating them adds nothing but a copy of the same words.
 - **Comments are covered, and a lint rule checks names,** from [#336](https://github.com/DetweilerRyan/split/issues/336) on 2026-12-10. The owner asked for the rule over the domain's identifiers, and left open whether the naming rule covers comments. [The rule's sidecar](../../scripts/lint/naming.meta.md) has both.
 
+## A service's name
+
+- **A service is named for what it does for the app, outside its own machinery.** A document, a script or a test project named for a product has to be renamed when the product changes, and teaches a reader a vendor where they need an outcome. Convex's name had reached the domain's comments, a test project, a script and sandbox setup's messages within one pull request, as a review of [#533](https://github.com/DetweilerRyan/split/pull/533) found on 2026-12-29.
+  - **Option not taken: "room server".** Rooms are all the service keeps on 2026-12-29, and the name would be wrong the day it keeps something else.
+  - **Option not taken: "the backend".** That takes in the app's own server, which Next.js runs.
+  - **Option not taken: naming the replacement wherever the product it replaces was named.** That carries the old leak forward.
+  - **Cost:** a reader learns once that the data service is Convex. [`convex/README.md`](../../convex/README.md) and [the procedure](convex.md) say so.
+- **No lint rule checks it outside `src/domain/`,** where `naming/no-library-words` does. Prose and script names are out of that rule's reach.
+
 ## Older names
 
 - **Older types were renamed to the rule** on [#244](https://github.com/DetweilerRyan/split/issues/244), as the owner asked on [#243](https://github.com/DetweilerRyan/split/pull/243#issuecomment-7497612676), rather than left as they were. [#244](https://github.com/DetweilerRyan/split/issues/244), closed 2026-12-08, listed `RateService` and `IdentityProvider`.

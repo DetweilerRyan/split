@@ -4,11 +4,7 @@ Why [convex.md](convex.md) is as it is.
 
 ## Where its name goes
 
-- **Outside its own machinery, Convex is called the data service,** for what it does: it keeps the app's data and sends each change to every phone as it happens. A document, a script or a test project named for the vendor has to be renamed when the vendor changes, and teaches a reader a product where they need an outcome.
-  - **Option not taken: "the rooms' server".** Rooms are all it keeps today, and the name would be wrong the day it keeps something else.
-  - **Option not taken: "the backend".** That takes in the app's own server, which Next.js runs.
-  - **Cost:** a reader has to learn once that the data service is Convex. `convex/README.md` and this procedure say so.
-- **`npm run convex:codegen` keeps Convex's name,** since only someone changing `convex/` runs it.
+- **Why it's called the data service is in [Naming's sidecar](naming.meta.md#a-services-name).**
 - **The folder is `convex/`,** which Convex's CLI and its lint plugin's `files` glob expect. `convex.json` can rename it.
 
 ## Writing a function
@@ -16,15 +12,15 @@ Why [convex.md](convex.md) is as it is.
 - **What a function decides is in `convex/model/`,** the folder Convex's best practices name. It is this folder's private module, as a route has one beside it: not shared, and kept apart from the framework.
   - **Cost:** each file there appears in Convex's generated `api` as a module with no functions.
 - **`convex/` may not import a phone's sync, `src/sync/`.** Nothing there is used by a function on 2026-12-29.
-  - **Reopen when:** a phone's sync and a function need the same code. Move that code to `src/domain/` or `src/utils/` if it fits their rules, and allow `src/sync/` if it doesn't.
+  - **Reopen when:** a phone's sync and a function need the same code, and it fits neither `src/domain/` nor `src/utils/`.
 
 ## Running the data service on this machine
 
-- **`npm run data-service`, `npm run convex:codegen` and sandbox setup set `CONVEX_AGENT_MODE=anonymous`,** where Convex's guide has a bare `npx convex dev`. Set, the CLI runs a backend on this machine and never asks for a login, whatever shell it's run from. Unset, it does that only in a shell with no terminal, by Convex's agent-mode guide for 1.52.0.
+- **`npm run data-service`, `npm run data-service:codegen` and sandbox setup set `CONVEX_AGENT_MODE=anonymous`,** where Convex's guide has a bare `npx convex dev`. Set, the CLI runs a backend on this machine and never asks for a login, whatever shell it's run from. Unset, it does that only in a shell with no terminal, by Convex's agent-mode guide for 1.52.0.
   - **Cost:** Convex's bundled guides don't mention the variable, and the CLI calls the mode beta each time it runs.
-- **`npm run data-service`'s ports are fixed,** at 3210 and 3211, with `--local-cloud-port` and `--local-site-port`, which the CLI takes and doesn't list in its help. Left alone, the CLI takes the next free port when its usual one is taken, and prefers whichever ports it last used, so the address in `.env.local` and the port a person publishes from the sandbox could each move.
+- **`npm run data-service`'s ports are fixed,** at 3210 and 3211, with `--local-cloud-port` and `--local-site-port`, which the CLI takes and doesn't list in its help. Left alone, the CLI takes the next free port when its usual one is taken, and prefers whichever ports it last used (its source in `convex` 1.52.0, read on 2026-12-24), so the address in `.env.local` and the port a person publishes from the sandbox could each move.
   - **Cost:** a second checkout's `npm run data-service` fails with "Requested port 3210 is not available" while the first runs. An update of `convex` could drop the options, and the command would then fail to start.
-- **Both commands unset `TZ`,** which a sandbox sets and Convex's backend won't start with.
+- **Every command that runs Convex's CLI unsets `TZ`,** which a sandbox sets. Convex's backend didn't start with it set, as tried on 2026-12-24 with `convex` 1.51.2.
 - **One at a time, in one checkout at a time:** Convex's CLI keeps one local backend for a project, and `npm run data-service` takes fixed ports.
 - **Sandbox setup runs the backend once,** as Convex's agent-mode guide has a setup script do, since the CLI downloads the backend the first time it runs one and [a test never downloads](testing/testing-conventions.md#tests-stay-offline).
   - **It passes `--codegen disable`,** so setting up a sandbox never rewrites a file git tracks.
@@ -40,7 +36,7 @@ Why [convex.md](convex.md) is as it is.
   - **Cost:** it rests on where npm places a package, which npm doesn't promise. npm applies a changed override only when the plugin is installed afresh. If the placement changes, the plugin fails to load, and `npm run lint` and `oxlintrc.real.test.ts` fail.
   - **Reopen when:** `typescript-eslint` supports TypeScript 7, or the plugin drops its parser. The override has no use after either.
 - **The rule list is written out in `.oxlintrc.json`,** where Convex's guide reads it from the plugin in an `oxlint.config.ts`. The repository's config is JSON, which can't import it, so a test compares the two.
-- **Three of the plugin's rules are off, as the plugin has them:** `import-wrong-runtime`, `no-collect-in-query` and `require-access-control`. The last would flag every function here, which check no caller: a room's id is all a caller needs, as [the folder's sidecar](../../convex/README.meta.md#who-may-call-them) says. Convex's best practices take an unguessable argument, such as a UUID, as access control.
+- **Three of the plugin's rules are off, as the plugin has them:** `import-wrong-runtime`, `no-collect-in-query` and `require-access-control`. The last would flag every function here, which check no caller: a room's id is all a caller needs, as [the folder's sidecar](../../convex/README.meta.md#who-may-call-it) says. Convex's best practices take an unguessable argument, such as a UUID, as access control.
 
 ## Tests
 

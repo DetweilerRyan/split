@@ -170,11 +170,18 @@ export default defineConfig({
       // wider glob would take in the Markdown beside the code, which its parser fails on, printing
       // an error for each file (#423). These are the globs of .oxcraprc.json's `files`, so the
       // report holds what oxCrap scores.
-      include: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}', 'convex/*.ts'],
+      include: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}', 'convex/**/*.ts'],
       // Stories aren't tests of themselves, and their project runs with coverage off. Test helpers
       // (`<module>.testing.ts(x)`) are test support code, as tests are, so .oxcraprc.json doesn't
       // score them either.
-      exclude: ['**/*.test.ts', '**/*.test.tsx', '**/*.stories.tsx', '**/*.testing.*'],
+      // convex/_generated/ is written by a tool, and holds no function of ours.
+      exclude: [
+        '**/*.test.ts',
+        '**/*.test.tsx',
+        '**/*.stories.tsx',
+        '**/*.testing.*',
+        'convex/_generated/**',
+      ],
     },
     projects: [
       {

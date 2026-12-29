@@ -24,9 +24,13 @@ const edit: fc.Arbitrary<Edit> = fc.record({
   ),
 });
 
-/** A phone makes edits and sends its whole document, or an update sent before is sent again. */
+/**
+ * A phone makes edits and sends what the server lacks of them, as far as it has heard; a phone
+ * hears the server, taking its whole document; or an update sent before is sent again.
+ */
 type Step =
   | { readonly kind: 'write'; readonly phone: number; readonly edits: readonly Edit[] }
+  | { readonly kind: 'hear'; readonly phone: number }
   | { readonly kind: 'again'; readonly nth: number };
 
 const step: fc.Arbitrary<Step> = fc.oneof(
@@ -38,17 +42,21 @@ const step: fc.Arbitrary<Step> = fc.oneof(
     }),
     weight: 3,
   },
+  { arbitrary: fc.record({ kind: fc.constant('hear'), phone: fc.nat({ max: 2 }) }), weight: 2 },
   { arbitrary: fc.record({ kind: fc.constant('again'), nth: fc.nat() }), weight: 1 },
 );
 
-/** Makes `edits` to `doc`, and gives the whole of it as an update. */
-function written(doc: Y.Doc, edits: readonly Edit[]): Uint8Array {
+/**
+ * Makes `edits` to a phone's `doc`, and gives what the server lacks of it, going by `heard`: the
+ * state vector of what the server held when the phone last heard it.
+ */
+function written(doc: Y.Doc, heard: Readonly<Uint8Array>, edits: readonly Edit[]): Uint8Array {
   const people = doc.getMap('people');
   for (const { key, name } of edits) {
     if (name === null) people.delete(key);
     else people.set(key, name);
   }
-  return Y.encodeStateAsUpdate(doc);
+  return Y.encodeStateAsUpdate(doc, heard);
 }
 
 function peopleIn(doc: Y.Doc): unknown {
@@ -67,16 +75,28 @@ describe("the server's copy of a room", () => {
           doc.clientID = clientID;
           return doc;
         });
+        // What the server held when each phone last heard it: nothing, to start with.
+        const heard = phones.map(() => Y.encodeStateVector(new Y.Doc()));
         const sent: Uint8Array[] = [];
         // What plain Yjs makes of every update sent.
         const everything = new Y.Doc();
 
         for (const next of steps) {
-          if (next.kind === 'write') sent.push(written(phones[next.phone]!, next.edits));
+          if (next.kind === 'hear') {
+            const stored = await server.query(api.rooms.get, { roomId });
+            if (stored === null) continue;
+            Y.applyUpdate(phones[next.phone]!, new Uint8Array(stored));
+            heard[next.phone] = Y.encodeStateVectorFromUpdate(new Uint8Array(stored));
+            continue;
+          }
+          if (next.kind === 'write') {
+            sent.push(written(phones[next.phone]!, heard[next.phone]!, next.edits));
+          }
           const nth = next.kind === 'again' ? next.nth % Math.max(sent.length, 1) : sent.length - 1;
           const update = sent[nth];
           if (update === undefined) continue;
           Y.applyUpdate(everything, update);
+          // An honest phone's update is never refused: it holds all the server lacks of its edits.
           await server.mutation(api.rooms.push, { roomId, update: update.slice().buffer });
         }
 
