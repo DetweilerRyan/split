@@ -2,7 +2,7 @@ import * as Y from 'yjs';
 
 // Keeps a phone's copy of a room's Yjs document in step with the server's: it takes each document
 // the server sends, and sends the server what it lacks of this phone's edits. It knows nothing of
-// Convex: the room's composition root binds it to Convex's client.
+// what the server is: the room's composition root binds it to the data service's client.
 //
 // It sends a phone's whole difference from the server each time, so it relies on that difference
 // being complete. A saved copy that lost an edit other edits build on never is, and the server
@@ -16,8 +16,8 @@ export type RoomDocServer = {
    */
   readonly watch: (onDoc: (doc: ArrayBuffer | null) => void) => () => void;
   /**
-   * Sends an update for the server to merge. Convex's client keeps it while the phone is offline
-   * and sends it once it's back, so this settles only when the server has answered.
+   * Sends an update for the server to merge. Whoever implements this keeps it while the phone is
+   * offline and sends it once it's back, so this settles only when the server has answered.
    */
   readonly push: (update: Readonly<Uint8Array>) => Promise<unknown>;
 };
