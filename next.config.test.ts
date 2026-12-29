@@ -13,7 +13,7 @@ describe('next.config.ts', () => {
   });
 
   it.each(['production', 'preview'])(
-    'fails a Vercel %s build with no Convex URL, since it could not open rooms (#243)',
+    'fails a Vercel %s build with no data service URL, since it could not open rooms (#243)',
     (deployment) => {
       expect(() =>
         nextConfig({
@@ -22,7 +22,7 @@ describe('next.config.ts', () => {
           [PRODUCTION_HOST]: 'split.detweiler.me',
         }),
       ).toThrow(
-        `A Vercel "${deployment}" build needs its environment. Some environment variables are malformed:\n- ${CONVEX_URL} must be the Convex deployment's URL`,
+        `A Vercel "${deployment}" build needs its environment. Some environment variables are malformed:\n- ${CONVEX_URL} must be the data service's URL`,
       );
     },
   );
@@ -42,19 +42,19 @@ describe('next.config.ts', () => {
     },
   );
 
-  it('names both a missing Convex URL and a missing production host', () => {
+  it('names both a missing data service URL and a missing production host', () => {
     expect(() =>
       nextConfig({ VERCEL_ENV: 'production', [CONVEX_URL]: '', [PRODUCTION_HOST]: '' }),
     ).toThrow(new RegExp(`- ${CONVEX_URL} must be .*\\n- ${PRODUCTION_HOST} must be set`));
   });
 
-  it('fails a Vercel build with a malformed Convex URL', () => {
+  it('fails a Vercel build with a malformed data service URL', () => {
     expect(() =>
       nextConfig({ VERCEL_ENV: 'production', [CONVEX_URL]: 'happy-otter-123.convex.cloud' }),
-    ).toThrow(`- ${CONVEX_URL} must be the Convex deployment's URL`);
+    ).toThrow(`- ${CONVEX_URL} must be the data service's URL`);
   });
 
-  it('gives the config on a Vercel build with a Convex URL and a production host', () => {
+  it('gives the config on a Vercel build with a data service URL and a production host', () => {
     expect(
       nextConfig({
         VERCEL_ENV: 'preview',
@@ -65,7 +65,7 @@ describe('next.config.ts', () => {
   });
 
   it.each([undefined, 'development'])(
-    "gives the config with no Convex URL or production host when it isn't a Vercel deploy (VERCEL_ENV %s), as in CI",
+    "gives the config with no data service URL or production host when it isn't a Vercel deploy (VERCEL_ENV %s), as in CI",
     (deployment) => {
       expect(
         nextConfig({ VERCEL_ENV: deployment, [CONVEX_URL]: '', [PRODUCTION_HOST]: '' }),

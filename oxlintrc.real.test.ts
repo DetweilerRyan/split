@@ -112,11 +112,14 @@ const providers = [
 ];
 // The data service's packages, which the domain may not import. The app may, since that's where
 // its generated code is used, in a component and in a route alike.
-const dataService = [
-  'convex/values',
+const dataService = ['convex/values', 'convex/browser', 'convex-helpers', '@convex-dev/presence'];
+// The data service's React client and a Convex component's hooks, which only a composition root
+// may import.
+const reactClient = [
   'convex/react',
-  'convex-helpers',
+  'convex/react-clerk',
   '@convex-dev/presence/react',
+  '@convex-dev/another-component/react',
 ];
 const sync = [...yjs, ...providers];
 const storage = ['idb', 'idb-keyval', 'localforage', 'dexie/dist/dexie.mjs'];
@@ -126,7 +129,7 @@ const lookalikes = ['zod', 'reactive', 'next-intl', 'yjs-helpers', './y-axis', '
 
 describe('.oxlintrc.json’s package bans', () => {
   it('refuses UI, Yjs, sync-provider, browser-storage and server packages in src/domain/', () => {
-    const banned = [...ui, ...sync, ...dataService, ...storage, ...server];
+    const banned = [...ui, ...sync, ...dataService, ...reactClient, ...storage, ...server];
 
     expect(lint(importsOf('src/domain', banned))).toEqual({
       status: 1,
@@ -180,7 +183,7 @@ describe('.oxlintrc.json’s package bans', () => {
   });
 
   it('refuses UI, sync-provider, browser-storage and server packages in src/domain/room/', () => {
-    const banned = [...ui, ...providers, ...dataService, ...storage, ...server];
+    const banned = [...ui, ...providers, ...dataService, ...reactClient, ...storage, ...server];
 
     expect(lint(importsOf('src/domain/room', banned))).toEqual({
       status: 1,
@@ -239,6 +242,51 @@ describe('.oxlintrc.json’s package bans', () => {
         ...importsOf('app/api/rooms', dataService),
         ...importsOf('src/sync', dataService),
         ...importsOf('src/services', dataService),
+      }),
+    ).toEqual({ status: 0, problems: [] });
+  });
+
+  it('refuses the data service’s React client and a component’s hooks everywhere but a composition root', () => {
+    const below = [
+      'app/r/[room]/_room-view',
+      'app/api/_rooms',
+      'src/sync',
+      'src/hooks',
+      'src/components',
+      'src/services',
+      'src/utils',
+      'convex',
+      'test-environment',
+    ];
+    const { status, problems } = lint({
+      ...Object.fromEntries(
+        below.flatMap((folder) => Object.entries(importsOf(folder, reactClient))),
+      ),
+      'app/r/[room]/_room-view/typeonly.ts':
+        "import type { ConvexReactClient } from 'convex/react';\nexport type C = ConvexReactClient;\n",
+    });
+
+    expect({ status, problems }).toEqual({
+      status: 1,
+      problems: [
+        ...below.flatMap((folder) => refusals(folder, reactClient)),
+        'app/r/[room]/_room-view/typeonly.ts:1 [eslint(no-restricted-imports)]',
+      ].toSorted(),
+    });
+  });
+
+  it('lets a route, a page, a layout, a root and a test import the React client and the presence hook', () => {
+    const uses =
+      "import * as p from 'convex/react';\nimport * as h from '@convex-dev/presence/react';\nexport { h, p };\n";
+
+    expect(
+      lint({
+        'app/r/[room]/page.tsx': uses,
+        'app/layout.tsx': uses,
+        'app/api/rooms/route.ts': uses,
+        'app/r/[room]/_room-view/RoomView.root.tsx': uses,
+        'app/r/[room]/_room-view/room.test.ts': uses,
+        'src/sync/room.test.ts': uses,
       }),
     ).toEqual({ status: 0, problems: [] });
   });

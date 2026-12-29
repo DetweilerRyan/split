@@ -24,6 +24,21 @@
   // because it's the only backend installed; don't also install oxlint-tsgolint.
   "options": { "typeAware": true },
   "rules": {
+    // Core and shell: the data service's React client, and a Convex component's hooks, are a
+    // composition root's to import (the owner's decisions on #536, docs/engineering/convex.md). An
+    // override lifts this for the roots and for tests. Each override that sets this rule replaces
+    // it, so the one for src/services/ and the one for app/ below a root repeat this pattern.
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "regex": "^(convex/react(-[^/]+)?|@convex-dev/[^/]+/react)(/.*)?$",
+            "message": "Only a composition root imports the data service's React client or a Convex component's hooks: a route, page, layout or *.root.tsx. Elsewhere, declare what you need in your own terms and let the root pass it in (docs/engineering/convex.md#calling-a-function-from-the-app)."
+          }
+        ]
+      }
+    ],
     // Least power (docs/engineering/code-design-principles.md, #120): a `switch` over a union
     // names every case, so adding one makes the linter name each `switch` that must handle it. A
     // `default` doesn't count, since a new case would fall into it unnoticed.
@@ -1277,6 +1292,19 @@
     // dependency-direction.md lists both. Each regex matches a package and its subpaths, not a
     // relative path such as './y-axis', which a gitignore-style "y-*" group would.
     {
+      // The top-level ban on the data service's React client and a Convex component's hooks is
+      // lifted for a composition root and for a test, which counts as one. The overrides below
+      // replace this for the files they cover.
+      "files": [
+        "app/**/route.ts",
+        "app/**/page.tsx",
+        "app/**/layout.tsx",
+        "app/**/*.root.tsx",
+        "**/*.test.*"
+      ],
+      "rules": { "no-restricted-imports": "off" }
+    },
+    {
       // #94: no React, Next, icons, Yjs, sync providers, browser storage or server packages in the
       // domain. The next override lets src/domain/room/ import yjs itself (#401).
       // jsx-filename-extension with no extensions refuses JSX in every file: JSX imports
@@ -1344,6 +1372,10 @@
               {
                 "regex": "^(react|react-dom|next|lucide-react|yjs|y-[^/]+|@liveblocks/[^/]+)(/.*)?$",
                 "message": "src/services/ imports no UI or sync packages (docs/engineering/code-layout.md)."
+              },
+              {
+                "regex": "^(convex/react(-[^/]+)?|@convex-dev/[^/]+/react)(/.*)?$",
+                "message": "Only a composition root imports the data service's React client or a Convex component's hooks: a route, page, layout or *.root.tsx. Elsewhere, declare what you need in your own terms and let the root pass it in (docs/engineering/convex.md#calling-a-function-from-the-app)."
               }
             ]
           }
@@ -1363,6 +1395,37 @@
               {
                 "regex": "^(yjs|y-[^/]+|@liveblocks/[^/]+)(/.*)?$",
                 "message": "Outside app/api/'s adapters, app/ doesn't name Yjs or Liveblocks. Declare the interface in your own terms and let the root pass in what src/sync/ gives; see docs/engineering/dependency-direction.md."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // An override's options replace the top-level ones, so this repeats both the app's ban above
+      // and the top-level ban on the data service's React client, for every file of app/ but a
+      // root. oxlintrc.real.test.ts checks each.
+      "files": ["app/**"],
+      "excludeFiles": [
+        "app/api/**",
+        "**/*.test.*",
+        "app/**/route.ts",
+        "app/**/page.tsx",
+        "app/**/layout.tsx",
+        "app/**/*.root.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(yjs|y-[^/]+|@liveblocks/[^/]+)(/.*)?$",
+                "message": "Outside app/api/'s adapters, app/ doesn't name Yjs or Liveblocks. Declare the interface in your own terms and let the root pass in what src/sync/ gives; see docs/engineering/dependency-direction.md."
+              },
+              {
+                "regex": "^(convex/react(-[^/]+)?|@convex-dev/[^/]+/react)(/.*)?$",
+                "message": "Only a composition root imports the data service's React client or a Convex component's hooks: a route, page, layout or *.root.tsx. Elsewhere, declare what you need in your own terms and let the root pass it in (docs/engineering/convex.md#calling-a-function-from-the-app)."
               }
             ]
           }

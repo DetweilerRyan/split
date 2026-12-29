@@ -8,7 +8,7 @@ import { installTapGuard } from '@/components/ui/tapGuard';
 import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
 import { type ParticipantId, createParticipantId } from '@/domain/receipt/participantId';
 import type { RoomId } from '@/domain/room/roomId';
-import { convexUrl, parsePublicEnv } from '@/env';
+import { dataServiceUrl, parsePublicEnv } from '@/env';
 import { getExchangeRate, rateSources, refreshExchangeRate } from '@/services/exchangeRates';
 import { createDeviceStorage } from '@/sync/deviceStorage';
 import { sessionUserId } from '@/sync/liveblocksAuth';
@@ -177,7 +177,7 @@ function browserServices() {
   // Convex's own client. It asks before the page closes while a call is unanswered, which every
   // edit made offline is, and the phone keeps those edits anyway, so that's turned off.
   const convex = (cache.__splitConvex ??= new ConvexReactClient(
-    convexUrl({ NEXT_PUBLIC_CONVEX_URL: process.env.NEXT_PUBLIC_CONVEX_URL }),
+    dataServiceUrl({ NEXT_PUBLIC_CONVEX_URL: process.env.NEXT_PUBLIC_CONVEX_URL }),
     { unsavedChangesWarning: false },
   ));
   const link = convexLink(convex, window);

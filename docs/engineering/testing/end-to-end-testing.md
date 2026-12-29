@@ -30,7 +30,7 @@ An end-to-end test checks a journey that a person or an assistant takes through 
   await expect(actorCalled(guest).answer(BookingRow(booking))).toBeVisible();
   ```
 
-- **End-to-end tests use servers on this machine only:** the app, and Convex's own backend, which Playwright starts with [`convex/`](../../../convex/README.md)'s functions deployed before it builds the app. [`test-environment/convexBackend.ts`](../../../test-environment/convexBackend.ts) holds its command and address.
+- **End-to-end tests use servers on this machine only:** the app, and the data service, which Playwright starts with [`convex/`](../../../convex/README.md)'s functions deployed before it builds the app. [`test-environment/convexBackend.ts`](../../../test-environment/convexBackend.ts) holds its command and address.
 - **Read the backend's address from the actor,** whose cast takes it from the `roomServerUrl` option `playwright.config.ts` sets, as [Code layout](../code-layout.md#imports) says.
 - **Every actor's browser may reach only the app and the backend.** For any other server, by host and port, every actor's browser:
   - refuses every HTTP request and WebSocket, a worker's included;
@@ -72,9 +72,9 @@ In testing conventions, [Fixing a bug](testing-conventions.md#fixing-a-bug) appl
 
 If the backend won't start because it can't be downloaded, run `sh scripts/prepare-sandbox.sh`, which fetches it.
 
-Stop `npm run convex` before a run. The tests' backend and development's are one local deployment, kept in `.convex/`, and Convex's CLI runs one at a time: a second fails with "A local backend is still running". Rooms either makes show in both.
+Stop `npm run data-service` before a run. The tests' backend and development's are one local deployment, kept in `.convex/`, and Convex's CLI runs one at a time: a second fails with "A local backend is still running". Rooms either makes show in both.
 
-If a run fails that way with no `npm run convex` running, an earlier run was killed and left its backend or the app running. Stop them, then run again:
+If a run fails that way with no `npm run data-service` running, an earlier run was killed and left its backend or the app running. Stop them, then run again:
 
 ```bash
 pkill -f convex-local-backend

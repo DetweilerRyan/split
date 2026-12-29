@@ -200,7 +200,7 @@ function BeInTheRoomAs(name: string): Task {
  * How long, at most, the others in a room take to hear about a phone once it hears them: both
  * presences go out as it connects. About 300 ms on Liveblocks' dev server on 2026-12-14, measured
  * from when the opening phone's joining screen showed to when Share's faces counted it, with
- * unjoined phones counted for the measurement. Not measured again on Convex's backend, where a
+ * unjoined phones counted for the measurement. Not measured again on the data service, where a
  * phone's presence takes a heartbeat and then an answer to its query, both on this machine. The
  * wait starts once that phone hears the actor here now.
  */

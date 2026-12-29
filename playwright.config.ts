@@ -11,12 +11,12 @@ import {
 
 // End-to-end acceptance tests: Gherkin features in e2e/features, run by Playwright Test through
 // playwright-bdd. docs/engineering/testing/end-to-end-testing.md says how to write them. The app and
-// the Convex backend it syncs through stay on this machine, so a run makes no request to the
+// the data service it syncs through stay on this machine, so a run makes no request to the
 // internet.
 const appPort = 3100;
 const appUrl = `http://localhost:${appPort}`;
 
-// Convex's own backend, which its CLI runs with convex/'s functions deployed. Playwright starts the
+// The data service, which Convex's CLI runs with convex/'s functions deployed. Playwright starts the
 // app only once they are, and stops the CLI and the backend together, as one process group.
 const convexBackend = {
   command: convexBackendCommand,

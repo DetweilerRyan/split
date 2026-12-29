@@ -8,8 +8,8 @@ import { type RoomDocServer, type RoomDocSync, syncRoomDoc } from './roomDocSync
 import { type Reach, othersOnline, sameWhoIsHere, whoIsHereWith } from './roomReach';
 
 // A room open on this phone: its document, restored from the phone and kept in step with the
-// server, and the store the screens read. It knows nothing of Convex: the room's composition root
-// binds `SyncedRoomDeps` to Convex's client.
+// server, and the store the screens read. It knows nothing of what the server is: the room's
+// composition root binds `SyncedRoomDeps` to the data service's client.
 
 /** Whether this phone reaches the room's server, as its client and the browser say. */
 export type ServerLink = {
