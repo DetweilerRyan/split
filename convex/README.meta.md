@@ -1,4 +1,4 @@
-# Why the Convex functions are this way
+# Why the data service is this way
 
 ## Who may call them
 
@@ -14,9 +14,15 @@
 - **A phone is sent the whole document on each change,** from one subscription.
   - **Option not taken: a count of changes to watch, and a second query that gives a phone only what it lacks.** #531 had it on 2026-12-24, in about twice the code here and on the phone.
   - **Cost:** bandwidth that grows with the room and the number of phones watching.
-  - **Reopen when:** a real receipt's room is measured and is large. Nothing had measured one by 2026-12-24.
-- **A room is held to 768 KiB by a check of ours,** under the 1 MiB Convex takes in one row (its limits page, read on 2026-12-24), so the refusal carries a code a caller can read.
+  - **Reopen when:** a real receipt's room is measured at over about 100 KiB, where a phone on a slow connection would wait a second or more for each change. Nothing had measured one by 2026-12-24.
+- **A room is held to `MOST_ROOM_BYTES`, 768 KiB, by a check of ours,** under the 1 MiB Convex takes in one row (its limits page, read on 2026-12-24), so the refusal carries a code a caller can read.
   - **Cost:** anyone with the link can fill a room to the limit. Nobody can add to it until something is deleted.
-- **`push` makes a room that isn't there,** as opening a link to an id no room has gives an empty room on Liveblocks.
-  - **Cost:** anyone can make rooms, of up to 768 KiB each, with no limit on how many. The Liveblocks route that let a phone into a room limited calls from one address, and nothing here does.
+- **`push` makes a room that isn't there,** so a phone's first edit to a room it holds, and the server doesn't, is kept. A phone can hold such a room from before the server did, or from a time the server lost it.
+  - **Option not taken: refusing a push to an id no room has.** That phone's edits would then never leave it.
+  - **Cost:** anyone can make rooms, each up to the size limit, with no limit on how many.
 - **`create` is apart from `push`,** so a new receipt is never merged into a room that exists.
+- **What the server decides gives its answer as a value,** where it could throw Convex's error, so `model/rooms.ts` has no Convex in it and is read and tested without it. [Convex](../docs/engineering/convex.meta.md#writing-a-function) has why it's in `model/`.
+  - **Cost:** a step in `rooms.ts` that turns a refusal into Convex's error.
+- **The codes a refusal carries are beside the code that gives them.** No phone or route reads one on 2026-12-29.
+  - **Reopen when:** a caller outside this folder reads a code. `src/` can't import this folder, so the codes move to where both can reach them.
+- **A malformed room id throws a plain error, with no code.** The app sends only ids it made, so no caller needs to tell it from another failure.

@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
+
+import { api } from './_generated/api';
 import {
   MOST_ROOM_BYTES,
   ROOM_EXISTS,
   ROOM_IS_TOO_LARGE,
   UPDATE_IS_INCOMPLETE,
-} from '@/domain/room/roomRefusals';
-
-import { api } from './_generated/api';
+} from './model/rooms';
 import schema from './schema';
 
 // The functions under test, found from this file, as Convex's convex-test guide shows.

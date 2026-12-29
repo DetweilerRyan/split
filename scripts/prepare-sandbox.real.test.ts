@@ -44,10 +44,10 @@ esac
     { mode: 0o755 },
   );
   // Convex's CLI, through npx: records each run, with the time zone and the agent mode it was
-  // given, says something on standard error as Convex does, and fails while fail-convex exists.
+  // given, says something on standard error as the real one does, and fails while fail-convex exists.
   writeFileSync(
     join(cwd, 'bin/npx'),
-    '#!/bin/sh\necho "npx $* with TZ ${TZ-unset}, as ${CONVEX_AGENT_MODE-nobody}" >> calls\necho "what Convex said" >&2\n[ ! -f fail-convex ]\n',
+    '#!/bin/sh\necho "npx $* with TZ ${TZ-unset}, as ${CONVEX_AGENT_MODE-nobody}" >> calls\necho "what the CLI said" >&2\n[ ! -f fail-convex ]\n',
     {
       mode: 0o755,
     },
@@ -72,7 +72,7 @@ echo "apt-get $* with $(cat "$APT_CONFIG")" >> calls
     const found = spawnSync('sh', ['-c', `command -v ${program}`], { encoding: 'utf8' });
     symlinkSync(found.stdout.trim(), join(cwd, 'bin', program));
   }
-  // A time zone, as a sandbox sets one, which Convex's backend won't start with.
+  // A time zone, as a sandbox sets one, which the data service won't start with.
   const env = { ...process.env, PATH: join(cwd, 'bin'), TZ: 'Europe/Zurich' };
   function run() {
     return spawnSync('sh', ['scripts/prepare-sandbox.sh'], { cwd, env, encoding: 'utf8' });
@@ -95,13 +95,13 @@ describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
     expect(run()).toMatchObject({
       status: 0,
       stdout:
-        "stress-ng installed.\nLiveblocks' dev server image pulled.\nConvex's backend is ready.\n",
+        "stress-ng installed.\nLiveblocks' dev server image pulled.\nThe data service is ready.\n",
       stderr: '',
     });
     expect(run()).toMatchObject({
       status: 0,
       stdout:
-        "stress-ng is already installed.\nLiveblocks' dev server image is already pulled.\nConvex's backend is ready.\n",
+        "stress-ng is already installed.\nLiveblocks' dev server image is already pulled.\nThe data service is ready.\n",
       stderr: '',
     });
     expect(calls()).toBe(
@@ -128,24 +128,24 @@ describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
     expect(run()).toMatchObject({
       status: 0,
       stdout:
-        "stress-ng is already installed.\nLiveblocks' dev server image pulled.\nConvex's backend is ready.\n",
+        "stress-ng is already installed.\nLiveblocks' dev server image pulled.\nThe data service is ready.\n",
       stderr: '',
     });
   });
 
-  it("fails when Convex's backend cannot be run, and runs it on the next run", () => {
+  it('fails when the data service cannot be run, and runs it on the next run', () => {
     const { cwd, run } = fixture();
     writeFileSync(join(cwd, 'fail-convex'), '');
     expect(run()).toMatchObject({
       status: 1,
       stdout: "stress-ng installed.\nLiveblocks' dev server image pulled.\n",
-      stderr: "what Convex said\nERROR: could not run Convex's backend.\n",
+      stderr: 'what the CLI said\nERROR: could not run the data service.\n',
     });
     rmSync(join(cwd, 'fail-convex'));
     expect(run()).toMatchObject({
       status: 0,
       stdout:
-        "stress-ng is already installed.\nLiveblocks' dev server image is already pulled.\nConvex's backend is ready.\n",
+        "stress-ng is already installed.\nLiveblocks' dev server image is already pulled.\nThe data service is ready.\n",
       stderr: '',
     });
   });
@@ -155,14 +155,14 @@ describe.skipIf(process.platform !== 'linux')('sandbox setup', () => {
     writeFileSync(join(cwd, 'fail-apt'), '');
     expect(run()).toMatchObject({
       status: 0,
-      stdout: "Liveblocks' dev server image pulled.\nConvex's backend is ready.\n",
+      stdout: "Liveblocks' dev server image pulled.\nThe data service is ready.\n",
       stderr: 'WARNING: could not install stress-ng.\n',
     });
     rmSync(join(cwd, 'fail-apt'));
     expect(run()).toMatchObject({
       status: 0,
       stdout:
-        "stress-ng installed.\nLiveblocks' dev server image is already pulled.\nConvex's backend is ready.\n",
+        "stress-ng installed.\nLiveblocks' dev server image is already pulled.\nThe data service is ready.\n",
       stderr: '',
     });
   });

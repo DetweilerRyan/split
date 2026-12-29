@@ -49,6 +49,7 @@
         "\\byjs\\b",
         "\\bwebrtc\\b",
         "\\bliveblocks\\b",
+        "\\bconvex\\b",
         "\\bwebsockets?\\b",
         "\\bsignal(l)?ing\\b",
         "\\bdatabase\\b",
