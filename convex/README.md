@@ -30,12 +30,24 @@ Convex's [presence component](https://www.convex.dev/components/presence) keeps 
 
 - **Keep the file's name and the functions' names.** The hook posts to `presence:disconnect` by that name as a page closes.
 - **Show only the people `list` gives as online.** It keeps a row for everyone who has left, too.
-- **Check what a function hands the component.** It checks nothing itself, as `checkHeartbeat` says.
+- **Check what's the app's before the component gets it,** with [`model/presence.ts`](model/presence.ts). The component checks nothing itself.
+
+A heartbeat's four arguments, and whose each is:
+
+| Argument    | Whose           | What it is                                                                    | Checked by                         |
+| :---------- | :-------------- | :---------------------------------------------------------------------------- | :--------------------------------- |
+| `roomId`    | The app's       | The room's id                                                                 | The domain's `roomIdSchema`        |
+| `userId`    | The app's       | A person's id, or a browser's `SessionUserId` until its person joins          | The domain's schemas for those two |
+| `interval`  | The app's       | How often the phone will say it's here: 10 seconds, the only one the app uses | `HEARTBEAT_MS`                     |
+| `sessionId` | The component's | An opaque key. Its hook makes one for each open view of a room                | Its length only, by `MOST_KEY`     |
+
+- **Treat `sessionId` as the component's opaque key.** Pass it on as it came. Don't read it or check its form: the hook chooses what it holds, and may change it in any version. The component uses it only to tell a person's phones and tabs apart. Only its length is limited, so that very long keys can't stop the component.
+- **Don't take `sessionId` for the domain's `SessionUserId`.** That is a browser's own id, and arrives as `userId`.
 
 ## Rules
 
 - **Keep what the server decides in `model/`, and what stores it in the function,** as [Convex](../docs/engineering/convex.md#writing-a-function) says.
-- **Check a room id with `parseRoomId` before writing under it.**
+- **Check a room id with the domain's `parseRoomId` or `roomIdSchema` before writing under it.**
 - **Answer a refusal with one of `model/rooms.ts`'s codes,** so a caller can tell which.
 - **Refuse an update the document can't take whole,** with `UPDATE_IS_INCOMPLETE`. Yjs would hold back the part that depends on edits it lacks. The server would then store that part, and send it to every phone for good.
 
@@ -46,7 +58,7 @@ By decision, with the reason in [the sidecar](README.meta.md):
 - **Tell who calls it.** Anyone who knows a room's id can read the room and write anything to it. That includes a forged update that makes the server discard one phone's later edits while answering that it took them.
 - **Limit who makes a room.**
 - **Send a phone only what it lacks.** Each change sends every watching phone the whole document.
-- **Check who a phone says it is.** Anyone who knows a room's id can say they're in it under any id, and under as many ids as they like.
+- **Check who a phone says it is.** Anyone who knows a room's id can say they're in it under any well-formed id, and under as many as they like.
 - **List more than 104 people in a room,** the component's default, which `list` doesn't raise. The count includes those who left, so enough made-up ids keep a later arrival off the list.
 - **Hold a room over `MOST_ROOM_BYTES`,** which [`model/rooms.ts`](model/rooms.ts) sets. `push` refuses the update that would pass it.
 
@@ -62,8 +74,9 @@ Not built yet:
 ## Testing
 
 - [`model/rooms.test.ts`](model/rooms.test.ts) tests what the server decides, with no server.
+- [`model/presence.test.ts`](model/presence.test.ts) tests which heartbeats are the app's, and what each refusal says.
 - [`rooms.test.ts`](rooms.test.ts) and [`rooms.property.test.ts`](rooms.property.test.ts) run each function, as [Convex](../docs/engineering/convex.md#tests) says.
-- [`presence.test.ts`](presence.test.ts) registers the presence component with its own test helper, and checks that our three functions reach it, what `list` returns, and what `heartbeat` refuses. The component has tests of its own.
+- [`presence.test.ts`](presence.test.ts) registers the presence component with its own test helper, and checks that our three functions reach it, what `list` returns, that `heartbeat` checks what's the app's, and that the component's key goes through as it came. The component has tests of its own.
 
 ## Changing this folder
 

@@ -12,12 +12,20 @@
 - **Convex's presence component keeps the list.** Convex's guide named it for a list of who's online when read on 2026-12-24, and Convex's team maintains it.
   - **Option not taken: tables and functions of our own.** [#531](https://github.com/DetweilerRyan/split/pull/531) had them on 2026-12-24, in about 600 lines with their client: heartbeats, a sweep of quiet phones, a cap for each browser and a room limit. It lost as code to keep that the component's maintainers keep for us.
   - **Option not taken: Yjs's awareness,** which Liveblocks carried. It needs a transport of our own over Convex, which is most of what #531 wrote.
-  - **Cost:** a person is counted by the id their phone gives, which nothing checks. The component's limits are its own: 104 people listed unless a caller asks for more, which `list` doesn't, and a person counted offline after two and a half intervals.
+  - **Cost:** a person is counted by the id their phone gives. Its form is checked, and whether it's theirs isn't. The component's limits are its own: 104 people listed unless a caller asks for more, which `list` doesn't, and a person counted offline after two and a half intervals.
   - **Reopen when:** the list must hold more than the component can, or must be trusted.
 - **No limit on how many may be in a room.** The component has none of its own to enforce.
-- **`heartbeat` checks its arguments, where the component's README passes them straight on.** The component (0.4.1, read on 2026-12-24) checks none. An interval of `Infinity` or `NaN` made its one worker throw about once a minute for good on `convex-test` that day, and a person in another room then took 32 to 57 seconds to go offline, where 25 is right.
-  - **Cost:** a phone can't choose an interval outside 1 to 60 seconds, or an id over 300 characters. On 2026-12-29 a person's id was 53 characters, and a browser's anonymous id 59.
+- **`heartbeat` checks what's the app's, where the component's README passes every argument straight on.** The component (0.4.1, read on 2026-12-24) checks none.
+  - **Each check is a schema from `src/domain/`,** so a rule for an id is written once. Until 2026-12-30 the function had rules of its own, a 300-character limit on ids and an interval of 1 to 60 seconds, which no other code shared.
+  - **The interval is the one the app uses, and no other.** An interval of `Infinity` or `NaN` made the component's one worker throw about once a minute for good on `convex-test` on 2026-12-24, and a person in another room then took 32 to 57 seconds to go offline, where 25 is right.
+    - **Cost:** the app's hook and `HEARTBEAT_MS` must agree. The hook's default was 10 seconds in 0.4.1. If they differ every heartbeat is refused, which the end-to-end tests show once the app uses the hook.
   - **Not tested:** that the interval given is the one the component uses. Seeing a person go offline needs Vitest's fake timers, which the repository's lint refuses.
+- **`sessionId` is passed on unread, as the component's opaque key.** Its hook makes it, as `JSON.stringify` of a random UUID, the room and the user in 0.4.1, and the app can't supply its own.
+  - **Option not taken: a schema for that JSON,** which would check the ids inside it too. It would state a format the hook keeps private, so an upgrade could have every heartbeat refused. The room and the user arrive as arguments of their own, and are checked there.
+  - **Option not taken: a hook of our own, sending an id the domain defines.** It means owning the heartbeat timer, the pause while a tab is hidden and the sign-off as a page closes, which the component's hook does in 213 lines.
+  - **Its length is limited, to `MOST_KEY`,** though it's the component's. The component's worker reads 64 stored keys at once to find the phones that went quiet (0.4.1, read on 2026-12-30), and Convex lets a function read 16 MiB, by its limits page that day. About 17 keys near the 1 MiB a row takes would stop the worker, and nobody in any room would go offline again.
+    - **Cost:** a hook whose key grew past the limit would have every heartbeat refused. It was 156 characters at most in 0.4.1.
+  - **Reopen when:** the app needs to tell one open view of a room from another itself.
 
 ## The room's document
 

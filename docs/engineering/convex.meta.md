@@ -17,6 +17,11 @@ Why [convex.md](convex.md) is as it is.
 
 ## Writing a function
 
+- **zod holds every rule, and `v` only the wire type,** so a value's rule is written once. Convex's validators are structural: `v.string()` takes no length or pattern in 1.52.0.
+  - **Where it came from:** `presence:heartbeat` on 2026-12-30, which limited a user id to 300 characters while the domain's schemas said what one is.
+  - **Option not taken: generating the `v` validators from zod,** with `zodToConvex` from `convex-helpers` (0.1.140, kept by Convex's team, zod 4 since October 2025). Every argument on that day was a string, a number or bytes, so there was no shape for the two to disagree on.
+  - **Option not taken: that package's `zCustomMutation`,** which parses with zod for you. It answers a failed parse with a `ConvexError` it words itself, where a caller's mistake is a plain `Error` here.
+  - **Reopen when:** a function takes an object a zod schema already describes. Writing its shape again in `v` would be a second copy.
 - **A plain `Error` is written for the log.** Convex's error-handling guide, in 1.52.0 and read on 2026-12-30, says a production deployment gives a caller only the function's name and "Server Error", passes a `ConvexError`'s data on whole, and logs every error in full.
 - **A component is checked for first,** since one written by hand is ours to test and keep. A 99-line module of ours for presence on a phone, written for #535 and reviewed on 2026-12-24, had four faults that `@convex-dev/presence`'s own hook didn't.
 - **`returns` is asked for in words,** since it documents what a caller gets and Convex checks it on each call. The plugin's twelve rules, listed in Convex 1.52.0's lint guide and read on 2026-12-30, have none for it, and Convex's best practices don't ask for it.
