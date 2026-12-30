@@ -2,6 +2,14 @@
 
 Why [convex.md](convex.md) is as it is.
 
+## Convex's guides
+
+- **Convex's agent skills aren't installed.** Its CLI offers them, with `npx skills add convex/agent-skills`. Read on 2026-12-30, at that repository's commit of 2026-12-16, there were 31, of which 29 were generated from another system of Convex's and synced several times a week.
+  - **Why not:** the skills for writing Convex code send an agent to the guides in `node_modules/convex/docs/`, which the procedure already makes the first read. Three contradict this repository: one says not to set `CONVEX_AGENT_MODE=anonymous`, one calls a public function with no sign-in check critical, and the entry skill has an agent reach for Convex for any backend. The other 26 add a feature the app lacks or operate a cloud deployment.
+  - **Taken from them:** the three rules the bundled guides and the lint plugin don't state: a `returns` validator on every function, a check for a component before writing by hand, and the installed types over a guide.
+  - **Cost:** nothing tells a session about a rule Convex adds to a skill later.
+  - **Reopen when:** the app has a cloud deployment to operate, where the skills for costs, backups, migrations and monitoring apply, or sign-in, where the authorization skill does.
+
 ## Where its name goes
 
 - **Why it's called the data service is in [Naming's sidecar](naming.meta.md#a-services-name).**
@@ -9,6 +17,8 @@ Why [convex.md](convex.md) is as it is.
 
 ## Writing a function
 
+- **A component is checked for first,** since one written by hand is ours to test and keep. A 99-line module of ours for presence on a phone, written for #535 and reviewed on 2026-12-24, had four faults that `@convex-dev/presence`'s own hook didn't.
+- **`returns` is asked for in words,** since it documents what a caller gets and Convex checks it on each call. The plugin's twelve rules, listed in Convex 1.52.0's lint guide and read on 2026-12-30, have none for it, and Convex's best practices don't ask for it.
 - **What a function decides is in `convex/model/`,** the folder Convex's best practices name. It is this folder's private module, as a route has one beside it: not shared, and kept apart from the framework.
   - **Cost:** each file there appears in Convex's generated `api` as a module with no functions.
 - **`convex/` may not import a phone's sync, `src/sync/`.** Nothing there is used by a function on 2026-12-29.
