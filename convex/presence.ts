@@ -2,10 +2,10 @@ import { Presence } from '@convex-dev/presence';
 import { v } from 'convex/values';
 
 import { parseRoomId } from '@/domain/room/roomId';
+import { quoted } from '@/utils/quoted';
 
 import { components } from './_generated/api';
 import { mutation, query } from './_generated/server';
-import { quoted } from './model/quoted';
 
 // Who's in each room now, kept by Convex's presence component. These three functions are the ones
 // its `usePresence` hook calls, by these names, as its README has them.

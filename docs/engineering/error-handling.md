@@ -72,6 +72,7 @@ export class SeatTakenError extends Error {
 Serves [_deep modules_](code-design-principles.md#5-deep-modules-give-each-module-a-small-interface-over-a-lot-of-behaviour), since an error is part of a module's interface.
 
 - **Say what went wrong, naming each value in quotes,** such as `Could not read the fare table "summer".`
+- **Quote a value someone outside the app chose with [`quoted`](../../src/utils/quoted.ts),** which cuts a long one and gives its length. Such a value is what a caller, a request or another service sent, before anything has limited its length. Where its length is what's wrong, give the length alone.
 - **Say what to do only where a person, an agent or the screen acts on the error.** A route's answer and an MCP tool's error are such places; an unexpected failure that wraps a `cause` may say only what went wrong.
 
 ```ts
@@ -80,6 +81,12 @@ throw new Error('Could not read the fare table. Try again later.', { cause });
 
 // Right: what went wrong, with its value, and what it caught.
 throw new Error('Could not read the fare table "summer".', { cause });
+
+// Wrong: a name from a request, written to the log whole, however long it is.
+throw new Error(`Could not read the fare table "${name}".`);
+
+// Right: the same name, cut if it's long.
+throw new Error(`Could not read the fare table ${quoted(name)}.`);
 ```
 
 ### On screen
