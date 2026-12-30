@@ -1,12 +1,8 @@
 import { type ReactNode, useState } from 'react';
 
 import { computeReceiptMath } from '@/domain/receipt/math';
-import type {
-  ItemId,
-  ParticipantId,
-  Participant,
-  RoomSnapshot,
-} from '@/domain/receipt/roomSnapshot';
+import type { ParticipantId } from '@/domain/receipt/participantId';
+import type { ItemId, Participant, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 
 import { ItemList } from './_item-list/ItemList';
 import { UnclaimedBanner } from './UnclaimedBanner';

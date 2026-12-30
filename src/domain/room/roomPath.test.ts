@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
+import { participantIdSchema } from '@/domain/receipt/participantId';
 
 import { createRoomId } from './roomId';
 import {

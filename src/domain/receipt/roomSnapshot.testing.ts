@@ -1,4 +1,4 @@
-import { type ParticipantId, participantIdSchema } from './roomSnapshot';
+import { type ParticipantId, participantIdSchema } from './participantId';
 
 /**
  * The id a test gives the person it labels `label`, in the room's own form: the same for the same

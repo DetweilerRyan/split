@@ -4,7 +4,8 @@ import { IndexeddbPersistence } from 'y-indexeddb';
 import * as Y from 'yjs';
 import { z } from 'zod';
 
-import { type ParticipantId, type Person, parseParticipantId } from '@/domain/receipt/roomSnapshot';
+import { type ParticipantId, parseParticipantId } from '@/domain/receipt/participantId';
+import { type Person } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 import { type Scheduler, timerDelay } from '@/utils/scheduler';
 import { storedTextSchema } from '@/utils/schemas/storedText';

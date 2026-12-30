@@ -3,7 +3,8 @@ import { assert, describe, expect, it, onTestFinished } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { userEvent } from 'vitest/browser';
 
-import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
+import type { ParticipantId } from '@/domain/receipt/participantId';
+import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 

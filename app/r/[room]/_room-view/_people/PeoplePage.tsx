@@ -1,7 +1,8 @@
 import { ChevronRight, Plus } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
-import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
+import type { ParticipantId } from '@/domain/receipt/participantId';
+import type { Participant } from '@/domain/receipt/roomSnapshot';
 
 import { PersonCircle } from '../PersonCircle';
 import { RoomLink } from '../RoomLink';

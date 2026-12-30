@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
-import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
+import type { ParticipantId } from '@/domain/receipt/participantId';
+import type { Participant } from '@/domain/receipt/roomSnapshot';
 import type { RoomId } from '@/domain/room/roomId';
 
 import { useActiveIdentity } from './useActiveIdentity';

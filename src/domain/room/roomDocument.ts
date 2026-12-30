@@ -8,19 +8,18 @@ import {
   toMinor,
 } from '@/domain/money/currency';
 import { type RateDate, rateDateSchema } from '@/domain/money/rateDate';
+import { type ParticipantId, parseParticipantId } from '@/domain/receipt/participantId';
 import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import {
   type ChangeableAmount,
   type ItemId,
   type Participant,
-  type ParticipantId,
   type ReceiptItem,
   type TipsRecorded,
   PARTICIPANT_COLOURS,
   findParticipant,
   nameKey,
   parseItemId,
-  parseParticipantId,
   participantFieldsSchema,
   tipsRecordedSchema,
 } from '@/domain/receipt/roomSnapshot';

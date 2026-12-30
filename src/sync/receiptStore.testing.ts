@@ -1,11 +1,10 @@
 import * as Y from 'yjs';
 
+import { type ParticipantId, participantIdSchema } from '@/domain/receipt/participantId';
 import {
   type Participant,
-  type ParticipantId,
   type RoomSnapshot,
   itemIdSchema,
-  participantIdSchema,
   roomMetaSchema,
   shownName,
 } from '@/domain/receipt/roomSnapshot';

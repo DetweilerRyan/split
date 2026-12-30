@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { installTapGuard } from '@/components/ui/tapGuard';
 import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
-import { createParticipantId } from '@/domain/receipt/roomSnapshot';
+import { createParticipantId } from '@/domain/receipt/participantId';
 import type { RoomId } from '@/domain/room/roomId';
 import { parsePublicEnv } from '@/env';
 import { getExchangeRate, rateSources, refreshExchangeRate } from '@/services/exchangeRates';

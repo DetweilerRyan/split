@@ -3,8 +3,8 @@ import path from 'node:path';
 
 import { createMcpHandler } from 'mcp-handler';
 
+import { createParticipantId } from '@/domain/receipt/participantId';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
-import { createParticipantId } from '@/domain/receipt/roomSnapshot';
 import { serverEnv } from '@/env';
 import { seedUpdate } from '@/sync/seedCodec';
 
