@@ -9,6 +9,7 @@ Convex's own instructions for coding agents are [`node_modules/convex/AGENTS.md`
 - **Before writing any Convex code, read [`what-to-use-when.md`](../../node_modules/convex/docs/what-to-use-when.md) first, then the relevant guide in [`node_modules/convex/docs/`](../../node_modules/convex/docs/index.md).** The guides are installed with `convex`, so they match its version. `index.md` lists every page.
 - **For a component, read the README it ships,** at `node_modules/@convex-dev/<name>/README.md`.
 - **Follow a guide over what you remember of Convex.** Its APIs, conventions and recommended components change between versions.
+- **Where a guide and the installed package's types differ, follow the types,** in `node_modules/convex/` or `node_modules/@convex-dev/<name>/`. They are what this version does.
 - **For a function or a table, follow [Best practices](../../node_modules/convex/docs/understanding/best-practices/best-practices.mdx) and [Other recommendations](../../node_modules/convex/docs/understanding/best-practices/other-recommendations.mdx).**
 
 ## Where this repository does it another way
@@ -27,6 +28,8 @@ Do each of these, where a guide says otherwise:
 
 ## Writing a function
 
+- **Before writing something by hand, check whether a Convex component does it,** in [`what-to-use-when.md`](../../node_modules/convex/docs/what-to-use-when.md). If one does, propose it to the owner, as [Choosing and adding dependencies](dependencies.md) says, before writing your own. Wrong: a table and three functions of our own for who's in a room, which `@convex-dev/presence` provides.
+- **Give every function a `returns` validator beside its `args`.** Nothing checks it: Convex's lint plugin has a rule for `args` only.
 - **Keep what a function decides, beyond a check of its arguments, in plain TypeScript under [`convex/model/`](../../convex/model/), and its `query` or `mutation` short,** as Best practices says under "Use helper functions to write shared code".
 - **Import nothing from the app, its UI, `src/services/` or `src/sync/` in `convex/`.** [Dependency direction](dependency-direction.md#the-rules) has the rule. `src/domain/` and `src/utils/` are allowed.
 
