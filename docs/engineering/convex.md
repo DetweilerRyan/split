@@ -31,7 +31,6 @@ Do each of these, where a guide says otherwise:
 - **Before writing something by hand, check whether a Convex component does it,** in [`what-to-use-when.md`](../../node_modules/convex/docs/what-to-use-when.md). If one does, propose it to the owner, as [Choosing and adding dependencies](dependencies.md) says, before writing your own. Wrong: a table and three functions of our own for who's in a room, which `@convex-dev/presence` provides.
 - **Give every function a `returns` validator beside its `args`.** Nothing checks it: Convex's lint plugin has a rule for `args` only.
 - **Throw a `ConvexError` with a code for a refusal the app reads, and a plain `Error` for anything else,** such as an argument the app never sends. Word the `Error` as [Error handling](error-handling.md#what-its-message-says) says, for someone reading the log: in production Convex shows a caller none of it.
-- **Put a value a caller chose into a message with [`quoted`](../../convex/model/quoted.ts),** which cuts a long one. Wrong: `` `"${roomId}" is not a room id.` ``, which writes whatever it was sent to the log, however long.
 - **Keep what a function decides, beyond a check of its arguments, in plain TypeScript under [`convex/model/`](../../convex/model/), and its `query` or `mutation` short,** as Best practices says under "Use helper functions to write shared code".
 - **Import nothing from the app, its UI, `src/services/` or `src/sync/` in `convex/`.** [Dependency direction](dependency-direction.md#the-rules) has the rule. `src/domain/` and `src/utils/` are allowed.
 

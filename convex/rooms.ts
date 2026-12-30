@@ -1,9 +1,9 @@
 import { ConvexError, v } from 'convex/values';
 
 import { parseRoomId } from '@/domain/room/roomId';
+import { quoted } from '@/utils/quoted';
 
 import { type QueryCtx, mutation, query } from './_generated/server';
-import { quoted } from './model/quoted';
 import { type Merge, ROOM_EXISTS, emptyRoomDoc, mergedRoomDoc } from './model/rooms';
 
 // Keeps and fetches each room's document, and answers a refusal as a `ConvexError`, whose data

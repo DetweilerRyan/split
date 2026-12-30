@@ -1,5 +1,6 @@
-// How an error's message shows a value a caller chose. Anyone who knows a room's id may call these
-// functions, and Convex takes arguments of up to 16 MiB, so a message never holds one whole.
+// How an error's message or a log line shows a value someone outside the app chose: a caller of a
+// function, a request, or another service's answer. Nothing limits how long such a value is, so a
+// message never holds one whole.
 
 /** The most characters of a value that a message quotes. */
 export const MOST_QUOTED = 80;
