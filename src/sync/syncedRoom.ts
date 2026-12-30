@@ -1,6 +1,6 @@
 import * as Y from 'yjs';
 
-import type { ParticipantId } from '@/domain/receipt/roomSnapshot';
+import type { ParticipantId } from '@/domain/receipt/participantId';
 import { type Scheduler, timerDelay } from '@/utils/scheduler';
 
 import { type NewIds, ReceiptStore } from './receiptStore';
