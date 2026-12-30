@@ -23,7 +23,7 @@ Stop work that can't succeed as soon as something can tell, and visibly, rather 
 
 ## Error classes and messages
 
-Which errors get a class of their own, and what an error carries and says. These rules cover code in `app/` and `src/`; [In `scripts/`](#in-scripts) covers the dev tools.
+Which errors get a class of their own, and what an error carries and says. These rules cover all the repository's code. [In `scripts/`](#in-scripts) says where the dev tools differ.
 
 ### When to define a class
 

@@ -62,6 +62,7 @@ Not built yet:
 ## Testing
 
 - [`model/rooms.test.ts`](model/rooms.test.ts) tests what the server decides, with no server.
+- [`model/quoted.test.ts`](model/quoted.test.ts) tests how an error's message shows a value a caller chose.
 - [`rooms.test.ts`](rooms.test.ts) and [`rooms.property.test.ts`](rooms.property.test.ts) run each function, as [Convex](../docs/engineering/convex.md#tests) says.
 - [`presence.test.ts`](presence.test.ts) registers the presence component with its own test helper, and checks that our three functions reach it, what `list` returns, and what `heartbeat` refuses. The component has tests of its own.
 

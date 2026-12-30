@@ -17,6 +17,9 @@ Why [convex.md](convex.md) is as it is.
 
 ## Writing a function
 
+- **A plain `Error` is written for the log.** Convex's error-handling guide, in 1.52.0 and read on 2026-12-30, says a production deployment gives a caller only the function's name and "Server Error", passes a `ConvexError`'s data on whole, and logs every error in full.
+- **A quoted value is cut at 80 characters.** Anyone who knows a room's id may call a function, and Convex takes arguments of up to 16 MiB, by its limits page read on 2026-12-24, so a message that quoted one whole would put it in the log.
+  - **Cost:** two values that differ only after their 80th character read the same in a log, apart from their lengths.
 - **A component is checked for first,** since one written by hand is ours to test and keep. A 99-line module of ours for presence on a phone, written for #535 and reviewed on 2026-12-24, had four faults that `@convex-dev/presence`'s own hook didn't.
 - **`returns` is asked for in words,** since it documents what a caller gets and Convex checks it on each call. The plugin's twelve rules, listed in Convex 1.52.0's lint guide and read on 2026-12-30, have none for it, and Convex's best practices don't ask for it.
 - **What a function decides is in `convex/model/`,** the folder Convex's best practices name. It is this folder's private module, as a route has one beside it: not shared, and kept apart from the framework.

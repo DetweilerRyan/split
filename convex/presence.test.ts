@@ -79,7 +79,7 @@ describe("who's in a room", () => {
   });
 
   it.each([0, -10_000, 999, 60_001, Infinity, NaN])(
-    'refuses a heartbeat every %d milliseconds, which would harm every room',
+    'refuses a heartbeat every %d milliseconds, which would harm every room, naming it and what is allowed',
     async (interval) => {
       const { server } = backend();
       const roomId = createRoomId(() => crypto.randomUUID());
@@ -91,20 +91,29 @@ describe("who's in a room", () => {
           sessionId: 'phone 1',
           interval,
         }),
-      ).rejects.toThrow("isn't an interval");
+      ).rejects.toThrow(
+        new Error(
+          `Could not count a phone as in room "${roomId}": the interval "${String(interval)}" is not between 1000 and 60000 milliseconds.`,
+        ),
+      );
     },
   );
 
   it.each([
-    ['userId', { userId: 'a'.repeat(301), sessionId: 'phone 1' }],
-    ['sessionId', { userId: 'ana', sessionId: 'p'.repeat(301) }],
-  ])('refuses a %s too long to keep', async (_name, ids) => {
+    ['user id', { userId: 'a'.repeat(301), sessionId: 'phone 1' }],
+    ['session id', { userId: 'ana', sessionId: 'p'.repeat(412) }],
+  ])('refuses a %s too long to keep, giving its length and not the id', async (name, ids) => {
     const { server } = backend();
     const roomId = createRoomId(() => crypto.randomUUID());
+    const length = Math.max(ids.userId.length, ids.sessionId.length);
 
     await expect(
       server.mutation(api.presence.heartbeat, { roomId, ...ids, interval: 10_000 }),
-    ).rejects.toThrow('too long');
+    ).rejects.toThrow(
+      new Error(
+        `Could not count a phone as in room "${roomId}": its ${name} is ${String(length)} characters, and the most is 300.`,
+      ),
+    );
   });
 
   it('takes the longest ids and the shortest and longest intervals it allows', async () => {
@@ -122,16 +131,22 @@ describe("who's in a room", () => {
     expect(await server.query(api.presence.list, { roomToken })).toHaveLength(1);
   });
 
-  it("refuses a room id that isn't one", async () => {
+  it.each([
+    ['not a room', '"not a room"'],
+    // Anyone may call this with anything, so a long value is cut, and its length given.
+    ['x'.repeat(5000), `"${'x'.repeat(80)}…" (5000 characters)`],
+  ])("refuses a room id that isn't one, naming it", async (roomId, named) => {
     const { server } = backend();
 
     await expect(
       server.mutation(api.presence.heartbeat, {
-        roomId: 'not a room',
+        roomId,
         userId: 'ana',
         sessionId: 'phone 1',
         interval: 10_000,
       }),
-    ).rejects.toThrow("isn't a room's id");
+    ).rejects.toThrow(
+      new Error(`Could not count a phone as in room ${named}: it is not a room id.`),
+    );
   });
 });
