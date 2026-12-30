@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as model_presence from "../model/presence.js";
 import type * as model_rooms from "../model/rooms.js";
 import type * as presence from "../presence.js";
 import type * as rooms from "../rooms.js";
@@ -19,6 +20,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "model/presence": typeof model_presence;
   "model/rooms": typeof model_rooms;
   presence: typeof presence;
   rooms: typeof rooms;

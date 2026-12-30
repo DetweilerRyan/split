@@ -1,66 +1,38 @@
 import { Presence } from '@convex-dev/presence';
 import { v } from 'convex/values';
 
-import { parseRoomId } from '@/domain/room/roomId';
-import { quoted } from '@/utils/quoted';
-
 import { components } from './_generated/api';
 import { mutation, query } from './_generated/server';
+import { checkedHeartbeat } from './model/presence';
 
 // Who's in each room now, kept by Convex's presence component. These three functions are the ones
-// its `usePresence` hook calls, by these names, as its README has them.
+// its `usePresence` hook calls, by these names and with these arguments, as its README has them.
 
 const presence = new Presence(components.presence);
-
-/** The longest id a phone may give for itself, or for one of its pages: several times what the app's are. */
-const LONGEST_ID = 300;
-
-/** The shortest and longest time between heartbeats a phone may name, in milliseconds. */
-const INTERVALS = { min: 1000, max: 60_000 };
-
-/**
- * Refuses what the component would take and be harmed by. It checks nothing it's given: an
- * interval that isn't a finite number stops its one worker, which takes quiet phones off every
- * room's list, and a long id is stored whole, in a list read whole. Each is a caller's mistake,
- * which the app never makes, so it throws a plain error written for the log, as rooms.ts does.
- */
-function checkHeartbeat(heartbeat: {
-  readonly roomId: string;
-  readonly userId: string;
-  readonly sessionId: string;
-  readonly interval: number;
-}): void {
-  const stopped = `Could not count a phone as in room ${quoted(heartbeat.roomId)}`;
-  if (parseRoomId(heartbeat.roomId) === null) throw new Error(`${stopped}: it is not a room id.`);
-  const ids = { 'user id': heartbeat.userId, 'session id': heartbeat.sessionId };
-  for (const [name, id] of Object.entries(ids)) {
-    // Its length, not the id: the length is what's wrong, and nothing limits it.
-    if (id.length > LONGEST_ID) {
-      throw new Error(
-        `${stopped}: its ${name} is ${String(id.length)} characters, and the most is ${String(LONGEST_ID)}.`,
-      );
-    }
-  }
-  // False for NaN too, which no comparison is true of.
-  if (!(heartbeat.interval >= INTERVALS.min && heartbeat.interval <= INTERVALS.max)) {
-    throw new Error(
-      `${stopped}: the interval "${String(heartbeat.interval)}" is not between ${String(INTERVALS.min)} and ${String(INTERVALS.max)} milliseconds.`,
-    );
-  }
-}
 
 /**
  * Says a phone is in the room, as it does every `interval` milliseconds while its page shows. The
  * component counts its person offline once it hears nothing from any of their phones for two and a
  * half intervals.
+ *
+ * `sessionId` is the component's opaque key, not an id of the app's. Its hook makes one for each
+ * open view of a room, and the component uses it only to tell a person's phones and tabs apart.
+ * So nothing here reads it or checks its form: it goes to the component as it came, held only to
+ * a size. It is unrelated to the domain's `SessionUserId`, a browser's own id, which arrives as
+ * `userId`.
  */
 export const heartbeat = mutation({
-  args: { roomId: v.string(), userId: v.string(), sessionId: v.string(), interval: v.number() },
+  args: {
+    roomId: v.string(),
+    userId: v.string(),
+    // The component's opaque key, passed on unread. See above.
+    sessionId: v.string(),
+    interval: v.number(),
+  },
   returns: v.object({ roomToken: v.string(), sessionToken: v.string() }),
-  handler: async (ctx, heartbeat) => {
-    checkHeartbeat(heartbeat);
-    const { roomId, userId, sessionId, interval } = heartbeat;
-    return presence.heartbeat(ctx, roomId, userId, sessionId, interval);
+  handler: async (ctx, { sessionId: key, ...said }) => {
+    const { roomId, userId, interval } = checkedHeartbeat({ ...said, key });
+    return presence.heartbeat(ctx, roomId, userId, key, interval);
   },
 });
 
