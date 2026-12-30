@@ -10,8 +10,8 @@ import schema from './schema';
 
 const modules = import.meta.glob('./**/*.ts');
 
-// The component has tests of its own. These check that this app's three functions reach it, and
-// what `heartbeat` refuses before it does.
+// The component has tests of its own. These check that this app's three functions reach it, what
+// `list` returns, and what `heartbeat` refuses before it does.
 
 /** A backend with the presence component, and a room on it. */
 function backend() {
