@@ -10,9 +10,9 @@ import {
 } from 'react';
 
 import { purchaseDayText } from '@/domain/receipt/mealInfo';
+import { type ParticipantId } from '@/domain/receipt/participantId';
 import {
   type Participant,
-  type ParticipantId,
   type RoomSnapshot,
   findParticipant,
   shownName,

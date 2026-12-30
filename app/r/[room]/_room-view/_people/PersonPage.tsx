@@ -1,7 +1,8 @@
 import { Trash2 } from 'lucide-react';
 import { type SubmitEvent, useId, useRef, useState } from 'react';
 
-import { type Participant, type ParticipantId } from '@/domain/receipt/roomSnapshot';
+import { type ParticipantId } from '@/domain/receipt/participantId';
+import { type Participant } from '@/domain/receipt/roomSnapshot';
 import type { Scheduler } from '@/utils/scheduler';
 
 import { PersonCircle } from '../PersonCircle';

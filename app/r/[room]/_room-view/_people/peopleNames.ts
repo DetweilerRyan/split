@@ -1,4 +1,5 @@
-import { type Participant, type ParticipantId, nameKey } from '@/domain/receipt/roomSnapshot';
+import { type ParticipantId } from '@/domain/receipt/participantId';
+import { type Participant, nameKey } from '@/domain/receipt/roomSnapshot';
 import { numberJoining, shownNumbers } from '@/domain/room/shownNames';
 
 /**

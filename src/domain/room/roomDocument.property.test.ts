@@ -5,11 +5,10 @@ import * as Y from 'yjs';
 import { amountSchema, rateSchema } from '@/domain/money/amount';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { rateDateSchema } from '@/domain/money/rateDate';
+import { type ParticipantId, createParticipantId } from '@/domain/receipt/participantId';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import {
-  type ParticipantId,
   type TipsRecorded,
-  createParticipantId,
   receiptItemFieldsSchema,
   roomMetaSchema,
 } from '@/domain/receipt/roomSnapshot';

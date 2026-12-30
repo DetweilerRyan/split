@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { type Locator, userEvent } from 'vitest/browser';
 
-import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
+import type { ParticipantId } from '@/domain/receipt/participantId';
+import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { participantNamed } from '@/sync/receiptStore.testing';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 

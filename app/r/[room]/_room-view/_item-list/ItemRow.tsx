@@ -4,12 +4,8 @@ import { Fragment, type ReactNode } from 'react';
 import type { Locale } from '@/domain/locale/locale';
 import { formatMoney, fromMinor, type CurrencyCode } from '@/domain/money/currency';
 import type { ItemShare } from '@/domain/receipt/math';
-import type {
-  ItemId,
-  Participant,
-  ParticipantId,
-  ReceiptItem,
-} from '@/domain/receipt/roomSnapshot';
+import type { ParticipantId } from '@/domain/receipt/participantId';
+import type { ItemId, Participant, ReceiptItem } from '@/domain/receipt/roomSnapshot';
 import { mergeClasses } from '@/utils/mergeClasses';
 
 import { AmountText } from '../AmountText';

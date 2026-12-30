@@ -1,7 +1,8 @@
 import { Users } from 'lucide-react';
 
 import { Sheet } from '@/components/ui/Sheet';
-import type { Participant, ParticipantId } from '@/domain/receipt/roomSnapshot';
+import type { ParticipantId } from '@/domain/receipt/participantId';
+import type { Participant } from '@/domain/receipt/roomSnapshot';
 
 import { ShownName } from '../ShownName';
 

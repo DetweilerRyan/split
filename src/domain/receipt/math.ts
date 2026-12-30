@@ -7,9 +7,9 @@ import {
   toMinor,
 } from '@/domain/money/currency';
 
+import { type ParticipantId } from './participantId';
 import {
   type Participant,
-  type ParticipantId,
   type ReceiptItem,
   type RoomSnapshot,
   type TipFallback,

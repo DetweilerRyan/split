@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { participantIdSchema } from '@/domain/receipt/roomSnapshot';
+import { participantIdSchema } from '@/domain/receipt/participantId';
 
 import { roomIdSchema } from './roomId';
 import {

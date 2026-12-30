@@ -5,14 +5,8 @@ import { amountOrZero, maxAmount } from '@/domain/money/amount';
 import { currencyCodeSchema } from '@/domain/money/currency';
 import iso4217 from '@/domain/money/iso4217.json' with { type: 'json' };
 
-import {
-  MAX_ITEM_ID,
-  parseItemId,
-  createParticipantId,
-  nameKey,
-  parseParticipantId,
-  roomMetaSchema,
-} from './roomSnapshot';
+import { createParticipantId, parseParticipantId } from './participantId';
+import { MAX_ITEM_ID, parseItemId, nameKey, roomMetaSchema } from './roomSnapshot';
 
 /**
  * How one character of a word is written: as it is, upper-cased, with its accent as a separate

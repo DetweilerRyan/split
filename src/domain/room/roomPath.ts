@@ -2,7 +2,7 @@ import {
   type ParticipantId,
   PARTICIPANT_ID_PREFIX,
   parseParticipantId,
-} from '@/domain/receipt/roomSnapshot';
+} from '@/domain/receipt/participantId';
 import { type LinkHref, linkHrefSchema } from '@/utils/schemas/linkHref';
 
 import { type RoomId, roomIdFromUuid, roomUuid } from './roomId';

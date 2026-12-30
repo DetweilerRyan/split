@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 
-import { type Participant, participantIdSchema } from '@/domain/receipt/roomSnapshot';
+import { participantIdSchema } from '@/domain/receipt/participantId';
+import { type Participant } from '@/domain/receipt/roomSnapshot';
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { roomIdSchema } from '@/domain/room/roomId';
 import { fakeDevice } from '@/sync/deviceStorage.testing';

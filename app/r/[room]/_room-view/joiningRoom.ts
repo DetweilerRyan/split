@@ -1,9 +1,5 @@
-import {
-  type Person,
-  type ParticipantId,
-  type RoomSnapshot,
-  type WhoIsHereLetIn,
-} from '@/domain/receipt/roomSnapshot';
+import { type ParticipantId } from '@/domain/receipt/participantId';
+import { type Person, type RoomSnapshot, type WhoIsHereLetIn } from '@/domain/receipt/roomSnapshot';
 
 import type { JoiningRoom } from './_joining-screen/JoiningScreen';
 

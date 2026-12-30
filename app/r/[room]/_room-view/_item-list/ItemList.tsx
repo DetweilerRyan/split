@@ -2,12 +2,8 @@ import { useId } from 'react';
 
 import { formatMoney, type CurrencyCode } from '@/domain/money/currency';
 import { shareItems } from '@/domain/receipt/math';
-import type {
-  ItemId,
-  Participant,
-  ParticipantId,
-  ReceiptItem,
-} from '@/domain/receipt/roomSnapshot';
+import type { ParticipantId } from '@/domain/receipt/participantId';
+import type { ItemId, Participant, ReceiptItem } from '@/domain/receipt/roomSnapshot';
 
 import { useViewerLocale } from '../viewerLocale';
 import { ItemRow } from './ItemRow';

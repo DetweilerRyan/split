@@ -4,12 +4,11 @@ import * as Y from 'yjs';
 import { amountSchema, rateSchema } from '@/domain/money/amount';
 import { currencyCodeSchema, defaultCurrencyCode } from '@/domain/money/currency';
 import { rateDateSchema } from '@/domain/money/rateDate';
+import { type ParticipantId, participantIdSchema } from '@/domain/receipt/participantId';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import {
   type ItemId,
-  type ParticipantId,
   itemIdSchema,
-  participantIdSchema,
   receiptItemFieldsSchema,
   roomMetaSchema,
   shownName,

@@ -1,8 +1,8 @@
 import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
+import type { ParticipantId } from '@/domain/receipt/participantId';
 import type {
   Participant,
-  ParticipantId,
   RoomSnapshot,
   WhoIsHere,
   WhoIsHereLetIn,
