@@ -55,11 +55,19 @@ export const heartbeat = mutation({
 
 /**
  * Everyone who has been in the room a heartbeat's `roomToken` is for, each once however many phones
- * they're on, and whether they're online now: those online first, then whoever left last. It has
- * no result validator, as the component's README has it, since the component chooses the fields.
+ * they're on, and whether they're online now: those online first, then whoever left last. What it
+ * returns is the component's own shape, which the component's hook reads.
  */
 export const list = query({
   args: { roomToken: v.string() },
+  returns: v.array(
+    v.object({
+      userId: v.string(),
+      online: v.boolean(),
+      lastDisconnected: v.number(),
+      data: v.optional(v.any()),
+    }),
+  ),
   handler: async (ctx, { roomToken }) => presence.list(ctx, roomToken),
 });
 

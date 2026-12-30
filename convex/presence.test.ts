@@ -45,6 +45,16 @@ describe("who's in a room", () => {
     expect(await here(roomToken)).toEqual({ ana: true, bob: true });
   });
 
+  it('gives each person as the fields the component lists, and no others', async () => {
+    const { server, says } = backend();
+    const { roomToken } = await says('ana', 'phone 1');
+
+    const [ana] = await server.query(api.presence.list, { roomToken });
+
+    expect(Object.keys(ana ?? {}).toSorted()).toEqual(['lastDisconnected', 'online', 'userId']);
+    expect(ana).toMatchObject({ userId: 'ana', online: true });
+  });
+
   it('no longer has a person online once their only phone leaves', async () => {
     const { server, says, here } = backend();
     const { roomToken } = await says('ana', 'phone 1');
