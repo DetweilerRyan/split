@@ -1,6 +1,6 @@
+import { type ParticipantId } from '@/domain/receipt/participantId';
 import {
   type Participant,
-  type ParticipantId,
   type Person,
   type WhoIsHere,
   peopleHeldBy,
