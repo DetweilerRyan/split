@@ -47,7 +47,7 @@ By decision, with the reason in [the sidecar](README.meta.md):
 - **Limit who makes a room.**
 - **Send a phone only what it lacks.** Each change sends every watching phone the whole document.
 - **Check who a phone says it is.** Anyone who knows a room's id can say they're in it under any id, and under as many ids as they like.
-- **List more than 104 people in a room,** the component's own limit, which counts those who left. Enough made-up ids keep a later arrival off the list.
+- **List more than 104 people in a room,** the component's default, which `list` doesn't raise. The count includes those who left, so enough made-up ids keep a later arrival off the list.
 - **Hold a room over `MOST_ROOM_BYTES`,** which [`model/rooms.ts`](model/rooms.ts) sets. `push` refuses the update that would pass it.
 
 Not built yet:
@@ -63,7 +63,7 @@ Not built yet:
 
 - [`model/rooms.test.ts`](model/rooms.test.ts) tests what the server decides, with no server.
 - [`rooms.test.ts`](rooms.test.ts) and [`rooms.property.test.ts`](rooms.property.test.ts) run each function, as [Convex](../docs/engineering/convex.md#tests) says.
-- [`presence.test.ts`](presence.test.ts) registers the presence component with its own test helper, and checks that our three functions reach it, and what `heartbeat` refuses. The component has tests of its own.
+- [`presence.test.ts`](presence.test.ts) registers the presence component with its own test helper, and checks that our three functions reach it, what `list` returns, and what `heartbeat` refuses. The component has tests of its own.
 
 ## Changing this folder
 
