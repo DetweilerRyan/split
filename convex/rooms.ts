@@ -3,6 +3,7 @@ import { ConvexError, v } from 'convex/values';
 import { parseRoomId } from '@/domain/room/roomId';
 
 import { type QueryCtx, mutation, query } from './_generated/server';
+import { quoted } from './model/quoted';
 import { type Merge, ROOM_EXISTS, emptyRoomDoc, mergedRoomDoc } from './model/rooms';
 
 // Keeps and fetches each room's document, and answers a refusal as a `ConvexError`, whose data
@@ -24,11 +25,13 @@ function toStore(merge: Merge): ArrayBuffer | null {
 }
 
 /**
- * Throws for a room id the app doesn't make. The app sends only ids it made, so this is a caller's
- * mistake, not a refusal a caller reads: it has no code, and Convex hides its text in production.
+ * Throws for a room id the app doesn't make, saying which `task` it stopped. The app sends only
+ * ids it made, so this is a caller's mistake, not a refusal a caller reads: it has no code, and in
+ * production Convex shows a caller none of its text, which is written for the log.
  */
-function checkRoomId(roomId: string): void {
-  if (parseRoomId(roomId) === null) throw new Error("That isn't a room's id.");
+function checkRoomId(roomId: string, task: 'push to' | 'make'): void {
+  if (parseRoomId(roomId) !== null) return;
+  throw new Error(`Could not ${task} room ${quoted(roomId)}: it is not a room id.`);
 }
 
 /**
@@ -49,7 +52,7 @@ export const push = mutation({
   args: { roomId: v.string(), update: v.bytes() },
   returns: v.null(),
   handler: async (ctx, { roomId, update }) => {
-    checkRoomId(roomId);
+    checkRoomId(roomId, 'push to');
     const row = await rowOf(ctx, roomId);
     const doc = toStore(mergedRoomDoc(row?.doc ?? null, update));
     if (doc === null) return null;
@@ -68,7 +71,7 @@ export const create = mutation({
   args: { roomId: v.string(), update: v.bytes() },
   returns: v.null(),
   handler: async (ctx, { roomId, update }) => {
-    checkRoomId(roomId);
+    checkRoomId(roomId, 'make');
     if ((await rowOf(ctx, roomId)) !== null) throw new ConvexError(ROOM_EXISTS);
     const doc = toStore(mergedRoomDoc(null, update)) ?? emptyRoomDoc();
     await ctx.db.insert('rooms', { roomId, doc });

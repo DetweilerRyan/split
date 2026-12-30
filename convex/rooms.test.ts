@@ -184,13 +184,17 @@ describe('making a room', () => {
 });
 
 describe('what the server refuses', () => {
-  it("refuses a room id that isn't one, to write or to make", async () => {
+  it("refuses a room id that isn't one, to write or to make, naming it and what it stopped", async () => {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- an id no room has, which only a cast can pass for one.
     const room = backend().room('not a room' as RoomId);
     const update = Y.encodeStateAsUpdate(docWith({ a: 'Ana' }));
 
-    await expect(room.push(update)).rejects.toThrow("isn't a room's id");
-    await expect(room.create(update)).rejects.toThrow("isn't a room's id");
+    await expect(room.push(update)).rejects.toThrow(
+      new Error('Could not push to room "not a room": it is not a room id.'),
+    );
+    await expect(room.create(update)).rejects.toThrow(
+      new Error('Could not make room "not a room": it is not a room id.'),
+    );
     expect(await room.stored()).toBeNull();
   });
 
