@@ -29,6 +29,8 @@ A session with more than one branch to deliver coordinates, and a fresh agent bu
   - **Enter it yourself when the tool refuses your shell commands.** Wrong: stopping at the refusal, and reporting that you couldn't work.
 - **Follow the delivery procedures for your one branch.** For a branch that exists, follow [Resuming work](resuming-work.md).
 - **Push your branch and open its draft pull request yourself,** with its description. Wrong: leaving the coordinating session to describe code it didn't write.
+- **Leave marking it ready to the coordinating session.**
+- **Tell the coordinating session when your context has been compacted,** in each report, and when it sends you a change.
 - **Report what you did, what you verified and what you didn't, and each question for the owner.**
 
 ## When the coordinating session may make a change
@@ -65,10 +67,11 @@ When you coordinate, before you mark the pull request ready:
   1. **You,** when one of [the two exceptions above](#when-the-coordinating-session-may-make-a-change) lets you and you take it.
   2. **The agent that built the branch,** when all of these hold:
      - you can still send it more work;
-     - its context has had no compaction;
+     - its context has had no compaction, by its own word;
      - the feedback keeps its design.
   3. **A new fresh agent,** in every other case.
   - Wrong: continuing the builder after a compaction, because it knows the branch.
+  - Wrong: judging whether a builder's context was compacted by how long it has run.
 - **Give a new agent the pull request as its brief,** and only what the pull request can't hold. Wrong: writing the owner's feedback into the agent's brief, and not on the pull request.
 
 When you are the agent that makes the change:

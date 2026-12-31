@@ -39,6 +39,8 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    gh pr ready <n>
    ```
 
+   When a session coordinates the branch, [Coordinating work](coordinating-work.md#when-you-coordinate) says who marks it ready.
+
 5. **Put it back to draft when the work reopens:**
    - an independent review (a [round](reviewing-work.md#review-rounds)) starts;
    - any other review, such as your own or the owner's, finds something to fix;
