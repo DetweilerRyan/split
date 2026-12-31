@@ -6,7 +6,7 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
 
 - **The roles have one procedure, and each stage's procedure links to it.** They span every stage, from building a branch to cleaning up after its merge.
   - **Option not taken: a section of [starting work](starting-work.md).** Its trigger is starting a new branch, so an agent handed a branch that exists never meets the roles.
-  - **Cost:** one more procedure to read, and a line in each of five procedures that links here.
+  - **Cost:** one more procedure to read, and a line in each of six procedures that links here.
   - **[The index's sidecar](README.meta.md) explains its name.**
 
 ## The three roles
@@ -18,6 +18,7 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
     - **A builder has no one way to start.** "Role-Declared Context Mode: Where the Inherit Decision Lives" ([agentpatterns.ai](https://agentpatterns.ai/patterns/multi-agent/role-declared-context-mode/index.md), read on 2026-12-31) says to declare a mode on a role "where that mode never varies". Its example of a role with no single mode is an implementer that "sometimes continues the supervisor's investigation and sometimes picks up a standalone ticket".
     - **For the coordinator it is a preference,** with no reason beyond that warning.
   - **Cost:** the names are asked of a reader. Nothing stops a session acting outside its role.
+  - **Cost:** each hand-over is stated from both ends, once for the role that gives and once for the one that takes. A change to one has to change the other.
 
 ## A fresh agent for each branch
 
@@ -32,27 +33,38 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
 
 ## When you coordinate
 
-- **The coordinating session enters no worktree while an agent it started works, and the agent works in its branch's own worktree, however it reaches it.**
-  - **Observed on 2026-12-31, twice in one session:** the tool refused a subagent's shell commands after the session that started it entered another worktree. Each subagent recovered by entering a worktree itself.
-  - **Observed the same day:** the tool told a subagent at work that its working directory was now the worktree its session had entered.
-  - **Inferred: a subagent shares its session's folder, so moving the session moves the agent.** Claude Code's documentation, read on 2026-12-31, says "A subagent starts in the main conversation's current working directory" ([subagents](https://code.claude.com/docs/en/sub-agents)). It says of a session isolated in a worktree: "The same enforcement covers every subagent Claude spawns from the isolated session" ([worktrees](https://code.claude.com/docs/en/worktrees#how-claude-code-enforces-isolation)). Neither page says what a running subagent meets when its session enters another worktree.
-  - **Why the agent's rule names no way in:** an agent entering by itself is shown only as a recovery. "Lazy Worktree Isolation", on agentpatterns.ai, read on 2026-12-31, reports a fault in it. The tool's schema is deferred, and an agent nobody told to fetch it can stall. The page cites [anthropics/claude-code#62372](https://github.com/anthropics/claude-code/issues/62372).
-  - **Option not tried: worktree isolation given when the agent is started,** which the same page names as the other way. The documentation's subagents page says it makes "a temporary" worktree that "branches from your default branch". [Starting work](starting-work.md) gives each branch a worktree that stays.
-    - **It may also move a rebase to the coordinating session.** "Worktree-Isolated Subagents and the Shared-Branch Guard", on agentpatterns.ai, read on 2026-12-31, says such a subagent may be refused git commands that rewrite a branch.
-  - **Cost:** while an agent works, the coordinating session can't enter another branch's worktree.
-  - **Reopen when:** a session enters a worktree under an agent and the tool refuses nothing, or the documentation says a subagent keeps its own folder.
+- **The coordinator starts each agent from its branch's own worktree, and stays there until the agent reports.** Claude Code isolates a session in the worktree it entered, and every agent it starts with it.
+  - **The documentation, read on 2026-12-31:**
+    - A session "becomes isolated when you start it with `--worktree` but not `--tmux`, or Claude moves it with `EnterWorktree`" ([worktrees](https://code.claude.com/docs/en/worktrees#how-claude-code-enforces-isolation)).
+    - "The same enforcement covers every subagent Claude spawns from the isolated session" (the same section).
+    - A refused command "would run in the main checkout, or in another worktree inside the main checkout" ([errors](https://code.claude.com/docs/en/errors#command-blocked-by-the-worktree-isolation-checks)).
+  - **Observed on 2026-12-31, in one session,** and each case fits:
+    - **Twice,** the tool refused a subagent's shell commands after its session entered another worktree. Each subagent recovered by entering a worktree itself.
+    - **Once,** it refused a subagent its branch's worktree, and then refused the switch too. The message said the agent's writes were limited to the worktree its session was in.
+    - **When the session then entered that branch's worktree,** the same agent's commands ran there.
+    - **A reviewer's commands ran in its branch's worktree from its first one.** Where its session was when it started isn't recorded.
+  - **Why the builder tries once to enter:** it worked twice and was refused once. Neither page says when an isolated session's subagent may switch.
+    - **Why only once:** "Lazy Worktree Isolation", on agentpatterns.ai, read on 2026-12-31, reports a fault in an agent entering by itself. It cites [anthropics/claude-code#62372](https://github.com/anthropics/claude-code/issues/62372).
+  - **Why it then reports, and changes nothing:** only the coordinator can move the session. On 2026-12-31 the refusal told the agent to edit the copy in the session's worktree, which was another branch's.
+  - **Option not taken: the agent works in a clone of the branch and pushes from it.** One agent did, on 2026-12-31. It cost a second install, and left the branch's worktree behind its remote.
+  - **Option not tried: a coordinator that enters no worktree,** so that nothing isolates it and each agent enters its own. Two branches' agents could then work at once. The documentation read doesn't say an agent may, and the coordinator's own changes need a worktree.
+  - **Option not tried: worktree isolation given when the agent is started.** The documentation's subagents page says it makes "a temporary" worktree that "branches from your default branch". [Starting work](starting-work.md) gives each branch a worktree that stays.
+    - **It may also move a rebase to the coordinator.** "Worktree-Isolated Subagents and the Shared-Branch Guard", on agentpatterns.ai, read on 2026-12-31, says such a subagent may be refused git commands that rewrite a branch.
+  - **Cost:** one branch's agents work at a time. The coordinator makes each new branch's worktree, and can't enter another while an agent works.
+  - **Reopen when:** two branches' agents need to work at once. One of the options not tried is then worth a trial.
 
-## When you are the fresh agent
+## When you are the builder
 
-- **The fresh agent opens its branch's draft pull request, and the coordinating session marks it ready.** The agent that wrote the code knows what its description must say. The session that talks with the owner knows when each question is answered.
+- **The builder opens its branch's draft pull request, and the coordinator marks it ready.** The agent that wrote the code knows what its description must say. The session that talks with the owner knows when each question is answered.
   - **Option not taken: the coordinating session pushes and opens every pull request.** One session then holds every record, but it describes code it didn't write, from an agent's report.
 
 ## When you are the reviewer
 
 - **The reviewer's rules are a fixed brief, and nobody writes one for the change.** [The case under Reviewing](#reviewing) is why: an author's brief told its reviewer what to think of the work.
-  - **The brief is a section of the procedure, which a coordinator has to hand over.** A definition file would fix the brief, the tools and the fresh start before any run. "Static Roster vs Runtime Subagent Definition" ([agentpatterns.ai](https://agentpatterns.ai/patterns/multi-agent/static-roster-vs-runtime-subagent-definition/index.md), read on 2026-12-31) calls such files "the safer default". It gives reasons and no measurement.
-  - **The file is left to [#543](https://github.com/DetweilerRyan/split/pull/543),** which adds the repository's first definition file and can test one.
-  - **Cost:** until then, "change no file" is asked of the reviewer and not enforced.
+  - **The brief is a section of the procedure, which a coordinator has to hand over.**
+  - **Option not taken: a definition file for the reviewer.** It would fix the brief, the tools and the fresh start before any run. "Static Roster vs Runtime Subagent Definition" ([agentpatterns.ai](https://agentpatterns.ai/patterns/multi-agent/static-roster-vs-runtime-subagent-definition/index.md), read on 2026-12-31) calls such files "the safer default". It gives reasons and no measurement. None is planned, since the section already is the brief.
+  - **Cost:** "change no file" is asked of the reviewer and not enforced.
+  - **The coordinator adds only what the three things can't hold.** A reviewer needs to know a limit of its machine, and nothing of that tells it what to think of the change.
 - **The reviewer reads the issue, then the diff, and the description last, as claims to test.** The description is the builder's account of its own work. The first retrospective behind [#541](https://github.com/DetweilerRyan/split/issues/541) found, on 2026-12-31, a description saying a review "found no fault in the functions or their tests". That review had listed one.
   - **A study's default agrees:** "A Separate Critic Over Completion-Time Self-Checking" ([agentpatterns.ai](https://agentpatterns.ai/verification/separate-critic-over-self-recheck/index.md), read on 2026-12-31) reports one comparison of 17 designs. Its authors start a critic on the task and the changes. The page says to keep the conditions attached: a 31-task subset, and one critic model.
   - **A second study is weaker support:** "When Your Agent's Verifier Reads the Same False Premise" ([agentpatterns.ai](https://agentpatterns.ai/patterns/anti-patterns/verifier-reads-the-same-premise/index.md), read on 2026-12-31). Tests written from a task description that held a false sentence chose wrong programs more often. It measured choosing between programs, not review, and only with a false sentence put in.

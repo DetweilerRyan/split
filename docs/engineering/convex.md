@@ -56,7 +56,7 @@ Convex's CLI runs Convex's own backend here, with no account, as its guides to [
 `npm run typecheck` checks `convex/` twice: with the repository's settings, then with [`convex/tsconfig.json`](../../convex/tsconfig.json), as Convex does before it deploys.
 
 - **Import into `convex/` only a module that passes both.** Convex's settings lack some of what the app's have, such as `Temporal`. Wrong: a function that imports a module holding a booking's date as a `Temporal` value.
-- **When only the second check fails, look at what the function imports.** The error names the module that Convex's settings refuse.
+- **When only the second check fails, look at what the function imports.** The script's last line says when that is so. The error names the module that Convex's settings refuse.
 
 ## Tests
 

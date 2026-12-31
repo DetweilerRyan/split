@@ -101,8 +101,11 @@ it('reports a function that only the data service’s own settings refuse', asyn
   });
 
   expect(check('npx', '--no-install', 'tsc', '--noEmit')).toEqual({ status: 0, stdout: '' });
+  // The last line says which check failed, since the error can name a file outside convex/.
   expect(check('npm', 'run', 'typecheck', '--silent')).toEqual({
     status: 1,
-    stdout: "convex/fares.ts(1,22): error TS2304: Cannot find name 'Temporal'.\n",
+    stdout:
+      "convex/fares.ts(1,22): error TS2304: Cannot find name 'Temporal'.\n" +
+      'Only the check with convex/tsconfig.json failed: docs/engineering/convex.md says where to look.\n',
   });
 });

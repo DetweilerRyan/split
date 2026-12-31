@@ -9,14 +9,14 @@ A **fresh agent** starts with none of the session's context, such as a subagent 
 Each role's section says what the role is given, what it hands back, and what it leaves to another role.
 
 - **The coordinator** is the session that talks with the owner. [When you coordinate](#when-you-coordinate) has its rules.
-- **The builder** is a fresh agent that builds one branch, or takes one over to change it. [When you are the fresh agent](#when-you-are-the-fresh-agent) has its rules.
+- **The builder** is a fresh agent that builds one branch, or takes one over to change it. [When you are the builder](#when-you-are-the-builder) has its rules.
 - **The reviewer** is a fresh agent that gives one pull request its independent review. [When you are the reviewer](#when-you-are-the-reviewer) has its rules.
 
 ## A fresh agent for each branch
 
 A session with more than one branch to deliver coordinates, and a fresh agent builds each branch.
 
-- **Build one branch in a session.** A session that has committed to one branch writes no other branch's code, but for [the two exceptions below](#when-the-coordinating-session-may-make-a-change). Wrong: opening a pull request, then creating the next issue's worktree in the same session.
+- **Build one branch in a session.** A session that has committed to one branch writes no other branch's code, but for [the two exceptions below](#when-the-coordinating-session-may-make-a-change). Wrong: opening a pull request, then writing the next issue's code in the same session.
 
 ## When you coordinate
 
@@ -25,9 +25,11 @@ The owner gives you the work, in the session.
 - **Talk with the owner.**
 - **Write the issue first,** as [Planning work](planning-work.md) says. The issue is the builder's brief.
 - **Start one builder for each branch.**
-- **Give it the issue, and only what the issue can't hold,** such as the worktree to use.
+- **Start each agent from its branch's own worktree.** Claude Code keeps an agent to the worktree its session is in.
+  - [Starting work](starting-work.md#starting-a-branch) says how to make a new branch's worktree, and [Resuming work](resuming-work.md#steps) how to find one.
+- **Stay in that worktree until the agent reports.** Wrong: entering a second branch's worktree to read it while the first branch's agent is still running.
+- **Give a builder the issue, and only what the issue can't hold,** such as where its evidence is saved.
 - **Send a later change to a branch to its builder, or to a new fresh agent.** For the owner's feedback, choose between them [as below](#after-the-owners-feedback).
-- **Enter no worktree while an agent you started is at work.** Wrong: entering a second branch's worktree to read it while the first branch's agent is still running.
 
 Hand these back to the owner:
 
@@ -39,14 +41,15 @@ Leave these to another role:
 - **Leave each branch's code to its builder,** but for [the two exceptions below](#when-the-coordinating-session-may-make-a-change).
 - **Leave each pull request's independent review to its reviewer.** [Reviewing](#reviewing) says when you start one, and what you check yourself.
 
-## When you are the fresh agent
+## When you are the builder
 
 These rules are the builder's. The coordinator gives you a brief, and [When you coordinate](#when-you-coordinate) says what it holds.
 
 - **Read [`AGENTS.md`](../../AGENTS.md) and the guides it points to before your first edit,** as any session does.
-- **Work in your branch's own worktree, however you reach it.**
-  - [Starting work](starting-work.md#starting-a-branch) says how for a new branch, and [Resuming work](resuming-work.md#steps) for one that exists.
-  - **Enter it yourself when the tool refuses your shell commands.** Wrong: stopping at the refusal, and reporting that you couldn't work.
+- **Work in your branch's own worktree, where the coordinator starts you.**
+  - **When the tool refuses your commands there, try once to enter the worktree yourself.**
+  - **When it refuses that too, report the refusal's words to the coordinator, and change nothing.** The coordinator has to move there first.
+  - Wrong: editing another branch's copy of a file, because the tool lets you write there.
 - **Follow the delivery procedures for your one branch.** For a branch that exists, follow [Resuming work](resuming-work.md).
 
 Hand these back to the coordinator:
@@ -68,14 +71,16 @@ This section is your brief. [Reviewing](#reviewing) says what the coordinator gi
 - **Review the one pull request you were given,** as [Reviewing work](reviewing-work.md) says.
 - **Read the issue first.**
 - **Read the whole diff next.**
+  - **In a second round, read the commits made after the first round in its place.**
 - **Read the pull request's description last.**
 - **Test each statement in the description against the diff, as a claim.** Wrong: reading the description first, then finding in the diff what it says is there.
 
-Replace `<issue>` with the issue's number and `<n>` with the pull request's:
+Replace `<issue>` with the issue's number, `<n>` with the pull request's, and `<commit>` with the commit the first round read:
 
 ```bash
 gh issue view <issue>
-gh pr diff <n>
+gh pr diff <n>                # the whole diff
+git diff <commit>..HEAD       # a second round's commits
 gh pr view <n>
 ```
 
@@ -109,12 +114,14 @@ When you are the builder:
 
 When you coordinate, before you mark the pull request ready:
 
-- **Start the pull request's round yourself, when [Review rounds](reviewing-work.md#review-rounds) gives it one.** Wrong: asking the builder to have its own work reviewed.
-- **Start its reviewer as a fresh agent.**
+- **Start each round yourself, when [Review rounds](reviewing-work.md#review-rounds) gives the pull request one.** Wrong: asking the builder to have its own work reviewed.
+- **Start each round's reviewer as a fresh agent.**
 - **Give the reviewer three things:**
   - [the reviewer's rules](#when-you-are-the-reviewer), as its brief;
   - the pull request;
   - its issue.
+- **For a second round, give it the commit the first round read too.**
+- **Add only what those can't hold,** such as a limit of the machine it runs on.
 - **Tell the reviewer nothing else about the change.** Wrong: adding that the change is small and already tested.
 - **Send the reviewer's findings to whoever makes the change.** Take the first of these that fits:
   1. **The builder,** when both of these hold:

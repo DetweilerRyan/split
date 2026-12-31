@@ -2,7 +2,7 @@
 
 When a session picks up a branch that an earlier session started, whether a new session or one whose context was cleared, find the branch's [worktree](starting-work.md), enter it, and work out where the branch stands before changing anything.
 
-When a coordinating session handed you the branch, follow [When you are the fresh agent](coordinating-work.md#when-you-are-the-fresh-agent) too.
+When a coordinating session handed you the branch, follow [When you are the builder](coordinating-work.md#when-you-are-the-builder) too.
 
 ## Steps
 

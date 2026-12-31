@@ -102,8 +102,9 @@ git push --force-with-lease
 - **When a rule of the repository keeps you from closing a gap, ask the owner.** A lint ban is such a rule, and so is a boundary in [`AGENTS.md`](../../AGENTS.md#boundaries).
   - **List the gap under "For the owner to confirm", with the options.** One option is an exception to the rule.
   - **Give the description no section for limits.**
-  - **List a gap you chose to leave under "Decisions made", with the alternative.** It is a decision.
   - Wrong: a "Known limits" section saying a refund's test needs a clock that lint refuses, above "For the owner to confirm: nothing".
+  - Wrong: listing that test under "Decisions made", as a gap you chose to leave.
+- **List a gap that no rule kept you from closing under "Decisions made", with the alternative.** It is a decision.
 
 ## What the description carries
 
