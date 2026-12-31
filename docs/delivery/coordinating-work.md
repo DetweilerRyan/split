@@ -17,16 +17,16 @@ A session with more than one branch to deliver coordinates, and a fresh agent bu
 - **Give it the issue, and only what the issue can't hold,** such as the worktree to use.
 - **Leave each branch's code to its agent,** but for [the two exceptions below](#when-the-coordinating-session-may-make-a-change).
 - **Send a later change to a branch to its agent, or to another fresh one.** For the owner's feedback, choose between them [as below](#after-the-owners-feedback).
-- **Stay in the folder you're in while an agent you started is at work.** Enter no worktree, and leave none. Wrong: entering a second branch's worktree to read it while the first branch's agent is still running.
+- **Enter no worktree while an agent you started is at work.** Wrong: entering a second branch's worktree to read it while the first branch's agent is still running.
 - **Talk with the owner.**
 - **Mark each pull request ready yourself,** when [Draft until done](submitting-work.md#draft-until-done) says it may be.
 
 ## When you are the fresh agent
 
 - **Read [`AGENTS.md`](../../AGENTS.md) and the guides it points to before your first edit,** as any session does.
-- **Enter your branch's worktree yourself.** Wrong: counting on the folder the coordinating session started you in.
+- **Work in your branch's own worktree, however you reach it.**
   - [Starting work](starting-work.md#starting-a-branch) says how for a new branch, and [Resuming work](resuming-work.md#steps) for one that exists.
-  - **Enter it again when the tool refuses your shell commands.**
+  - **Enter it yourself when the tool refuses your shell commands.** Wrong: stopping at the refusal, and reporting that you couldn't work.
 - **Follow the delivery procedures for your one branch.** For a branch that exists, follow [Resuming work](resuming-work.md).
 - **Push your branch and open its draft pull request yourself,** with its description. Wrong: leaving the coordinating session to describe code it didn't write.
 - **Report what you did, what you verified and what you didn't, and each question for the owner.**
