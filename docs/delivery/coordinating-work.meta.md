@@ -22,11 +22,15 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
 
 ## When you coordinate
 
-- **The coordinating session stays in its folder while an agent works, and the agent enters its worktree itself.** On 2026-12-31, twice in one session, the tool refused a subagent's shell commands after the session that started it entered another worktree. Each subagent recovered by entering a worktree itself.
-  - **The cause is inferred.** Claude Code's documentation, read on 2026-12-31, says "A subagent starts in the main conversation's current working directory" ([subagents](https://code.claude.com/docs/en/sub-agents)). It says of a session isolated in a worktree: "The same enforcement covers every subagent Claude spawns from the isolated session" ([worktrees](https://code.claude.com/docs/en/worktrees#how-claude-code-enforces-isolation)). Neither page says what a running subagent meets when its session enters another worktree.
-  - **A third case fits the inference.** On 2026-12-31, the tool told a subagent at work that its working directory was now the worktree its session had entered.
-  - **Cost:** while an agent works, the coordinating session can't enter another branch's worktree to change it, or leave its own to clean one up.
-  - **Reopen when:** a session enters another worktree under an agent and the tool refuses nothing, or the documentation says a subagent keeps its own folder.
+- **The coordinating session enters no worktree while an agent it started works, and the agent works in its branch's own worktree, however it reaches it.**
+  - **Observed on 2026-12-31, twice in one session:** the tool refused a subagent's shell commands after the session that started it entered another worktree. Each subagent recovered by entering a worktree itself.
+  - **Observed the same day:** the tool told a subagent at work that its working directory was now the worktree its session had entered.
+  - **Inferred: a subagent shares its session's folder, so moving the session moves the agent.** Claude Code's documentation, read on 2026-12-31, says "A subagent starts in the main conversation's current working directory" ([subagents](https://code.claude.com/docs/en/sub-agents)). It says of a session isolated in a worktree: "The same enforcement covers every subagent Claude spawns from the isolated session" ([worktrees](https://code.claude.com/docs/en/worktrees#how-claude-code-enforces-isolation)). Neither page says what a running subagent meets when its session enters another worktree.
+  - **Why the agent's rule names no way in:** an agent entering by itself is shown only as a recovery. "Lazy Worktree Isolation", on agentpatterns.ai, read on 2026-12-31, reports a fault in it. The tool's schema is deferred, and an agent nobody told to fetch it can stall. The page cites [anthropics/claude-code#62372](https://github.com/anthropics/claude-code/issues/62372).
+  - **Option not tried: worktree isolation given when the agent is started,** which the same page names as the other way. The documentation's subagents page says it makes "a temporary" worktree that "branches from your default branch". [Starting work](starting-work.md) gives each branch a worktree that stays.
+    - **It may also move a rebase to the coordinating session.** "Worktree-Isolated Subagents and the Shared-Branch Guard", on agentpatterns.ai, read on 2026-12-31, says such a subagent may be refused git commands that rewrite a branch.
+  - **Cost:** while an agent works, the coordinating session can't enter another branch's worktree.
+  - **Reopen when:** a session enters a worktree under an agent and the tool refuses nothing, or the documentation says a subagent keeps its own folder.
 
 ## When you are the fresh agent
 
