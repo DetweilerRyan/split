@@ -1,1 +1,30 @@
-[]
+[
+  {
+    "id": "GHSA-25qv-j4h4-x525",
+    "package": "ws",
+    "reason": "Convex 1.52.0, its newest release, asks for ws 8.23.1 exactly, and ws 8.23.4 fixes this, so no update within range reaches the fix. Only Convex's command-line tool and Vitest's browser test server run ws, on a developer's machine or in CI; nothing a visitor reaches imports it. The owner chose this over an overrides entry on #540.",
+    "added": "2026-12-31",
+    "expires": "2027-01-30"
+  },
+  {
+    "id": "GHSA-8862-65x6-997w",
+    "package": "ws",
+    "reason": "Convex 1.52.0, its newest release, asks for ws 8.23.1 exactly, and ws 8.23.4 fixes this, so no update within range reaches the fix. Only Convex's command-line tool and Vitest's browser test server run ws, on a developer's machine or in CI; nothing a visitor reaches imports it. The owner chose this over an overrides entry on #540.",
+    "added": "2026-12-31",
+    "expires": "2027-01-30"
+  },
+  {
+    "id": "GHSA-rx28-c24h-x234",
+    "package": "ws",
+    "reason": "Convex 1.52.0, its newest release, asks for ws 8.23.1 exactly, and ws 8.23.4 fixes this, so no update within range reaches the fix. Only Convex's command-line tool and Vitest's browser test server run ws, on a developer's machine or in CI; nothing a visitor reaches imports it. The owner chose this over an overrides entry on #540.",
+    "added": "2026-12-31",
+    "expires": "2027-01-30"
+  },
+  {
+    "id": "GHSA-w7p6-25gg-jppr",
+    "package": "ws",
+    "reason": "Convex 1.52.0, its newest release, asks for ws 8.23.1 exactly, and ws 8.23.4 fixes this, so no update within range reaches the fix. Only Convex's command-line tool and Vitest's browser test server run ws, on a developer's machine or in CI; nothing a visitor reaches imports it. The owner chose this over an overrides entry on #540.",
+    "added": "2026-12-31",
+    "expires": "2027-01-30"
+  }
+]
