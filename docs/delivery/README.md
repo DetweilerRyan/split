@@ -45,10 +45,16 @@ A session that picks up work an earlier session left follows [resuming work](res
 | [Verifying work](verifying-work.md)                   | Before getting a Vercel preview of a branch, or checking a pull request on one, or when a change depends on something only a deploy has, such as a third-party service's real settings or a Vercel setting                                                                                                                              |
 | [Revising work](revising-work.md)                     | When the owner gives feedback on submitted work, in a review or in the session. Any request in the session that changes an open pull request is feedback, including an approval                                                                                                                                                         |
 | [Cleaning up merged work](cleaning-up-merged-work.md) | A pull request you worked on has been merged, before deleting any branch                                                                                                                                                                                                                                                                |
+| [Coordinating work](coordinating-work.md)             | Before a session starts a second branch, or hands a branch or a change to another agent; when a coordinating session handed you a branch; before deciding who reviews a pull request, makes a change to it, marks it ready, or cleans up after its merge                                                                                |
 
 ## Adding a procedure
 
-Follow [Adding a procedure](../engineering/README.md#adding-a-procedure) in the engineering index, with two differences: write the procedure as `docs/delivery/<verb>-work.md`, named for the stage of the work it covers, and add its row to the index above instead of the engineering index.
+Follow [Adding a procedure](../engineering/README.md#adding-a-procedure) in the engineering index, with these differences:
+
+- **Write the procedure as `docs/delivery/<verb>-work.md`.**
+- **Name it for the stage of the work it covers.**
+  - **Name one that spans every stage for its subject,** as coordinating work is named.
+- **Add its row to the index above,** not to the engineering index.
 
 ## Changing this document
 

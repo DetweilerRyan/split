@@ -14,6 +14,8 @@ If the change will land on the branch of a pull request that is open, follow the
 
 Replace `<n>` with the pull request number.
 
+When a session coordinates the branch, [Coordinating work](coordinating-work.md#after-the-owners-feedback) says who does each step, and who makes the change.
+
 1. **Reopen.** Put the pull request back to draft, as [Draft until done](submitting-work.md#draft-until-done) says.
 
 2. **Record feedback given in the session under the description's "Decisions made".** Quote the owner's words, and say where and when they were given, for example "Claude Code session, 2026-11-21". Update the description before you push the change. Feedback given as a GitHub review is already recorded; skip this step for it.
