@@ -9,12 +9,25 @@ The checks are the same in both.
 
 ## Review rounds
 
-A round is one review of a pull request that the session runs or asks for, by someone other than its author, such as a subagent. Your own reviews before submitting and revising aren't rounds, and neither is the owner's review. Nor is a coordinating session's check of an agent's branch: [Coordinating work](coordinating-work.md#reviewing) says who starts that branch's round.
+A round is one review of a pull request that the session runs or asks for, by someone other than its author, such as a subagent. Your own reviews before submitting and revising aren't rounds, and neither is the owner's review. Nor is a coordinating session's check of an agent's branch: [Coordinating work](coordinating-work.md#reviewing) says who starts that branch's round. Nor is [the guide check](#the-guide-check), which runs each time the code changes.
 
 - **The session that starts a round puts the pull request back to draft, not the reviewer,** as [Draft until done](submitting-work.md#draft-until-done) says.
 - **Give a pull request one round.**
-- **Run a second round only when the first found a correctness or security problem.** Have it check the fixes for those findings.
-- **Fix the first round's other findings yourself, and check each fix,** with no second round.
+- **Run no second round to check the fixes.** [The guide check](#the-guide-check) says what checks them.
+
+## The guide check
+
+The guide check reads a diff against the guides that govern it. The [guide reviewer](../../.claude/agents/guide-reviewer.md) does it: an agent with a fixed brief, which starts with none of the session's context.
+
+- **Run it on every diff that changes code, before marking its pull request ready.** Code is any file but Markdown, as [the ready gate's id](../../scripts/ready-gate/README.md#the-id) counts it.
+- **Run it again after each later commit that changes code,** a fix to a finding included. Wrong: fixing what a review found, pushing, and marking the pull request ready with the fix unread.
+- **In Claude Code, start it as the `guide-reviewer` agent.** Elsewhere, give a fresh agent that file as its whole brief.
+- **Tell it the branch, and nothing about which guides apply.** It chooses them from the diff. Wrong: a brief that lists the guides to check against, from what the author remembers.
+- **Read each finding and the rule it quotes before you change anything.**
+- **Decide each fix from the rule.** The report prescribes none.
+- **Fix each breach, or say in the description why you left it,** as for any review.
+- **Put the report's last line, as it is, in the description's "Verification".** It names the diff the reviewer read.
+- **Never write that line yourself, or copy one from an earlier report.** The [ready gate](../../scripts/ready-gate/README.md) refuses `gh pr ready` until the line matches the code as it is now.
 
 ## What to read
 
