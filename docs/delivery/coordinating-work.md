@@ -48,7 +48,8 @@ These rules are the builder's. The coordinator gives you a brief, and [When you 
 - **Read [`AGENTS.md`](../../AGENTS.md) and the guides it points to before your first edit,** as any session does.
 - **Work in your branch's own worktree, where the coordinator starts you.**
   - **When the tool refuses your commands there, try once to enter the worktree yourself.**
-  - **When it refuses that too, report the refusal's words to the coordinator, and change nothing.** The coordinator has to move there first.
+  - **When it refuses that too, report the refusal's words to the coordinator.**
+  - **Change nothing until the coordinator has moved there.**
   - Wrong: editing another branch's copy of a file, because the tool lets you write there.
 - **Follow the delivery procedures for your one branch.** For a branch that exists, follow [Resuming work](resuming-work.md).
 
@@ -67,20 +68,23 @@ Leave these to the coordinator:
 
 This section is your brief. [Reviewing](#reviewing) says what the coordinator gives you with it.
 
-- **Read [`AGENTS.md`](../../AGENTS.md) and the guides it points to before you start,** as any session does.
-- **Review the one pull request you were given,** as [Reviewing work](reviewing-work.md) says.
+- **Review the one pull request you were given,** as [Reviewing work](reviewing-work.md) says. Its [guides check](reviewing-work.md#the-guides-that-govern-the-diff) says which guides to read.
 - **Read the issue first.**
 - **Read the whole diff next.**
   - **In a second round, read the commits made after the first round in its place.**
+  - **When the commit you were given isn't on the branch, tell the coordinator before you read anything.**
 - **Read the pull request's description last.**
 - **Test each statement in the description against the diff, as a claim.** Wrong: reading the description first, then finding in the diff what it says is there.
+  - **In a second round, test the statements about the commits you read.**
+- **When the tool refuses your commands, report the refusal's words to the coordinator.**
 
-Replace `<issue>` with the issue's number, `<n>` with the pull request's, and `<commit>` with the commit the first round read:
+Replace `<issue>` with the issue's number, `<n>` with the pull request's, and `<commit>` with the commit the coordinator gave you:
 
 ```bash
 gh issue view <issue>
-gh pr diff <n>                # the whole diff
-git diff <commit>..HEAD       # a second round's commits
+gh pr diff <n>                               # the whole diff
+git merge-base --is-ancestor <commit> HEAD   # fails when the commit isn't on the branch
+git diff <commit>..HEAD                      # a second round's commits
 gh pr view <n>
 ```
 
@@ -88,6 +92,7 @@ Hand these back to the coordinator:
 
 - **Report each finding as [Reviewing work](reviewing-work.md) says.**
 - **Tell the coordinator what you found.**
+- **Say which commit you read, the branch's last one.**
 
 Leave these to another role:
 
@@ -119,7 +124,7 @@ When you coordinate, before you mark the pull request ready:
   - **In Claude Code, start the `reviewer` agent,** whose [definition](../../.claude/agents/reviewer.md) points it at those rules.
   - **Elsewhere, give a fresh agent those rules as its brief.**
 - **Give the reviewer the pull request and its issue.**
-- **For a second round, give it the commit the first round read too.**
+- **For a second round, give it the commit the first round read too, as the branch has it now.** A rebase gives that commit a new id. Wrong: giving the id from before a rebase, so that the range holds what `main` gained.
 - **Add only what those can't hold,** such as a limit of the machine it runs on.
 - **Tell the reviewer nothing else about the change.** Wrong: adding that the change is small and already tested.
 - **Send the reviewer's findings to whoever makes the change.** Take the first of these that fits:
