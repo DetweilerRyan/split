@@ -26,7 +26,7 @@
     "test:e2e": "bddgen && playwright test",
     "test:service": "vitest run --project service --coverage.enabled=false",
     "test:service:changed": "node scripts/service-tests.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p convex/tsconfig.json",
     "data-service": "env -u TZ CONVEX_AGENT_MODE=anonymous convex dev --local-cloud-port 3210 --local-site-port 3211",
     "data-service:codegen": "env -u TZ CONVEX_AGENT_MODE=anonymous convex dev --once",
     "lint": "oxlint --deny-warnings && gplint e2e/features && gplint -c scripts/oxcrap/features/.gplintrc scripts/oxcrap/features && node scripts/check-unused-steps.ts -c playwright.config.ts -c scripts/oxcrap/features/playwright.config.ts && rev-dep config run --list-all-issues --lint-config-rules orphan-file-globs,orphan-module-globs,overlapping-globs && node scripts/check-shared-folders.ts && rumdl check .",
