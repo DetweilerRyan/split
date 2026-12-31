@@ -51,6 +51,13 @@ Convex's CLI runs Convex's own backend here, with no account, as its guides to [
 - **After updating the plugin, bring the list in `.oxlintrc.json` in line with it.** A test in [`oxlintrc.real.test.ts`](../../oxlintrc.real.test.ts) fails while the two differ.
 - **Keep `package.json`'s `overrides` entry for the plugin,** until the plugin loads without it.
 
+## Type check
+
+`npm run typecheck` checks `convex/` twice: with the repository's settings, then with [`convex/tsconfig.json`](../../convex/tsconfig.json), as Convex does before it deploys.
+
+- **Import into `convex/` only a module that passes both.** Convex's settings lack some of what the app's have, such as `Temporal`. Wrong: a function that imports a module holding a booking's date as a `Temporal` value.
+- **When only the second check fails, look at what the function imports.** The error names the module that Convex's settings refuse.
+
 ## Tests
 
 - **Test what `convex/model/` decides directly,** in a `*.test.ts` file beside it, with no Convex in the test.
