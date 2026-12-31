@@ -131,7 +131,7 @@ Two kinds of test sit outside these projects:
 - **Pass a fake; never replace a global.** Code below a composition root receives each global it uses, as [_core and shell_](../code-design-principles.md#1-core-and-shell-keep-essential-logic-apart-from-the-machinery-around-it) says. So the test passes a plain fake in its place.
   - **Never call `vi.stubGlobal`,** which `npm run lint` refuses. Vitest doesn't restore a stubbed global unless told to.
   - **Never assign to a global or its property, or spy on one,** such as `window.confirm`. Every module that names the global sees the change.
-  - **Don't use fake timers, which replace the timer globals.** Pass a fake scheduler or clock, and advance it by hand. `npm run lint` refuses `vi.useFakeTimers`.
+  - **Don't use fake timers, which replace the timer globals.** Pass a fake scheduler or clock, and advance it by hand. `npm run lint` refuses `vi.useFakeTimers`, except in a test under `convex/`, where [Convex](../convex.md#tests) says when to use them.
   - **Never call `vi.stubEnv`,** which `npm run lint` refuses. Pass the code the variables, or the value it needs, such as a time zone.
   - **Pass a fixed locale and time zone,** such as `'en-US'` and `'UTC'`, so the result doesn't depend on the machine's.
   - **Call `vi`'s methods as `vi.name`, with `vi` imported by that name.** The lint bans can't see a call through another name, so [`vi/by-name`](../../../scripts/lint/vi.readme.md) refuses one.

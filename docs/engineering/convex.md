@@ -56,6 +56,8 @@ Convex's CLI runs Convex's own backend here, with no account, as its guides to [
 - **Test what `convex/model/` decides directly,** in a `*.test.ts` file beside it, with no Convex in the test.
 - **Test a function with `convex-test`,** in a `*.test.ts` file beside it, as [Convex's guide to it](../../node_modules/convex/docs/testing/convex-test.mdx) shows. Its "Limitations" says what such a test can't show.
 - **Pass `convexTest` the file's own `import.meta.glob`,** the guide's first example.
+- **Move a scheduled function's time with Vitest's fake timers,** as the guide's "Scheduled functions" shows: `vi.useFakeTimers()` before each test and `vi.useRealTimers()` after. Use them for nothing else. Lint allows them in `convex/`'s test files only.
+  - Wrong: fake timers in a test of `convex/model/`, whose code takes the time as an argument.
 
 They run in Vitest's `edge-runtime` environment, as that guide sets up. [Testing conventions](testing/testing-conventions.md#which-project-a-test-belongs-in) says which project runs them.
 
