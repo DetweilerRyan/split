@@ -18,7 +18,7 @@ A round is one review of a pull request that the session runs or asks for, by so
   - **Run it before anyone marks the pull request ready.**
   - **Have it read the commits made after the first round, and only those.**
 - **Run no third round.**
-- **Answer the second round's findings yourself, and check each fix.**
+- **When you fix a second round's finding, check the fix yourself.** No reviewer reads it.
 - **With no coordinator, start your own branch's rounds as [Coordinating work](coordinating-work.md#reviewing) has a coordinator start one.**
 
 ## Answering a reviewer's findings
@@ -54,6 +54,7 @@ In a round, check the diff against each guide that governs it. Choose the guides
 4. **For each guide answered no, read its headings only,** with `grep -n '^#'`. Choose the guide if a heading names something the diff does.
 5. **Choose [Code design principles](../engineering/code-design-principles.md) for every diff that changes code.**
 6. **Read every chosen guide in full.**
+7. **For each file the diff changes, read its `.meta.md` sidecar if it has one.** [Meta sidecars](../prose/meta-sidecars.md#naming-and-linking) says how one is named. Wrong: checking a change to a config file with that file's sidecar unread.
 
 Take no list of guides from memory, or from whoever started the round. Wrong: checking the diff against the guides its pull request's description names.
 

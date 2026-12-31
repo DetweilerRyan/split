@@ -69,6 +69,12 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
   - **A second study is weaker support:** "When Your Agent's Verifier Reads the Same False Premise" ([agentpatterns.ai](https://agentpatterns.ai/patterns/anti-patterns/verifier-reads-the-same-premise/index.md), read on 2026-12-31). Tests written from a task description that held a false sentence chose wrong programs more often. It measured choosing between programs, not review, and only with a false sentence put in.
   - **Option not taken: the description first.** It tells the reviewer what to look for, and so what to find.
   - **Cost:** the reviewer works out from the diff what the description would have told it.
+- **The reviewer says which commit it read, and a second round starts from that commit as the branch has it now.** A second round reads the range from that commit to the branch's head. The range holds the later commits alone only while the commit is on the branch.
+  - **The case,** from [a review](https://github.com/DetweilerRyan/split/pull/542#discussion_r5113225291) on 2026-12-31: [submitting work](submitting-work.md#when-main-moves) has a branch rebased when `main` moves. The commit the first round read then has a new id, and the range from the old one holds everything `main` gained.
+  - **Why the reviewer checks it first:** a wrong range reads as other pull requests' work, and nothing in the diff says so.
+  - **Option not taken: `git range-diff`.** It shows how a series of commits changed, and a reviewer checks the lines of files.
+  - **Option not taken: no rebase before the second round.** The second round runs last, and `main` can move before it.
+- **A reviewer refused its commands reports at once.** Its definition has no tool that enters a worktree.
 - **The reviewer changes nothing.** The second retrospective weighed a fresh agent writing the fixes, and rejected it: "It would patch as literally as the author, with less knowledge of the design."
   - **The study above gave its critic no edit rights either.** The page's first takeaway is a critic that "hands findings back without edit rights".
 

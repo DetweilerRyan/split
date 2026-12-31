@@ -35,7 +35,7 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
   - **Option not taken: a second round only when the first found a correctness or security problem,** to check those fixes. It left a session to judge whether one was owed. The same retrospectives found a first round that reported two security problems, and no second round.
   - **Option not taken: a check after every commit that changes code.** It reads every fix, and costs a run for each commit. [#543](https://github.com/DetweilerRyan/split/pull/543), a draft on 2026-12-31, builds one.
   - **Option not taken: several full rounds.** Each found smaller things than the last, and each slowed the owner's cadence ([#329](https://github.com/DetweilerRyan/split/issues/329)).
-  - **Why no third round:** the same cost. The author answers the second round's findings and checks each fix.
+  - **Why no third round:** the same cost. Whoever fixes a second round's finding checks the fix, since no reviewer reads it.
   - **Cost:** one more reviewer for a pull request whose code changed after its round. Code changed after the second round has no independent read.
   - **Reopen when:** a merged pull request has a fault in a commit made after its second round.
 - **A round means an independent review.** The author's own reviews, before submitting and before pushing a revision, stay as they were. They cost no extra round trip.
@@ -54,14 +54,19 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
 
 - **A round's reviewer checks the diff against the guides that govern it, and chooses them from the diff.** The retrospectives behind [#541](https://github.com/DetweilerRyan/split/issues/541), on 2026-12-31, studied one pull request. Three of the owner's five rounds of feedback on it cited a rule a guide already held. Its reviewers read the guides their briefs listed, and [the briefs were the author's](coordinating-work.meta.md#reviewing).
   - **Where the steps come from:** the guide reviewer's brief on [#543](https://github.com/DetweilerRyan/split/pull/543), a draft on 2026-12-31. Its sidecar records trials on two commits. Asked row by row, a reviewer answered no for the types guide, whose row names adding a type. A heading of that guide then chose it.
-  - **Not taken from that brief:**
+  - **The reviewer reads each changed file's sidecar.** No index row names a sidecar, so choosing by rows never reaches one. It holds the reasons a change to its file could undo.
+  - **Not taken from that brief, as a preference for a short check.** None was tried apart from the rest, so nothing here says what each is worth. That brief's own sidecar gives its reason for each:
     - prescribing no fix;
-    - reading a changed file's sidecar, and a newly imported module's usage document;
+    - reading a newly imported module's usage document;
     - reporting a gap the diff tells of;
     - naming what already answers a breach;
-    - its closing line, and a run after every commit.
-  - **Only a round's reviewer makes this check.** An author is asked to read the matching guides before it writes. Whether its own review should choose them from the diff too is open.
-  - **Cost:** the reading. In [one trial](../../.claude/agents/reviewer.meta.md#tried) the reviewer chose 12 guides, of 19,100 words.
+    - saying what it couldn't check;
+    - saying when a change undoes a decision its file's sidecar records;
+    - checking only what's committed, and saying when something isn't.
+  - **Not taken, since [#543](https://github.com/DetweilerRyan/split/pull/543)'s gate needs them and this check has none:** that brief's closing line, and a run after every commit.
+  - **Only a round's reviewer makes this check.** An author is asked to read the matching guides before it writes.
+    - **Option not taken: every review makes it, the author's own included.** It lost to the cost of the reading.
+  - **Cost:** the reading. In [one trial](../../.claude/agents/reviewer.meta.md#tools-and-model) the reviewer chose 12 guides, of 19,100 words.
   - **Reopen when:** the owner's feedback on a reviewed pull request still cites a rule a guide held.
   - **The "wrong" example is the case above,** with nothing of its named.
 
