@@ -60,6 +60,9 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
   - **Why the coordinating session first:** [its exceptions](#when-the-coordinating-session-may-make-a-change) cover the changes a hand-over costs more than. It stays a permission.
   - **Why the builder second:** it holds the branch's design and what it tried. A new agent rebuilds that from the pull request.
   - **Why a new agent after a compaction:** a compacted context has lost what it read, as [above](#a-fresh-agent-for-each-branch).
+  - **The builder says when its context was compacted.** A coordinating session can't see one from outside: on 2026-12-31 a session sent a revision to a builder that had been compacted, and learned of it from the builder's report.
+    - **Option not taken: something the coordinating session can see, such as how long the builder has run.** Length is a guess at what the builder knows for certain.
+    - **Cost:** the rule rests on the agent's word, given after it has lost context.
   - **Why a new agent when the feedback rejects the design:** what the builder holds is then the design that the feedback replaces.
   - **Cost:** the coordinating session judges whether feedback keeps a design.
   - **Reopen when:** a builder continued for feedback breaks a rule that a guide held.
