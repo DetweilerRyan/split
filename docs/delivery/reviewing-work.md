@@ -9,7 +9,7 @@ The checks are the same in both.
 
 ## Review rounds
 
-A round is one review of a pull request that the session runs or asks for, by someone other than its author, such as a subagent. Your own reviews before submitting and revising aren't rounds, and neither is the owner's review.
+A round is one review of a pull request that the session runs or asks for, by someone other than its author, such as a subagent. Your own reviews before submitting and revising aren't rounds, and neither is the owner's review. Nor is a coordinating session's check of an agent's branch: [Coordinating work](coordinating-work.md#reviewing) says who starts that branch's round.
 
 - **The session that starts a round puts the pull request back to draft, not the reviewer,** as [Draft until done](submitting-work.md#draft-until-done) says.
 - **Give a pull request one round.**

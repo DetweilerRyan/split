@@ -2,6 +2,8 @@
 
 After a pull request you worked on is merged, remove its [worktree](starting-work.md), delete its branches and bring `main` up to date. Do it in this order: every deletion comes after a check that the merged work is really on `main`.
 
+For a branch a fresh agent built, [Coordinating work](coordinating-work.md#after-a-merge) says who cleans up.
+
 ## Steps
 
 Replace `<n>` with the pull request number, `<branch>` with its branch, and `<name>` with its worktree's folder.

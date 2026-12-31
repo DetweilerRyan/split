@@ -33,6 +33,7 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
 - **A round means an independent review.** The author's own reviews, before submitting and before pushing a revision, stay as they were. They cost no extra round trip.
 - **What would reopen it:** a merged pull request whose bug a second round would have caught, of a kind other than correctness or security.
 - **The owner's review isn't a round,** after the review round on [#332](https://github.com/DetweilerRyan/split/pull/332). The limit is on reviews the session runs or asks for, not on the owner's own.
+- **A coordinating session's check of an agent's branch isn't a round.** Counted as one, it would use up the pull request's one round, and leave the branch no independent review of its code.
 
 ## What the issue prescribed
 
