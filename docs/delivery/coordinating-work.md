@@ -4,6 +4,14 @@ When a session has more than one branch to deliver, this procedure says who does
 
 A **fresh agent** starts with none of the session's context, such as a subagent or a new session.
 
+## The three roles
+
+Each role's section says what the role is given, what it hands back, and what it leaves to another role.
+
+- **The coordinator** is the session that talks with the owner. [When you coordinate](#when-you-coordinate) has its rules.
+- **The builder** is a fresh agent that builds one branch, or takes one over to change it. [When you are the fresh agent](#when-you-are-the-fresh-agent) has its rules.
+- **The reviewer** is a fresh agent that gives one pull request its independent review. [When you are the reviewer](#when-you-are-the-reviewer) has its rules.
+
 ## A fresh agent for each branch
 
 A session with more than one branch to deliver coordinates, and a fresh agent builds each branch.
@@ -12,30 +20,78 @@ A session with more than one branch to deliver coordinates, and a fresh agent bu
 
 ## When you coordinate
 
-- **Write the issue first,** as [Planning work](planning-work.md) says. The issue is the agent's brief.
-- **Start one fresh agent for each branch.**
-- **Give it the issue, and only what the issue can't hold,** such as the worktree to use.
-- **Leave each branch's code to its agent,** but for [the two exceptions below](#when-the-coordinating-session-may-make-a-change).
-- **Send a later change to a branch to its agent, or to another fresh one.** For the owner's feedback, choose between them [as below](#after-the-owners-feedback).
-- **Enter no worktree while an agent you started is at work.** Wrong: entering a second branch's worktree to read it while the first branch's agent is still running.
+The owner gives you the work, in the session.
+
 - **Talk with the owner.**
+- **Write the issue first,** as [Planning work](planning-work.md) says. The issue is the builder's brief.
+- **Start one builder for each branch.**
+- **Give it the issue, and only what the issue can't hold,** such as the worktree to use.
+- **Send a later change to a branch to its builder, or to a new fresh agent.** For the owner's feedback, choose between them [as below](#after-the-owners-feedback).
+- **Enter no worktree while an agent you started is at work.** Wrong: entering a second branch's worktree to read it while the first branch's agent is still running.
+
+Hand these back to the owner:
+
 - **Mark each pull request ready yourself,** when [Draft until done](submitting-work.md#draft-until-done) says it may be.
+- **Ask the owner each question an agent reports.**
+
+Leave these to another role:
+
+- **Leave each branch's code to its builder,** but for [the two exceptions below](#when-the-coordinating-session-may-make-a-change).
+- **Leave each pull request's independent review to its reviewer.** [Reviewing](#reviewing) says when you start one, and what you check yourself.
 
 ## When you are the fresh agent
+
+These rules are the builder's. The coordinator gives you a brief, and [When you coordinate](#when-you-coordinate) says what it holds.
 
 - **Read [`AGENTS.md`](../../AGENTS.md) and the guides it points to before your first edit,** as any session does.
 - **Work in your branch's own worktree, however you reach it.**
   - [Starting work](starting-work.md#starting-a-branch) says how for a new branch, and [Resuming work](resuming-work.md#steps) for one that exists.
   - **Enter it yourself when the tool refuses your shell commands.** Wrong: stopping at the refusal, and reporting that you couldn't work.
 - **Follow the delivery procedures for your one branch.** For a branch that exists, follow [Resuming work](resuming-work.md).
-- **Push your branch and open its draft pull request yourself,** with its description. Wrong: leaving the coordinating session to describe code it didn't write.
-- **Leave marking it ready to the coordinating session.**
-- **Tell the coordinating session when your context has been compacted,** in each report, and when it sends you a change.
+
+Hand these back to the coordinator:
+
+- **Push your branch and open its draft pull request yourself,** with its description. Wrong: leaving the coordinator to describe code it didn't write.
 - **Report what you did, what you verified and what you didn't, and each question for the owner.**
+- **Tell the coordinator when your context has been compacted,** in each report, and when it sends you a change.
+
+Leave these to the coordinator:
+
+- **Leave marking the pull request ready to the coordinator.**
+- **Leave your branch's independent review to the coordinator, which starts it.** Wrong: starting a reviewer for your own branch, or writing its brief.
+
+## When you are the reviewer
+
+This section is your brief. [Reviewing](#reviewing) says what the coordinator gives you with it.
+
+- **Read [`AGENTS.md`](../../AGENTS.md) and the guides it points to before you start,** as any session does.
+- **Review the one pull request you were given,** as [Reviewing work](reviewing-work.md) says.
+- **Read the issue first.**
+- **Read the whole diff next.**
+- **Read the pull request's description last.**
+- **Test each statement in the description against the diff, as a claim.** Wrong: reading the description first, then finding in the diff what it says is there.
+
+Replace `<issue>` with the issue's number and `<n>` with the pull request's:
+
+```bash
+gh issue view <issue>
+gh pr diff <n>
+gh pr view <n>
+```
+
+Hand these back to the coordinator:
+
+- **Report each finding as [Reviewing work](reviewing-work.md) says.**
+- **Tell the coordinator what you found.**
+
+Leave these to another role:
+
+- **Change no file and no branch.** Wrong: pushing a fix for a fault you found.
+- **Change nothing on the pull request but to add your findings.**
 
 ## When the coordinating session may make a change
 
-- **You may make a small and straightforward change yourself,** to an agent's branch or on a branch of its own. Wrong: writing a new module and its tests yourself, and calling the change small because each file is short.
+- **You may make a small and straightforward change yourself,** to a builder's branch or on a branch of its own. Wrong: writing a new module and its tests yourself, and calling the change small because each file is short.
   - **Such a change needs no design choice,** like rewording a rule the owner gave, a fix of a line or two, or a rebase's conflict.
 - **You may make any other change yourself when the owner approves the exception.** Ask before you start it.
   - **Record the owner's approval on the pull request,** as [Revising work](revising-work.md) says.
@@ -44,18 +100,31 @@ A session with more than one branch to deliver coordinates, and a fresh agent bu
 
 ## Reviewing
 
-[Reviewing work](reviewing-work.md) says how to review, and what counts as a round. When you are the agent that built the branch:
+[Reviewing work](reviewing-work.md) says how to review, and which pull requests get a [round](reviewing-work.md#review-rounds), its name for an independent review.
 
-- **Review your own work yourself.**
-- **Start the [round](reviewing-work.md#review-rounds) yourself.**
-- **Fix what each finds yourself.**
-- Wrong: leaving the round to the coordinating session, which then sends you its findings.
+When you are the builder:
+
+- **Review your own work yourself, once each time [Reviewing work](reviewing-work.md) asks.** Wrong: reporting that review as the pull request's independent review.
+- **Answer each finding the coordinator sends you,** as [Answering a reviewer's findings](reviewing-work.md#answering-a-reviewers-findings) says.
 
 When you coordinate, before you mark the pull request ready:
 
-- **Check the agent's report against the branch.**
+- **Start the pull request's round yourself, when [Review rounds](reviewing-work.md#review-rounds) gives it one.** Wrong: asking the builder to have its own work reviewed.
+- **Start its reviewer as a fresh agent.**
+- **Give the reviewer three things:**
+  - [the reviewer's rules](#when-you-are-the-reviewer), as its brief;
+  - the pull request;
+  - its issue.
+- **Tell the reviewer nothing else about the change.** Wrong: adding that the change is small and already tested.
+- **Send the reviewer's findings to whoever makes the change.** Take the first of these that fits:
+  1. **The builder,** when both of these hold:
+     - you can still send it more work;
+     - its context has had no compaction, by its own word.
+  2. **You,** when one of [the two exceptions above](#when-the-coordinating-session-may-make-a-change) lets you and you take it.
+  3. **A new fresh agent,** in every other case.
+- **Check the builder's report against the branch.**
 - **Check the work against what the owner asked.**
-- Wrong: marking a pull request ready on its agent's report alone.
+- Wrong: marking a pull request ready on its builder's report alone.
 
 ## After the owner's feedback
 
@@ -65,7 +134,7 @@ When you coordinate, before you mark the pull request ready:
 - **Record feedback the owner gave in the session yourself, before anyone makes the change.** Wrong: sending the owner's words to an agent, and leaving it to record them with its change.
 - **Choose who makes the change.** Take the first of these that fits:
   1. **You,** when one of [the two exceptions above](#when-the-coordinating-session-may-make-a-change) lets you and you take it.
-  2. **The agent that built the branch,** when all of these hold:
+  2. **The builder,** when all of these hold:
      - you can still send it more work;
      - its context has had no compaction, by its own word;
      - the feedback keeps its design.
@@ -76,11 +145,11 @@ When you coordinate, before you mark the pull request ready:
 
 When you are the agent that makes the change:
 
-- **Do the rest of revising work yourself, but for marking the pull request ready.** Wrong: pushing the change, and leaving the coordinating session to say what changed.
+- **Do the rest of revising work yourself, but for marking the pull request ready.** Wrong: pushing the change, and leaving the coordinator to say what changed.
 
 ## After a merge
 
-- **Clean up the branch yourself when you coordinate,** as [Cleaning up merged work](cleaning-up-merged-work.md) says. Wrong: leaving the cleanup to the agent that built the branch.
+- **Clean up the branch yourself when you coordinate,** as [Cleaning up merged work](cleaning-up-merged-work.md) says. Wrong: leaving the cleanup to the builder.
 
 ## Changing this document
 

@@ -5,6 +5,7 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
 - **A document of its own.** On 2026-11-21 the owner split reviewing out of [submitting work](submitting-work.md), then named `pull-requests.md`. Reviewing is a different reader's task at a different moment from submitting, and the [workflow index](README.md) is arranged by when a procedure is read.
 - **Every session reviews its own work before opening the pull request.** The owner asked for this on [#47](https://github.com/DetweilerRyan/split/pull/47#discussion_r4653452404) on 2026-11-21, which makes reviewing a regular stage of the workflow as well as the starting point for a separate reviewer. So it comes before submitting in the workflow index, and [submitting work](submitting-work.md) begins with it. Both kinds of review run the same checks, so a finding means the same thing whoever makes it.
 - **The whole branch, not the last change.** A self-review that reads only the latest commit misses what earlier commits on the branch did, and a reviewer reads the whole pull request.
+- **A pull request's reading order is the reviewer's rule,** so [coordinating work's sidecar](coordinating-work.meta.md#when-you-are-the-reviewer) has its reasons.
 
 ## New and moved modules
 
@@ -34,6 +35,23 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
 - **What would reopen it:** a merged pull request whose bug a second round would have caught, of a kind other than correctness or security.
 - **The owner's review isn't a round,** after the review round on [#332](https://github.com/DetweilerRyan/split/pull/332). The limit is on reviews the session runs or asks for, not on the owner's own.
 - **A coordinating session's check of an agent's branch isn't a round.** Counted as one, it would use up the pull request's one round, and leave the branch no independent review of its code.
+- **A pull request that changes code gets one round, and one that changes only Markdown gets none.** A fresh agent can find what the author's own review misses. [Coordinating work's sidecar](coordinating-work.meta.md#reviewing) has the case.
+  - **Option not taken: a round scaled to risk.** The coordinator would judge the risk each time. The retrospectives behind [#541](https://github.com/DetweilerRyan/split/issues/541) found, on 2026-12-31, a session that owed a second round by rule and ran none. Nothing in its record weighs the choice.
+  - **Why none for Markdown:** a preference for the lower cost over a second reader for prose. The second retrospective measured one review of code at 8 minutes and 170,000 tokens.
+  - **Cost:** a document's faults reach the owner with no second reader. On 2026-12-31 a fresh agent's review of a change to [coordinating work](coordinating-work.md) found six faults ([#542](https://github.com/DetweilerRyan/split/pull/542)).
+  - **Reopen when:** the owner's feedback on a pull request that changed only Markdown cites a rule a guide held.
+- **Code is any file but Markdown.** [#543](https://github.com/DetweilerRyan/split/pull/543), open on 2026-12-31, draws the same line for its check, so "code" means one thing in both.
+- **A session with no coordinator starts its own round, as a coordinator would.** No other session exists to start it, and the reviewer's fixed brief still keeps the author from writing one.
+  - **Option not taken: the owner starts each such round.** It costs the owner a step for every pull request.
+
+## Answering a reviewer's findings
+
+- **Each finding gets one of four answers: fix, contest with evidence, escalate, or decline as a nit.** A finding otherwise arrives as a task. The retrospectives behind [#541](https://github.com/DetweilerRyan/split/issues/541) found, on 2026-12-31, one script that answered all eight of a review's findings 51 seconds after it reported. Two of its edits were limits the review had suggested and no guide asked for.
+  - **Where the four come from:** "Four Producer Verdicts for Resolving Reviewer Findings" ([agentpatterns.ai](https://agentpatterns.ai/code-review/resolving-reviewer-findings/index.md), read on 2026-12-31). It describes one project's review workflow, and says its source reports no measurement of how often a contest was right.
+  - **Why a contest cites a file or a recorded decision:** the same page says a contest must be checkable, and that "This was intentional" is not evidence.
+  - **A finding can be wrong:** "Check That a Review Warning Applies Before Fixing It" ([agentpatterns.ai](https://agentpatterns.ai/code-review/warning-applicability-before-fix/index.md), read on 2026-12-31) reports one study of 74 merged pull requests. Its coders judged 57 of 93 security warnings likely inapplicable. They found 7 changes made for a warning that appear to have broken working code. Both coders were the study's authors.
+  - **Cost:** nothing checks an answer. A contest can close a real fault, and the description is its only record.
+  - **Reopen when:** the owner reports a fault that a contested or declined finding had named.
 
 ## What the issue prescribed
 

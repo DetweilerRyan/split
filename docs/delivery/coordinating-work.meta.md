@@ -9,6 +9,16 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
   - **Cost:** one more procedure to read, and a line in each of five procedures that links here.
   - **[The index's sidecar](README.meta.md) explains its name.**
 
+## The three roles
+
+- **Three named roles, and each one's section says what it is given, hands back and leaves.** A reader follows the rules of the role it holds, so it has to know which one that is.
+  - **Where the three parts come from:** "Persona-as-Code: Defining Agent Roles as Structured Docs" ([agentpatterns.ai](https://agentpatterns.ai/patterns/agent-design/persona-as-code/index.md), read on 2026-12-31). It gives a role its responsibilities, its output artifacts, its constraints and its scope exclusions. It says "The scope exclusions are as important as the responsibilities". That is the site author's judgment, and the page gives no measurement.
+  - **Option not taken: a definition file for the builder, and one for the coordinator.**
+    - **The same page warns against it.** It says Anthropic "now advises against fixed sub-agent roles". The source it cites wasn't read.
+    - **A builder has no one way to start.** "Role-Declared Context Mode: Where the Inherit Decision Lives" ([agentpatterns.ai](https://agentpatterns.ai/patterns/multi-agent/role-declared-context-mode/index.md), read on 2026-12-31) says to declare a mode on a role "where that mode never varies". Its example of a role with no single mode is an implementer that "sometimes continues the supervisor's investigation and sometimes picks up a standalone ticket".
+    - **For the coordinator it is a preference,** with no reason beyond that warning.
+  - **Cost:** the names are asked of a reader. Nothing stops a session acting outside its role.
+
 ## A fresh agent for each branch
 
 - **One branch a session, and a fresh agent for each further branch.** A long session outlives what it read. The retrospectives behind [#541](https://github.com/DetweilerRyan/split/issues/541) found, on 2026-12-31, a session 15 days and 23 compactions old that had read the guides on its first day. Its summaries kept the rules lint enforces, none of the guides' others, and a rule nobody wrote.
@@ -37,6 +47,20 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
 - **The fresh agent opens its branch's draft pull request, and the coordinating session marks it ready.** The agent that wrote the code knows what its description must say. The session that talks with the owner knows when each question is answered.
   - **Option not taken: the coordinating session pushes and opens every pull request.** One session then holds every record, but it describes code it didn't write, from an agent's report.
 
+## When you are the reviewer
+
+- **The reviewer's rules are a fixed brief, and nobody writes one for the change.** [The case under Reviewing](#reviewing) is why: an author's brief told its reviewer what to think of the work.
+  - **The brief is a section of the procedure, which a coordinator has to hand over.** A definition file would fix the brief, the tools and the fresh start before any run. "Static Roster vs Runtime Subagent Definition" ([agentpatterns.ai](https://agentpatterns.ai/patterns/multi-agent/static-roster-vs-runtime-subagent-definition/index.md), read on 2026-12-31) calls such files "the safer default". It gives reasons and no measurement.
+  - **The file is left to [#543](https://github.com/DetweilerRyan/split/pull/543),** which adds the repository's first definition file and can test one.
+  - **Cost:** until then, "change no file" is asked of the reviewer and not enforced.
+- **The reviewer reads the issue, then the diff, and the description last, as claims to test.** The description is the builder's account of its own work. The first retrospective behind [#541](https://github.com/DetweilerRyan/split/issues/541) found, on 2026-12-31, a description saying a review "found no fault in the functions or their tests". That review had listed one.
+  - **A study's default agrees:** "A Separate Critic Over Completion-Time Self-Checking" ([agentpatterns.ai](https://agentpatterns.ai/verification/separate-critic-over-self-recheck/index.md), read on 2026-12-31) reports one comparison of 17 designs. Its authors start a critic on the task and the changes. The page says to keep the conditions attached: a 31-task subset, and one critic model.
+  - **A second study is weaker support:** "When Your Agent's Verifier Reads the Same False Premise" ([agentpatterns.ai](https://agentpatterns.ai/patterns/anti-patterns/verifier-reads-the-same-premise/index.md), read on 2026-12-31). Tests written from a task description that held a false sentence chose wrong programs more often. It measured choosing between programs, not review, and only with a false sentence put in.
+  - **Option not taken: the description first.** It tells the reviewer what to look for, and so what to find.
+  - **Cost:** the reviewer works out from the diff what the description would have told it.
+- **The reviewer changes nothing.** The second retrospective weighed a fresh agent writing the fixes, and rejected it: "It would patch as literally as the author, with less knowledge of the design."
+  - **The study above gave its critic no edit rights either.** The page's first takeaway is a critic that "hands findings back without edit rights".
+
 ## When the coordinating session may make a change
 
 - **The coordinating session may make a small and straightforward change itself, or any change the owner approves.** A fresh agent costs a brief, a report and a reading of that report. For a change of a few lines, that costs more than the change.
@@ -47,8 +71,21 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
 
 ## Reviewing
 
-- **The agent that built a branch reviews it and starts its round,** since it fixes the findings.
-- **The coordinating session checks the agent's report against the branch, and the work against what the owner asked.** It otherwise marks ready a pull request it knows only from a report. It also heard the owner's request first-hand, and the agent read it in a brief.
+- **The builder reviews its own work once, as a check, and the coordinator starts the independent review.** The retrospectives behind [#541](https://github.com/DetweilerRyan/split/issues/541) found, on 2026-12-31, an author that started its own reviews and wrote their briefs.
+  - **Each of twelve briefs had a reading list written by hand.** None named the types guide, and one named the error guide.
+  - **One brief framed the work:** "This one must be small, standard, and correct."
+  - **Why the coordinator:** "Role-Declared Context Mode: Where the Inherit Decision Lives" ([agentpatterns.ai](https://agentpatterns.ai/patterns/multi-agent/role-declared-context-mode/index.md), read on 2026-12-31) says of an agent that produces the work and also briefs its verifier: "a dispatch-time choice puts the producer in charge of its verifier's independence".
+    - **Its one measurement doesn't settle it.** In the single study it cites, a fresh reviewer given the work alone wasn't significantly ahead of one also given the prompt that produced it. So the case carries this rule, and the study doesn't.
+  - **Option not taken: the builder starts its own round, since it fixes the findings.** It saves the coordinator a step, and it is the case above.
+  - **Cost:** the coordinator starts one more agent for each pull request that changes code, and reads its report.
+  - **Cost:** nothing enforces the rule. Claude Code's documentation says a subagent may start subagents of its own, and that a definition file can list which types its agent may start. It was read on 2026-12-31 through a fetch that summarises, so not word for word.
+  - **Reopen when:** a builder starts its own reviewer. A definition file for the builder, listing what it may start, is then worth its cost.
+- **Findings go to the builder first, then to the coordinator under its exceptions, then to a new agent.**
+  - **Why the builder first:** it holds the branch's design, as [below](#after-the-owners-feedback). "Four Producer Verdicts for Resolving Reviewer Findings" ([agentpatterns.ai](https://agentpatterns.ai/code-review/resolving-reviewer-findings/index.md), read on 2026-12-31) describes one project's workflow. It has the session that wrote the work answer the findings, "so that it recalls earlier reasoning". The page says its source reports no measurement.
+  - **Why the coordinator second:** [its exceptions](#when-the-coordinating-session-may-make-a-change) cover a fix that a hand-over costs more than.
+  - **Option not taken: an order without the coordinator.** Its exceptions would still stand in their own section, and the two would read two ways.
+  - **Why no condition on the design:** a finding that rejects the design is answered like any other, and the answer may be to escalate it.
+- **The coordinator checks the builder's report against the branch, and the work against what the owner asked.** It otherwise marks ready a pull request it knows only from a report. It also heard the owner's request first-hand, and the builder read it in a brief.
   - **[Reviewing work's sidecar](reviewing-work.meta.md#review-rounds) says why the check isn't a round.**
   - **Cost:** the coordinating session reads each branch as well as its report.
 
