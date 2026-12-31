@@ -26,11 +26,13 @@ When you coordinate:
 - **Leave each branch's code to its agent,** but for [the two exceptions below](#when-the-coordinating-session-may-make-a-change). Send a later change to a branch, such as the owner's feedback, to that agent or to another fresh one.
 - **Talk with the owner.**
 - **Record the owner's words on the pull request,** as [Revising work](revising-work.md) says.
+- **Mark the pull request ready,** when [Draft until done](submitting-work.md#draft-until-done) says it may be.
 
 When you are the fresh agent:
 
 - **Read [`AGENTS.md`](../../AGENTS.md) and the guides it points to before your first edit,** as any session does.
 - **Follow these procedures for your one branch.** For a branch that exists, follow [Resuming work](resuming-work.md).
+- **Push your branch and open its draft pull request yourself,** with its description. Wrong: leaving the coordinating session to describe code it didn't write.
 - **Report what you did, what you verified and what you didn't, and each question for the owner.**
 
 ### When the coordinating session may make a change
