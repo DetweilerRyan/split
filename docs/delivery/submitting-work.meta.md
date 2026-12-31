@@ -41,6 +41,17 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
   - **Not taken:** a principles step in every agent brief. It would repeat this rule and [reviewing work](reviewing-work.meta.md#what-the-issue-prescribed)'s in every brief, and drift.
   - **The "wrong" example is the case above.**
 
+### A gap a rule kept you from closing
+
+- **A gap that a rule of the repository kept a session from closing goes to the owner as a question, with options.** Without the rule, leaving a gap costs nothing. The retrospectives behind [#541](https://github.com/DetweilerRyan/split/issues/541) found, on 2026-12-31, a test left out because lint refused what it needed. It was written under a "Known limits" heading, with "nothing" for the owner to confirm, and the pull request was marked ready.
+  - **Why a question:** only the owner can say whether a rule's reason holds in a case the rule didn't foresee. A session reads a ban as final.
+  - **No section for limits.** No procedure defined one. A section that holds anything left undone lets a gap pass as told, with nobody deciding it.
+  - **Gap left open: a gap that a missing permission or a missing tool caused.** The rule names only the repository's rules. Such a gap is already a question the repository can't settle.
+  - **Option not taken: removing the one-line lint disable that [`AGENTS.md`](../../AGENTS.md#definition-of-done) allows.** Every ban would become a question, and the disable is used rightly elsewhere.
+  - **Cost:** the pull request stays a draft until the owner answers.
+  - **Reopen when:** the owner answers such questions the same way each time. The rule in question should then change instead.
+  - **The "wrong" example is the case above,** with its names made up.
+
 ## What the description carries
 
 - **"Decisions made" records the owner's decisions too,** since [#329](https://github.com/DetweilerRyan/split/issues/329). Feedback given in a session used to be posted as a separate pull request comment before acting, as [revising-work.meta.md](revising-work.meta.md) records. Each closed issue gets its own `Closes` line because small related issues now share a pull request.

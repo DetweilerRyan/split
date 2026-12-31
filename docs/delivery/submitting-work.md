@@ -97,6 +97,11 @@ git push --force-with-lease
   - **List it under "For the owner to confirm", naming the principle.**
   - **Do this whether or not the owner is around.**
   - **Treat a design the owner decided, quoted in the issue, the same way.**
+- **When a rule of the repository keeps you from closing a gap, ask the owner.** A lint ban is such a rule, and so is a boundary in [`AGENTS.md`](../../AGENTS.md#boundaries).
+  - **List the gap under "For the owner to confirm", with the options.** One option is an exception to the rule.
+  - **Give the description no section for limits.**
+  - **List a gap you chose to leave under "Decisions made", with the alternative.** It is a decision.
+  - Wrong: a "Known limits" section saying a refund's test needs a clock that lint refuses, above "For the owner to confirm: nothing".
 
 ## What the description carries
 
@@ -106,7 +111,7 @@ The owner reads the description, not the diff, to decide what to look at.
 - **Decisions made:** the record of every decision the issue didn't settle. The owner can overrule one here without it blocking the work.
   - **Each choice the session made,** with the alternative and a one-line reason.
   - **Each decision the owner made outside the issue,** quoting the owner's words, with where and when they were given, as [Revising work](revising-work.md) says.
-- **For the owner to confirm:** only questions the repository and the issue can't settle, and each instruction left out for breaking a principle. Say "nothing" when there is nothing.
+- **For the owner to confirm:** only questions the repository and the issue can't settle, and each instruction left out for breaking a principle. [Deciding or asking the owner](#deciding-or-asking-the-owner) says which gaps go here too. Say "nothing" when there is nothing.
 - **Changed test expectations:** each assertion the pull request changes in an existing test, with the reason, which a [review](reviewing-work.md) checks. "Nothing" when there is nothing. Adding a test is not a change; editing or deleting what one expects is.
 - **Verification:** which checks you ran and their result, and what was not verified. A skipped step is said to be skipped.
 - **Links:** each issue it closes or relates to (`Closes #<n>` closes the issue on merge). Give each closed issue its own `Closes #<n>`.
