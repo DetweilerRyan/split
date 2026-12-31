@@ -50,7 +50,8 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
   - **Option not taken: removing the one-line lint disable that [`AGENTS.md`](../../AGENTS.md#definition-of-done) allows.** Every ban would become a question, and the disable is used rightly elsewhere.
   - **Cost:** the pull request stays a draft until the owner answers.
   - **Reopen when:** the owner answers such questions the same way each time. The rule in question should then change instead.
-  - **The "wrong" example is the case above,** with its names made up.
+  - **The first "wrong" example is the case above,** with its names made up.
+  - **Only a gap that no rule kept a session from closing is a decision.** [A review](https://github.com/DetweilerRyan/split/pull/542#discussion_r5113071674) on 2026-12-31 read the rule as someone who wants to ask nothing would. Lint refused the test, the session chose not to disable the rule, so it "chose to leave" the gap. The second "wrong" example is that reading.
 
 ## What the description carries
 

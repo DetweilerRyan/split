@@ -12,11 +12,14 @@ The checks are the same in both.
 A round is one review of a pull request that the session runs or asks for, by someone other than its author, such as a subagent. Your own reviews before submitting and revising aren't rounds, and neither is the owner's review. Nor is a coordinating session's check of an agent's branch: [Coordinating work](coordinating-work.md#reviewing) says who starts that branch's round.
 
 - **The session that starts a round puts the pull request back to draft, not the reviewer,** as [Draft until done](submitting-work.md#draft-until-done) says.
-- **Give a pull request that changes code one round.** Code is any file but Markdown. Wrong: skipping the round for a change to code that looks too small to need one.
+- **Give a pull request that changes code a round.** Code is any file but Markdown. Wrong: skipping the round for a change to code that looks too small to need one.
 - **Give a pull request that changes only Markdown no round.**
-- **With no coordinator, start your own branch's round as [Coordinating work](coordinating-work.md#reviewing) has a coordinator start one.**
-- **Run a second round only when the first found a correctness or security problem.** Have it check the fixes for those findings.
-- **Fix the first round's other findings yourself, and check each fix,** with no second round.
+- **Run a second round when commits made after the first change code.** Wrong: marking a pull request ready after a revision changed its code, on the first round alone.
+  - **Run it before anyone marks the pull request ready.**
+  - **Have it read the commits made after the first round, and only those.**
+- **Run no third round.**
+- **Answer the second round's findings yourself, and check each fix.**
+- **With no coordinator, start your own branch's rounds as [Coordinating work](coordinating-work.md#reviewing) has a coordinator start one.**
 
 ## Answering a reviewer's findings
 

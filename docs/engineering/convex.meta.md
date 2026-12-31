@@ -61,6 +61,9 @@ Why [convex.md](convex.md) is as it is.
   - **Option not taken: leaving it to Convex's CLI,** which checks at each deploy. No definition-of-done check deploys until the end-to-end tests start the data service, which found that failure fifteen minutes after its commit.
   - **Cost:** 0.3 s on each run and each stop, of 1.4 s for both passes, measured on 2026-12-31.
   - **Reopen when:** the two settings check `convex/` alike, so the second pass can find nothing the first doesn't.
+- **The script says when only the second check failed.** Its error can name a file outside `convex/`, which the editor's settings pass. Checked on 2026-12-31 by [a review](https://github.com/DetweilerRyan/split/pull/542#discussion_r5113071687): a function imported a module that names `Temporal`, and the one line printed named that module.
+  - **Option not taken: a clause in the engineering index's row for this guide.** It reaches a session only when it reads the index again, and the line is printed at the failure.
+  - **Option not taken: running the second check when the first fails.** It would print the first check's errors again for each file `convex/` imports.
 
 ## Tests
 

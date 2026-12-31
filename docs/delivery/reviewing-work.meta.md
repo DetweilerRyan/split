@@ -30,17 +30,23 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
 
 ## Review rounds
 
-- **One round, and a second only for a correctness or security problem,** since the owner's alpha decisions of 2026-12-10, on [#329](https://github.com/DetweilerRyan/split/issues/329). Before, a pull request could go through several rounds of independent review, each finding smaller things, and each round slowed the owner's cadence. The session fixes and checks the other findings itself.
+- **One round, and one second round for the commits made after it, when they change code.** Code changed after the round otherwise reaches the owner with no independent read. On 2026-12-31 a round of [#542](https://github.com/DetweilerRyan/split/pull/542) read its first commits, and three later commits had none until a full round ran.
+  - **A fix is such a change.** The retrospectives behind [#541](https://github.com/DetweilerRyan/split/issues/541) found, on 2026-12-31, a fix to a round's findings that nobody read. [Answering a reviewer's findings](#answering-a-reviewers-findings) has the case.
+  - **Option not taken: a second round only when the first found a correctness or security problem,** to check those fixes. It left a session to judge whether one was owed. The same retrospectives found a first round that reported two security problems, and no second round.
+  - **Option not taken: a check after every commit that changes code.** It reads every fix, and costs a run for each commit. [#543](https://github.com/DetweilerRyan/split/pull/543), a draft on 2026-12-31, builds one.
+  - **Option not taken: several full rounds.** Each found smaller things than the last, and each slowed the owner's cadence ([#329](https://github.com/DetweilerRyan/split/issues/329)).
+  - **Why no third round:** the same cost. The author answers the second round's findings and checks each fix.
+  - **Cost:** one more reviewer for a pull request whose code changed after its round. Code changed after the second round has no independent read.
+  - **Reopen when:** a merged pull request has a fault in a commit made after its second round.
 - **A round means an independent review.** The author's own reviews, before submitting and before pushing a revision, stay as they were. They cost no extra round trip.
-- **What would reopen it:** a merged pull request whose bug a second round would have caught, of a kind other than correctness or security.
 - **The owner's review isn't a round,** after the review round on [#332](https://github.com/DetweilerRyan/split/pull/332). The limit is on reviews the session runs or asks for, not on the owner's own.
-- **A coordinating session's check of an agent's branch isn't a round.** Counted as one, it would use up the pull request's one round, and leave the branch no independent review of its code.
-- **A pull request that changes code gets one round, and one that changes only Markdown gets none.** A fresh agent can find what the author's own review misses. [Coordinating work's sidecar](coordinating-work.meta.md#reviewing) has the case.
-  - **Option not taken: a round scaled to risk.** The coordinator would judge the risk each time. The retrospectives behind [#541](https://github.com/DetweilerRyan/split/issues/541) found, on 2026-12-31, a session that owed a second round by rule and ran none. Nothing in its record weighs the choice.
+- **A coordinating session's check of an agent's branch isn't a round.** Counted as one, it would use up the pull request's first round, and leave the branch no independent review of its code.
+- **A pull request that changes code gets a round, and one that changes only Markdown gets none.** A fresh agent can find what the author's own review misses. [Coordinating work's sidecar](coordinating-work.meta.md#reviewing) has the case.
+  - **Option not taken: a round scaled to risk.** The coordinator would judge the risk each time. The case of the second round, above, shows what a rule that needs a judgment costs: nothing in that session's record weighs the choice.
   - **Why none for Markdown:** a preference for the lower cost over a second reader for prose. The second retrospective measured one review of code at 8 minutes and 170,000 tokens.
   - **Cost:** a document's faults reach the owner with no second reader. On 2026-12-31 a fresh agent's review of a change to [coordinating work](coordinating-work.md) found six faults ([#542](https://github.com/DetweilerRyan/split/pull/542)).
   - **Reopen when:** the owner's feedback on a pull request that changed only Markdown cites a rule a guide held.
-- **Code is any file but Markdown.** [#543](https://github.com/DetweilerRyan/split/pull/543), open on 2026-12-31, draws the same line for its check, so "code" means one thing in both.
+- **Code is any file but Markdown,** a line a file's name draws. A list of code folders would need keeping.
 - **A session with no coordinator starts its own round, as a coordinator would.** No other session exists to start it, and the reviewer's fixed brief still keeps the author from writing one.
   - **Option not taken: the owner starts each such round.** It costs the owner a step for every pull request.
 
