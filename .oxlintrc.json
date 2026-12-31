@@ -1759,6 +1759,44 @@
         "@convex-dev/no-process-env": "error",
         "@convex-dev/no-time-or-random-in-queries": "warn"
       }
+    },
+    // Convex's tests may use Vitest's fake timers, which every other file is refused. A scheduled
+    // function runs on a clock and timers that Convex's test library reads itself, so no test can
+    // pass it a fake of either, and its guide moves them this way
+    // (node_modules/convex/docs/testing/convex-test.mdx, "Scheduled functions"). The list is the
+    // top level's without that entry, since an override replaces a rule's options.
+    {
+      "files": ["**/convex/**/*.test.ts"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "globalThis",
+            "property": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          },
+          {
+            "object": "window",
+            "property": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          },
+          {
+            "object": "self",
+            "property": "Date",
+            "message": "Use Temporal, a clock passed in, or performance.now() for elapsed time."
+          },
+          {
+            "object": "vi",
+            "property": "stubGlobal",
+            "message": "Pass the code a fake instead of replacing a global, which every module that names it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
+          },
+          {
+            "object": "vi",
+            "property": "stubEnv",
+            "message": "Pass the code the variables, or the value it needs, instead of changing process.env, which every module that reads it would see (core and shell, docs/engineering/code-design-principles.md, and docs/engineering/testing/testing-conventions.md)."
+          }
+        ]
+      }
     }
   ]
 }

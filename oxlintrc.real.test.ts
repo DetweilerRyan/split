@@ -587,7 +587,7 @@ function refusalsIn(folders: readonly string[], names: readonly string[], rule: 
 /** Every global and hidden input a root may name, read in one file, as `rootGlobalsNamed` names it. */
 const everyGlobal = `export const reads = [${[...rootGlobalsNamed, ...hiddenInputs, 'process.env.HOME'].join(', ')}];\n`;
 
-/** Proxy, Date, vi.stubGlobal, vi.useFakeTimers and vi.stubEnv, which no override lets a file use. */
+/** Proxy, Date, vi.stubGlobal, vi.useFakeTimers and vi.stubEnv, which no override lets a file of the app's use. */
 const alwaysBanned = [
   'export const p = new Proxy({}, {});',
   'export const now = Date.now();',
@@ -962,6 +962,31 @@ describe('.oxlintrc.json’s composition-root checks', () => {
     expect(restrictions(files)).toEqual({
       status: 1,
       problems: Object.keys(files)
+        .map((path) => `${path}:1 [eslint(no-restricted-properties)]`)
+        .toSorted(),
+    });
+  });
+
+  it("lets Convex's tests use fake timers, and refuses them the rest", () => {
+    // Convex's test library reads the clock and the timers itself, so a test can't pass it a fake
+    // of either, and its guide moves a scheduled function's time with Vitest's fake timers.
+    const allowed = {
+      'convex/presence.test.ts': 'vi.useFakeTimers();\n',
+      'convex/model/rooms.test.ts': 'vi.useFakeTimers();\n',
+    };
+    const refused = {
+      'convex/presence.ts': 'vi.useFakeTimers();\n',
+      'convex/rooms.test.ts': "vi.stubGlobal('fetch', undefined);\n",
+      'convex/rooms.property.test.ts': "vi.stubEnv('TZ', 'UTC');\n",
+      'convex/model/presence.test.ts': 'export const now = globalThis.Date.now();\n',
+      'src/sync/convexRoom.test.ts': 'vi.useFakeTimers();\n',
+    };
+
+    // Every rule, not only the bans: a file that uses them is otherwise clean.
+    expect(lint(allowed)).toEqual({ status: 0, problems: [] });
+    expect(restrictions(refused)).toEqual({
+      status: 1,
+      problems: Object.keys(refused)
         .map((path) => `${path}:1 [eslint(no-restricted-properties)]`)
         .toSorted(),
     });

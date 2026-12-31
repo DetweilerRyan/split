@@ -59,6 +59,11 @@ Why [convex.md](convex.md) is as it is.
 - **A Vitest project of its own for `convex/`, named `data-service`,** as Convex's `convex-test` guide sets up a repository that also tests a frontend.
   - **Option not taken: a `// @vitest-environment edge-runtime` comment in each test file,** in the `unit` project. A test file without the comment would run in Node and say nothing.
   - **Cost:** `npm test` and the Stop hook each name the project, since both name the projects they run.
+- **A test in `convex/` may use Vitest's fake timers, which lint refuses everywhere else.** A scheduled function runs on the clock and timers that `convex-test` reads itself (0.0.76, read on 2026-12-31), so a test can't pass it a fake of either, which is what [testing conventions](testing/testing-conventions.md#replacing-external-dependencies) asks. Convex's guide moves them with fake timers, and the presence component's own tests do.
+  - **Where it came from:** `presence:heartbeat` hands the component an interval, and no test showed a quiet phone going offline after it. A review on 2026-12-24 changed the interval handed over, and every test passed.
+  - **Option not taken: an end-to-end scenario that cuts a phone off and waits.** It shows the real thing, and adds about 30 seconds of waiting to each browser project.
+  - **Option not taken: reading the deadline the component stores.** `convex-test` can't read a component's tables.
+  - **Cost:** the first exception to that ban. The ban's reason, that fake timers change the timers under every module, holds least here: such a test loads only the functions and Convex's library.
 - **Each test file passes `convexTest` its own `import.meta.glob`,** the guide's first example.
   - **Option not taken: `convexTest(schema)`, which finds the functions itself.** `convex-test` 0.0.76 looks for `convex/` beside its own `node_modules`. In a checkout that shares another's `node_modules`, the tests then ran the other checkout's functions, and passed with this one's broken, as tried on 2026-12-24. `vitest related` also found no test for a changed function, since Vitest doesn't follow an import through `node_modules`.
 - **The project runs in the `edge-runtime` environment,** as the guide says to.

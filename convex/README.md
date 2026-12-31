@@ -76,7 +76,7 @@ Not built yet:
 - [`model/rooms.test.ts`](model/rooms.test.ts) tests what the server decides, with no server.
 - [`model/presence.test.ts`](model/presence.test.ts) tests which heartbeats are the app's, and what each refusal says.
 - [`rooms.test.ts`](rooms.test.ts) and [`rooms.property.test.ts`](rooms.property.test.ts) run each function, as [Convex](../docs/engineering/convex.md#tests) says.
-- [`presence.test.ts`](presence.test.ts) registers the presence component with its own test helper, and checks that our three functions reach it, what `list` returns, that `heartbeat` checks what's the app's, and that the component's key goes through as it came. The component has tests of its own.
+- [`presence.test.ts`](presence.test.ts) registers the presence component with its own test helper, and checks that our three functions reach it, what `list` returns, that `heartbeat` checks what's the app's, that the component's key goes through as it came, and that a quiet phone is gone after 25 seconds. The component has tests of its own.
 
 ## Changing this folder
 

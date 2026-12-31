@@ -93,6 +93,7 @@ Moved with the rules to [component and hook testing's sidecar](component-and-hoo
   - **`unstubGlobals: true` wasn't set.** With `vi.stubGlobal` refused, nothing would use it, and its config page warns it "may cause problems with async concurrent tests" ([unstubGlobals](https://vitest.dev/config/unstubglobals)).
   - **A count on [#293](https://github.com/DetweilerRyan/split/issues/293#issuecomment-7555489735),** when the ban was proposed on 2026-12-09, found no `vi.stubGlobal` or `vi.unstubAllGlobals` anywhere, so the ban guards future tests.
 - **Fake timers count as replacing a global.** `vi.useFakeTimers` swaps the timer globals for every module, so a test passes a fake scheduler instead, as #299's design planned.
+  - **The one exception is a test under `convex/`,** from 2026-12-31. [Convex's sidecar](../convex.meta.md#tests) has why.
   - **Lint refused `vi.useFakeTimers` from #299's second pull request, merged 2026-12-09,** in every list that refused `vi.stubGlobal`. No test used it then, so the ban guards future tests, as #293's `vi.stubGlobal` ban does.
 - **Lint refused `vi.stubEnv` from [#300](https://github.com/DetweilerRyan/split/issues/300)'s pull request, merged 2026-12-09,** in every list that refused `vi.stubGlobal`. It changes `process.env` for every module that reads it, as a stubbed global does.
   - **`mealInfo.test.ts` was the last use,** on 2026-12-09, setting `TZ` to vary the default time zone. Its tests then passed the locale, and the format named its zone.

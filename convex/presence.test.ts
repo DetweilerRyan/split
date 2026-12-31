@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import presenceComponent from '@convex-dev/presence/test';
 import { convexTest } from 'convex-test';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createParticipantId } from '@/domain/receipt/participantId';
 import { createRoomId } from '@/domain/room/roomId';
@@ -101,6 +101,47 @@ describe("who's in a room", () => {
         `Could not count "mallory" as in room "${roomId}" every "10000" ms, under a key of 7 characters. Not what the app sends: userId.`,
       ),
     );
+    expect(await here(roomToken)).toEqual({ [ana]: true });
+  });
+});
+
+describe('a phone that goes quiet', () => {
+  // The component takes a quiet phone off the list from a scheduled function, which runs on the
+  // clock and timers Convex's test library reads. Only Vitest's fake timers move those.
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('is still here just under 25 seconds after it last said so, and gone just over a second later', async () => {
+    const { server, says, here } = backend();
+    const { roomToken } = await says(ana, 'phone 1');
+
+    // Two and a half of the app's 10-second intervals is 25 seconds.
+    vi.advanceTimersByTime(24_900);
+    await server.finishInProgressScheduledFunctions();
+    expect(await here(roomToken)).toEqual({ [ana]: true });
+
+    // The component looks for quiet phones up to a second after one is due.
+    vi.advanceTimersByTime(1200);
+    await server.finishInProgressScheduledFunctions();
+    expect(await here(roomToken)).toEqual({ [ana]: false });
+  });
+
+  it('stays here while it keeps saying so', async () => {
+    const { server, says, here } = backend();
+    const { roomToken } = await says(ana, 'phone 1');
+
+    for (const _beat of [1, 2, 3, 4]) {
+      vi.advanceTimersByTime(10_000);
+      // oxlint-disable-next-line no-await-in-loop -- each heartbeat follows the wait before it
+      await server.finishInProgressScheduledFunctions();
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await says(ana, 'phone 1');
+    }
+
     expect(await here(roomToken)).toEqual({ [ana]: true });
   });
 });
