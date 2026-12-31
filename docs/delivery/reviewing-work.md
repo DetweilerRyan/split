@@ -5,7 +5,7 @@ A review checks work against what it says it is for. It happens in two places:
 - **Your own work, before you open its pull request, and again before pushing a revision.** Every session reviews its own branch before [submitting it](submitting-work.md), and again after [revising it](revising-work.md). Fix what the review finds, or say in the description why you left it.
 - **Someone else's pull request,** when a session or agent is asked to check one. The owner decides whether it merges; the review says what the owner should know first. Report findings as review comments on the lines they concern.
 
-The checks are the same in both.
+The checks are the same in both, but for [the guides that govern the diff](#the-guides-that-govern-the-diff), which a round's reviewer checks.
 
 ## Review rounds
 
@@ -42,6 +42,31 @@ git diff origin/main...HEAD
 ```
 
 For a pull request, read in the order [the reviewer's rules](coordinating-work.md#when-you-are-the-reviewer) give.
+
+## The guides that govern the diff
+
+In a round, check the diff against each guide that governs it. Choose the guides from the diff:
+
+1. **Read the "Where to read more" table in [`AGENTS.md`](../../AGENTS.md), and each index it points to.**
+   - **Read the [testing index](../engineering/testing/README.md) too when the diff changes a test.**
+2. **Answer yes or no for every row of each table,** with the path or the added line that decided it. Read a row as a question about the diff: does this change contain what the row names?
+3. **Answer no for a row the diff can't decide,** such as one about a choice being made or a check failing. The next step decides it.
+4. **For each guide answered no, read its headings only,** with `grep -n '^#'`. Choose the guide if a heading names something the diff does.
+5. **Choose [Code design principles](../engineering/code-design-principles.md) for every diff that changes code.**
+6. **Read every chosen guide in full.**
+
+Take no list of guides from memory, or from whoever started the round. Wrong: checking the diff against the guides its pull request's description names.
+
+Then check the diff, and report:
+
+- **Check each added or changed line against every rule of each chosen guide.**
+- **Read the code around a change where the diff alone can't show a breach.**
+- **Count a breach only in what the diff adds or changes.**
+- **List every row with its answer and what decided it,** one line each. Mark each guide chosen by its headings.
+- **Report each breach as a finding, with three things:**
+  - the file and line;
+  - the guide's sentence, quoted, with the guide's path and heading;
+  - what the diff does there, in one sentence.
 
 ## What the issue prescribed
 

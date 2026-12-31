@@ -115,11 +115,10 @@ When you are the builder:
 When you coordinate, before you mark the pull request ready:
 
 - **Start each round yourself, when [Review rounds](reviewing-work.md#review-rounds) gives the pull request one.** Wrong: asking the builder to have its own work reviewed.
-- **Start each round's reviewer as a fresh agent.**
-- **Give the reviewer three things:**
-  - [the reviewer's rules](#when-you-are-the-reviewer), as its brief;
-  - the pull request;
-  - its issue.
+- **Start each round's reviewer as a fresh agent, with [the reviewer's rules](#when-you-are-the-reviewer) as its brief.**
+  - **In Claude Code, start the `reviewer` agent,** whose [definition](../../.claude/agents/reviewer.md) points it at those rules.
+  - **Elsewhere, give a fresh agent those rules as its brief.**
+- **Give the reviewer the pull request and its issue.**
 - **For a second round, give it the commit the first round read too.**
 - **Add only what those can't hold,** such as a limit of the machine it runs on.
 - **Tell the reviewer nothing else about the change.** Wrong: adding that the change is small and already tested.

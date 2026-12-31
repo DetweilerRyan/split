@@ -50,6 +50,21 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
 - **A session with no coordinator starts its own round, as a coordinator would.** No other session exists to start it, and the reviewer's fixed brief still keeps the author from writing one.
   - **Option not taken: the owner starts each such round.** It costs the owner a step for every pull request.
 
+## The guides that govern the diff
+
+- **A round's reviewer checks the diff against the guides that govern it, and chooses them from the diff.** The retrospectives behind [#541](https://github.com/DetweilerRyan/split/issues/541), on 2026-12-31, studied one pull request. Three of the owner's five rounds of feedback on it cited a rule a guide already held. Its reviewers read the guides their briefs listed, and [the briefs were the author's](coordinating-work.meta.md#reviewing).
+  - **Where the steps come from:** the guide reviewer's brief on [#543](https://github.com/DetweilerRyan/split/pull/543), a draft on 2026-12-31. Its sidecar records trials on two commits. Asked row by row, a reviewer answered no for the types guide, whose row names adding a type. A heading of that guide then chose it.
+  - **Not taken from that brief:**
+    - prescribing no fix;
+    - reading a changed file's sidecar, and a newly imported module's usage document;
+    - reporting a gap the diff tells of;
+    - naming what already answers a breach;
+    - its closing line, and a run after every commit.
+  - **Only a round's reviewer makes this check.** An author is asked to read the matching guides before it writes. Whether its own review should choose them from the diff too is open.
+  - **Cost:** the reading. In [one trial](../../.claude/agents/reviewer.meta.md#tried) the reviewer chose 12 guides, of 19,100 words.
+  - **Reopen when:** the owner's feedback on a reviewed pull request still cites a rule a guide held.
+  - **The "wrong" example is the case above,** with nothing of its named.
+
 ## Answering a reviewer's findings
 
 - **Each finding gets one of four answers: fix, contest with evidence, escalate, or decline as a nit.** A finding otherwise arrives as a task. The retrospectives behind [#541](https://github.com/DetweilerRyan/split/issues/541) found, on 2026-12-31, one script that answered all eight of a review's findings 51 seconds after it reported. Two of its edits were limits the review had suggested and no guide asked for.
