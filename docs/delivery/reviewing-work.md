@@ -12,9 +12,22 @@ The checks are the same in both.
 A round is one review of a pull request that the session runs or asks for, by someone other than its author, such as a subagent. Your own reviews before submitting and revising aren't rounds, and neither is the owner's review. Nor is a coordinating session's check of an agent's branch: [Coordinating work](coordinating-work.md#reviewing) says who starts that branch's round.
 
 - **The session that starts a round puts the pull request back to draft, not the reviewer,** as [Draft until done](submitting-work.md#draft-until-done) says.
-- **Give a pull request one round.**
+- **Give a pull request that changes code one round.** Code is any file but Markdown. Wrong: skipping the round for a change to code that looks too small to need one.
+- **Give a pull request that changes only Markdown no round.**
+- **With no coordinator, start your own branch's round as [Coordinating work](coordinating-work.md#reviewing) has a coordinator start one.**
 - **Run a second round only when the first found a correctness or security problem.** Have it check the fixes for those findings.
 - **Fix the first round's other findings yourself, and check each fix,** with no second round.
+
+## Answering a reviewer's findings
+
+Give each finding of a round one of four answers:
+
+- **Fix it,** when it's right and worth the change.
+- **Contest it with evidence,** when it's wrong. Cite what shows that: a file and line, or a recorded decision.
+- **Escalate it to the owner,** when the repository can't settle it. List it under "For the owner to confirm", as [What the description carries](submitting-work.md#what-the-description-carries) says.
+- **Decline it as a nit,** when it's right and not worth the change.
+
+**Say in the description why you left each finding you contested or declined.** Right: "Contested: `rateFor` already refuses a negative weight, at `rates.ts` line 12."
 
 ## What to read
 
@@ -25,12 +38,7 @@ git fetch origin main
 git diff origin/main...HEAD
 ```
 
-For a pull request, read its description first, then its diff:
-
-```bash
-gh pr view <n>
-gh pr diff <n>
-```
+For a pull request, read in the order [the reviewer's rules](coordinating-work.md#when-you-are-the-reviewer) give.
 
 ## What the issue prescribed
 
