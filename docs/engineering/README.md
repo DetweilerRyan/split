@@ -2,7 +2,7 @@
 
 How code in this repository is written, tested, built and deployed, and how its dependencies are chosen. Each topic has one procedure file, listed below with when to read it.
 
-[`AGENTS.md`](../../AGENTS.md) points to this index rather than to each procedure, so adding a procedure doesn't grow the instructions every session loads. Read the index before an engineering task, then open each procedure whose "Read when" matches.
+[`AGENTS.md`](../../AGENTS.md) points to this index rather than to each procedure, so adding a procedure adds one row to what a session loads, and nothing more. [`CLAUDE.md`](../../CLAUDE.md) says which sessions load it whole. Read the index before an engineering task, then open each procedure whose "Read when" matches.
 
 ## Index
 
