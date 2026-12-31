@@ -16,3 +16,8 @@ Why [starting work](starting-work.md) says what it does. Read this only when cha
   - **Reopen when:** a session still builds a second branch. The hook is then worth its cost.
   - **Reopen when:** a pull request built this way needs more than one compaction.
   - **The "wrong" example is the case above.**
+- **The coordinating session may make a small and straightforward change itself, or any change the owner approves.** A fresh agent costs a brief, a report and a reading of that report. For a change of a few lines, that costs more than the change.
+  - **Why it reads the matching guides again first:** the rule exists because a long session outlives what it read. The exception keeps the reading and drops only the hand-over.
+  - **Option not taken: a limit in lines.** A change can be short and still hold a design choice, and a long one can be a plain move.
+  - **Cost:** "small" is a judgment, made by the session the rule doesn't trust to remember. The rule sends a doubtful case to a fresh agent or to the owner.
+  - **Reopen when:** a change made under the exception breaks a rule that a guide held.
