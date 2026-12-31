@@ -54,6 +54,14 @@ Why [convex.md](convex.md) is as it is.
 - **The rule list is written out in `.oxlintrc.json`,** where Convex's guide reads it from the plugin in an `oxlint.config.ts`. The repository's config is JSON, which can't import it, so a test compares the two.
 - **Three of the plugin's rules are off, as the plugin has them:** `import-wrong-runtime`, `no-collect-in-query` and `require-access-control`. The last would flag every function here, which check no caller: a room's id is all a caller needs, as [the folder's sidecar](../../convex/README.meta.md#who-may-call-it) says. Convex's best practices take an unguessable argument, such as a UUID, as access control.
 
+## Type check
+
+- **`npm run typecheck` checks `convex/` a second time, with `convex/tsconfig.json`.** Convex type-checks the functions with that file before it deploys them, and the repository's own settings pass what it refuses. On 2026-12-30 a function that imported a module naming `Temporal` passed every definition-of-done check, and the data service then failed to start.
+  - **Checked on 2026-12-31:** with such an import, `tsc --noEmit` exited 0, and `tsc --noEmit -p convex/tsconfig.json` exited 1 with "Cannot find name 'Temporal'".
+  - **Option not taken: leaving it to Convex's CLI,** which checks at each deploy. No definition-of-done check deploys until the end-to-end tests start the data service, which found that failure fifteen minutes after its commit.
+  - **Cost:** 0.3 s on each run and each stop, of 1.4 s for both passes, measured on 2026-12-31.
+  - **Reopen when:** the two settings check `convex/` alike, so the second pass can find nothing the first doesn't.
+
 ## Tests
 
 - **A Vitest project of its own for `convex/`, named `data-service`,** as Convex's `convex-test` guide sets up a repository that also tests a frontend.
