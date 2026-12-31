@@ -61,10 +61,9 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
 ## When you are the reviewer
 
 - **The reviewer's rules are a fixed brief, and nobody writes one for the change.** [The case under Reviewing](#reviewing) is why: an author's brief told its reviewer what to think of the work.
-  - **The brief is a section of the procedure, which a coordinator has to hand over.**
-  - **Option not taken: a definition file for the reviewer.** It would fix the brief, the tools and the fresh start before any run. "Static Roster vs Runtime Subagent Definition" ([agentpatterns.ai](https://agentpatterns.ai/patterns/multi-agent/static-roster-vs-runtime-subagent-definition/index.md), read on 2026-12-31) calls such files "the safer default". It gives reasons and no measurement. None is planned, since the section already is the brief.
-  - **Cost:** "change no file" is asked of the reviewer and not enforced.
-  - **The coordinator adds only what the three things can't hold.** A reviewer needs to know a limit of its machine, and nothing of that tells it what to think of the change.
+  - **In Claude Code the reviewer starts from [a definition file](../../.claude/agents/reviewer.md), which points at these rules.** [Its sidecar](../../.claude/agents/reviewer.meta.md) has its reasons, and a trial of it.
+  - **Elsewhere the coordinator hands the rules over as the brief.** Both ways give the reviewer the same rules.
+  - **The coordinator adds only what the pull request and the issue can't hold.** A reviewer needs to know a limit of its machine, and nothing of that tells it what to think of the change.
 - **The reviewer reads the issue, then the diff, and the description last, as claims to test.** The description is the builder's account of its own work. The first retrospective behind [#541](https://github.com/DetweilerRyan/split/issues/541) found, on 2026-12-31, a description saying a review "found no fault in the functions or their tests". That review had listed one.
   - **A study's default agrees:** "A Separate Critic Over Completion-Time Self-Checking" ([agentpatterns.ai](https://agentpatterns.ai/verification/separate-critic-over-self-recheck/index.md), read on 2026-12-31) reports one comparison of 17 designs. Its authors start a critic on the task and the changes. The page says to keep the conditions attached: a 31-task subset, and one critic model.
   - **A second study is weaker support:** "When Your Agent's Verifier Reads the Same False Premise" ([agentpatterns.ai](https://agentpatterns.ai/patterns/anti-patterns/verifier-reads-the-same-premise/index.md), read on 2026-12-31). Tests written from a task description that held a false sentence chose wrong programs more often. It measured choosing between programs, not review, and only with a false sentence put in.
@@ -90,8 +89,9 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
     - **Its one measurement doesn't settle it.** In the single study it cites, a fresh reviewer given the work alone wasn't significantly ahead of one also given the prompt that produced it. So the case carries this rule, and the study doesn't.
   - **Option not taken: the builder starts its own round, since it fixes the findings.** It saves the coordinator a step, and it is the case above.
   - **Cost:** the coordinator starts one more agent for each pull request that changes code, and reads its report.
-  - **Cost:** nothing enforces the rule. Claude Code's documentation says a subagent may start subagents of its own, and that a definition file can list which types its agent may start. It was read on 2026-12-31 through a fetch that summarises, so not word for word.
-  - **Reopen when:** a builder starts its own reviewer. A definition file for the builder, listing what it may start, is then worth its cost.
+  - **Cost:** nothing enforces the rule. Claude Code's documentation, read on 2026-12-31, says "By default, a subagent can spawn subagents of its own" ([subagents](https://code.claude.com/docs/en/sub-agents#let-subagents-spawn-their-own-subagents)).
+    - **A definition can't name which types its subagent may start.** The page says such a list applies only to an agent run as the main thread. A definition can leave out the `Agent` tool.
+  - **Reopen when:** a builder starts its own reviewer. A definition file for the builder, without the `Agent` tool, is then worth its cost.
 - **Findings go to the builder first, then to the coordinator under its exceptions, then to a new agent.**
   - **Why the builder first:** it holds the branch's design, as [below](#after-the-owners-feedback). "Four Producer Verdicts for Resolving Reviewer Findings" ([agentpatterns.ai](https://agentpatterns.ai/code-review/resolving-reviewer-findings/index.md), read on 2026-12-31) describes one project's workflow. It has the session that wrote the work answer the findings, "so that it recalls earlier reasoning". The page says its source reports no measurement.
   - **Why the coordinator second:** [its exceptions](#when-the-coordinating-session-may-make-a-change) cover a fix that a hand-over costs more than.
