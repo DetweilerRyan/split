@@ -33,6 +33,7 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    - any [CI](../engineering/ci.md) run on that commit has passed;
    - any preview check its description lists has passed, or the owner has answered for one that couldn't run, as [Verifying work](verifying-work.md) says;
    - any review round has ended, as step 5 says;
+   - its description records [the guide check](reviewing-work.md#the-guide-check) of its code as it is now;
    - every item under "For the owner to confirm" has been answered.
 
    ```bash
@@ -115,7 +116,7 @@ The owner reads the description, not the diff, to decide what to look at.
   - **Each decision the owner made outside the issue,** quoting the owner's words, with where and when they were given, as [Revising work](revising-work.md) says.
 - **For the owner to confirm:** only questions the repository and the issue can't settle, and each instruction left out for breaking a principle. [Deciding or asking the owner](#deciding-or-asking-the-owner) says which gaps go here too. Say "nothing" when there is nothing.
 - **Changed test expectations:** each assertion the pull request changes in an existing test, with the reason, which a [review](reviewing-work.md) checks. "Nothing" when there is nothing. Adding a test is not a change; editing or deleting what one expects is.
-- **Verification:** which checks you ran and their result, and what was not verified. A skipped step is said to be skipped.
+- **Verification:** which checks you ran and their result, and what was not verified. A skipped step is said to be skipped. It holds the [guide check](reviewing-work.md#the-guide-check)'s line.
 - **Links:** each issue it closes or relates to (`Closes #<n>` closes the issue on merge). Give each closed issue its own `Closes #<n>`.
 
 ## Changing this document

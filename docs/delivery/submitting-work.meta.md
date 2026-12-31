@@ -25,6 +25,8 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
   - **`--required` was dropped** from the wait, since on 2026-12-10 the `guard on main` ruleset stopped requiring a check, so it would wait for nothing. From then, Vercel's check appeared only on a `preview/` branch's commit, as [deployment.meta.md](../engineering/deployment.meta.md#which-branches-deploy) records.
   - **The earlier reasons above still apply** to a run that happens: the session waits for it and fixes a failure itself.
 
+- **A guide check of the code as it is now is a condition for ready,** and [the ready gate](../../scripts/ready-gate/README.md) refuses the command without it. Its reasons are in [reviewing work's sidecar](reviewing-work.meta.md#the-guide-check) and [the gate's](../../scripts/ready-gate/README.meta.md).
+
 - **Motion tests and stories have no condition for ready of their own,** since the definition of done [runs those a branch could affect](../engineering/testing/motion-testing.meta.md#run-only-for-a-change-that-could-affect-them).
 
 ## Deciding or asking the owner

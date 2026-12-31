@@ -29,11 +29,25 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
 
 ## Review rounds
 
-- **One round, and a second only for a correctness or security problem,** since the owner's alpha decisions of 2026-12-10, on [#329](https://github.com/DetweilerRyan/split/issues/329). Before, a pull request could go through several rounds of independent review, each finding smaller things, and each round slowed the owner's cadence. The session fixes and checks the other findings itself.
-- **A round means an independent review.** The author's own reviews, before submitting and before pushing a revision, stay as they were. They cost no extra round trip.
-- **What would reopen it:** a merged pull request whose bug a second round would have caught, of a kind other than correctness or security.
-- **The owner's review isn't a round,** after the review round on [#332](https://github.com/DetweilerRyan/split/pull/332). The limit is on reviews the session runs or asks for, not on the owner's own.
+- **One round, and the guide check in place of a second.** A round is an independent review, and each one costs the owner's cadence a round trip. The author's own reviews, before submitting and before pushing a revision, cost none.
+  - **Option not taken: a second round only when the first found a correctness or security problem.** It left a session to judge whether one was owed. The retrospectives behind [#541](https://github.com/DetweilerRyan/split/issues/541) found, on 2026-12-31, a first round that reported two such problems and no second round: the fix was pushed unread. [The guide check](#the-guide-check) reads every fix, with nothing to judge.
+  - **Option not taken: several rounds.** Each found smaller things than the last.
+  - **Reopen when:** a merged pull request has a bug that a second full round would have caught and the guide check couldn't.
+- **The owner's review isn't a round.** The limit is on reviews the session runs or asks for.
 - **A coordinating session's check of an agent's branch isn't a round.** Counted as one, it would use up the pull request's one round, and leave the branch no independent review of its code.
+
+## The guide check
+
+- **Every diff that changes code is read against the guides, by an agent that starts fresh.** The retrospectives behind [#541](https://github.com/DetweilerRyan/split/issues/541), on 2026-12-31, studied one pull request. Three of the owner's five rounds of feedback on it cited a rule a guide already held. The faults entered in a fix to a review's findings, which nobody read, in a session whose context no longer held the guides.
+  - **Why a fresh agent:** it reads the index in its first minute, whatever the session has forgotten. [Its brief's sidecar](../../.claude/agents/guide-reviewer.meta.md) has the reasons for the brief.
+  - **Why after every commit that changes code:** a fix is new code, written in answer to a remark, under the same pressure.
+  - **Option not taken: a rule that a review's brief names each matching guide.** The author would compile the list from memory.
+  - **Cost:** each check's time and tokens, which [the brief's sidecar](../../.claude/agents/guide-reviewer.meta.md#model-and-tools) measures. Some findings will be wrong, and the author answers those in the description.
+  - **Reopen when:** its findings stay near zero for a month. It can then run less often.
+  - **Reopen when:** the owner's feedback on a ready pull request still cites a rule a guide held.
+- **"Code" is any file but Markdown,** the line [the ready gate](../../scripts/ready-gate/README.meta.md#the-id) draws. A list of code folders would need keeping.
+- **The session never writes the line.** The line says a reviewer read that diff, so it comes from the reviewer's run.
+- **The "wrong" examples are the cases above,** with nothing of theirs named.
 
 ## What the issue prescribed
 
