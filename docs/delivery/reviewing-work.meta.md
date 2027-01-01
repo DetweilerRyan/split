@@ -55,14 +55,14 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
 - **A round's reviewer checks the diff against the guides that govern it, and chooses them from the diff.** The retrospectives behind [#541](https://github.com/DetweilerRyan/split/issues/541), on 2026-12-31, studied one pull request. Three of the owner's five rounds of feedback on it cited a rule a guide already held. Its reviewers read the guides their briefs listed, and [the briefs were the author's](coordinating-work.meta.md#reviewing).
   - **Where the steps come from:** the guide reviewer's brief on [#543](https://github.com/DetweilerRyan/split/pull/543), a draft on 2026-12-31. Its sidecar records trials on two commits. Asked row by row, a reviewer answered no for the types guide, whose row names adding a type. A heading of that guide then chose it.
   - **The reviewer reads each changed file's sidecar.** No index row names a sidecar, so choosing by rows never reaches one. It holds the reasons a change to its file could undo.
+  - **It says when a change undoes a decision the sidecar records, or leaves the sidecar out of date.** Without this, it read the sidecar and no rule said what to report from it.
   - **Not taken from that brief, as a preference for a short check.** None was tried apart from the rest, so nothing here says what each is worth. That brief's own sidecar gives its reason for each:
     - prescribing no fix;
     - reading a newly imported module's usage document;
     - reporting a gap the diff tells of;
     - naming what already answers a breach;
     - saying what it couldn't check;
-    - saying when a change undoes a decision its file's sidecar records;
-    - checking only what's committed, and saying when something isn't.
+    - checking only what's committed, and saying when something isn't. The reviewer reads the pull request's diff as GitHub has it, so an uncommitted change isn't in front of it.
   - **Not taken, since [#543](https://github.com/DetweilerRyan/split/pull/543)'s gate needs them and this check has none:** that brief's closing line, and a run after every commit.
   - **Only a round's reviewer makes this check.** An author is asked to read the matching guides before it writes.
     - **Option not taken: every review makes it, the author's own included.** It lost to the cost of the reading.
