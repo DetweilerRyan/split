@@ -1,6 +1,6 @@
 import * as Y from 'yjs';
 
-import type { Scheduler } from '@/utils/scheduler';
+import { type Scheduler, timerDelay } from '@/utils/scheduler';
 
 // Keeps a phone's copy of a room's Yjs document in step with the server's: it takes each document
 // the server sends, and sends the server what it lacks of this phone's edits. It knows nothing of
@@ -9,6 +9,9 @@ import type { Scheduler } from '@/utils/scheduler';
 // It sends a phone's whole difference from the server each time, so it relies on that difference
 // being complete. A saved copy that lost an edit other edits build on never is, and the server
 // refuses every push from it.
+//
+// The reasons behind it are in roomDocSync.meta.md. Read that only when changing or questioning
+// this file.
 
 /** The server's copy of one room's document, as this phone reaches it. */
 export type RoomDocServer = {
@@ -32,12 +35,23 @@ export type PushAnswer =
   /** The server won't take this update, and sending it again unchanged won't change that. */
   | { readonly kind: 'refused'; readonly reason: unknown };
 
-/**
- * How long to wait before sending a failed push again, in milliseconds: longer after each failure
- * in a row, and the last for every one after it. A push goes again for as long as the room is
- * open: giving up would leave an edit on one phone that no other phone sees.
- */
-export const RETRY_DELAYS_MS = [1000, 5000, 30_000, 60_000] as const;
+/** How long a failed push waits before it goes again. Each wait is one a timer keeps. */
+export type SyncRoomDocConfig = {
+  /**
+   * The waits in milliseconds, in turn, for the first failures since a push was last taken: the
+   * first after one failure, the second after the next, and so on.
+   */
+  readonly retryAfterMs: readonly number[];
+  /** The wait in milliseconds after every failure past those, however many there are. */
+  readonly thenEveryMs: number;
+};
+
+/** The services a sync reaches: the room's server, and a timer. */
+export type SyncRoomDocDeps = {
+  readonly server: RoomDocServer;
+  /** Times the wait before a failed push goes again. */
+  readonly scheduler: Pick<Scheduler, 'after'>;
+};
 
 /** A phone's sync of one room's document with the server. */
 export type RoomDocSync = {
@@ -72,7 +86,7 @@ type SyncState = {
   readonly unsent: boolean;
   /** Whether the server refused the last push, and no edit has been made since. */
   readonly refused: boolean;
-  /** How many pushes in a row have failed. */
+  /** How many pushes have failed since one was last taken. A refused push leaves the count. */
   readonly failures: number;
   readonly pushing: boolean;
   readonly stopped: boolean;
@@ -135,25 +149,32 @@ function report(state: SyncState, on: SyncEvents, end: PushEnd): void {
   if (end.kind === 'failed') on.failed(end.error);
 }
 
-/** How long a push waits to go again, after `failures` in a row before it. */
-function retryDelay(failures: number): number {
-  return RETRY_DELAYS_MS[Math.min(failures, RETRY_DELAYS_MS.length - 1)] ?? 0;
+/** How long a push waits to go again, after `failures` before it since one was last taken. */
+function retryWait(config: SyncRoomDocConfig, failures: number): number {
+  return config.retryAfterMs[failures] ?? config.thenEveryMs;
 }
 
 /**
- * Starts syncing `doc` with `server`. It calls `on.serverDoc` each time the server's document is
- * in `doc`.
+ * Starts syncing `doc` with `deps.server`. It calls `on.serverDoc` each time the server's document
+ * is in `doc`.
  * - A push the server refuses is reported to `on.refused`, and waits for this phone's next edit to
  *   go again, with that edit: sending it again unchanged would only be refused again.
- * - A push that fails is reported to `on.failed`, and goes again after a wait `scheduler` times, or
- *   sooner with this phone's next edit or the server's next document.
+ * - A push that fails is reported to `on.failed`, and goes again after a wait from `config`, which
+ *   `deps.scheduler` times, or sooner with this phone's next edit or the server's next document.
+ *   It goes again for as long as the room is open: giving up would leave an edit on one phone that
+ *   no other phone sees. A taken push starts the waits over.
+ *
+ * It throws a RangeError, before it watches or listens, for a wait in `config` no timer keeps.
  */
 export function syncRoomDoc(
   doc: Y.Doc,
-  server: RoomDocServer,
+  config: SyncRoomDocConfig,
+  deps: SyncRoomDocDeps,
   on: SyncEvents,
-  scheduler: Pick<Scheduler, 'after'>,
 ): RoomDocSync {
+  // Checked first, so a wait no timer keeps fails here, and not once a push has failed.
+  for (const wait of [...config.retryAfterMs, config.thenEveryMs]) timerDelay(wait);
+  const { server, scheduler } = deps;
   // What marks an update in `doc` as the server's, so it isn't sent back.
   const fromServer = Symbol('from the server');
   const listeners = new Set<() => void>();
@@ -175,7 +196,7 @@ export function syncRoomDoc(
   }
 
   function retryLater(): void {
-    retry.cancel = scheduler.after(retryDelay(state.failures), () => void push());
+    retry.cancel = scheduler.after(retryWait(config, state.failures), () => void push());
     state.failures += 1;
   }
 

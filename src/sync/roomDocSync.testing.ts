@@ -8,9 +8,10 @@ export function peopleIn(doc: Y.Doc): unknown {
 
 /**
  * A server holding one room's document. As the real one, it merges what it's sent, refuses an
- * update it can't take whole, and sends its document to each watcher after a change. `offline`
- * holds pushes back until `online`, and `silent` holds a new watcher's first answer until `answers`.
- * It refuses its next `refusals` pushes, and its next `failures` pushes fail without an answer.
+ * update it can't take whole and keeps none of it, and sends its document to each watcher after a
+ * change. `offline` holds pushes back until `online`, and `silent` holds a new watcher's first
+ * answer until `answers`. It refuses its next `refusals` pushes, and answers its next `failures`
+ * pushes with an error, so each rejects.
  */
 export function fakeRoomDocServer() {
   const room = new Y.Doc();
@@ -26,8 +27,20 @@ export function fakeRoomDocServer() {
     for (const watcher of watchers) watcher(stored());
   }
 
-  /** Whether applying `update` changed the room, or null for an update it can't take whole. */
+  /** Whether `update` leaves nothing held back, waiting on edits the room hasn't got. */
+  function whole(update: Readonly<Uint8Array>): boolean {
+    const copy = new Y.Doc();
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(room));
+    Y.applyUpdate(copy, update);
+    return copy.store.pendingStructs === null && copy.store.pendingDs === null;
+  }
+
+  /**
+   * Whether applying `update` changed the room, or null for an update it can't take whole, which
+   * it tries on a copy and leaves out of the room.
+   */
   function merged(update: Readonly<Uint8Array>): boolean | null {
+    if (!whole(update)) return null;
     const seen = { changed: false };
     function note(): void {
       seen.changed = true;
@@ -35,7 +48,6 @@ export function fakeRoomDocServer() {
     room.on('update', note);
     Y.applyUpdate(room, update);
     room.off('update', note);
-    if (room.store.pendingStructs !== null || room.store.pendingDs !== null) return null;
     return seen.changed;
   }
 
