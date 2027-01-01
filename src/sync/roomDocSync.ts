@@ -20,7 +20,8 @@ export type RoomDocServer = {
   /**
    * Sends an update for the server to merge. Whoever implements this keeps it while the phone is
    * offline and sends it once it's back, so this settles only when the server has answered. It
-   * rejects when the call failed for a reason that may pass, such as a server too busy to answer.
+   * rejects when the server answered with an error that isn't a refusal, such as one its own code
+   * threw. Whoever implements this sends again, unasked, a call the server never answered.
    */
   readonly push: (update: Readonly<Uint8Array>) => Promise<PushAnswer>;
 };
@@ -33,9 +34,10 @@ export type PushAnswer =
 
 /**
  * How long to wait before sending a failed push again, in milliseconds: longer after each failure
- * in a row, and the last for every one after it.
+ * in a row, and the last for every one after it. A push goes again for as long as the room is
+ * open: giving up would leave an edit on one phone that no other phone sees.
  */
-export const RETRY_DELAYS_MS = [1000, 5000, 30_000, 120_000] as const;
+export const RETRY_DELAYS_MS = [1000, 5000, 30_000, 60_000] as const;
 
 /** A phone's sync of one room's document with the server. */
 export type RoomDocSync = {

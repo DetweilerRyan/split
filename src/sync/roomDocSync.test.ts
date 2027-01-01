@@ -296,6 +296,10 @@ describe("a phone's copy of a room", () => {
     expect(scheduler.pending()).toBe(0);
   });
 
+  it('waits 1 second, then 5, then 30, then 60 from then on', () => {
+    expect(RETRY_DELAYS_MS).toEqual([1000, 5000, 30_000, 60_000]);
+  });
+
   it('waits the longest wait again for each failure after the last listed', async () => {
     const { server, net } = fakeRoomDocServer();
     const { doc, scheduler } = phone(server);
