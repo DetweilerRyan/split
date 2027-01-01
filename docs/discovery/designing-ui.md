@@ -1,6 +1,6 @@
 # Designing a UI
 
-How to design a screen, or a change to one, from the jobs it serves to stories the owner approves. Wiring the design into the app is [Delivery](../delivery/README.md)'s.
+How to design or redesign a screen, from the jobs it serves to stories the owner approves. Wiring the design into the app is [Delivery](../delivery/README.md)'s.
 
 ## Before you start
 
