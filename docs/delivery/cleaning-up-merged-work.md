@@ -28,7 +28,7 @@ Replace `<n>` with the pull request number, `<branch>` with its branch, and `<na
 
 3. **Check for leftovers.** In the branch's worktree, `git status --short` must show nothing you'd lose. Copy any untracked work somewhere durable before deleting anything.
 
-4. **Delete the branches.** Run this step and the ones after it from the main checkout, not the branch's worktree. If the Claude Code session entered the worktree with `EnterWorktree`, leave it with `ExitWorktree` and `action: "keep"`, which returns the session to the main checkout. Don't use `action: "remove"`: it deletes the branch along with the worktree, before the checks below. Take the branch's name from `git worktree list` below, not from `ExitWorktree`'s message, which can give a name the branch had before it was renamed.
+4. **Delete the branches.** Run this step and the ones after it from the main checkout, not the branch's worktree. If the Claude Code session entered the worktree with `EnterWorktree`, leave it with `ExitWorktree` and `action: "keep"`, which returns the session to the main checkout. Don't use `action: "remove"`: it deletes the branch along with the worktree, before the checks below. Take the branch's name from `git worktree list` below. `ExitWorktree`'s message can give a name the branch had before it was renamed, and so can the notice that an agent has finished.
 
    First check that no open pull request is built on this branch, and retarget any that is (`gh pr edit <m> --base main`) before deleting:
 
@@ -42,6 +42,11 @@ Replace `<n>` with the pull request number, `<branch>` with its branch, and `<na
    ```
 
    Skip the remote deletion if the branch is already gone (GitHub can delete it on merge).
+
+   For a worktree that Claude Code made for a builder:
+   - **Skip `git worktree remove` when the list no longer shows the worktree.** Claude Code removes an agent's old worktree itself, once its commits are pushed.
+   - **When git says the worktree is locked, check that no agent is at work in it.** Then run `git worktree unlock .claude/worktrees/agent-<id>`, and remove it.
+   - **Delete the branch Claude Code made with the worktree too, when it is still there:** `git branch -D worktree-agent-<id>`.
 
 5. **Update `main`.**
 

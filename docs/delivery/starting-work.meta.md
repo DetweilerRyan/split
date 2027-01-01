@@ -9,3 +9,10 @@ Why [starting work](starting-work.md) says what it does. Read this only when cha
 - **Related small issues share a branch, and the next ready issue starts without asking,** since the owner's alpha decisions of 2026-12-10, on [#329](https://github.com/DetweilerRyan/split/issues/329). One pull request per small fix cost the owner a review each. "When nothing conflicts" keeps two branches from changing the same lines.
   - **"Ready issue" is defined,** and an unrelated next issue gets a new branch, after the review round on [#332](https://github.com/DetweilerRyan/split/pull/332). Without them, a session could pick up an issue that another session holds, or that needs the owner's design call.
 - **Who builds a branch is in [coordinating work](coordinating-work.md),** not here. [Its sidecar](coordinating-work.meta.md#a-document-of-its-own) says why.
+- **A builder's worktree is the one Claude Code made for it, and step 1 makes none.** [Coordinating work's sidecar](coordinating-work.meta.md#when-you-coordinate) says why a builder has its own, with the trial.
+  - **A session that builds its one branch still makes its worktree itself,** since nothing starts it as an agent.
+- **A worktree from Claude Code catches up with `origin/main` before its first commit.** Claude Code branches it from the copy of `origin/main` it has.
+  - **The documentation, read on 2027-01-01:** "When the repository hasn't been fetched in the last 24 hours, it fetches the default branch, capped at five seconds, and uses the locally cached ref if the fetch fails" ([worktrees](https://code.claude.com/docs/en/worktrees#choose-the-base-branch)).
+  - **Cost:** two commands that change nothing when the worktree is current, as each of eight was on 2027-01-01.
+- **`git branch -m` names the branch, and leaves none behind.** A new branch made with `git switch -c` leaves the one Claude Code made. On 2027-01-01 this repository held eight `worktree-agent-<id>` branches that no worktree was on.
+  - **Tried on 2027-01-01,** in an agent's own worktree: the rename ran, and the agent's later commits and its next run used the new name.
