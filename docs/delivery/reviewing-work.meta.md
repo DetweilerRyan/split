@@ -72,6 +72,15 @@ Why the rules in [reviewing work](reviewing-work.md) are as they are, and the ca
   - **Reopen when:** the owner's feedback on a reviewed pull request still cites a rule a guide held.
   - **The "wrong" example is the case above,** with nothing of its named.
 
+## What a round reports
+
+- **A round's reviewer gives each finding a severity and a source, and counts the guides it read.** The coordinator's [record of each round](coordinating-work.meta.md#reviewing) needs all three, and only the reviewer has them.
+  - **The case,** on 2026-12-31: the entries for the two rounds of [#542](https://github.com/DetweilerRyan/split/pull/542) left the source "not recorded", and one left the words read. Neither reviewer had been asked.
+  - **The three severities are the record's own.** They are written here so a reviewer needs no second page.
+  - **Option not taken: the coordinator grades each finding.** It would grade from a report, without the diff in front of it.
+  - **Cost:** a severity is the reviewer's judgment, and nothing checks it.
+  - **Reopen when:** the record's summary is posted. What the owner decides there says whether these lines stay.
+
 ## Answering a reviewer's findings
 
 - **Each finding gets one of four answers: fix, contest with evidence, escalate, or decline as a nit.** A finding otherwise arrives as a task. The retrospectives behind [#541](https://github.com/DetweilerRyan/split/issues/541) found, on 2026-12-31, one script that answered all eight of a review's findings 51 seconds after it reported. Two of its edits were limits the review had suggested and no guide asked for.
