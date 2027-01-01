@@ -5,7 +5,7 @@ Every fact in this repository is written in one place, its **owner**, and everyt
 ## Rules
 
 1. **One owner per fact.** Before writing a fact (a command, a path, a setting, a rule), search for it with `git grep -n "<phrase>"`. If it already exists, link to it instead of restating it.
-2. **Pointers say where and when, not what.** A pointer names the owner and when to read it. Don't summarize the owner; a summary is a copy. [Guide indexes](guide-indexes.md#a-rows-read-when) says how to write an index row's when.
+2. **Pointers say where and when, not what.** A pointer names the owner and when to read it. Don't summarize the owner; a summary is a copy. [Indexes and triggers](indexes-and-triggers.md) says how to write an index row's when, and a skill's `description`.
 3. **Put the owner nearest what it describes,** using the table below.
 4. **Prefer owners that code reads.** When code depends on a fact, the code or its schema is the owner, and documents link to it. The receipt seed's extraction rules, for example, are the field descriptions in `src/domain/receipt/receiptSeed.ts`.
 5. **Moving a fact is one change.** Delete the old copy in the same commit, and check that the fact still exists at its owner.

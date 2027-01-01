@@ -1,8 +1,8 @@
-# Guide indexes
+# Indexes and triggers
+
+A trigger is the text that says when to read a guide, or when to use a skill or a role file. A row's "Read when" is one, and so is a `description`. This document says how to write each, what an index holds, and where else to point to a guide.
 
 A guide index is a `README.md` that lists its folder's guides in a table. Each row links a guide, and says when to read it. The table in [`AGENTS.md`](../../AGENTS.md) points to indexes, and to each guide no index lists. Its rows follow [the rules for a row](#a-rows-read-when) too.
-
-This document says what an index holds, how to write a row's "Read when", and where else to point to a guide.
 
 ## What an index holds
 
@@ -44,6 +44,25 @@ A row reaches a reader who opens its index. A link in a step reaches a reader wh
   - Right: `3. Weigh the parcel, as [Weighing a parcel](weighing-a-parcel.md) says.`
 - **Write that link as [Single source of truth](single-source-of-truth.md#rules)'s rule 2 says:** where and when, not what.
 
+## A skill's or a role file's description
+
+A description is the `description` line in the header of a `SKILL.md`, or of a role file under `.claude/agents/`. Claude Code lists each description to a session, which reads it to decide when to load the skill or start the agent.
+
+A skill with `disable-model-invocation: true` runs only by its name. These rules leave its description out.
+
+- **Say what it does, then when to use it.**
+  - Right: "Print a parcel's label, with its postage. Use when asked for a label, or after weighing a parcel."
+- **Put the case it is most used for first.** Claude Code cuts a long description short.
+- **Give it a clause for each case it is for.** A session uses it for the cases it names.
+  - Wrong: "Use when asked for a label", for a skill that also reprints a lost one.
+- **Use the words the task will hold:** what a person asking would type, or a path or a file name the work touches.
+  - Wrong: "Use for outbound documentation".
+- **Word it plainly.** Leave out capitals and words such as "must" that only add force.
+  - Wrong: "ALWAYS use this for ANY parcel".
+- **Make it specific enough to tell from every other description.**
+  - Wrong: two skills that each say "Use when working on parcels".
+- **Keep the description of a skill that only points to a guide in step with the guide's row.**
+
 ## Changing this document
 
-The reasons for these rules are in [guide-indexes.meta.md](guide-indexes.meta.md). Read it only when changing or questioning a rule here.
+The reasons for these rules are in [indexes-and-triggers.meta.md](indexes-and-triggers.meta.md). Read it only when changing or questioning a rule here.

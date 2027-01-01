@@ -4,7 +4,7 @@ Why the [engineering index](README.md)'s rows are as they are. Read this only wh
 
 ## The rows
 
-- **Each row is written as [A row's "Read when"](../prose/guide-indexes.md#a-rows-read-when) says.** [Its sidecar](../prose/guide-indexes.meta.md#a-rows-read-when) has the reasons, and the study behind them.
+- **Each row is written as [A row's "Read when"](../prose/indexes-and-triggers.md#a-rows-read-when) says.** [Its sidecar](../prose/indexes-and-triggers.meta.md#a-rows-read-when) has the reasons, and the study behind them.
 - **Code design principles has no row.** The index's opening lines name it, in the words of the trigger [its sidecar](code-design-principles.meta.md#the-document) records. A row for it would match every change to code, so it would choose nothing.
   - **Option not taken: a row for each principle, with the construct that engages it,** such as a new parameter that takes a store. It would say which principle a change engages. It is also a second list of the principles, kept by hand.
   - **Cost:** nothing tells a reader which principle a change engages.
