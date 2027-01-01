@@ -23,8 +23,8 @@ Each time below was measured on 2027-01-01. "The ten runs" are the last ten of C
   - **That wait took 5.7 s alone in the sandbox.** Beside `oxlintrc.real.test.ts` and `check-entry-imports.real.test.ts`, with `stress-ng --cpu 12` on the same processors, it took 7.7 to 8.9 s. That load had reproduced #548's failure. With 24 workers it took 9.4 to 10.3 s. With 40 the test failed three times of three, at 12 s, under its 60 s.
   - **With 45 s, the test passed three times of three under the 40 workers,** its wait at 15.7 to 16.2 s.
   - **No run of CI showed it fail.** In the ten runs the test took 5.8 to 7.3 s, each time after `check-entry-imports.real.test.ts` had ended.
-  - **The other test's wait had more room,** and changed for the same reason. "makes no more tries once the program was killed outright" has no load to settle. Its wait took 0.7 s alone, and 7.1 to 10.1 s under the 40 workers.
+  - **The other test's wait has 45 s too, though it had more room.** "makes no more tries once the program was killed outright" has no load to settle. Its wait took 0.7 s alone, and 7.1 to 10.1 s under the 40 workers.
   - **45 s leaves the wait's own message time to show** before the 60 s ends the test.
-  - **Not changed: the two tests' 3 s and 8 s waits for a process to end.** Under the 40 workers, the rest of each test took 1.7 s and 1.9 s at most. Of that, 1.5 s is the fixture test's own sleep, which no load lengthens.
+  - **The two tests' waits for a process to end stay at 3 s and 8 s.** Under the 40 workers, the rest of each test took 1.7 s and 1.9 s at most. Of that, 1.5 s is the fixture test's own sleep, which no load lengthens.
   - **Not taken: a longer wait in the helper, for every test.** The tests outside the `describe` run under the project's 15 s. A longer wait there would never show its own message.
   - **Reopen when:** one of the two waits takes over 20 s on `main`.

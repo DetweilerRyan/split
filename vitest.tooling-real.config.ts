@@ -12,7 +12,7 @@ export default defineConfig({
     // Each test spawns real programs, so a busy CI runner can slow one several times over: #182's
     // took 6 s against its usual 1 s, past Vitest's default 5 s. 15 s leaves room for that, while a
     // test that grows slow still fails. A `describe` whose tests start heavier programs sets a
-    // longer limit of its own, and says why.
+    // longer limit of its own.
     testTimeout: 15_000,
     include: [
       'scripts/**/*.real.test.ts',
