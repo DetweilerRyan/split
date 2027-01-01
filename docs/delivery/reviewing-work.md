@@ -63,6 +63,7 @@ Then check the diff, and report:
 - **Check each added or changed line against every rule of each chosen guide.**
 - **Read the code around a change where the diff alone can't show a breach.**
 - **Count a breach only in what the diff adds or changes.**
+- **Say when a change undoes a decision its file's sidecar records, or leaves that sidecar out of date.** Wrong: passing a change that removes a retry, when the file's sidecar says why the retry is there.
 - **List every row with its answer and what decided it,** one line each. Mark each guide chosen by its headings.
 - **Report each breach as a finding, with three things:**
   - the file and line;
