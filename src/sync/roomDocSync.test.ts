@@ -1,21 +1,23 @@
-import { describe, expect, it, vi } from 'vitest';
+import { assert, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
-import { RETRY_DELAYS_MS, type RoomDocServer, syncRoomDoc } from './roomDocSync';
+import { type RoomDocServer, type SyncRoomDocConfig, syncRoomDoc } from './roomDocSync';
 import { fakeRoomDocServer, peopleIn } from './roomDocSync.testing';
 
-/** A phone syncing its document with `server`. */
-function phone(server: RoomDocServer) {
-  const doc = new Y.Doc();
+/** Waits for a test that reads none of them. A test of the waits passes its own. */
+const someWaits: SyncRoomDocConfig = { retryAfterMs: [100, 250, 700], thenEveryMs: 2000 };
+
+/** A phone syncing `doc`, a new document unless given one, with `server`. */
+function phone(server: RoomDocServer, config = someWaits, doc = new Y.Doc()) {
   const on = {
     serverDoc: vi.fn<() => void>(),
     refused: vi.fn<(reason: unknown) => void>(),
     failed: vi.fn<(error: unknown) => void>(),
   };
   const scheduler = fakeScheduler();
-  return { doc, on, scheduler, sync: syncRoomDoc(doc, server, on, scheduler) };
+  return { doc, on, scheduler, sync: syncRoomDoc(doc, config, { server, scheduler }, on) };
 }
 
 /** What a sync is told of, for a test that reads none of it. */
@@ -45,9 +47,9 @@ describe("a phone's copy of a room", () => {
 
     syncRoomDoc(
       doc,
-      server,
+      someWaits,
+      { server, scheduler: fakeScheduler() },
       { ...unheard, serverDoc: () => seen.push(peopleIn(doc)) },
-      fakeScheduler(),
     );
 
     expect(seen).toEqual([{ a: 'Ana' }]);
@@ -90,14 +92,18 @@ describe("a phone's copy of a room", () => {
 
     expect(peopleIn(room)).toEqual({ a: 'Ana', b: 'Bob' });
     // What's sent holds Bob alone: a document with only that in it reads as Bob's edit, unplaced.
+    const [first] = sent;
+    assert(first !== undefined, 'The phone sent nothing for its first edit.');
     const alone = new Y.Doc();
-    Y.applyUpdate(alone, sent[0]!);
+    Y.applyUpdate(alone, first);
     expect(peopleIn(alone)).toEqual({ b: 'Bob' });
 
     // And after the server has that, the next holds only what came since.
     doc.getMap('people').set('c', 'Cy');
     await settled();
-    expect(Y.decodeUpdate(sent[1]!).structs).toHaveLength(1);
+    const [, second] = sent;
+    assert(second !== undefined, 'The phone sent nothing for its second edit.');
+    expect(Y.decodeUpdate(second).structs).toHaveLength(1);
   });
 
   it("has an edit the server lacks while its one push hasn't been answered", async () => {
@@ -123,7 +129,7 @@ describe("a phone's copy of a room", () => {
     Y.applyUpdate(doc, Y.encodeStateAsUpdate(room));
     doc.getMap('people').delete('b');
 
-    const sync = syncRoomDoc(doc, server, unheard, fakeScheduler());
+    const { sync } = phone(server, someWaits, doc);
     await settled();
 
     expect(peopleIn(room)).toEqual({ a: 'Ana' });
@@ -165,7 +171,7 @@ describe("a phone's copy of a room", () => {
     const doc = new Y.Doc();
     doc.getMap('people').set('a', 'Ana');
 
-    syncRoomDoc(doc, server, unheard, fakeScheduler());
+    phone(server, someWaits, doc);
     await settled();
 
     expect(peopleIn(room)).toEqual({ a: 'Ana' });
@@ -267,9 +273,46 @@ describe("a phone's copy of a room", () => {
     expect(sync.idle()).toBe(true);
   });
 
-  it('sends a push that failed again after a wait, and waits longer after each failure', async () => {
+  it('has every push refused when its saved copy lost an edit, and leaves the room as it was', async () => {
+    const { server, room } = fakeRoomDocServer();
+    // A saved copy that lost its first edit. Its second builds on the first, so Yjs holds it back.
+    const whole = new Y.Doc();
+    whole.getMap('people').set('a', 'Ana');
+    const lost = Y.encodeStateVector(whole);
+    whole.getMap('people').set('b', 'Bob');
+    const saved = new Y.Doc();
+    Y.applyUpdate(saved, Y.encodeStateAsUpdate(whole, lost));
+    const lossy = phone(server, someWaits, saved);
+    const other = phone(server);
+
+    lossy.doc.getMap('people').set('c', 'Cy');
+    await settled();
+    expect(lossy.on.refused).toHaveBeenCalledExactlyOnceWith(new Error('incomplete'));
+    expect(peopleIn(room)).toEqual({});
+
+    // The room takes another phone's edit, and sends it nothing of what it refused.
+    other.doc.getMap('people').set('d', 'Di');
+    await settled();
+    expect(other.on.refused).not.toHaveBeenCalled();
+    expect(other.sync.idle()).toBe(true);
+    expect(peopleIn(room)).toEqual({ d: 'Di' });
+    expect(peopleIn(other.doc)).toEqual({ d: 'Di' });
+
+    lossy.doc.getMap('people').set('e', 'Eve');
+    await settled();
+
+    expect(lossy.on.refused).toHaveBeenCalledTimes(2);
+    expect(lossy.sync.idle()).toBe(false);
+    expect(peopleIn(room)).toEqual({ d: 'Di' });
+    expect(peopleIn(lossy.doc)).toEqual({ c: 'Cy', d: 'Di', e: 'Eve' });
+  });
+
+  it('sends a push that failed again after a wait, and waits what it was given after each failure', async () => {
     const { server, room, net } = fakeRoomDocServer();
-    const { doc, on, scheduler, sync } = phone(server);
+    const { doc, on, scheduler, sync } = phone(server, {
+      retryAfterMs: [100, 250, 700],
+      thenEveryMs: 2000,
+    });
     net.failures = 3;
 
     doc.getMap('people').set('a', 'Ana');
@@ -279,8 +322,8 @@ describe("a phone's copy of a room", () => {
     expect(sync.idle()).toBe(false);
 
     const pushesAfterEachWait: number[] = [];
-    for (const delay of RETRY_DELAYS_MS.slice(0, 3)) {
-      scheduler.advance(delay - 1);
+    for (const wait of [100, 250, 700]) {
+      scheduler.advance(wait - 1);
       await settled();
       pushesAfterEachWait.push(net.pushes);
       scheduler.advance(1);
@@ -296,50 +339,113 @@ describe("a phone's copy of a room", () => {
     expect(scheduler.pending()).toBe(0);
   });
 
-  it('waits 1 second, then 5, then 30, then 60 from then on', () => {
-    expect(RETRY_DELAYS_MS).toEqual([1000, 5000, 30_000, 60_000]);
-  });
-
-  it('waits the longest wait again for each failure after the last listed', async () => {
+  it('waits the last wait it was given after every failure past those listed', async () => {
     const { server, net } = fakeRoomDocServer();
-    const { doc, scheduler } = phone(server);
+    const { doc, scheduler } = phone(server, { retryAfterMs: [100, 250], thenEveryMs: 2000 });
     net.failures = Infinity;
     doc.getMap('people').set('a', 'Ana');
     await settled();
-    for (const delay of RETRY_DELAYS_MS) {
-      scheduler.advance(delay);
+    for (const wait of [100, 250]) {
+      scheduler.advance(wait);
       await settled();
     }
-    const before = net.pushes;
 
-    scheduler.advance(RETRY_DELAYS_MS.at(-1)! - 1);
-    await settled();
-    expect(net.pushes).toBe(before);
-    scheduler.advance(1);
+    const pushesAfterEachWait: number[] = [];
+    for (const wait of [2000, 2000, 2000]) {
+      scheduler.advance(wait - 1);
+      await settled();
+      pushesAfterEachWait.push(net.pushes);
+      scheduler.advance(1);
+      await settled();
+      pushesAfterEachWait.push(net.pushes);
+    }
+
+    expect(pushesAfterEachWait).toEqual([3, 4, 4, 5, 5, 6]);
+  });
+
+  it('waits the same after every failure when no earlier waits are listed', async () => {
+    const { server, net } = fakeRoomDocServer();
+    const { doc, scheduler } = phone(server, { retryAfterMs: [], thenEveryMs: 300 });
+    net.failures = Infinity;
+    doc.getMap('people').set('a', 'Ana');
     await settled();
 
-    expect(net.pushes).toBe(before + 1);
+    const pushesAfterEachWait: number[] = [];
+    for (const wait of [300, 300]) {
+      scheduler.advance(wait - 1);
+      await settled();
+      pushesAfterEachWait.push(net.pushes);
+      scheduler.advance(1);
+      await settled();
+      pushesAfterEachWait.push(net.pushes);
+    }
+
+    expect(pushesAfterEachWait).toEqual([1, 2, 2, 3]);
+  });
+
+  it.each([
+    { wait: 'a listed wait', config: { retryAfterMs: [100, 0.5], thenEveryMs: 2000 }, bad: '0.5' },
+    { wait: 'the last wait', config: { retryAfterMs: [100], thenEveryMs: -1 }, bad: '-1' },
+  ])('refuses $wait no timer keeps, before it watches or listens', ({ config, bad }) => {
+    const { server, watching } = fakeRoomDocServer();
+    const doc = new Y.Doc();
+    const listening = vi.spyOn(doc, 'on');
+
+    expect(() => syncRoomDoc(doc, config, { server, scheduler: fakeScheduler() }, unheard)).toThrow(
+      new RangeError(
+        `A timer's delay must be a whole number of milliseconds from 0 to 2147483647, not "${bad}".`,
+      ),
+    );
+
+    expect(watching()).toBe(0);
+    expect(listening).not.toHaveBeenCalled();
   });
 
   it('starts the waits over once a push is taken', async () => {
     const { server, net } = fakeRoomDocServer();
-    const { doc, scheduler } = phone(server);
+    const { doc, scheduler } = phone(server, { retryAfterMs: [100, 250, 700], thenEveryMs: 2000 });
     net.failures = 2;
     doc.getMap('people').set('a', 'Ana');
     await settled();
-    scheduler.advance(RETRY_DELAYS_MS[0]);
+    scheduler.advance(100);
     await settled();
-    scheduler.advance(RETRY_DELAYS_MS[1]);
+    scheduler.advance(250);
     await settled();
 
     net.failures = 1;
     doc.getMap('people').set('b', 'Bob');
     await settled();
     const before = net.pushes;
-    scheduler.advance(RETRY_DELAYS_MS[0]);
+    scheduler.advance(100);
     await settled();
 
     expect(net.pushes).toBe(before + 1);
+  });
+
+  it('keeps its place in the waits through a push the server refuses', async () => {
+    const { server, room, net } = fakeRoomDocServer();
+    const { doc, on, scheduler } = phone(server, { retryAfterMs: [100, 250], thenEveryMs: 2000 });
+    net.failures = 1;
+    doc.getMap('people').set('a', 'Ana');
+    await settled();
+    net.refusals = 1;
+    scheduler.advance(100);
+    await settled();
+    expect(on.refused).toHaveBeenCalledOnce();
+
+    // The refusal shows the server answered, not that what failed has passed.
+    net.failures = 1;
+    doc.getMap('people').set('b', 'Bob');
+    await settled();
+    const before = net.pushes;
+    scheduler.advance(249);
+    await settled();
+    expect(net.pushes).toBe(before);
+    scheduler.advance(1);
+    await settled();
+
+    expect(net.pushes).toBe(before + 1);
+    expect(peopleIn(room)).toEqual({ a: 'Ana', b: 'Bob' });
   });
 
   it("sends a push that failed again at once with this phone's next edit or the server's next document", async () => {
@@ -384,12 +490,14 @@ describe("a phone's copy of a room", () => {
     const doc = new Y.Doc();
     const listening = vi.spyOn(doc, 'on');
     const unlistening = vi.spyOn(doc, 'off');
-    const sync = syncRoomDoc(doc, server, unheard, fakeScheduler());
+    const { sync } = phone(server, someWaits, doc);
 
     sync.stop();
 
     expect(listening).toHaveBeenCalledOnce();
-    expect(unlistening).toHaveBeenCalledExactlyOnceWith(...listening.mock.calls[0]!);
+    const [listened] = listening.mock.calls;
+    assert(listened !== undefined, 'The sync listened to nothing of the document.');
+    expect(unlistening).toHaveBeenCalledExactlyOnceWith(...listened);
   });
 
   it('says nothing of a push refused or failed after it stopped, and waits to send nothing', async () => {
