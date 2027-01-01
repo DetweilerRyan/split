@@ -7,6 +7,13 @@ Why [designing-ui.md](designing-ui.md)'s steps are as they are. Read it only whe
 - **The steps are the path [#316](https://github.com/DetweilerRyan/split/issues/316) took,** as the owner asked on [#336](https://github.com/DetweilerRyan/split/issues/336) on 2026-12-10. It went through job stories, a feature file the owner reviewed before any code, a [Claude Design canvas](https://claude.ai/artifact/VvA1GUTihnZ9YX8vbQXaJn) of options, decisions recorded on the issue, then Storybook stories the owner approved before the wiring.
 - **#316 found library words in the domain partway through.** On 2026-12-10, the room snapshot held Liveblocks' `connection` status and the Yjs awareness's `peers`. Its offline cues keyed to `disconnected`, which a phone without signal never reaches. [naming.meta.md](../engineering/naming.meta.md#a-domain-states-name) has the details.
 
+## What it covers
+
+- **The procedure is for designing or redesigning a screen, not for every change to one.** Its seven steps hold two reviews by the owner, which is too much for a button or a label.
+  - **Option not taken: every change to a screen.** It would ask what job each small change serves, at the cost of a design canvas for each.
+  - **Cost:** a small change to a screen never reaches the job stories. The [user-experience design principles](../user-experience/design-principles.md) still reach it, through their index's row.
+  - **Reopen when:** things a person can do arrive on a screen with no job behind them.
+
 ## Job stories
 
 - **Job stories, not user stories.** User stories "describe functionality to be built, rather than motivations". A job story keeps the situation concrete and leaves the solution out ([Intercom, job stories](https://www.intercom.com/blog/accidentally-invented-job-stories); [Klement, using job stories](https://www.intercom.com/blog/using-job-stories-design-features-ui-ux/)).
