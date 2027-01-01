@@ -27,3 +27,9 @@ Why [the reviewer's definition](reviewer.md) is as it is. Read this only when ch
   - **Not tried: the tools list in a real round.** On 2026-12-31 both rounds of [#542](https://github.com/DetweilerRyan/split/pull/542) ran as ordinary agents, since their session offered no `reviewer` type.
   - **Option not taken: `sonnet`,** which the guide reviewer on [#543](https://github.com/DetweilerRyan/split/pull/543) names. Its sidecar there measured a check of the guides alone, on 2026-12-31. How firmly it reported a breach varied from run to run. Nobody has tried it on a whole review.
   - **Reopen when:** a round's cost matters more than it does now, or a cheaper model is shown to find the same.
+
+## A worktree of its own
+
+- **`isolation: worktree`, so Claude Code makes every reviewer a worktree of its own.** [Coordinating work's sidecar](../../docs/delivery/coordinating-work.meta.md#when-you-are-the-reviewer) says why a reviewer has one, and what it costs.
+  - **[The builder's sidecar](builder.meta.md#a-worktree-of-its-own) has the trial of the field,** which started a `reviewer` too.
+  - **The reviewer needs no tool for it.** Its worktree is made before its first command, and `gh pr checkout` and `git switch` run in Bash.

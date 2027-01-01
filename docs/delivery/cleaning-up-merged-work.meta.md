@@ -16,3 +16,8 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
   - **Cost:** the baseline falls behind `main` unnoticed, as it had in [#269](https://github.com/DetweilerRyan/split/issues/269).
 - **Check `main`'s CI run after the merge.** A pull request may merge without a CI run, so the run on `main` can be the first on GitHub's runners.
   - **It names the motion tests and stories, and tells the owner of a failure.** Choosing either by a branch's changes [can miss one](../engineering/testing/motion-testing.meta.md#run-only-for-a-change-that-could-affect-them), and only `main`'s run would show it.
+- **A builder's worktree is removed as any other, with three cases of its own.** [Coordinating work's sidecar](coordinating-work.meta.md#when-you-coordinate) has the documentation and the trial behind each.
+  - **Claude Code may have removed it already.** Its cleanup takes an agent's worktree older than `cleanupPeriodDays`, once nothing in it is uncommitted or unpushed.
+  - **It may be locked.** Claude Code locks an agent's worktree for the agent's first run. The documentation, read on 2027-01-01, says of a lock that stays: "run `git worktree unlock` on it first" ([worktrees](https://code.claude.com/docs/en/worktrees#worktree-locks-and-manual-removal)).
+  - **The branch Claude Code made may still be there,** when a builder made its branch with `git switch -c`. The builder of this rule did, on 2027-01-01.
+- **The notice that an agent has finished can name a branch that is gone.** On 2027-01-01 three notices named `worktree-agent-<id>`, for agents that had renamed or deleted that branch.

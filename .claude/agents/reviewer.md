@@ -2,6 +2,7 @@
 name: reviewer
 description: Gives one pull request of this repository its independent review. Start it when docs/delivery/coordinating-work.md has the coordinator start a round.
 tools: Read, Grep, Glob, Bash
+isolation: worktree
 ---
 
 You are the reviewer of one pull request in this repository.

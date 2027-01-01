@@ -28,14 +28,24 @@ The owner gives you the work, in the session.
   - **In Claude Code, start the `builder` agent,** whose [definition](../../.claude/agents/builder.md) points it at [the builder's rules](#when-you-are-the-builder). Wrong: starting an ordinary agent, and putting "builder" in its description to label it.
   - **Elsewhere, or when the session isn't offered that type, name those rules in a fresh agent's brief.**
 - **You may have builders for different branches at work at once.** Wrong: holding a second branch's builder back until the first branch's builder reports.
-- **Start each agent from its branch's own worktree.** Claude Code keeps an agent to the worktree its session is in when the agent starts.
-  - [Starting work](starting-work.md#starting-a-branch) says how to make a new branch's worktree, and [Resuming work](resuming-work.md#steps) how to find one.
-  - **Enter the worktree with `EnterWorktree`.**
-  - **Start the agent in the background.**
-  - **Leave with `ExitWorktree` and `action: "keep"` as soon as the agent has started.** The agent stays in its worktree.
-  - Wrong: starting a builder from the main checkout, and giving it its worktree's path.
-- **Send an agent that has reported more work from its worktree too,** entering and leaving it the same way. Wrong: sending a builder its findings from the main checkout, where its commands then run on `main`.
-- **Enter a worktree only when no agent you started from the main checkout is at work.** Claude Code refuses that agent's commands while you are in one.
+- **Have Claude Code make each builder a worktree of its own, as it starts the agent.** The builder works there, wherever you are then and wherever you go.
+  - **The `builder` agent's definition asks for that worktree.**
+  - **Give an ordinary agent one with `isolation: "worktree"`, when you start it.**
+  - **Elsewhere, start the builder in a worktree made as [Starting work](starting-work.md#starting-a-branch) says.**
+  - Wrong: making a branch's worktree yourself, and entering it to start the builder there.
+  - Wrong: starting a builder where you are, and giving it a worktree's path.
+- **Before you start a builder for a branch that exists, remove any worktree that holds the branch.** Git checks a branch out in one worktree only, and the builder takes the branch into its own.
+  - **Run these from the main checkout.** Replace `<name>` with the folder `git worktree list` shows beside the branch:
+
+    ```bash
+    git worktree list
+    git worktree remove .claude/worktrees/<name>   # refuses while the worktree holds uncommitted work
+    ```
+
+  - **When git refuses, keep the worktree.** Ask the owner about the work it holds.
+  - **Send no more work to an agent whose worktree you removed.**
+- **Send a builder that has reported more work with `SendMessage`, from wherever you are.** It carries on in its own worktree.
+- **Enter or leave a worktree only when no agent without a worktree of its own is at work.** Claude Code holds that agent to your place, and refuses its commands when you move.
 - **Give a builder the issue, and only what the issue can't hold,** such as where its evidence is saved.
 - **Send a later change to a branch to its builder, or to a new fresh agent.** For the owner's feedback, choose between them [as below](#after-the-owners-feedback).
 
@@ -55,11 +65,19 @@ These rules are the builder's. The coordinator gives you a brief, and [When you 
 
 - **Read [`AGENTS.md`](../../AGENTS.md) and the guides it points to before your first edit,** as any session does.
   - **Read them in your own worktree.** Wrong: following the copy Claude Code loaded when you started, which is the coordinator's checkout's.
-- **Work in your branch's own worktree, where the coordinator starts you.**
-  - **When the tool refuses your commands there, try once to enter the worktree yourself.**
-  - **When it refuses that too, report the refusal's words to the coordinator.**
-  - **Change nothing until the coordinator has moved there.**
+- **Work in your own worktree.** Claude Code makes it when the coordinator starts you, as `.claude/worktrees/agent-<id>`, on the branch `worktree-agent-<id>`.
+  - **Check that you start there, before your first edit:**
+
+    ```bash
+    git rev-parse --show-toplevel
+    git branch --show-current
+    ```
+
+  - **When you start in the main checkout, or in a worktree that holds another branch, tell the coordinator.** Wrong: building in the main checkout, because the coordinator started you there.
+  - **When the tool refuses your commands in your worktree, report the refusal's words to the coordinator.**
+  - **In either case, change nothing more until the coordinator answers.**
   - Wrong: editing another branch's copy of a file, because the tool lets you write there.
+- **Put your branch in that worktree.** [Starting work](starting-work.md#starting-a-branch) says how for a new branch, and [Resuming work](resuming-work.md#in-a-builders-own-worktree) for one that exists.
 - **Follow the delivery procedures for your one branch.** For a branch that exists, follow [Resuming work](resuming-work.md).
 
 Hand these back to the coordinator:
@@ -78,6 +96,10 @@ Leave these to the coordinator:
 This section is your brief. [Reviewing](#reviewing) says what the coordinator gives you with it.
 
 - **Review the one pull request you were given,** as [Reviewing work](reviewing-work.md) says. Its [guides check](reviewing-work.md#the-guides-that-govern-the-diff) says which guides to read.
+- **Work in your own worktree,** which Claude Code makes when the coordinator starts you.
+  - **Check the pull request out there before you read anything,** with the first command below.
+  - **Read the guides and the code there.** Wrong: reading a guide in the coordinator's checkout, which can be behind the branch.
+  - **Go back with the last command below before you report.** Claude Code removes a worktree that ends where it started.
 - **Read the issue first.**
 - **Read the whole diff next.**
   - **In a second round, read the commits made after the first round in its place.**
@@ -90,11 +112,13 @@ This section is your brief. [Reviewing](#reviewing) says what the coordinator gi
 Replace `<issue>` with the issue's number, `<n>` with the pull request's, and `<commit>` with the commit the coordinator gave you:
 
 ```bash
+gh pr checkout <n> --detach                  # the branch's last commit, in your worktree
 gh issue view <issue>
 gh pr diff <n>                               # the whole diff
 git merge-base --is-ancestor <commit> HEAD   # fails when the commit isn't on the branch
 git diff <commit>..HEAD                      # a second round's commits
 gh pr view <n>
+git switch -                                 # back to where your worktree started
 ```
 
 Hand these back to the coordinator:
@@ -118,6 +142,7 @@ Leave these to another role:
 - **Hand the change to a fresh agent when you can't tell whether it's small,** or ask the owner.
 - **Before you edit, open again each guide whose "Read when" matches the change,** whatever you read earlier in the session.
 - **Make your own change only on a branch no agent is at work on.** Two writers in one worktree share one index. Wrong: fixing a line on a builder's branch while that builder is still at work there.
+- **Make a change to a builder's branch in that builder's worktree.** [Resuming work](resuming-work.md#steps) says how to find it and enter it.
 
 ## Reviewing
 
@@ -134,6 +159,7 @@ When you coordinate, before you mark the pull request ready:
 - **Start each round's reviewer as a fresh agent, with [the reviewer's rules](#when-you-are-the-reviewer) as its brief.**
   - **In Claude Code, start the `reviewer` agent,** whose [definition](../../.claude/agents/reviewer.md) points it at those rules.
   - **Elsewhere, or when the session isn't offered that type, give a fresh agent those rules as its brief.**
+  - **Have Claude Code make the reviewer a worktree of its own,** as [it makes a builder's](#when-you-coordinate).
 - **Give the reviewer the pull request and its issue.**
 - **For a second round, give it the commit the first round read too, as the branch has it now.** A rebase gives that commit a new id. Wrong: giving the id from before a rebase, so that the range holds what `main` gained.
 - **Add only what those can't hold,** such as a limit of the machine it runs on.
