@@ -1,6 +1,6 @@
-# Guide indexes: reasons
+# Indexes and triggers: reasons
 
-The reasons for [Guide indexes](guide-indexes.md)'s rules.
+The reasons for [Indexes and triggers](indexes-and-triggers.md)'s rules.
 
 Two sources are cited below by their dates:
 
@@ -13,7 +13,9 @@ Two sources are cited below by their dates:
   - **Option not taken: a section of [Single source of truth](single-source-of-truth.md).** Whoever adds a rule to a guide reads that document by its row, so the rules needed no row of their own.
   - **Option not taken: the engineering index's steps for adding a procedure.** Whoever adds a rule to a guide never opens them.
   - **Option not taken: an index for `docs/prose/`, with one row for it in `AGENTS.md`.** It would take this row and three others out of what every session loads. Most sessions would then open that index, since Single source of truth's row matches most changes.
-  - **Cost:** a row in `AGENTS.md`'s table, which every session loads. On 2027-01-01 the row was 65 words. Single source of truth's row gave up an 18-word clause to it, so the table grew by 47.
+  - **Cost:** a row in `AGENTS.md`'s table, which every session loads. On 2027-01-01 the row was 76 words. Single source of truth's row gave up an 18-word clause to it, so the table grew by 58.
+- **It is named for the two things it holds rules for.** A description indexes no guide, so a name for indexes alone would hide those rules.
+  - **Option not taken: "Guide indexes".** It named the document before a description had rules here.
 - **It holds the rules every index shares, and each index keeps its own steps for adding a guide.** The steps name a folder's file names and what its guides contain, which differ from index to index.
   - **Why the rules under "What an index holds" are here:** each is true of every index. On 2027-01-01 they were steps of the engineering index, and the testing index had a copy of one.
   - **Option not taken: every index's steps here.** One document would hold them all. A session adding a testing document would then read four other folders' steps.
@@ -26,7 +28,7 @@ Two sources are cited below by their dates:
 
 - **A clause names what a change contains, so one wording serves a writer and a reviewer.** The study of 2026-12-31 read 50 guides rule by rule. Of 991 rule topics, 269 sat behind a row that didn't fire where the rule applied.
   - **Why a path or a construct first:** rows keyed to a path missed least, such as 2 of 21 for GitHub workflows. Rows keyed to their guide's subject missed most, such as 24 of 42 for types and schemas.
-  - **Cost:** rows are longer. On 2027-01-01 the rows of `AGENTS.md`'s table and the four indexes held 2,866 words. They held 1,904 before they were reworded.
+  - **Cost:** rows are longer. On 2027-01-01 the rows of `AGENTS.md`'s table and the four indexes held 2,877 words. They held 1,904 before they were reworded.
   - **Reopen when:** a replay shows the rows choosing no better than a guide's headings do.
 - **A row in words is one way to get a guide read, and no other way is ruled out.** Three others were weighed and left out of this wording. None has been measured against it, here or in anything the report of 2027-01-01 read.
   - **Option not taken, and open: rules scoped to a path, or a table that maps paths to guides.** [#547](https://github.com/DetweilerRyan/split/issues/547) tries such rules for the guides tied to a folder.
@@ -51,3 +53,22 @@ Two sources are cited below by their dates:
   - **Cost:** a second pointer to the guide, to keep when the guide or the step moves.
   - **What it doesn't show:** that a guide read more often makes a better change. The same section says of tasks resolved: "The additional 1.8-point gain is not statistically significant." Its model was GLM-5.2, not one this repository's sessions run on.
   - **Reopen when:** such links send readers to guides with no rule that applies, or a measurement on a current Claude model finds nothing gained.
+
+## A skill's or a role file's description
+
+Each page quoted below was read on 2027-01-01. They are Claude Code's pages on [skills](https://code.claude.com/docs/en/skills), [subagents](https://code.claude.com/docs/en/sub-agents) and [best practices](https://code.claude.com/docs/en/best-practices), and Anthropic's [prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices).
+
+- **A description has rules here, beside a row's.** Each is text a session reads to decide whether to open something. On 2027-01-01 the repository had eight descriptions, and no rule for writing one.
+  - **Cost:** 11 of the 76 words in the document's row in `AGENTS.md`.
+  - **Cost of changing a description to fit:** the edit changes when its skill loads. On 2027-01-01 none of the eight was changed: each followed these rules or was outside them.
+- **What it does, then when,** since that is what the field is for. The skills page gives it as "What the skill does and when to use it". The subagents page gives it as "When Claude should delegate to this subagent".
+- **The most used case first,** since the skills page says: "Put the key use case first: the combined `description` and `when_to_use` text is truncated at 1,536 characters in the skill listing". On 2027-01-01 the longest description here was 247 characters.
+- **A clause for each case, in the task's words.** Under "Skill not triggering", the skills page says: "Check the description includes keywords users would naturally say". The report of 2027-01-01 found a listed skill fails more often by not being opened than by the wrong one being opened.
+- **Plain wording,** since emphasis is advice the vendor has withdrawn. The best practices page says: "Older models sometimes needed the emphasis. Current ones follow a plainly worded line, and piling on emphasis mostly makes Claude over-apply the rule." The prompting page says to "use more normal prompting such as “Use this tool when...”".
+- **Specific enough to tell from every other.** Under "Skill triggers too often", the skills page says: "Make the description more specific". The subagents page says: "Write descriptions that single out one subagent". The report found misses and wrong picks rising with similar entries.
+- **A skill that only points to a guide keeps its description in step with the guide's row.** The two are one trigger written twice, and nothing else connects them. This rule is the repository's own, and no source above gives it.
+- **A skill run only by its name is left out.** The skills page says of `disable-model-invocation: true`: "Description not in context".
+- **No rule says who a description addresses, or how hard it pushes.** The report found the vendor's own pages disagreeing on both: third person against imperative, and "pushy" against plain.
+  - **Option not taken: "Use when …" as the required form.** The examples use it as a preference, and a role file may say "Start it when …".
+- **No rule asks for a description to be tested with prompts.** The skills page describes such a loop, run by a plugin. The repository has none.
+  - **Reopen when:** a skill isn't loaded when its case comes up, or loads when it doesn't.

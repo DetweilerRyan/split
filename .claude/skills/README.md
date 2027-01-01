@@ -2,6 +2,8 @@
 
 Claude Code loads each folder here as a skill, run by typing `/<folder name>`.
 
+Before writing or changing a skill's `description`, follow [A skill's or a role file's description](../../docs/prose/indexes-and-triggers.md#a-skills-or-a-role-files-description).
+
 ## Skills from `mattpocock/skills`
 
 These folders are copied from [mattpocock/skills](https://github.com/mattpocock/skills) at commit `fe3b143`, under the MIT license in [LICENSE](LICENSE):
