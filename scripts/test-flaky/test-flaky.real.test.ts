@@ -440,7 +440,10 @@ In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. Anywhere else
     expect(stderr).toContain('Tests  1 skipped (1)');
   });
 
-  describe('measures one test, which', () => {
+  // Each test starts the real Vitest once a run, up to four times, and git too for a comparison.
+  // Beside another file's programs, a busy CI runner slowed one fivefold, past the project's 15 s
+  // (#548). docs/engineering/ci.meta.md has the measurements.
+  describe('measures one test, which', { timeout: 60_000 }, () => {
     const note = 'app/Note.test.ts';
     const onlyToo = 'A `.only` on another test in the file would leave it out too.';
     const once = ['--quiet=1', '--loaded=0'];
