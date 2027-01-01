@@ -1,3 +1,6 @@
+// Why some of these tests have longer time limits than their project's is in
+// test-flaky.real.test.meta.md beside this file; read it only when changing or questioning one.
+
 import { spawn, spawnSync } from 'node:child_process';
 import {
   existsSync,
@@ -102,11 +105,14 @@ function fixture({ withStressNg = true } = {}) {
     writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts }));
     return launch('npm', ['run', 'test:flaky', '--', ...args]);
   }
-  /** The PID a fake program noted, once it has. */
-  async function pidOf(program: 'vitest' | 'worker' | 'stress-ng') {
+  /**
+   * The PID a program noted, once it has. It waits 12 s unless told, which fits a fake program
+   * under the project's 15 s.
+   */
+  async function pidOf(program: 'vitest' | 'worker' | 'stress-ng', timeout = 12_000) {
     const noted = `${program}.pid`;
     await expect
-      .poll(() => (existsSync(join(root, noted)) ? read(noted) : ''), { timeout: 12_000 })
+      .poll(() => (existsSync(join(root, noted)) ? read(noted) : ''), { timeout })
       .toMatch(/^\d+\n$/);
     return Number(read(noted));
   }
@@ -442,11 +448,14 @@ In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. Anywhere else
 
   // Each test starts the real Vitest once a run, up to four times, and git too for a comparison.
   // Beside another file's programs, a busy CI runner slowed one fivefold, past the project's 15 s
-  // (#548). docs/engineering/ci.meta.md has the measurements.
+  // (#548).
   describe('measures one test, which', { timeout: 60_000 }, () => {
     const note = 'app/Note.test.ts';
     const onlyToo = 'A `.only` on another test in the file would leave it out too.';
     const once = ['--quiet=1', '--loaded=0'];
+    // How long the real Vitest gets to note its PID. The 60 s above doesn't reach a wait inside a
+    // test, and the helper's own 12 s fits only the fake.
+    const realStart = 45_000;
 
     it('counts each try that failed once, however many errors it had, and goes on after one', () => {
       const { run, read } = withRealVitest({ [note]: opensBut(2, 5, 8) });
@@ -777,7 +786,7 @@ it('opens', async () => {
         [note]: slow,
       });
       const { child, ended } = begin(note, '--test=opens', '--quiet=0', '--loaded=1');
-      const vitestPid = await pidOf('vitest');
+      const vitestPid = await pidOf('vitest', realStart);
       const pids = [await pidOf('stress-ng'), vitestPid, await pidOf('worker')];
       child.kill('SIGTERM');
       expect(await ended).toBe(143);
@@ -791,7 +800,7 @@ it('opens', async () => {
     it('makes no more tries once the program was killed outright', async () => {
       const { read, begin, pidOf } = withRealVitest({ [note]: slow });
       const { child, ended } = begin(note, '--test=opens', ...once);
-      const pid = await pidOf('vitest');
+      const pid = await pidOf('vitest', realStart);
       child.kill('SIGKILL');
       await ended;
       await expect.poll(() => isRunning(pid), { timeout: 8000 }).toBe(false);
