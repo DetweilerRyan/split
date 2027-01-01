@@ -31,11 +31,9 @@ Read [Code design principles](code-design-principles.md) before reading or writi
 ## Adding a procedure
 
 1. Write it as `docs/engineering/<topic>.md` (lowercase, hyphenated), one topic per file. A procedure for a stage of a piece of work, from starting it to cleaning up after its merge, goes in `docs/delivery/` instead; its [index](../delivery/README.md#adding-a-procedure) says how. A document for a kind of test, a check of the tests, or rules several kinds share, goes in `docs/engineering/testing/`; [its index](testing/README.md#adding-a-document) says how.
-2. Add a row to the index above, with its "Read when" written as [A pointer's "Read when"](../prose/single-source-of-truth.md#a-pointers-read-when) says.
-3. Don't add it to `AGENTS.md`; this index is the pointer. The exception is a boundary the owner has asked to have loaded in every session, which gets one line in `AGENTS.md`'s boundaries that links to the procedure.
-4. Follow [single source of truth](../prose/single-source-of-truth.md): link to rules that live elsewhere instead of restating them.
-5. Keep the procedure to instructions. Put its reasons, sources and the decisions behind it in a `<topic>.meta.md` sidecar beside the procedure, linked from a final "Changing this document" section, as [Meta sidecars](../prose/meta-sidecars.md) says. Don't give the sidecar an index row.
-6. Keep this index to the table and these steps. A rule goes in a procedure, not here.
+2. Add its row to the index above, as [Guide indexes](../prose/guide-indexes.md) says. It also says what this index and `AGENTS.md` may hold.
+3. Follow [single source of truth](../prose/single-source-of-truth.md): link to rules that live elsewhere instead of restating them.
+4. Keep the procedure to instructions. Put its reasons, sources and the decisions behind it in a `<topic>.meta.md` sidecar beside the procedure, linked from a final "Changing this document" section, as [Meta sidecars](../prose/meta-sidecars.md) says. Don't give the sidecar an index row.
 
 ## Changing this document
 

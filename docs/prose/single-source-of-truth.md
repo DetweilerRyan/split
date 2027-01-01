@@ -5,7 +5,7 @@ Every fact in this repository is written in one place, its **owner**, and everyt
 ## Rules
 
 1. **One owner per fact.** Before writing a fact (a command, a path, a setting, a rule), search for it with `git grep -n "<phrase>"`. If it already exists, link to it instead of restating it.
-2. **Pointers say where and when, not what.** A pointer names the owner and when to read it. Don't summarize the owner; a summary is a copy. [A pointer's "Read when"](#a-pointers-read-when) says how to write the when.
+2. **Pointers say where and when, not what.** A pointer names the owner and when to read it. Don't summarize the owner; a summary is a copy. [Guide indexes](guide-indexes.md#a-rows-read-when) says how to write an index row's when.
 3. **Put the owner nearest what it describes,** using the table below.
 4. **Prefer owners that code reads.** When code depends on a fact, the code or its schema is the owner, and documents link to it. The receipt seed's extraction rules, for example, are the field descriptions in `src/domain/receipt/receiptSeed.ts`.
 5. **Moving a fact is one change.** Delete the old copy in the same commit, and check that the fact still exists at its owner.
@@ -70,29 +70,6 @@ A module may have a usage document beside it, for what its header comment can't 
 - **Linking from the module:** the module's header or doc comment points to its usage document, and not to its sidecar.
 - **Linking the sidecar:** the usage document links it as [any document links its sidecar](meta-sidecars.md#naming-and-linking).
 - **A folder's overview stays `README.md`.** Use `<module>.readme.md` only for one module's usage.
-
-## A pointer's "Read when"
-
-A row of an index, or of [`AGENTS.md`](../../AGENTS.md)'s table, says when to read its guide. A session about to write reads the row, and so does a reviewer holding a diff.
-
-- **Give the row a clause for each situation in which a rule of its guide applies.** Name the situation, not the guide's subject.
-  - Wrong: "before changing a rate table", for a guide that also says how a counter reads a rate.
-- **Write each clause as what a change contains:** what it adds, changes, moves or removes. The clause then reads the same before the change and in its diff.
-  - Wrong: "before deciding where a form belongs".
-  - Right: "before adding or moving a form".
-- **Write one "Read when" for a guide, in one row.**
-  - Wrong: a second column, for what a diff shows.
-  - Wrong: a second table, which maps paths to guides.
-  - Wrong: a trigger kept in each guide, from which a script writes the index.
-- **Name a path, a file pattern or a construct first,** where one shows the situation, such as `rates/`, a `*.rate.ts` file or a call to `rateFor`.
-- **Add a clause for a moment that leaves nothing in a change only when a rule applies then.** A check failing is such a moment, and so is a command being run.
-  - **Quote the label a tool prints,** in a clause for its report.
-- **Give no row a clause that every change reaching its index matches.** Name a guide every such change needs in the index's opening lines, and give it no row.
-  - Wrong: a row that reads "before writing code", in an index a session opens before writing code.
-- **Have a row that points to another index say what sends a reader there,** not what each of that index's rows says.
-- **When you add a rule to a guide, or change where one applies, read the guide's row again.** Add a clause when the rule applies where no clause fires.
-- **Take out a clause when no rule of its guide applies where it fires.**
-- **Keep a guide's own sentence on what it covers in step with its row.**
 
 ## Facts, not text
 
