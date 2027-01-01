@@ -9,7 +9,7 @@ How to write TypeScript types and zod schemas: where each is defined, how codecs
   - what the app does when its setup is broken, in [Error handling](error-handling.md), and what a deploy checks, in [Deployment](deployment.md);
   - what to call a type, in [Naming](naming.md);
   - a component's props and state, in [React](react.md).
-- **Before adding a rule here, check that it's about writing a type or a schema.** Otherwise put it in the document that owns its subject, or propose a new one.
+- **Before adding a rule here, check that it's about one of the two things covered.** Otherwise put it in the document that owns its subject, or propose a new one.
 
 ## Where a type lives
 

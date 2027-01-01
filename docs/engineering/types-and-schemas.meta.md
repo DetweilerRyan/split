@@ -2,6 +2,12 @@
 
 Why the rules in [types and schemas](types-and-schemas.md) are as they are, and what was rejected. Read this only when changing or questioning one of them. Following the rules needs nothing from this file.
 
+## What this document covers
+
+- **The check before adding a rule admits both things the guide covers:** writing a type or a schema, and how code reads the values one checks. On 2026-12-31 a study counted 27 of the guide's 42 rule topics as about using a value. The check then named writing a type or a schema alone, and so ruled most of the guide out.
+  - **Option not taken: two guides,** one for writing types and schemas and one for values with rules. It would give the rules about using a value a row of their own, at the cost of a second guide and every link to the moved sections.
+  - **Reopen when:** rules about using a value are still missed with the row as #546 reworded it.
+
 ## Where a type lives
 
 - **Decided by the owner** in review on [#42](https://github.com/DetweilerRyan/split/pull/42#discussion_r4649801912): "i'm not a big fan of making files just to hold types and/or their zod schemas. I prefer to leave types defined where their state is defined."
