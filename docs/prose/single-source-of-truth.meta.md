@@ -22,6 +22,27 @@ The reasons for [Single source of truth](single-source-of-truth.md)'s rules. The
 - **What the sweep on #171 kept as generic rules:** facts a removed example had carried. Examples are the `readOnly` hazard of a served JSON Schema, and the "within one module" condition on keeping a `switch`. An independent comparison found each of these when it was first cut.
 - **Reopen when:** a rule can't be followed without naming more code, or a catalogue comes back because readers needed it.
 
+## A pointer's "Read when"
+
+The evidence is a study of 2026-12-31, in three comments on #541: [part 1](https://github.com/DetweilerRyan/split/issues/541#issuecomment-8263618246), [part 2](https://github.com/DetweilerRyan/split/issues/541#issuecomment-8263618536) and [a replay](https://github.com/DetweilerRyan/split/issues/541#issuecomment-8263618876). Its counts are one agent's judgment.
+
+- **A clause names what a change contains, so one wording serves a writer and a reviewer.** The study read 50 guides rule by rule. Of 991 rule topics, 269 sat behind a row that didn't fire where the rule applied.
+  - **Why a path or a construct first:** rows keyed to a path missed least, such as 2 of 21 for GitHub workflows. Rows keyed to their guide's subject missed most, such as 24 of 42 for types and schemas.
+  - **Option not taken: a second column, for what a diff shows.** It states one trigger twice, and someone keeps the two in step by hand.
+  - **Option not taken: each guide carries its trigger, and a script writes the index.** It needs a script, its tests and a change to every guide. It also moves the "when" out of the pointer, against rule 2.
+  - **Option not taken: a table that maps paths to guides.** The misses that cost most weren't about paths, and the table is a list kept by hand.
+  - **Cost:** rows are longer. On 2027-01-01 the rows of `AGENTS.md`'s table and the four indexes went from 1,904 words to 2,819.
+  - **Reopen when:** a replay shows the rows choosing no better than a guide's headings do.
+- **The rule lives here, not in the engineering index's steps for adding a procedure.** Whoever adds a rule to a guide reads this document, by its row in `AGENTS.md`. They never open the steps for adding a procedure.
+  - **Option not taken: a prose guide of its own.** It would need a row in `AGENTS.md`, which every session loads.
+- **A guide every change needs has no row.** A row every change matches chooses nothing, and it can't be wrong, so nobody fixes it.
+  - **Option not taken: keeping such a row, worded as "every change".** Every guide then stays in the table, but a reviewer who answers each row answers one that can only be yes.
+  - **Option not taken: a row for each part of such a guide, with the construct that engages it.** It would say which part applies, but it is a second list of the guide's parts, kept by hand.
+  - **Cost:** a reader who skips an index's opening lines misses the guide.
+- **A clause for a tool's report quotes the tool's label,** since a reader matches a failure to a row by the words on screen. On 2026-12-31 the dependency direction row named three labels in words of its own. The label that heads 12 of its guide's 21 failure entries matched none of them.
+- **Whoever adds a rule reads the row again,** since nothing else connects a guide's rules to its row. The study found a pull request, #534, that added rules to three guides and changed no row.
+  - **Cost:** it asks, and nothing checks it but a review.
+
 ## Quick-start steps in the README
 
 - **Asked for by the owner on #222,** on 2026-12-02. The session asked whether to keep the dev container's steps in two places, and [the owner's review](https://github.com/DetweilerRyan/split/pull/222#discussion_r4771316736) answered: "go ahead and create a new readme in the .devcontainer/README.md that contains more details on the dev container setup and a more detailed steps (meant to provide more understanding to the reader) than the ones shown here (which are meant to be a quick and dirty - just get me in there set of instructions)."

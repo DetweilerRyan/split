@@ -48,11 +48,11 @@ For a pull request, read in the order [the reviewer's rules](coordinating-work.m
 In a round, check the diff against each guide that governs it. Choose the guides from the diff:
 
 1. **Read the "Where to read more" table in [`AGENTS.md`](../../AGENTS.md), and each index it points to.**
-   - **Read the [testing index](../engineering/testing/README.md) too when the diff changes a test.**
+   - **Read the [testing index](../engineering/testing/README.md) too when the engineering index's Testing row matches the diff.**
 2. **Answer yes or no for every row of each table,** with the path or the added line that decided it. Read a row as a question about the diff: does this change contain what the row names?
 3. **Answer no for a row the diff can't decide,** such as one about a choice being made or a check failing. The next step decides it.
 4. **For each guide answered no, read its headings only,** with `grep -n '^#'`. Choose the guide if a heading names something the diff does.
-5. **Choose [Code design principles](../engineering/code-design-principles.md) for every diff that changes code.**
+5. **Choose each guide an index's opening lines name for a change like the diff.** [Code design principles](../engineering/code-design-principles.md) is one, for every diff that changes code.
 6. **Read every chosen guide in full.**
 7. **For each file the diff changes, read its `.meta.md` sidecar if it has one.** [Meta sidecars](../prose/meta-sidecars.md#naming-and-linking) says how one is named. Wrong: checking a change to a config file with that file's sidecar unread.
 
