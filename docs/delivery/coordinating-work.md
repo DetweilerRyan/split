@@ -25,9 +25,17 @@ The owner gives you the work, in the session.
 - **Talk with the owner.**
 - **Write the issue first,** as [Planning work](planning-work.md) says. The issue is the builder's brief.
 - **Start one builder for each branch.**
-- **Start each agent from its branch's own worktree.** Claude Code keeps an agent to the worktree its session is in.
+  - **In Claude Code, start the `builder` agent,** whose [definition](../../.claude/agents/builder.md) points it at [the builder's rules](#when-you-are-the-builder). Wrong: starting an ordinary agent, and putting "builder" in its description to label it.
+  - **Elsewhere, or when the session isn't offered that type, name those rules in a fresh agent's brief.**
+- **You may have builders for different branches at work at once.** Wrong: holding a second branch's builder back until the first branch's builder reports.
+- **Start each agent from its branch's own worktree.** Claude Code keeps an agent to the worktree its session is in when the agent starts.
   - [Starting work](starting-work.md#starting-a-branch) says how to make a new branch's worktree, and [Resuming work](resuming-work.md#steps) how to find one.
-- **Stay in that worktree until the agent reports.** Wrong: entering a second branch's worktree to read it while the first branch's agent is still running.
+  - **Enter the worktree with `EnterWorktree`.**
+  - **Start the agent in the background.**
+  - **Leave with `ExitWorktree` and `action: "keep"` as soon as the agent has started.** The agent stays in its worktree.
+  - Wrong: starting a builder from the main checkout, and giving it its worktree's path.
+- **Send an agent that has reported more work from its worktree too,** entering and leaving it the same way. Wrong: sending a builder its findings from the main checkout, where its commands then run on `main`.
+- **Enter a worktree only when no agent you started from the main checkout is at work.** Claude Code refuses that agent's commands while you are in one.
 - **Give a builder the issue, and only what the issue can't hold,** such as where its evidence is saved.
 - **Send a later change to a branch to its builder, or to a new fresh agent.** For the owner's feedback, choose between them [as below](#after-the-owners-feedback).
 
@@ -46,6 +54,7 @@ Leave these to another role:
 These rules are the builder's. The coordinator gives you a brief, and [When you coordinate](#when-you-coordinate) says what it holds.
 
 - **Read [`AGENTS.md`](../../AGENTS.md) and the guides it points to before your first edit,** as any session does.
+  - **Read them in your own worktree.** Wrong: following the copy Claude Code loaded when you started, which is the coordinator's checkout's.
 - **Work in your branch's own worktree, where the coordinator starts you.**
   - **When the tool refuses your commands there, try once to enter the worktree yourself.**
   - **When it refuses that too, report the refusal's words to the coordinator.**
@@ -92,6 +101,7 @@ Hand these back to the coordinator:
 
 - **Report each finding as [Reviewing work](reviewing-work.md) says.**
 - **Tell the coordinator what you found.**
+- **Add what [What a round reports](reviewing-work.md#what-a-round-reports) asks for.**
 - **Say which commit you read, the branch's last one.**
 
 Leave these to another role:
@@ -107,6 +117,7 @@ Leave these to another role:
   - **Record the owner's approval on the pull request,** as [Revising work](revising-work.md) says.
 - **Hand the change to a fresh agent when you can't tell whether it's small,** or ask the owner.
 - **Before you edit, open again each guide whose "Read when" matches the change,** whatever you read earlier in the session.
+- **Make your own change only on a branch no agent is at work on.** Two writers in one worktree share one index. Wrong: fixing a line on a builder's branch while that builder is still at work there.
 
 ## Reviewing
 
@@ -122,7 +133,7 @@ When you coordinate, before you mark the pull request ready:
 - **Start each round yourself, when [Review rounds](reviewing-work.md#review-rounds) gives the pull request one.** Wrong: asking the builder to have its own work reviewed.
 - **Start each round's reviewer as a fresh agent, with [the reviewer's rules](#when-you-are-the-reviewer) as its brief.**
   - **In Claude Code, start the `reviewer` agent,** whose [definition](../../.claude/agents/reviewer.md) points it at those rules.
-  - **Elsewhere, give a fresh agent those rules as its brief.**
+  - **Elsewhere, or when the session isn't offered that type, give a fresh agent those rules as its brief.**
 - **Give the reviewer the pull request and its issue.**
 - **For a second round, give it the commit the first round read too, as the branch has it now.** A rebase gives that commit a new id. Wrong: giving the id from before a rebase, so that the range holds what `main` gained.
 - **Add only what those can't hold,** such as a limit of the machine it runs on.
@@ -133,6 +144,7 @@ When you coordinate, before you mark the pull request ready:
      - its context has had no compaction, by its own word.
   2. **You,** when one of [the two exceptions above](#when-the-coordinating-session-may-make-a-change) lets you and you take it.
   3. **A new fresh agent,** in every other case.
+- **Record each round on [the review record](https://github.com/DetweilerRyan/split/issues/545), in the format it gives,** once the round's findings are answered. Wrong: leaving the entry to the reviewer, which sees neither what it cost nor how its findings were answered.
 - **Check the builder's report against the branch.**
 - **Check the work against what the owner asked.**
 - Wrong: marking a pull request ready on its builder's report alone.
@@ -161,6 +173,7 @@ When you are the agent that makes the change:
 ## After a merge
 
 - **Clean up the branch yourself when you coordinate,** as [Cleaning up merged work](cleaning-up-merged-work.md) says. Wrong: leaving the cleanup to the builder.
+- **Fill in what [the review record](https://github.com/DetweilerRyan/split/issues/545) leaves for the merge,** in each entry of the pull request's rounds.
 
 ## Changing this document
 

@@ -13,10 +13,9 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
 
 - **Three named roles, and each one's section says what it is given, hands back and leaves.** A reader follows the rules of the role it holds, so it has to know which one that is.
   - **Where the three parts come from:** "Persona-as-Code: Defining Agent Roles as Structured Docs" ([agentpatterns.ai](https://agentpatterns.ai/patterns/agent-design/persona-as-code/index.md), read on 2026-12-31). It gives a role its responsibilities, its output artifacts, its constraints and its scope exclusions. It says "The scope exclusions are as important as the responsibilities". That is the site author's judgment, and the page gives no measurement.
-  - **Option not taken: a definition file for the builder, and one for the coordinator.**
-    - **The same page warns against it.** It says Anthropic "now advises against fixed sub-agent roles". The source it cites wasn't read.
-    - **A builder has no one way to start.** "Role-Declared Context Mode: Where the Inherit Decision Lives" ([agentpatterns.ai](https://agentpatterns.ai/patterns/multi-agent/role-declared-context-mode/index.md), read on 2026-12-31) says to declare a mode on a role "where that mode never varies". Its example of a role with no single mode is an implementer that "sometimes continues the supervisor's investigation and sometimes picks up a standalone ticket".
-    - **For the coordinator it is a preference,** with no reason beyond that warning.
+  - **The builder and the reviewer each have a definition file, which names the role and points here.** [The builder's sidecar](../../.claude/agents/builder.meta.md) and [the reviewer's](../../.claude/agents/reviewer.meta.md) have their reasons.
+  - **Option not taken: a definition file for the coordinator.** It is a preference, with no reason beyond the same page's warning.
+    - **The warning:** it says Anthropic "now advises against fixed sub-agent roles". The source it cites wasn't read.
   - **Cost:** the names are asked of a reader. Nothing stops a session acting outside its role.
   - **Cost:** each hand-over is stated from both ends, once for the role that gives and once for the one that takes. A change to one has to change the other.
 
@@ -33,30 +32,64 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
 
 ## When you coordinate
 
-- **The coordinator starts each agent from its branch's own worktree, and stays there until the agent reports.** Claude Code isolates a session in the worktree it entered, and every agent it starts with it.
-  - **The documentation, read on 2026-12-31:**
+- **The coordinator enters a branch's worktree to start its agent, and leaves as soon as the agent has started.** Claude Code keeps the agent to that worktree. So several branches' agents work at once, and the coordinator is free in between.
+  - **The documentation, read on 2027-01-01:**
     - A session "becomes isolated when you start it with `--worktree` but not `--tmux`, or Claude moves it with `EnterWorktree`" ([worktrees](https://code.claude.com/docs/en/worktrees#how-claude-code-enforces-isolation)).
     - "The same enforcement covers every subagent Claude spawns from the isolated session" (the same section).
     - A refused command "would run in the main checkout, or in another worktree inside the main checkout" ([errors](https://code.claude.com/docs/en/errors#command-blocked-by-the-worktree-isolation-checks)).
+    - **No page says what becomes of an agent when its session leaves the worktree.** The [changelog](https://code.claude.com/docs/en/changelog) has one line, under 2.1.290: "Fixed background subagents losing write and Bash access in their worktree after the main session enters or exits a different worktree".
+  - **Tried on 2027-01-01, with Claude Code 2.1.358,** in a scratch repository with three worktrees under `.claude/worktrees/`. Each session was headless, started with `claude -p` in the main checkout, on Sonnet 5.6. Each result was seen once, but where it says otherwise:
+    - **A session inside a worktree was kept to it.** The tool refused it a write in another worktree, a write in the main checkout, and a git command in either.
+      - **So were the agents it started there.** The tool refused one of them `EnterWorktree` for another worktree.
+    - **Leaving lifted that for the session.** After `ExitWorktree` with `action: "keep"`, it wrote in another worktree by path, and committed there with `git -C`.
+    - **An agent stayed in the worktree it was started in, after its session left.** Its later commands ran there, in three sessions. The session had by then gone back to the main checkout, or into another worktree.
+    - **The tool still kept that agent to its worktree.** With the session back in the main checkout, it refused the agent a write in another worktree and in the main checkout. It refused it a git command in either, too. With the session in another worktree, it refused the agent a write there.
+    - **Two such agents worked at the same time,** and each one's commits landed on its own worktree's branch. Meanwhile the session committed in a third worktree, by path.
+    - **An agent started from the main checkout stopped when its session entered a worktree.** The tool refused each of its commands, and its write to a worktree.
+    - **A finished agent that was sent more work ran where its session then was.** Sent from the main checkout, its commands ran there, on `main`. Sent from its own worktree, it worked there after the session left again.
+      - **The tool no longer kept it there.** Its one write to another worktree went through.
   - **Observed on 2026-12-31, in one session,** and each case fits:
     - **Twice,** the tool refused a subagent's shell commands after its session entered another worktree. Each subagent recovered by entering a worktree itself.
     - **Once,** it refused a subagent its branch's worktree, and then refused the switch too. The message said the agent's writes were limited to the worktree its session was in.
     - **When the session then entered that branch's worktree,** the same agent's commands ran there.
     - **A reviewer's commands ran in its branch's worktree from its first one.** Where its session was when it started isn't recorded.
-  - **Why the builder tries once to enter:** it worked twice and was refused once. Neither page says when an isolated session's subagent may switch.
+  - **Four reports in Claude Code's issue tracker tell of one agent's move repointing the others:** anthropics/claude-code#89102, #84493, #84685 and #88950. All were opened in August 2026, before that changelog line, and were closed by 2027-01-01. Only their titles were read.
+  - **Why the coordinator leaves at once:** while it is inside a worktree, the tool refuses every agent it started from the main checkout.
+  - **Why more work is sent from the agent's worktree:** a continued agent runs where its session is, as tried above. Sent from the main checkout, a builder's `git commit` would land on `main`.
+  - **Why the builder tries once to enter:** it worked twice and was refused once, on 2026-12-31. Neither page says when an isolated session's subagent may switch.
     - **Why only once:** "Lazy Worktree Isolation", on agentpatterns.ai, read on 2026-12-31, reports a fault in an agent entering by itself. It cites [anthropics/claude-code#62372](https://github.com/anthropics/claude-code/issues/62372).
   - **Why it then reports, and changes nothing:** only the coordinator can move the session. On 2026-12-31 the refusal told the agent to edit the copy in the session's worktree, which was another branch's.
-  - **Option not taken: the agent works in a clone of the branch and pushes from it.** One agent did, on 2026-12-31. It cost a second install, and left the branch's worktree behind its remote.
-  - **Option not tried: a coordinator that enters no worktree,** so that nothing isolates it and each agent enters its own. Two branches' agents could then work at once. The documentation read doesn't say an agent may, and the coordinator's own changes need a worktree.
-  - **Option not tried: worktree isolation given when the agent is started.** The documentation's subagents page says it makes "a temporary" worktree that "branches from your default branch". [Starting work](starting-work.md) gives each branch a worktree that stays.
+  - **Option not taken: the coordinator stays in the worktree until the agent reports.** It rests on the documented isolation alone. One branch's agents then work at a time, and the coordinator can do nothing else meanwhile.
+  - **Option not taken: a coordinator that enters no worktree, and gives each agent its worktree's path.** Tried on 2027-01-01, in the same repository. Two agents committed at the same time, each naming its own worktree in the command.
+    - **Nothing kept an agent to its worktree.** One wrote in the other's worktree, and in the main checkout.
+    - **Each of an agent's commands started in the main checkout,** so a plain `git commit` would land on `main`.
+    - **Neither agent could enter its worktree.** The tool said: "switching is only available to sessions whose working directory is inside a worktree of this repository".
+  - **Option not taken: worktree isolation given when the agent is started.** Tried on 2027-01-01, in the same repository. Each of two agents got a new worktree, `agent-<id>`, on a new branch at the default branch's commit.
+    - **The tool kept each agent to that worktree,** and refused each `EnterWorktree` for a branch's own worktree. So such an agent can't take over a branch that exists.
+    - **The documentation agrees.** Its subagents page says the worktree "branches from your default branch". [Starting work](starting-work.md) gives each branch a worktree that stays.
     - **It may also move a rebase to the coordinator.** "Worktree-Isolated Subagents and the Shared-Branch Guard", on agentpatterns.ai, read on 2026-12-31, says such a subagent may be refused git commands that rewrite a branch.
-  - **Cost:** one branch's agents work at a time. The coordinator makes each new branch's worktree, and can't enter another while an agent works.
-  - **Reopen when:** two branches' agents need to work at once. One of the options not tried is then worth a trial.
+  - **Option not taken: the agent works in a clone of the branch and pushes from it.** One agent did, on 2026-12-31. It cost a second install, and left the branch's worktree behind its remote.
+  - **Option not tried: a Claude Code session of its own for each builder,** started in the branch's worktree. Each is a whole session, which the coordinator hears from only by message.
+  - **Cost:** the rule rests on behaviour that only a changelog line documents.
+  - **Cost:** an agent started from the main checkout stops while the coordinator is inside a worktree.
+  - **Cost:** nothing keeps a continued agent to its worktree.
+  - **Not tried:** an interactive session, this repository's own worktrees, a builder's whole build with its checks, and an agent whose context is compacted.
+  - **Reopen when:** an agent's command runs outside its worktree, or the tool refuses an agent its own worktree after the coordinator leaves. The coordinator then stays until the agent reports.
+- **Each rule that names an agent type falls back on a brief.** Claude Code offers a session the definitions of the checkout it started in, so a session isn't always offered `builder` or `reviewer`.
+  - **The documentation, read on 2027-01-01:** "Project subagents are discovered by walking up from the current working directory" ([subagents](https://code.claude.com/docs/en/sub-agents#choose-the-subagent-scope)).
+  - **Tried on 2027-01-01, with Claude Code 2.1.358:**
+    - **A session started in this repository's main checkout was offered neither type.** Its `main` was then behind `origin/main`, and held no `.claude/agents/`.
+    - **A session started in a worktree that held both definitions was offered both.**
+    - **Entering a worktree changed nothing.** In the scratch repository, a session entered a worktree that held one more definition. Asked to start it, the tool said: "Agent type 'trial-only' not found".
+  - **So a definition reaches a coordinator once it is on `main` and the main checkout has pulled it.** On 2026-12-31 both rounds of [#542](https://github.com/DetweilerRyan/split/pull/542) ran as ordinary agents, while the reviewer's definition was only on that branch.
 
 ## When you are the builder
 
 - **The builder opens its branch's draft pull request, and the coordinator marks it ready.** The agent that wrote the code knows what its description must say. The session that talks with the owner knows when each question is answered.
   - **Option not taken: the coordinating session pushes and opens every pull request.** One session then holds every record, but it describes code it didn't write, from an agent's report.
+- **The builder reads the guides in its own worktree.** Claude Code loads a subagent the project instructions of its session's checkout, which can be another branch's.
+  - **The documentation, read on 2027-01-01:** a subagent's context holds "every level of the CLAUDE.md hierarchy the main conversation loads" ([subagents](https://code.claude.com/docs/en/sub-agents#what-loads-at-startup)).
+  - **Observed on 2027-01-01:** a builder started in one branch's worktree was loaded `CLAUDE.md`, `AGENTS.md` and two indexes labelled with another branch's worktree. That branch's indexes had rows `main` didn't yet have.
 
 ## When you are the reviewer
 
@@ -85,6 +118,7 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
   - **Option not taken: a limit in lines.** A change can be short and still hold a design choice, and a long one can be a plain move.
   - **Cost:** "small" is a judgment, made by the session the rule doesn't trust to remember. The rule sends a doubtful case to a fresh agent or to the owner.
   - **Reopen when:** a change made under the exception breaks a rule that a guide held.
+- **The coordinating session changes only a branch no agent is at work on.** A worktree has one index, so a second writer's `git add` and `git commit` take in the first writer's staged files. Nobody tried it.
 
 ## Reviewing
 
@@ -97,7 +131,12 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
   - **Cost:** the coordinator starts one more agent for each pull request that changes code, and reads its report.
   - **Cost:** nothing enforces the rule. Claude Code's documentation, read on 2026-12-31, says "By default, a subagent can spawn subagents of its own" ([subagents](https://code.claude.com/docs/en/sub-agents#let-subagents-spawn-their-own-subagents)).
     - **A definition can't name which types its subagent may start.** The page says such a list applies only to an agent run as the main thread. A definition can leave out the `Agent` tool.
-  - **Reopen when:** a builder starts its own reviewer. A definition file for the builder, without the `Agent` tool, is then worth its cost.
+  - **Reopen when:** a builder starts its own reviewer. Its [definition](../../.claude/agents/builder.meta.md#tools-and-model) then loses the `Agent` tool.
+- **The coordinator records each round, on [an issue](https://github.com/DetweilerRyan/split/issues/545).** Only the coordinator sees what the reviewer cost, which Claude Code reports when the agent finishes, and how each finding was answered.
+  - **Why the procedure links an issue:** the record is a trial with an end. The issue says when its summary is due, and what the summary decides. [Single source of truth](../prose/single-source-of-truth.md#referencing-code) asks a procedure to avoid such a link, and this one is where the entries go.
+  - **The issue owns the entry's format,** so the procedure gives none.
+  - **Cost:** the entry is asked of the coordinator, and nothing marks the moment. On 2026-12-31 the entries for [#542](https://github.com/DetweilerRyan/split/pull/542)'s two rounds, written by hand, left five fields "not recorded".
+  - **Reopen when:** the issue's summary is posted. What the owner decides there says whether the rule stays.
 - **Findings go to the builder first, then to the coordinator under its exceptions, then to a new agent.**
   - **Why the builder first:** it holds the branch's design, as [below](#after-the-owners-feedback). "Four Producer Verdicts for Resolving Reviewer Findings" ([agentpatterns.ai](https://agentpatterns.ai/code-review/resolving-reviewer-findings/index.md), read on 2026-12-31) describes one project's workflow. It has the session that wrote the work answer the findings, "so that it recalls earlier reasoning". The page says its source reports no measurement.
   - **Why the coordinator second:** [its exceptions](#when-the-coordinating-session-may-make-a-change) cover a fix that a hand-over costs more than.

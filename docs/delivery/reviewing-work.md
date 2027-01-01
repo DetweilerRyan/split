@@ -70,6 +70,17 @@ Then check the diff, and report:
   - the guide's sentence, quoted, with the guide's path and heading;
   - what the diff does there, in one sentence.
 
+## What a round reports
+
+A round's reviewer adds these to its report. The coordinator [records each round](coordinating-work.md#reviewing) from them.
+
+- **Give each finding a severity.** Wrong: six findings in one list, with nothing to tell a fault from a nit.
+  - **High,** when the change does something wrong, or would break something.
+  - **Middle,** when a rule or a behaviour works wrongly in a real case, or the change leaves a real gap.
+  - **Low,** for a nit.
+- **Say where each finding came from:** [the guides check](#the-guides-that-govern-the-diff), or reading the work against its issue and description.
+- **Say how many words the guides you read in full hold.** Count them with `wc -w`.
+
 ## What the issue prescribed
 
 Check each change the issue itself prescribed against the [code design principles](../engineering/code-design-principles.md), as you would any other change. A prescribed change that breaks one is a finding, though the issue asked for it. Wrong: passing a merge of two functions that only read alike, because the issue listed it.
