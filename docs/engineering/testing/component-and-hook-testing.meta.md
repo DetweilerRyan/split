@@ -69,6 +69,15 @@ These rules come from Kent's [Common mistakes with React Testing Library](testin
 
 - **Added for [#299](https://github.com/DetweilerRyan/split/issues/299), when a platform capability's context was given no working default,** on 2026-12-09, so its hook threw without a provider. A test must then render the provider with a fake, as the root does with the real one. [React's sidecar](../react.meta.md#composition-roots-299) has the context rule's reasons.
 
+## A composition root's browser test
+
+- **A root gets one only for wiring the end-to-end tests' build turns off.** Those tests run the real root, so a browser test of the rest would repeat them. What their build turns off, nothing else runs. On 2027-01-02, with the tap guard's install removed from the room's root, every test passed ([#563](https://github.com/DetweilerRyan/split/issues/563)).
+  - **Option not taken: turning the wiring on for one end-to-end scenario.** The setting is fixed when the app is built, so it needs a second build on every run.
+  - **Option not taken: having the container call the wiring, passed in by its root.** The type checker then sees a root that passes nothing. It doesn't see one that reads the setting wrongly and passes wiring that does nothing.
+  - **Option not taken: a lint rule or a script that looks for the call in the root.** It knows the wiring by its name, and can't tell whether it runs.
+  - **Cost:** the test leaves a saved copy of a room where the sync layer keeps one, so a change to how the sync layer saves a room changes the test. Its page also asks the test server for a Liveblocks token. The server logs that it answered 404, and Liveblocks' client gives up there.
+  - **Reopen when:** the end-to-end tests' build turns nothing off.
+
 ## A file of its own for a fresh page
 
 - **Asked for by the owner on #185** ([recorded](https://github.com/DetweilerRyan/split/pull/185#issuecomment-7288727751)): "fix the test isolation so double-Escape tests fail alone".

@@ -19,7 +19,9 @@ A test of a React component or hook, in Vitest's `browser` project, or `motion` 
   ```
 
 - **A container component's slots are its collaborators,** as [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) describes. [When a collaboration test earns its cost](collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says when a component is worth making one. [Containers](../react.md#containers) in React says how a container is written.
-  - **A container's composition root,** its `.root.tsx`, gets no browser test of its own: only the end-to-end tests run it.
+  - **A container's composition root,** its `.root.tsx`, gets a browser test of its own only for wiring the end-to-end tests' build turns off. The end-to-end tests run the rest of it.
+    - **Name that test `<Name>.root.browser.test.tsx`.**
+    - **Render the real root in it, and check what the wiring does for a person.** Wrong: checking that the root called the wiring's function.
   - **Its collaboration test** passes render functions of fakes. It checks which props each slot is called with, and which handler its callback reaches.
   - **A React context a slot's real component reads** is part of what the component relies on. The type checker can't see it, so the component's contract tests cover it.
 - **A container's hooks are collaborators it can't take as parameters,** as [Containers](../react.md#containers) says. So a container calls its real hooks, and they run for real in its collaboration test. That test sees a hook's work only through:
