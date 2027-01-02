@@ -30,7 +30,7 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
 ## Run only for a change that could affect them
 
 - **The definition of done runs the tooling tests only for a branch that changes a path they depend on.** They check the repository's own tools, which a change to the app's code can't break, and they were its longest check.
-  - **What it saves:** on 2027-01-01, in the sandbox, `npm run test:tooling` took 66 to 68 s, about a quarter of a run of the definition of done ([#555](https://github.com/DetweilerRyan/split/issues/555)). On 2027-01-02 the unit tests took 4 s of that, the real tests 59 s and oxCrap's features 3 s. **(evidence)**
+  - **What it saves:** on 2027-01-02, in the sandbox, `npm run test:tooling` took 66 s of the definition of done's 193 s, a third. The unit tests took 4 s of that, the real tests 59 s and oxCrap's features 3 s. **(evidence)**
   - **How often:** of the 60 pull requests merged last by 2027-01-01, 22 changed no such path, by the files GitHub lists for each. **(evidence)**
   - **Cost:** a change that breaks a tooling test through a path the script doesn't name passes the definition of done. The next push to `main` finds it, after the merge.
 - **Every tooling test or none, by a list of paths.** A real test runs its module as a program, and reads files it never imports. So what a test loads can't say which tests a change needs. [The motion tests](motion-testing.meta.md#run-only-for-a-change-that-could-affect-them), the stories and the service tests are chosen by what each loads.
@@ -44,6 +44,9 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
   - **The stop hook's list stays the shorter one.** The script's other paths are files a tooling test reads without owning: the lockfile, the app's config and setup, one of its tests, and CI's workflow. A stop that changes one has no tooling test to name for it, and the hook's `APP` already watches most.
   - **The script takes the paths the other three suites' scripts name.** A real test of each checks that every path it names exists. Of the 38 pull requests above that changed a path, two changed only one of these.
   - **A path counts for itself, not for what it loads,** unlike those suites' `shared` files. On 2027-01-02, `next.config.ts` loaded `src/env.ts`, which no tooling test read.
+  - **The app's test that `vitest.config.real` runs is the exception, and is followed through its imports.** That test fails with any file it loads. On 2027-01-02 it loaded four, one of them through a helper.
+  - **A path that a tooling test reads for itself has an entry of its own, though another suite's script names it.** On 2027-01-02, `typecheck.real` read `tsconfig.json`, which the motion tests' script named for a reason of its own.
+    - **Cost:** while the other script names the path, no test fails without that entry.
   - **Any change to `package-lock.json` runs them all,** where the other suites list packages. The tooling tests run most of the tools the repository installs.
   - **A real test checks that the script names every test file the two Vitest configs run.** Nothing checks the other files a test reads.
 - **What it misses:** each of these can change what a tooling test sees, and runs none.

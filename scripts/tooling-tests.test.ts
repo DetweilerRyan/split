@@ -22,6 +22,14 @@ const IMPORTS = {
   'scripts/menu/prices.ts': [],
   'src/domain/price.ts': [],
   'src/env.ts': [],
+  'src/utils/retainedCache.test.ts': [
+    'src/utils/retainedCache.ts',
+    'src/utils/retainedCache.testing.ts',
+  ],
+  'src/utils/retainedCache.testing.ts': ['src/utils/scheduler.testing.ts'],
+  'src/utils/retainedCache.ts': [],
+  'src/utils/scheduler.testing.ts': ['src/utils/scheduler.ts'],
+  'src/utils/scheduler.ts': [],
   'test-environment/menuServer.ts': [],
   'test-environment/tillServer.ts': [],
   'vitest.config.ts': [],
@@ -60,8 +68,7 @@ describe('the tooling tests', () => {
     'vitest.config.ts',
     'vitest.config.real.test.ts',
     '.oxcraprc.json',
-    'src/utils/retainedCache.ts',
-    'src/utils/retainedCache.test.ts',
+    'tsconfig.json',
     'package.json',
     'package-lock.json',
     '.github/workflows/ci.yml',
@@ -70,6 +77,16 @@ describe('the tooling tests', () => {
     'next.config.ts',
     'app/service-tests.global-setup.ts',
   ])('all run for a change to %s', (path) => {
+    expect(toolingTestsFor(['README.md', path])).toStrictEqual({ kind: 'all', because: path });
+  });
+
+  // vitest.config.ts's real test runs this test of the app's, which fails with any file it loads.
+  it.each([
+    'src/utils/retainedCache.test.ts',
+    'src/utils/retainedCache.ts',
+    'src/utils/retainedCache.testing.ts',
+    'src/utils/scheduler.testing.ts',
+  ])('all run for a change to %s, which the app’s test that one of them runs loads', (path) => {
     expect(toolingTestsFor(['README.md', path])).toStrictEqual({ kind: 'all', because: path });
   });
 
@@ -100,7 +117,7 @@ describe('the tooling tests', () => {
 
   // The tests check that a file another suite's script names exists, not what it loads.
   it.each(['src/env.ts', 'test-environment/tillServer.ts'])(
-    'don’t run for a change to %s, which a named file only loads',
+    'don’t run for a change to %s, which a named path only loads',
     (path) => {
       expect(toolingTestsFor([path])).toStrictEqual(NONE);
     },
