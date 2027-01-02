@@ -6,7 +6,7 @@ import { followNotices } from './_tap-guard/notices';
 import { followSettling } from './_tap-guard/settling';
 
 /** What the guard uses of the page's window: its document, its events and its frames. */
-export type TapGuardWindow = {
+type TapGuardWindow = {
   readonly document: Document;
   readonly addEventListener: Window['addEventListener'];
   readonly removeEventListener: Window['removeEventListener'];
