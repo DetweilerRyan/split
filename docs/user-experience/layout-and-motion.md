@@ -17,10 +17,11 @@ Serves [_Calm_](design-principles.md#1-calm-mostly-the-persons-own-input-moves-t
   - **Never:** moving a control the person is pressing, [an invariant](design-principles.md#1-calm-mostly-the-persons-own-input-moves-the-layout).
 - **Otherwise, fade in place what others add or remove,** rather than sliding it in or out.
 - **Outside a move allowed above, avoid letting an addition that needs space push content that's on screen.**
-- **Close the gap another person's removal leaves in a list at once,** sliding what follows into it as the removed row fades out.
+- **Close the gap another person's removal leaves in a list as the removed row fades out,** sliding what follows into it.
   - Wrong: leaving the row's space empty until the person scrolls or taps elsewhere.
-- **Hold back a change to what a list holds while the person touches or scrolls the page, or a sheet covers it.** Show it once they've stopped.
+- **Hold back a change to what a list holds while the person touches or scrolls the page, or a sheet covers it.**
   - Wrong: holding back a new total in a row, which moves nothing.
+- **Show such a change once the touch or scroll has ended and the sheet has gone.**
 - **Reserve space for what others' routine changes fill,** such as a count, so it appears without pushing anything.
 - **Let a new action or control appear as [_Just in time_](design-principles.md#4-just-in-time-put-each-action-where-and-when-the-job-needs-it) says.**
 - **Avoid inserting what others or the network add above what the person is reading.**
@@ -61,7 +62,7 @@ Serves [_Continuity_](design-principles.md#9-continuity-every-change-shows-where
 - **Show the press on such a control instead,** as [Feedback and states](feedback-and-states.md#pressing) says.
 - **Avoid animating anything in when the screen first loads.**
 - **Count entering the room after choosing a name as the screen loading.**
-- **Animate what changes in a list from the moment it shows,** even as the phone opens the room, such as who joined since its saved copy.
+- **Animate what changes in a list from the moment it shows,** even as the phone opens the room. Who joined since its saved copy is one.
   - Wrong: showing the names that come with the room's first answer at once, as the screen loading.
 - **Change the layout once, then animate the change without reflowing as it plays.**
 - **Let a contained move this document allows change its own size as it plays.**
