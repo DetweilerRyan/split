@@ -1,5 +1,6 @@
-// Why some of these tests have longer time limits than their project's is in
-// test-flaky.real.test.meta.md beside this file; read it only when changing or questioning one.
+// Why some of these tests have longer time limits than their project's, and why the lock's test reads
+// a process's open files as it does, is in test-flaky.real.test.meta.md beside this file; read it only
+// when changing or questioning one.
 
 import { spawn, spawnSync } from 'node:child_process';
 import {
@@ -181,6 +182,22 @@ function isRunning(pid: number) {
   }
 }
 
+/**
+ * Whether the process has the file at `path` open. A process at work closes files between the listing
+ * and the read of each, and one it has closed is one it no longer holds.
+ */
+function hasOpen(pid: number | undefined, path: string) {
+  return readdirSync(`/proc/${pid}/fd`).some((fd) => {
+    try {
+      return readlinkSync(`/proc/${pid}/fd/${fd}`) === path;
+    } catch (error) {
+      // A file closed since the listing is an answer, not a failure. Any other error is one.
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return false;
+      throw error;
+    }
+  });
+}
+
 describe.skipIf(process.platform !== 'linux')('test-flaky', () => {
   it('measures with no load where stress-ng is missing, with only the projects it was given', () => {
     const { root, run, read } = fixture({ withStressNg: false });
@@ -352,11 +369,7 @@ In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. Anywhere else
     writeFileSync(join(root, 'hang'), '');
     const { child, ended } = begin(file, '--quiet=0', '--loaded=1');
     const pids = [child.pid, await pidOf('stress-ng'), await pidOf('vitest')];
-    const holding = pids.map((pid) =>
-      readdirSync(`/proc/${pid}/fd`).some(
-        (fd) => readlinkSync(`/proc/${pid}/fd/${fd}`) === join(root, 'lock'),
-      ),
-    );
+    const holding = pids.map((pid) => hasOpen(pid, join(root, 'lock')));
     child.kill('SIGTERM');
     await ended;
     expect(holding).toEqual([true, false, false]);

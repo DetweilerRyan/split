@@ -1,8 +1,8 @@
 # `test-flaky.real.test.ts`: reasons
 
-Why some tests in [`test-flaky.real.test.ts`](test-flaky.real.test.ts) have longer time limits than their project's. Read this only when changing or questioning one. Writing a test there needs nothing from this file.
+Why some tests in [`test-flaky.real.test.ts`](test-flaky.real.test.ts) have longer time limits than their project's, and why its lock test reads a process's open files as it does. Read this only when changing or questioning one. Writing a test there needs nothing from this file.
 
-Each time below was measured on 2027-01-01. "The ten runs" are the last ten of CI on `main` to that day. "The sandbox" is a Docker Sandbox, with Vitest kept to four processors as GitHub's runner has.
+Each time under the first heading was measured on 2027-01-01. "The ten runs" are the last ten of CI on `main` to that day. "The sandbox" is a Docker Sandbox, with Vitest kept to four processors as GitHub's runner has.
 
 ## The tests that measure one test
 
@@ -28,3 +28,18 @@ Each time below was measured on 2027-01-01. "The ten runs" are the last ten of C
   - **The two tests' waits for a process to end stay at 3 s and 8 s.** Under the 40 workers, the rest of each test took 1.7 s and 1.9 s at most. Of that, 1.5 s is the fixture test's own sleep, which no load lengthens.
   - **Not taken: a longer wait in the helper, for every test.** The tests outside the `describe` run under the project's 15 s. A longer wait there would never show its own message.
   - **Reopen when:** one of the two waits takes over 20 s on `main`.
+
+## The test of the lock
+
+Each count below was made on 2027-01-02, in a Docker Sandbox that other work shared. What the test and its programs did is as they were that day.
+
+- **An open file the test can't read counts as one the process doesn't hold.** The test lists a process's open files, then reads where each points. A process at work closes files in between, and reading a closed one throws `ENOENT`.
+  - **The case.** [#559](https://github.com/DetweilerRyan/split/issues/559): [run 53231434138](https://github.com/DetweilerRyan/split/actions/runs/53231434138) failed on this test alone, with `ENOENT: no such file or directory, readlink '/proc/13643/fd/3'`.
+  - **Only the fake Vitest was closing such a file then.** The test listed just after that fake noted its PID, while its shell put its output back and became `sleep`. The fake stress-ng had been `sleep` for 5 s, and the program's own `fd/3` was the lock.
+  - **A copy of those steps threw 23 times in 1,000,** 9 of them on `fd/3`, looking for the PID every 50 ms as the test does. Looking without a pause, it threw 1,196 times in 2,000. With the skip, it threw in none of 2,000, and skipped 1,249 files.
+  - **The skip hides no lock.** A process that was passed the lock holds it until it ends, so its entry stays there to read. With the lock passed to stress-ng or to Vitest, the test failed. It failed too with the lock closed by the program, and with the program started without `flock`.
+  - **Not taken: listing again until every read works.** A process that never rests gives the test no last listing.
+  - **Not taken: the kernel's own list, `/proc/locks`.** It names only the process that took a lock. It listed `flock` alone, while a shell and a `sleep` under it held the lock too.
+  - **Not taken: a fake Vitest that keeps opening and closing files,** so that the test fails without the skip. With one that did so 300,000 times, the test without the skip failed 5 times of 10. With the skip, it passed 10 of 10. The fake would gain a mode for one test, and a loop that a killed program leaves running.
+  - **Cost:** no test fails when the skip is taken out, but by the chance above.
+  - **Reopen when:** the test fails again on a process's open files.
