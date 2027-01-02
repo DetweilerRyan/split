@@ -48,7 +48,7 @@ A file's `.meta.md` sidecar holds the reasons behind it. Read a sidecar only whe
 
 ## Definition of done
 
-A change is not done until each of these exits with code 0, run from the repository root. Run them yourself before pushing: a change is done when they pass locally. A pull request needs no CI run; [CI](docs/engineering/ci.md#when-it-runs) says when one runs.
+A change is not done until each of these exits with code 0, run from the repository root. [A change to Markdown alone](#a-change-to-markdown-alone) needs only two of them. Run them yourself before pushing: a change is done when they pass locally. A pull request needs no CI run; [CI](docs/engineering/ci.md#when-it-runs) says when one runs.
 
 | Check             | Command                        |
 | :---------------- | :----------------------------- |
@@ -70,3 +70,19 @@ A change is not done until each of these exits with code 0, run from the reposit
 `npm run format` fixes formatting in place. Lint rules are in [`.oxlintrc.json`](.oxlintrc.json) and formatter settings in [`.oxfmtrc.json`](.oxfmtrc.json); a warning fails the lint check. Gherkin `.feature` files are linted by [`.gplintrc`](.gplintrc)'s rules and formatted by [`scripts/format-features.ts`](scripts/format-features.ts), through the same commands, and the lint check fails on a step definition no feature uses ([`scripts/check-unused-steps.ts`](scripts/check-unused-steps.ts)). It also fails on a module in `src/components/` or `src/hooks/` that fewer than two folders import ([`scripts/check-shared-folders.ts`](scripts/check-shared-folders.ts)), and on an import of a file in another folder's `internal/` ([`scripts/check-internal-folders.ts`](scripts/check-internal-folders.ts)). Links in Markdown files are checked by [`.rumdl.toml`](.rumdl.toml)'s rules, through `npm run lint`. Disable a rule only on the line it flags, with a comment saying why the rule doesn't fit there. The entry imports check fails when app code can load before the `Temporal` polyfill ([its README](scripts/check-entry-imports/README.md)).
 
 In a Docker Sandbox, wait until `~/.cache/splitsmart-kit.log` says `SplitSmart setup complete` before running them; the [kit README](.sbx-kits/splitsmart/README.md) says what to do if setup failed. Say in the pull request which checks you ran and which you did not.
+
+### A change to Markdown alone
+
+- **Run only Lint and Formatting for a change to Markdown alone.** Wrong: running the tests and the builds for a pull request of two guides, to be safe.
+- **A change is to Markdown alone when every file its branch changes is named `*.md`,** in any folder. On that branch, this prints nothing:
+
+  ```bash
+  git fetch origin main
+  git diff --name-only origin/main...HEAD -- ':!*.md'
+  ```
+
+- **Run every check when it prints a file.** Wrong: running only Lint and Formatting for a guide and a comment in the script it names.
+
+## Changing this document
+
+The reasons for these rules are in [AGENTS.meta.md](AGENTS.meta.md). Read it only when changing or questioning a rule here.

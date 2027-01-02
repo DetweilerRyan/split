@@ -25,6 +25,10 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
   - **`--required` was dropped** from the wait, since on 2026-12-10 the `guard on main` ruleset stopped requiring a check, so it would wait for nothing. From then, Vercel's check appeared only on a `preview/` branch's commit, as [deployment.meta.md](../engineering/deployment.meta.md#which-branches-deploy) records.
   - **The earlier reasons above still apply** to a run that happens: the session waits for it and fixes a failure itself.
 
+- **The condition for ready names no check.** Which checks a change owes is the definition of done's to say. [Its sidecar](../../AGENTS.meta.md#a-change-to-markdown-alone) says why a change to Markdown alone owes two.
+
+- **Ready waits for each round to have run, not only for a started one to end.** Every pull request [gets a round](reviewing-work.meta.md#review-rounds), and a condition on "any round" holds when none has started.
+
 - **Motion tests and stories have no condition for ready of their own,** since the definition of done [runs those a branch could affect](../engineering/testing/motion-testing.meta.md#run-only-for-a-change-that-could-affect-them).
 
 ## Deciding or asking the owner

@@ -52,6 +52,7 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
   - **A file a tooling test reads that the script doesn't name.** A list kept by hand falls behind: on 2027-01-02, CI's had missed the app's `.oxcraprc.json`, and an app test that `vitest.config.real` then ran. **(evidence)**
   - **A new test in the app.** On 2027-01-02, `motion-tests.real`, `story-tests.real` and `service-tests.real` each compared the app's tests of their kind with those Vitest lists.
   - **Node's own version, and the machine's programs,** such as git and Docker.
+  - **A document a tooling test reads, in a change to Markdown alone.** The definition of done runs no tooling test for one, and [its sidecar](../../../AGENTS.meta.md#a-change-to-markdown-alone) says why.
 - **Each push to `main` runs every one,** which catches what the list misses. [CI's sidecar](../ci.meta.md#the-toolings-real-tests-in-their-own-job) says what a pull request's run does.
 - **Reopen when:** a break reaches `main` that naming a path couldn't have caught, or the tooling tests take too little time to matter.
 
