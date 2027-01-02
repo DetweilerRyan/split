@@ -17,7 +17,7 @@ Why a component test checks only what a user can see and do moved with the rule 
 
 ## What a test costs
 
-- **A test's cost is said before what it covers.** A test runs on every check of every branch after it. Whoever weighs one test sees what it would catch, and not that sum.
+- **A test's cost is said before what it covers.** A test goes on running after the pull request that adds it, on each later check that includes it. Whoever weighs one test sees what it would catch, and not that sum.
   - **The case,** on 2027-01-02: a session recommended a service test for the module that makes a room on the data service. It said last that the service tests, the end-to-end tests and `npm run data-service` couldn't then run at once. The owner said: "you regularly underestimate the impact on dev time that tests create and then we have to find ways to speed up tests and dev." The test wasn't written ([#536](https://github.com/DetweilerRyan/split/pull/536)).
   - **What the sum had come to:** that day the tooling tests took 65 of a check run's 189 seconds, on every branch, whatever it changed. [#556](https://github.com/DetweilerRyan/split/pull/556) made them run only for a change that could affect them.
   - **Cost:** a proposal needs a measurement, or an estimate that says it is one.

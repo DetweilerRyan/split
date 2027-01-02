@@ -31,7 +31,7 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
 ## Deciding or asking the owner
 
 - **A question comes with its context, its options and a recommendation, and one at a time in a session.** The owner answers from the message alone, often away from the code, and answers each as it comes.
-  - **The case:** in sessions of December 2026, and again on 2027-01-02, the owner asked for it each time a pull request had several questions open: "walk me through the questions one at a time".
+  - **The case:** on 2027-01-02, [#536](https://github.com/DetweilerRyan/split/pull/536) had six questions open. Put one at a time, each with its options, three ended otherwise than the session had first recommended.
   - **Why the code or guide is read first:** on 2027-01-01 a session recommended sending every change to a screen through the design procedure. It then read the procedure's seven steps, and recommended the opposite ([#546](https://github.com/DetweilerRyan/split/pull/546)).
   - **Cost:** six questions take six turns.
 - **The session decides low-stakes product, UI and wording choices,** and lists them under "Decisions made", since the owner's alpha decisions of 2026-12-10, on [#329](https://github.com/DetweilerRyan/split/issues/329). The owner can overrule one after the merge. Before, such choices often became questions that held a pull request as a draft.

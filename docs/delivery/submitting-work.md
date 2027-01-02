@@ -106,7 +106,10 @@ git push --force-with-lease
   - Wrong: a "Known limits" section saying a refund's test needs a clock that lint refuses, above "For the owner to confirm: nothing".
   - Wrong: listing that test under "Decisions made", as a gap you chose to leave.
 - **List a gap that no rule kept you from closing under "Decisions made", with the alternative.** It is a decision.
-- **Put each question with what the owner needs to answer it:** what it's about in plain words, the options with what each costs, and the one you recommend.
+- **Put each question with what the owner needs to answer it:**
+  - what it's about, in plain words;
+  - the options, with what each costs;
+  - the one you recommend.
 - **Read the code or guide behind a question before you recommend an answer.** Wrong: recommending that every change to a screen follow a guide you haven't opened.
 - **In a session, ask one question at a time.** Wrong: six questions in one message.
 

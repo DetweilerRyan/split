@@ -52,7 +52,7 @@ The owner gives you the work, in the session.
 Hand these back to the owner:
 
 - **Mark each pull request ready yourself,** when [Draft until done](submitting-work.md#draft-until-done) says it may be.
-- **Ask the owner each question an agent reports.**
+- **Ask the owner each question an agent reports,** as [Deciding or asking the owner](submitting-work.md#deciding-or-asking-the-owner) says a question is put.
 
 Leave these to another role:
 
@@ -83,7 +83,7 @@ These rules are the builder's. The coordinator gives you a brief, and [When you 
 Hand these back to the coordinator:
 
 - **Push your branch and open its draft pull request yourself,** with its description. Wrong: leaving the coordinator to describe code it didn't write.
-- **Report what you did, what you verified and what you didn't, and each question for the owner.**
+- **Report what you did, what you verified and what you didn't, and each question for the owner,** put as [Deciding or asking the owner](submitting-work.md#deciding-or-asking-the-owner) says.
 - **Tell the coordinator when your context has been compacted,** in each report, and when it sends you a change.
   - **Judge it from your own context:** a compacted one opens with a summary in place of your earlier work.
   - Wrong: going by a notice from Claude Code about a compaction. It may be the coordinating session's.
