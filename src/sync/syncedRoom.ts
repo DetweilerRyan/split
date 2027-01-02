@@ -22,6 +22,13 @@ export type ServerLink = {
 export type SyncedRoomConfig = {
   /** How long the phone may be out of reach of the server before the room counts as offline. */
   readonly offlineAfterMs: number;
+  /**
+   * How long a push that failed waits before it goes again, in milliseconds, in turn: the first
+   * after one failure, the second after the next, and so on, since a push was last taken.
+   */
+  readonly retryAfterMs: readonly number[];
+  /** The wait in milliseconds after every failure past those, however many there are. */
+  readonly thenEveryMs: number;
 };
 
 export type SyncedRoomDeps = {
@@ -87,8 +94,10 @@ export async function openSyncedRoom(
   config: SyncedRoomConfig,
   deps: SyncedRoomDeps,
 ): Promise<SyncedRoom> {
-  // Checked before anything opens, so a delay no timer keeps fails first.
-  timerDelay(config.offlineAfterMs);
+  const { offlineAfterMs, retryAfterMs, thenEveryMs } = config;
+  // Checked before anything opens, so a delay no timer keeps fails first. The sync checks its own
+  // waits too, but it starts only once the saved copy is restored.
+  for (const delay of [offlineAfterMs, ...retryAfterMs, thenEveryMs]) timerDelay(delay);
   const doc = new Y.Doc();
   try {
     await deps.restore(doc);
@@ -131,7 +140,7 @@ export async function openSyncedRoom(
       here.stopLostTimer();
       here.lost = false;
       if (!connected) {
-        here.stopLostTimer = deps.scheduler.after(config.offlineAfterMs, () => {
+        here.stopLostTimer = deps.scheduler.after(offlineAfterMs, () => {
           here.lost = true;
           follow();
         });
@@ -146,13 +155,13 @@ export async function openSyncedRoom(
     if (open.sync !== null) return;
     open.sync = syncRoomDoc(
       doc,
-      deps.server,
+      { retryAfterMs, thenEveryMs },
+      { server: deps.server, scheduler: deps.scheduler },
       {
         serverDoc: () => store.setCopy('current'),
         refused: deps.onRefused,
         failed: deps.onFailed,
       },
-      deps.scheduler,
     );
     open.unlink = deps.link.subscribe(onLink);
     onLink();
