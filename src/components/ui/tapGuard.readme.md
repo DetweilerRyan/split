@@ -39,6 +39,17 @@ Code the guard can rely on follows [React's rules for taps](../../../docs/engine
 - **Every story runs with it,** as the room does: [`.storybook/preview.ts`](../../../.storybook/preview.ts) installs it once the story has first rendered, and stops it when the story goes. The `userEvent` it gives a story awaits `whenTakesTaps(element)` before each tap, as [Stories](../../../docs/engineering/stories.md#writing-one) says. `whenTakesTaps` resolves once the running guard would take a tap on the element, or at once if no guard runs.
 - **The end-to-end tests' build turns it off,** through `NEXT_PUBLIC_TAP_GUARD=off`, which the root reads.
 
+### Checking its hold
+
+- **Check its exact length in an ordinary browser test:** a tap ignored at 499 ms and taken at 500. Tap with `userEvent`, which waits for the control to stop moving, then lands while the fake clock says it's too soon.
+- **Leave the clock alone in a motion test.**
+  - Wrong: `guardTaps(fakeScheduler())` in a motion test, moving the clock on past the 500 ms by hand.
+- **On real time, send a tap the guard should ignore at once, and first check it comes within the hold.** Press and click what the browser hit-tests at the control's middle. Time the hold from the kind of moment [a "no sooner than" check](../../../docs/engineering/testing/motion-testing.md#writing-one) uses. A busy machine then fails at that check, naming why, rather than letting the tap through by chance. `userEvent`'s round trip can outlast the 500 ms on a busy machine.
+  - Wrong: `await userEvent.click(confirm)` 300 ms after a sheet rose, then expecting the guard to have ignored it.
+- **On real time, check how long it holds by tapping until it takes a tap.** Start just before the hold ends, and tap every few milliseconds. Expect the first tap taken no sooner than 500 ms after the guard's own first reading of the clock. Expect it no later than a ceiling that leaves room for a busy machine's lag.
+  - **Before those taps, send one about 300 ms into the hold that the guard should ignore.** A busy machine can start the last taps too late to see a hold that's far too short.
+  - Wrong: timing the hold with `whenTakesTaps`, which also waits for two still frames, so a hold that much short passes.
+
 ## What it hides
 
 - **One `pointerdown` listener, in the capture phase on the window.** At touch-down it finds the control under the finger, or else the dialog whose backdrop was tapped. If that control isn't ready, it prevents the press's default and stops its `click`. `pointerdown` itself still reaches every listener, so a drag, a swipe or a scroll that starts there steers as usual.
