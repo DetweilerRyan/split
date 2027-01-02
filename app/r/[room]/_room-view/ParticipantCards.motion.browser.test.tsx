@@ -12,9 +12,9 @@ import { ParticipantCards } from './ParticipantCards';
 import { useReceiptStore } from './useReceiptStore';
 import { fakeViewerLocale } from './viewerLocale.testing';
 
-// What only a browser shows of each person's card as others join and leave (#397): what a change
-// from the room's store plays, and that a change to what someone owes plays nothing. How a list
-// moves, and when, is useDeferredUntilRest's to test, in src/components/ui.
+// What the screen writes itself of how each person's card moves (#397): the `<ViewTransition>` around
+// it, and that a change to what someone owes plays nothing. How a list moves, and when, is
+// useDeferredUntilRest's to test, in src/components/ui.
 
 const ana = participantNamed('Ana', 0);
 const ben = participantNamed('Ben', 1);
@@ -34,39 +34,32 @@ async function renderCards(people: readonly Participant[], copy: 'saved' | 'curr
   function Room() {
     return <ParticipantCards snapshot={useReceiptStore(store)} />;
   }
-  const page = fakePageRest();
-  const { wrapper } = fakeViewerLocale({ within: page.wrapper });
+  const { wrapper } = fakeViewerLocale({ within: fakePageRest().wrapper });
   const screen = await render(<Room />, { wrapper });
   /** Where the top of the card headed `name` is on the screen now. */
   function topOfCard(name: string) {
     return screen.getByRole('heading', { name, exact: true }).element().getBoundingClientRect().top;
   }
-  return { screen, store, page, topOfCard };
+  return { screen, store, topOfCard };
 }
 
 describe("each person's card", () => {
-  it('fades in the card of someone another phone adds, and moves no other', async () => {
-    const { store, topOfCard } = await renderCards([ana, ben]);
+  it("fades in who joined and fades out who left as the room's answer changes a saved copy, and slides the cards below up", async () => {
+    const { store, topOfCard } = await renderCards([ana, ben, cy], 'saved');
     const bensTop = topOfCard('Ben');
 
     const played = animationsWithin(SETTLES_MS);
-    store.addParticipant('Cy');
-
-    expect(fades(await played)).toStrictEqual(['list-row-fade-in']);
-    expect(moves(await played)).toStrictEqual([]);
-    expect(topOfCard('Ben')).toBe(bensTop);
-  });
-
-  it('fades out the card of someone removed from the middle, and slides those below up', async () => {
-    const { store, topOfCard } = await renderCards([ana, ben, cy]);
-    const bensTop = topOfCard('Ben');
-
-    const played = animationsWithin(SETTLES_MS);
+    const transitions = viewTransitionsWithin(SETTLES_MS);
+    store.addParticipant('Dee');
     store.removeParticipant(ben.id);
+    store.setCopy('current');
 
-    expect(fades(await played)).toStrictEqual(['list-row-fade-out']);
+    expect(fades(await played).toSorted()).toStrictEqual(['list-row-fade-in', 'list-row-fade-out']);
+    // Cy's alone: Ana's stays where it is.
     expect(moves(await played)).toHaveLength(1);
+    expect(await transitions).toBe(1);
     expect(topOfCard('Cy')).toBe(bensTop);
+    expect(topOfCard('Dee')).toBeGreaterThan(bensTop);
   });
 
   it('changes what someone owes in place, playing nothing', async () => {
@@ -81,27 +74,5 @@ describe("each person's card", () => {
     await expect.element(screen.getByText('Items $12.00 · tips $0.00')).toBeVisible();
     expect(await played).toStrictEqual([]);
     expect(await transitions).toBe(0);
-  });
-
-  it("plays what the room's first answer changes in a saved copy, together, once the page is at rest", async () => {
-    const { store, page, topOfCard } = await renderCards([ana, ben, cy], 'saved');
-    const bensTop = topOfCard('Ben');
-    page.touched();
-
-    const whileTouched = animationsWithin(SETTLES_MS);
-    // Someone joined and Ben left since this phone last had the room.
-    store.addParticipant('Dee');
-    store.removeParticipant(ben.id);
-    store.setCopy('current');
-    expect(await whileTouched).toStrictEqual([]);
-    expect(topOfCard('Ben')).toBe(bensTop);
-    const played = animationsWithin(SETTLES_MS);
-    const transitions = viewTransitionsWithin(SETTLES_MS);
-    page.letGo();
-
-    expect(fades(await played).toSorted()).toStrictEqual(['list-row-fade-in', 'list-row-fade-out']);
-    expect(await transitions).toBe(1);
-    expect(topOfCard('Cy')).toBe(bensTop);
-    expect(topOfCard('Dee')).toBeGreaterThan(bensTop);
   });
 });
