@@ -85,6 +85,8 @@ Hand these back to the coordinator:
 - **Push your branch and open its draft pull request yourself,** with its description. Wrong: leaving the coordinator to describe code it didn't write.
 - **Report what you did, what you verified and what you didn't, and each question for the owner.**
 - **Tell the coordinator when your context has been compacted,** in each report, and when it sends you a change.
+  - **Judge it from your own context:** a compacted one opens with a summary in place of your earlier work.
+  - Wrong: going by a notice from Claude Code about a compaction. It may be the coordinating session's.
 
 Leave these to the coordinator:
 
