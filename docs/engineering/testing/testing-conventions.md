@@ -62,6 +62,7 @@ Two kinds of test sit outside these projects:
   - **Move a test to its module's motion file when it needs real motion or time,** as [motion testing](motion-testing.md#when-to-write-one) says.
   - Wrong: `await drawerOpens()` before tapping a drawer's button in a `*.browser.test.tsx`. Under reduced motion the drawer is open at once.
   - **Stories are the exception:** the `storybook` project runs them with full motion, on real time, as the table says.
+  - **A composition root's test is another exception,** when it meets the conditions in [Component and hook testing](component-and-hook-testing.md#how-the-conventions-apply).
 - **An example test checks chosen inputs against expected outputs.** Every test file this section names is one, except a property test.
 - **Name a [property test](property-testing.md) `<module>.property.test.ts`.** It runs in the project its module's other tests run in: `unit` for the app, `data-service` for `convex/`, `tooling-unit` for tooling.
 - **Name a property test that runs a real program `<module>.real.property.test.ts`.** It runs in `real` for the app, and `tooling-real` for tooling. Keep its example tests in `<module>.real.test.ts`.
