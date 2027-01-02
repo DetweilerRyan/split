@@ -148,7 +148,6 @@ This section describes the code on 2026-11-23, when [#81](https://github.com/Det
 - **The owner's choices ([#70](https://github.com/DetweilerRyan/split/issues/70), session, 2026-11-23):**
   - the config is `scripts/oxcrap/.oxcraprc.json`;
   - `npm run oxcrap` scores the app, then oxCrap, so it stays one definition-of-done row and one CI step;
-    - On 2027-01-02, CI and the definition of done each scored the two apart. [Tooling testing's sidecar](../../docs/engineering/testing/tooling-testing.meta.md#run-only-for-a-change-that-could-affect-them) says why.
   - it scores oxCrap only, without its tests or `features/`, and other tooling waits for its own issues;
   - "Refactor everything": every function over the limits was refactored rather than allowed, except `adds` (below).
 - **The tooling Vitest config split in two,** a unit config with coverage and a real config without, so only unit and property tests count, as [Coverage never comes from end-to-end tests](#coverage-never-comes-from-end-to-end-tests) says. The owner chose this over a third config just for Stryker ("add option 3 to #70"), which then points at the unit config.

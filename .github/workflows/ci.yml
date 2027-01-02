@@ -1,5 +1,6 @@
-# Runs AGENTS.md's definition-of-done checks. On main it runs every motion test and story, not only
-# the changed ones. Reasons for this layout are in docs/engineering/ci.meta.md.
+# Runs AGENTS.md's definition-of-done checks. On main it runs every tooling test, motion test and
+# story. On a pull request it runs those the changes could affect. Reasons for this layout are in
+# docs/engineering/ci.meta.md.
 name: CI
 
 # On a pull request, each job runs only while it has the `ci` label, as #329 decided.

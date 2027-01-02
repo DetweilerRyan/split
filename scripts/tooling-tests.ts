@@ -19,9 +19,10 @@ export const TOOLING_TESTS: Suite = {
   // None is chosen on its own. A real test runs its module as a program, and reads files it doesn't
   // import, so what a test loads can't say which tests a change needs.
   isTest: () => false,
-  // None: a file below counts for itself, not for what it loads. Each is named for what a tooling
-  // test does with that file, and the app's code it loads is no part of that.
-  shared: [],
+  // The app's test that vitest.config.ts's real test runs, which fails with any file it loads.
+  shared: ['src/utils/retainedCache.test.ts'],
+  // A file below counts for itself, not for what it loads. Each is named for what a tooling test
+  // does with that file, and the app's code it loads is no part of that.
   sharedPaths: [
     // Tooling and its tests, as the stop hook counts them.
     ...TOOLING,
@@ -30,15 +31,14 @@ export const TOOLING_TESTS: Suite = {
     'package-lock.json',
     // What its own real test and property-soak's run as their subject.
     'vitest.config.ts',
-    // The app's oxCrap config, which vitest.config.ts's real test and the stop hook's score with,
-    // and the app's test that the first of them runs, with its module and its helper.
+    // What typecheck's real test checks a project with.
+    'tsconfig.json',
+    // The app's oxCrap config, which vitest.config.ts's real test and the stop hook's score with.
     '.oxcraprc.json',
-    'src/utils/retainedCache.test.ts',
-    'src/utils/retainedCache.testing.ts',
-    'src/utils/retainedCache.ts',
     // What this script's real test reads, to check that a push to main runs every tooling test.
     '.github/workflows/ci.yml',
-    // What the other suites' scripts name: a real test of each checks that every path exists.
+    // What the other suites' scripts name: a real test of each checks that every path exists. One
+    // that a tooling test reads for itself too has an entry above.
     ...[MOTION, STORIES, SERVICE].flatMap((suite) => [...suite.shared, ...suite.sharedPaths]),
   ],
   quietFolders: [],
