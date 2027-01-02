@@ -23,7 +23,7 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 - **The colour and motion rules say only how to pair a cue,** since [_Accessibility_'s invariants](design-principles.md#8-accessibility-everything-works-by-any-sense-and-input) already say never to carry meaning by either alone. Trimmed in the seventh review of #353, on 2026-12-10. **(house choice)**
 - **Never meaning by motion alone** extends _never colour alone_ to motion, which reduced motion can remove. **(house choice)**
 - **Where focus goes after a deletion, and after Undo, moved to that feature's issue.** The first to fourth reviews of #353 had added rules for each: Undo next in tab order after wherever focus is, the next or previous row or the list's heading after a deletion, and the restored row after Undo. After the fifth review of #353, the owner moved feature-level edge cases into the issues they serve. **(house choice)**
-- **"A sensible nearby control, not the page"** is the general rule the documents keep, so a deletion doesn't drop focus. Undo stays reachable by keyboard and screen reader without focus moving to it. **(house choice)**
+- **"Something sensible nearby, not the page"** is the general rule the documents keep, so a deletion doesn't drop focus. Undo stays reachable by keyboard and screen reader without focus moving to it. **(house choice)**
 - **Focus that moves on someone else's change** would take a screen-reader user somewhere they didn't go. Tying focus to _calm_ is the session's call. **(opinion)**
 - **A status region that stays on the page** is how a screen reader hears a change to it. **(evidence)** for the platform fact. **(evidence)** checked in the code on 2026-12-10: the offline message worked this way.
 - **Moving focus for others' changes is now "avoid".** Softened in the eleventh review of #353, on 2026-12-10, from the owner's decision that only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
@@ -48,6 +48,15 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 - **Known edge case, checked in `src/sync/whoIsHere.ts` on 2026-12-11: a `connecting` status from Liveblocks while online showed the room as opening.** `nextWhoIsHere` mapped `initial` and `connecting` to `opening` unless the phone was out of the room. The status then emptied, and the count was announced again once it was back online. **(evidence)**
 - **Frozen faces dim to 80%, not 45%.** On 2026-12-11, at 45% their letters fell to about 2.6:1 against their faces; at 80% the faintest kept 4.9:1. Both were worked out from Tailwind's colours over Share's indigo. Chosen on #355. **(evidence)** for the ratios; the opacity is a **(house choice)**.
 - **Reconnecting shows a badge with a refresh icon on Share,** as offline showed one with a crossed-out wifi icon on 2026-12-11, so the connection isn't told by the ring's colour alone. Chosen on #355. **(house choice)**
+
+## Focus when someone else takes away what has it
+
+- **Each screen chooses where focus goes when someone else's change takes away what has it.** What the next row does when pressed differs from list to list, so one rule would be wrong for some. In a table like a spreadsheet, the next row keeps a person's place. In a list where a press chooses someone, it puts a second press of Enter on the wrong person.
+  - **Option not taken: leave focus alone, since someone else made the change.** The browser then drops it to the page's body, and a keyboard or screen reader user loses their place. The review of [#525](https://github.com/DetweilerRyan/split/pull/525) found this in Chromium and WebKit on 2026-12-23 ([#526](https://github.com/DetweilerRyan/split/issues/526)).
+  - **Option not taken: always the next row.** It's the usual answer after a person's own deletion, but here they didn't ask for the change, and may be about to press.
+  - **Option not taken: one answer for every empty list,** such as its words, then its heading. That suits a list people choose from. In a table they fill in, the control that adds a row keeps their place better.
+  - **Option not taken: move focus only when a row is removed.** It's simpler to state, but someone adding the first row takes away the empty list's words too. What matters to the person is that what had focus has gone, whichever change took it.
+  - **Cost:** each new list whose rows take focus needs the choice made, and a test of it.
 
 ## Checking
 

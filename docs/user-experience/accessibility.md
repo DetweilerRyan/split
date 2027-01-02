@@ -45,8 +45,16 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
 - **When a screen opens, move focus to its heading.**
 - **When a dialog or sheet opens, move focus into it.**
 - **When a dialog or sheet closes, return focus to what opened it.**
-- **When the focused control goes away, move focus to a sensible nearby control,** not to the page.
-- **Avoid moving focus for a change someone else or the network makes.**
+- **When the focused control goes away, move focus to something sensible nearby,** not to the page.
+- **Avoid moving focus for a change someone else or the network makes,** unless it takes away what has focus.
+- **When someone else's change to a list takes away what has focus, choose where focus goes for that screen.** No one answer fits every list.
+  - **Move it to the next row where landing there does no harm,** as in a table the person is filling in.
+  - **Move it to the list's heading where one press on the next row would do the wrong thing.**
+    - Wrong: moving it to the next coat in a cloakroom's list, where Enter hands that coat over.
+  - **Choose for the empty list too,** both as its last row goes and as its first one comes.
+    - Right: a cloakroom's list moves focus to the words saying no coats are left, then to the heading as a coat comes in.
+    - Right: a table the person is filling in moves focus to its Add button.
+    - Wrong: moving focus to the words of every empty list, because one screen does.
 - **Make an undo snackbar's Undo reachable by keyboard and screen reader** without moving focus to it.
 
 ## Checking
