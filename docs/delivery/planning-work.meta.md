@@ -17,6 +17,7 @@ Why [planning work](planning-work.md) says what it does. Read this only when cha
 
 - **Large work is planned as a series of pull requests, each leaving `main` working.** The owner reviews every pull request, and can't review one that replaces a service whole.
   - **The case:** on 2026-12-24, [#531](https://github.com/DetweilerRyan/split/pull/531) replaced one sync service with another in a single pull request of 12,186 added lines. The owner said: "this is such a massive pr and it's impossible for me to review". [#532](https://github.com/DetweilerRyan/split/issues/532) then tracked the same work as four pull requests, of 610 to 3,608 added lines. Each was reviewed and merged, the last on 2027-01-02.
+  - **Why the issue lists the pull requests in order, with what each leaves working:** a session that takes one up learns from it what is on `main` already and what is a later one's to build. #532 was written so.
   - **Option not taken: a limit in lines.** No figure has a reason behind it, and generated code and a lockfile count for little of a review.
   - **Cost:** each pull request of a series is rebased when `main` moves, and a later one waits on an earlier one.
   - **Reopen when:** a pull request of a series is itself too large to review.

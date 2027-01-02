@@ -40,10 +40,10 @@ A test that fakes a child component, store or service also follows [Collaboratio
 
 ## What a test costs
 
-- **When you propose a test, say first what each run of it costs,** and then what it covers:
+- **When you propose a test, say what each run of it costs before you say what it covers.** The cost is:
   - the time it adds to a run;
   - what it needs running, such as a server;
-  - which other tests can't run while it does.
+  - what can't run while it does, such as another suite or a server a person has started.
 - Wrong: proposing a test for what it would catch, and saying last that another suite couldn't run while it did.
 
 ## Which project a test belongs in
