@@ -31,15 +31,21 @@ Each time under the first heading was measured on 2027-01-01. "The ten runs" are
 
 ## The test of the lock
 
-Each count below was made on 2027-01-02, in a Docker Sandbox that other work shared. What the test and its programs did is as they were that day.
+Each count below was made on 2027-01-02, in a Docker Sandbox that other work shared. What the tests and their programs did is as they were that day.
 
-- **An open file the test can't read counts as one the process doesn't hold.** The test lists a process's open files, then reads where each points. A process at work closes files in between, and reading a closed one throws `ENOENT`.
+- **A file closed between the listing and the read counts as one the process doesn't hold.** The test lists a process's open files, then reads where each points. A process at work closes files in between, and reading a closed one throws `ENOENT`. Any other error still fails the test.
   - **The case.** [#559](https://github.com/DetweilerRyan/split/issues/559): [run 53231434138](https://github.com/DetweilerRyan/split/actions/runs/53231434138) failed on this test alone, with `ENOENT: no such file or directory, readlink '/proc/13643/fd/3'`.
   - **Only the fake Vitest was closing such a file then.** The test listed just after that fake noted its PID, while its shell put its output back and became `sleep`. The fake stress-ng had been `sleep` for 5 s, and the program's own `fd/3` was the lock.
   - **A copy of those steps threw 23 times in 1,000,** 9 of them on `fd/3`, looking for the PID every 50 ms as the test does. Looking without a pause, it threw 1,196 times in 2,000. With the skip, it threw in none of 2,000, and skipped 1,249 files.
   - **The skip hides no lock.** A process that was passed the lock holds it until it ends, so its entry stays there to read. With the lock passed to stress-ng or to Vitest, the test failed. It failed too with the lock closed by the program, and with the program started without `flock`.
   - **Not taken: listing again until every read works.** A process that never rests gives the test no last listing.
   - **Not taken: the kernel's own list, `/proc/locks`.** It names only the process that took a lock. It listed `flock` alone, while a shell and a `sleep` under it held the lock too.
-  - **Not taken: a fake Vitest that keeps opening and closing files,** so that the test fails without the skip. With one that did so 300,000 times, the test without the skip failed 5 times of 10. With the skip, it passed 10 of 10. The fake would gain a mode for one test, and a loop that a killed program leaves running.
-  - **Cost:** no test fails when the skip is taken out, but by the chance above.
+  - **Not taken: `statSync` with `throwIfNoEntry: false`, and no catch,** comparing each file's device and inode with the lock's. It would change how the test knows the lock, which the case didn't call for.
   - **Reopen when:** the test fails again on a process's open files.
+- **The reading has a test of its own, on the test's own process.** To list its own open files, a process opens one more, and closes it before the read. So that test meets a closed file every time, where the lock's test meets one by chance.
+  - **Without the skip it failed 20 times of 20,** each with `ENOENT` on `fd/22`, and in 3 runs of 3 of its whole file. The lock's test passed in all 3.
+  - **Not taken: a fake Vitest that keeps opening and closing files,** so that the lock's test fails without the skip. With one that did so 300,000 times, that test failed 5 times of 10 without the skip. The fake would gain a mode for one test, and a loop that a killed program leaves running.
+  - **Cost:** the test leans on Node listing a folder through a descriptor it then closes. Were that to change, the test would pass without meeting a closed file.
+- **A process that ends between the listing and the reads counts as holding nothing,** since each of its files then reads as closed. One that ended before the listing fails the test at the listing.
+  - **None of the three ends inside the test's 15 s unless something else is wrong.** The program that should hold the lock fails the test either way.
+  - **Not taken: a look at the process after the reads,** to tell one that ended from one that closed a file. It guards a case the test's programs can't reach alone.
