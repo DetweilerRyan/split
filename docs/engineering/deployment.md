@@ -15,7 +15,9 @@ Which deployment of the data service each Vercel environment uses is [below](#th
 
 Rooms sync through [the data service](../../convex/README.md), which Convex hosts. Every Vercel build runs `npm run build:vercel`, which is Convex's `convex deploy`. It finds the deployment, builds the app against that deployment's address, then pushes `convex/` to it. Vercel puts the build live only after all of that succeeds.
 
-- **Leave `CONVEX_DEPLOY_KEY` in Vercel as it is, and give Vercel no key by hand.** The Convex project was made through Vercel's Marketplace, which set the project up to deploy. A build without a key fails.
+- **Leave `CONVEX_DEPLOY_KEY` and `CONVEX_DEPLOY_CONFIG` in Vercel as they are, and give Vercel no key by hand.** The Convex project was made through Vercel's Marketplace, which set both. A build without a key fails.
+- **Run `convex deploy` with `CONVEX_DEPLOY_CONFIG` unset, as `build:vercel` does,** so that it reads `CONVEX_DEPLOY_KEY`.
+  - Wrong: taking `env -u CONVEX_DEPLOY_CONFIG` out of `build:vercel` to tidy it. The deploy then asks Vercel for a token, and fails if Vercel refuses it.
 - **Give a key you must make by hand the `deployment:deploy` permission alone.** A build only runs `convex deploy`.
   - **Put a production deploy key in Vercel's Production environment, and a preview deploy key in Preview,** so test rooms stay out of production's data.
   - **Mark it sensitive.**
