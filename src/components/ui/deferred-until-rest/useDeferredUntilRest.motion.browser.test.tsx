@@ -3,6 +3,19 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { commands, server, userEvent } from 'vitest/browser';
 
+import { createPageRest } from '@/components/ui/page-rest/pageRest';
+import {
+  SETTLES_MS,
+  holdTheScroll,
+  scrollEnds,
+} from '@/components/ui/page-rest/pageRest.motion.testing';
+import {
+  liftTheFinger,
+  onAPhone,
+  putAFingerOn,
+} from '@/components/ui/page-rest/pageRest.page.testing';
+import { providing } from '@/components/ui/page-rest/pageRest.testing';
+import { CallerOfSheet, sheetRises } from '@/components/ui/Sheet.testing';
 import {
   animationsWithin,
   recordAnimations,
@@ -12,11 +25,6 @@ import { millisecondsOf, settled, stopsOf, tokenOf } from '@/utils/animations.te
 import { type Scheduler, createScheduler } from '@/utils/scheduler';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
-import { createPageRest } from './pageRest';
-import { SETTLES_MS, holdTheScroll, scrollEnds } from './pageRest.motion.testing';
-import { liftTheFinger, onAPhone, putAFingerOn } from './pageRest.page.testing';
-import { providing } from './pageRest.testing';
-import { CallerOfSheet, sheetRises } from './Sheet.testing';
 import {
   GuestList,
   fades,
@@ -25,11 +33,12 @@ import {
   moves,
   opening,
   renderList,
-} from './useShownItems.testing';
+} from './useDeferredUntilRest.testing';
 
-// What only a browser shows of a list `useShownItems` gives its rows: that each kind of change
-// plays, that the place someone is reading keeps still, and that the real page holds a change back.
-// When a change shows is in _shown-items/shownItems.test.ts, and what counts as at rest in
+// What only a browser shows of a list `useDeferredUntilRest` gives its rows: that each kind of
+// change plays, that the place someone is reading keeps still, and that the real page holds a change
+// back.
+// When a change shows is in internal/shownItems.test.ts, and what counts as at rest in
 // pageRest.browser.test.ts.
 
 /** A list on the page as the app has it: following the real page, on real time unless told not. */

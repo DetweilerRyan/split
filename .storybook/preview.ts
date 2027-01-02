@@ -5,7 +5,7 @@
 import type { Preview } from '@storybook/nextjs-vite';
 import { createElement, type ReactNode, useEffect } from 'react';
 
-import { PageRestContext, createPageRest } from '@/components/ui/pageRest';
+import { PageRestContext, createPageRest } from '@/components/ui/page-rest/pageRest';
 import { installTapGuard } from '@/components/ui/tapGuard';
 import { loadTemporalPolyfill } from '@/polyfills/temporal';
 import { createScheduler } from '@/utils/scheduler';
@@ -26,7 +26,7 @@ function TapGuarded({ children }: { readonly children: ReactNode }) {
 
 /**
  * Tells a story's lists when the page is at rest, as the room's root tells the room's
- * (src/components/ui/useShownItems.readme.md).
+ * (src/components/ui/deferred-until-rest/useDeferredUntilRest.readme.md).
  */
 const pageRest = createPageRest(document, createScheduler(window));
 

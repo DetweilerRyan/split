@@ -55,7 +55,7 @@ How motion is written. [Layout and motion](../user-experience/layout-and-motion.
 - **Make that spring's movement instant under reduced motion.**
 - **Under reduced motion, scroll a scroll-snapped sheet open or closed instantly.**
 - **Write pointer-tracking code only for a drag scrolling can't drive.**
-- **Draw a list others can change from [`useShownItems`](../../src/components/ui/useShownItems.readme.md),** in the screen's own markup, as its readme says.
+- **Draw a list others can change from [`useDeferredUntilRest`](../../src/components/ui/deferred-until-rest/useDeferredUntilRest.readme.md),** in the screen's own markup, as its readme says.
   - Wrong: `<VoucherList items={vouchers} heading={…} whenEmpty={…} renderItem={…} />`, a component that draws the list, its rows and its heading for the screen.
 - **Animate with `transform` and `opacity`,** not with properties that change the layout, such as `height` or `top`.
 - **Let a contained move that Layout and motion allows ease its own `width`.**

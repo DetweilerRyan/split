@@ -2,6 +2,7 @@ import { assert, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { renderHook } from 'vitest-browser-react';
 import { server, userEvent } from 'vitest/browser';
 
+import { installTapGuard } from '@/components/ui/tapGuard';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { type RestingPage, createPageRest, usePageRest } from './pageRest';
@@ -13,7 +14,6 @@ import {
   wiggleTheFinger,
 } from './pageRest.page.testing';
 import { fakePageRest } from './pageRest.testing';
-import { installTapGuard } from './tapGuard';
 
 /** The real page, as a browser that doesn't say when a scroll ends has it, such as Safari before 26.2. */
 const withoutScrollEnd: RestingPage = {

@@ -1,11 +1,12 @@
-// Whether the page is at rest, so what's on it may move: useShownItems.readme.md says how a list
-// uses it. A composition root calls `createPageRest` with its `document` and scheduler, and
+// Whether the page is at rest, so what's on it may move: useDeferredUntilRest.readme.md says how a
+// list uses it. A composition root calls `createPageRest` with its `document` and scheduler, and
 // provides what it makes through `PageRestContext`.
 
 import { createContext, use, useSyncExternalStore } from 'react';
 
-import { type PageEvent, type Waits, followRest } from './_page-rest/restOfPage';
-import { COVER } from './tapLayer';
+import { COVER } from '@/components/ui/tapLayer';
+
+import { type PageEvent, type Waits, followRest } from './internal/restOfPage';
 
 /** Says whether the page is at rest: nobody touches or scrolls it, and no sheet covers it. */
 export type PageRest = {

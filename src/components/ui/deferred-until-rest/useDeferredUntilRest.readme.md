@@ -1,6 +1,6 @@
-# `useShownItems`
+# `useDeferredUntilRest`
 
-[`useShownItems.ts`](useShownItems.ts) says which items of a list to show now. It holds back others' changes while the person touches or scrolls the page. A `<ViewTransition>` around each row then plays them. It's how the app keeps [Layout and motion's rules for what may move](../../../docs/user-experience/layout-and-motion.md#what-may-move).
+[`useDeferredUntilRest.ts`](useDeferredUntilRest.ts) says which items of a list to show now. It holds back others' changes while the person touches or scrolls the page. A `<ViewTransition>` around each row then plays them. It's how the app keeps [Layout and motion's rules for what may move](../../../../docs/user-experience/layout-and-motion.md#what-may-move).
 
 ## How to use it
 
@@ -8,7 +8,7 @@ Give it the newest items, each with an `id` it always keeps, and draw what it re
 
 ```tsx
 function Shelf({ books: newest }: ShelfProps) {
-  const books = useShownItems(newest);
+  const books = useDeferredUntilRest(newest);
   return (
     <section>
       {books.length === 0 ? (
@@ -46,7 +46,7 @@ function Shelf({ books: newest }: ShelfProps) {
   - **Round what's inside it instead.** Rows that didn't move would animate too if that element were rounded.
 - **Give the empty and the filled version each its own keyed `<ViewTransition>`.** One then fades out as the other fades in, and the rows inside play no fade of their own.
 - **Pass items that stay the same objects until what they say changes.**
-  - Wrong: `useShownItems(books.map((book) => ({ ...book })))`. The items are new on every render, so React stops with "Too many re-renders".
+  - Wrong: `useDeferredUntilRest(books.map((book) => ({ ...book })))`. The items are new on every render, so React stops with "Too many re-renders".
   - **If a component makes its items, call the hook in a child it passes them to.**
   - **Don't trust a passing test to catch this.** The React Compiler can hide the mistake, by keeping the items from one render to the next. Where it can't, the list crashes at a later render.
 - **Expect a tap on an item that has just gone.** Its row stays, and works, while its going waits.
@@ -56,7 +56,7 @@ function Shelf({ books: newest }: ShelfProps) {
 
 ## What it needs from the root
 
-A composition root says whether the page is at rest, with [`pageRest.ts`](pageRest.ts):
+A composition root says whether the page is at rest, with [`pageRest.ts`](../page-rest/pageRest.ts):
 
 ```tsx
 const pageRest = createPageRest(document, scheduler);
@@ -66,9 +66,9 @@ const pageRest = createPageRest(document, scheduler);
 </PageRestContext>;
 ```
 
-The hook throws without one. Every story has one, from [`.storybook/preview.ts`](../../../.storybook/preview.ts).
+The hook throws without one. Every story has one, from [`.storybook/preview.ts`](../../../../.storybook/preview.ts).
 
-**In a test,** `fakePageRest()` from [`pageRest.testing.tsx`](pageRest.testing.tsx) gives a page at rest until `touched()`, and again once `letGo()`, with a `wrapper` to render in. [`pageRest.page.testing.ts`](pageRest.page.testing.ts) and [`pageRest.motion.testing.ts`](pageRest.motion.testing.ts) put real fingers and scrolls on a real page. [`useShownItems.testing.tsx`](useShownItems.testing.tsx) reads which fades and moves played.
+**In a test,** `fakePageRest()` from [`pageRest.testing.tsx`](../page-rest/pageRest.testing.tsx) gives a page at rest until `touched()`, and again once `letGo()`, with a `wrapper` to render in. [`pageRest.page.testing.ts`](../page-rest/pageRest.page.testing.ts) and [`pageRest.motion.testing.ts`](../page-rest/pageRest.motion.testing.ts) put real fingers and scrolls on a real page. [`useDeferredUntilRest.testing.tsx`](useDeferredUntilRest.testing.tsx) reads which fades and moves played.
 
 ## What it promises
 
@@ -84,4 +84,4 @@ What plays is in the `list-row-*` rules in `app/index.css`: an added row fades i
 
 ## Changing this document
 
-The reasons for its design are in [useShownItems.meta.md](useShownItems.meta.md). Read it only when changing or questioning the hook or `pageRest`.
+The reasons for its design are in [useDeferredUntilRest.meta.md](useDeferredUntilRest.meta.md). Read it only when changing or questioning the hook or `pageRest`.

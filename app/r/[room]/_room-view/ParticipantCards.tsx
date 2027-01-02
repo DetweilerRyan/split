@@ -1,6 +1,6 @@
 import { ViewTransition, useId } from 'react';
 
-import { useShownItems } from '@/components/ui/useShownItems';
+import { useDeferredUntilRest } from '@/components/ui/deferred-until-rest/useDeferredUntilRest';
 import { formatRate } from '@/domain/money/amount';
 import { type CurrencyCode, formatMoney } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
@@ -121,11 +121,11 @@ type CardsProps = Pick<PersonCardProps, 'snapshot' | 'math'> & {
 
 /**
  * The cards of `people`, in order, or for a screen reader, that there are none. As others join and
- * leave, `useShownItems` says whose shows, and each `<ViewTransition>` plays it (#397). Apart from
- * `ParticipantCards`, which makes `people`, since the hook needs the same ones as it settles.
+ * leave, `useDeferredUntilRest` says whose shows, and each `<ViewTransition>` plays it (#397). Apart
+ * from `ParticipantCards`, which makes `people`, since the hook needs the same ones as it settles.
  */
 function Cards({ people: newest, snapshot, math }: CardsProps) {
-  const people = useShownItems(newest);
+  const people = useDeferredUntilRest(newest);
   return (
     <>
       {people.length === 0 && <p className="sr-only">Nobody's on the bill yet.</p>}
