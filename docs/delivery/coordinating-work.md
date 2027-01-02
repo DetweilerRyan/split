@@ -148,7 +148,7 @@ Leave these to another role:
 
 ## Reviewing
 
-[Reviewing work](reviewing-work.md) says how to review, and which pull requests get a [round](reviewing-work.md#review-rounds), its name for an independent review.
+[Reviewing work](reviewing-work.md) says how to review, and how many [rounds](reviewing-work.md#review-rounds) a pull request gets. A round is its name for an independent review.
 
 When you are the builder:
 

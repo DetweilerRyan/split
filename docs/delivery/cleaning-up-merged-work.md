@@ -62,6 +62,7 @@ Replace `<n>` with the pull request number, `<branch>` with its branch, and `<na
    ```
 
 7. **Verify.** `git branch -a` shows none of the pull request's branches, `git worktree list` doesn't show its worktree, and the [definition-of-done checks](../../AGENTS.md#definition-of-done) pass on `main`.
+   - **Run the checks the definition of done asks of a change to the files step 2 listed.** Its commands for telling a change to Markdown alone print nothing on `main`.
 
 ## Never
 

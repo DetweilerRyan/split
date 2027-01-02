@@ -2,7 +2,7 @@
 
 Why the rules in [submitting work](submitting-work.md) are as they are, and the cases behind them. Read this only when changing or questioning one of them. Following the procedure needs nothing from this file.
 
-The procedure is adapted from the owner's market-research repository (`docs/engineering/pull-request-discipline.md`), trimmed for this repository. Its independent review on every pull request, statistics review and squash-before-rebase step were left out as heavier than this repository needs. The choice is recorded on [#32](https://github.com/DetweilerRyan/split/pull/32).
+The procedure is adapted from the owner's market-research repository (`docs/engineering/pull-request-discipline.md`), trimmed for this repository. Its statistics review and squash-before-rebase step were left out as heavier than this repository needs. The choice is recorded on [#32](https://github.com/DetweilerRyan/split/pull/32). [Reviewing work's sidecar](reviewing-work.meta.md#review-rounds) has the reasons for this repository's independent review.
 
 ## Draft until done
 
@@ -21,9 +21,13 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
   - **Source:** an independent review of [#212](https://github.com/DetweilerRyan/split/pull/212) found these three; the owner [asked for the fixes](https://github.com/DetweilerRyan/split/pull/212#issuecomment-7318399392).
 - **Recheck after `main` moves, even on a clean rebase.** A change on `main` can break a pull request's tests without touching its lines. market-research's procedure records the case: a pull request marked ready, then `main` marked a platform not supported, and the pull request merged without a second run. Two of its tests named that platform, so `main` failed until a fix merged.
 
-- **CI is optional, and the local run is what makes a pull request ready,** since the owner's alpha decisions of 2026-12-10, on [#329](https://github.com/DetweilerRyan/split/issues/329). From then, CI ran on a pull request only with the `ci` label, as [ci.meta.md](../engineering/ci.meta.md#decisions) records. The wait for CI above still applies when a run happens. Agents still run every definition-of-done check locally before marking a pull request ready.
+- **CI is optional, and the local run is what makes a pull request ready,** since the owner's alpha decisions of 2026-12-10, on [#329](https://github.com/DetweilerRyan/split/issues/329). From then, CI ran on a pull request only with the `ci` label, as [ci.meta.md](../engineering/ci.meta.md#decisions) records. The wait for CI above still applies when a run happens. Agents still run each check the definition of done asks of a change locally, before marking a pull request ready.
   - **`--required` was dropped** from the wait, since on 2026-12-10 the `guard on main` ruleset stopped requiring a check, so it would wait for nothing. From then, Vercel's check appeared only on a `preview/` branch's commit, as [deployment.meta.md](../engineering/deployment.meta.md#which-branches-deploy) records.
   - **The earlier reasons above still apply** to a run that happens: the session waits for it and fixes a failure itself.
+
+- **The condition for ready names no check.** Which checks a change owes is the definition of done's to say. [Its sidecar](../../AGENTS.meta.md#a-change-to-markdown-alone) says why a change to Markdown alone owes two.
+
+- **Ready waits for each round to have run, not only for a started one to end.** Every pull request [gets a round](reviewing-work.meta.md#review-rounds), and a condition on "any round" holds when none has started.
 
 - **Motion tests and stories have no condition for ready of their own,** since the definition of done [runs those a branch could affect](../engineering/testing/motion-testing.meta.md#run-only-for-a-change-that-could-affect-them).
 

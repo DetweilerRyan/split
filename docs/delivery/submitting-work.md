@@ -29,10 +29,11 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
    - **If a check fails,** follow [CI](../engineering/ci.md#when-a-run-fails), then wait again.
 
 4. **Mark it ready only when:**
-   - every check in [`AGENTS.md`'s definition of done](../../AGENTS.md#definition-of-done) passed in your local run, on the commit you pushed;
+   - every check that [`AGENTS.md`'s definition of done](../../AGENTS.md#definition-of-done) asks of the change passed in your local run, on the commit you pushed;
    - any [CI](../engineering/ci.md) run on that commit has passed;
    - any preview check its description lists has passed, or the owner has answered for one that couldn't run, as [Verifying work](verifying-work.md) says;
-   - any review round has ended, as step 5 says;
+   - each [round](reviewing-work.md#review-rounds) it gets has run, and ended as step 5 says;
+     - Wrong: marking it ready before its first round has started.
    - every item under "For the owner to confirm" has been answered.
 
    ```bash

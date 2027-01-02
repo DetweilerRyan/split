@@ -149,7 +149,7 @@ Why [coordinating work](coordinating-work.md) says what it does. Read this only 
   - **Why the coordinator:** "Role-Declared Context Mode: Where the Inherit Decision Lives" ([agentpatterns.ai](https://agentpatterns.ai/patterns/multi-agent/role-declared-context-mode/index.md), read on 2026-12-31) says of an agent that produces the work and also briefs its verifier: "a dispatch-time choice puts the producer in charge of its verifier's independence".
     - **Its one measurement doesn't settle it.** In the single study it cites, a fresh reviewer given the work alone wasn't significantly ahead of one also given the prompt that produced it. So the case carries this rule, and the study doesn't.
   - **Option not taken: the builder starts its own round, since it fixes the findings.** It saves the coordinator a step, and it is the case above.
-  - **Cost:** the coordinator starts one more agent for each pull request that changes code, and reads its report.
+  - **Cost:** the coordinator starts one more agent for each pull request, and reads its report.
   - **Cost:** nothing enforces the rule. Claude Code's documentation, read on 2026-12-31, says "By default, a subagent can spawn subagents of its own" ([subagents](https://code.claude.com/docs/en/sub-agents#let-subagents-spawn-their-own-subagents)).
     - **A definition can't name which types its subagent may start.** The page says such a list applies only to an agent run as the main thread. A definition can leave out the `Agent` tool.
   - **Reopen when:** a builder starts its own reviewer. Its [definition](../../.claude/agents/builder.meta.md#tools-and-model) then loses the `Agent` tool.

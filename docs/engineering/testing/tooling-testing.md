@@ -112,6 +112,8 @@ The [definition of done](../../../AGENTS.md#definition-of-done) runs the first o
   - **Give a path that a tooling test reads for itself an entry of its own, even when one of those scripts names it.** The entry then outlasts the other script's.
 - **When the command runs none for a change that could alter what a tooling test checks, run `npm run test:tooling` yourself.** Then name the path in the script.
 
+- **For a change to Markdown alone, [the definition of done](../../../AGENTS.md#a-change-to-markdown-alone) says which checks run.**
+
 Each push to `main` runs every one, as [CI](../ci.md#updating-what-ci-runs) says.
 
 ### When one fails

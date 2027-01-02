@@ -12,9 +12,12 @@ The checks are the same in both, but for [the guides that govern the diff](#the-
 A round is one review of a pull request that the session runs or asks for, by someone other than its author, such as a subagent. Your own reviews before submitting and revising aren't rounds, and neither is the owner's review. Nor is a coordinating session's check of an agent's branch: [Coordinating work](coordinating-work.md#reviewing) says who starts that branch's round.
 
 - **The session that starts a round puts the pull request back to draft, not the reviewer,** as [Draft until done](submitting-work.md#draft-until-done) says.
-- **Give a pull request that changes code a round.** Code is any file but Markdown. Wrong: skipping the round for a change to code that looks too small to need one.
-- **Give a pull request that changes only Markdown no round.**
-- **Run a second round when commits made after the first change code.** Wrong: marking a pull request ready after a revision changed its code, on the first round alone.
+- **Give every pull request a round, whatever it changes.**
+  - Wrong: skipping the round for a change to code that looks too small to need one.
+  - Wrong: marking a pull request of guides ready with no round, because it changes no code.
+- **Run a second round when commits are made after the first, whatever they change.**
+  - Wrong: marking a pull request ready after a revision changed its code, on the first round alone.
+  - Wrong: skipping the second round because the fix only reworded a rule.
   - **Run it before anyone marks the pull request ready.**
   - **Have it read the commits made after the first round, and only those.**
 - **Run no third round.**

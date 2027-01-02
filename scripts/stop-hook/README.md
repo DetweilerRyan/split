@@ -4,7 +4,7 @@
 
 ## Goal
 
-The hook gives an agent early, incremental, deterministic feedback while it works. It isn't a quality gate: the [definition of done](../../AGENTS.md#definition-of-done) is, running every check in full and failing on them.
+The hook gives an agent early, incremental, deterministic feedback while it works. It isn't a quality gate: the [definition of done](../../AGENTS.md#definition-of-done) is, running in full each check a change owes and failing on them.
 
 Hold any change to the hook to each of these:
 
