@@ -127,7 +127,9 @@ describe("vitest.config.ts's coverage and .oxcraprc.json", () => {
     const crap = spawnSync(
       process.execPath,
       [path.resolve('scripts/oxcrap/oxcrap.ts'), '--verbose'],
-      { cwd, encoding: 'utf8' },
+      // Colour off, whatever the shell sets, since this reads all that oxCrap prints. With both
+      // variables on, Node itself warns on standard error.
+      { cwd, encoding: 'utf8', env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' } },
     );
     expect({ status: crap.status, stdout: crap.stdout, stderr: crap.stderr }).toStrictEqual({
       status: 0,
