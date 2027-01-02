@@ -46,11 +46,11 @@ Don't use the GitHub Pull Requests extension's **Checkout in Worktree** (or **Ch
 
 ## What runs where
 
-The container is for editing, reviewing agents' worktrees and the quick checks. Commands that need Docker run in the sandbox instead.
+The container is for editing, reviewing agents' worktrees and the quick checks. Commands that need Docker, or the program that runs the data service, run in the sandbox instead.
 
 - **In the container:** `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run test:motion`, `npm run test:motion:changed`, `npm run test:stories`, `npm run test:stories:changed`, `npm run test:tooling`, `npm run test:tooling:changed`, `npm run oxcrap`, `npm run build`, `npm run build-storybook` and `npm run check:entry-imports`.
 - **Storybook's dev server, `npm run storybook`, runs in the sandbox,** where `sbx port publish` reaches it, as [Stories](../docs/engineering/stories.md#viewing-them) says.
-- **In the sandbox:** `npm run test:service`, which starts Liveblocks' dev server in Docker, `npm run test:e2e`, which runs the data service the sandbox's setup fetched, and `npm run lint:workflows`, which runs zizmor's and actionlint's images. `npm run test:service:changed` starts the dev server too, when it chooses a test. Open a terminal there with **Remote-SSH: Connect to Host…** and `<name>.sbx`, without reopening in the container. Agents and CI run it too.
+- **In the sandbox:** `npm run test:service`, which starts Liveblocks' dev server in Docker, and `npm run lint:workflows`, which runs zizmor's and actionlint's images. `npm run test:service:changed` starts the dev server too, when it chooses a test. `npm run test:e2e` runs there too: it needs the program that runs the data service, which the container's setup doesn't fetch. Open a terminal there with **Remote-SSH: Connect to Host…** and `<name>.sbx`, without reopening in the container. Agents and CI run it too.
 
 ## Troubleshooting
 

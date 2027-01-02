@@ -21,7 +21,7 @@ The reasons for [Service testing](service-testing.md)'s rules.
 
 - **The definition of done runs only the service tests a branch could affect,** so each kind of test `npm test` leaves out is run the same way. With none, the command starts no copy of a service.
   - **It saves little today.** On 2026-12-23, `npm run test:service` took about 3 s here: one file, 15 tests.
-  - **It doesn't free the definition of done from Docker.** The end-to-end tests and the workflow lint need it too.
+  - **It doesn't free the definition of done from Docker.** The workflow lint needs it too.
   - **Option not taken: every service test for every branch.** It's cheap while there's one service. With a second, on [#448](https://github.com/DetweilerRyan/split/pull/448), they took 29 s on 2026-12-23.
 - **It chooses as [motion tests and stories](motion-testing.meta.md#run-only-for-a-change-that-could-affect-them) are chosen,** by what each test loads, through the same code. No folder is left out: a service test checks what its module sends, wherever that's worked out.
 - **What runs every service test:**
@@ -35,7 +35,7 @@ The reasons for [Service testing](service-testing.md)'s rules.
   - **A service whose copy changes with no change here.** Liveblocks' image is pinned by digest.
   - **Node's own version,** whose `fetch` the Liveblocks client sends with.
   - **A package outside the list.**
-- **Each CI run runs every service test,** one for a pull request too. It catches what choosing misses, and costs seconds there: the job already runs the service for the end-to-end tests.
+- **Each CI run runs every service test,** one for a pull request too. It catches what choosing misses, and costs seconds there: the job already runs their service.
   - **Cost:** a pull request without the `ci` label gets no CI run, so nothing runs every service test until the push to `main`.
   - **Option not taken: the chosen ones on a pull request,** as for motion tests and stories. That needs the job to fetch all of the repository's history to find the merge base, to save about 3 s.
   - **Reopen when:** the service tests take long enough in CI to matter.
@@ -49,6 +49,8 @@ The reasons for [Service testing](service-testing.md)'s rules.
 
 - **A port Docker picks:** Vitest doesn't run its teardown when a run is interrupted, so the container stays. On a fixed port, it then blocked every later run, as the second review of #242 found. Two runs at once, such as from two worktrees, don't collide either.
 - **Fixed keys only:** the dev server accepts only `sk_localdev`, and a real key never enters a sandbox ([Sandbox secrets](../../sandbox/secrets.md)).
+- **The dev server runs with `--init`:** without it, the server is the container's process 1, which ignores the stop signal, so the container outlives the run.
+- **The dev server runs from its image, not `npx liveblocks dev`:** the CLI needs Bun, which on 2026-12-03 neither the sandbox nor CI's Playwright image had.
 - **A timeout needs a server that never answers.** The dev server answers at once, so it can't show one.
 
 ## What the local copy doesn't show
