@@ -253,8 +253,8 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   ```
 
 - **Move the app's own timers on a fake clock in a motion test, if the test needs to,** such as a notice that shows after 5 s, while animations play on real time. Pass the scheduler to each helper that takes one, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) says.
-  - **Leave the app's tap guard on real time,** as [its readme](../../../src/components/ui/tapGuard.readme.md#checking-its-hold) says.
   - Wrong: waiting 5 s of real time in a motion test for a notice that has no animation to check.
+  - **Leave the app's tap guard on real time,** as [its readme](../../../src/components/ui/tapGuard.readme.md#checking-its-hold) says.
   - **Move the clock, or scroll, only once the page has handled the input before it.** `cdp()` answers once Chromium has taken a touch, which can be before the page's passive listeners have run, so a timer the touch starts may not exist yet when the clock moves. Send a finger's touches through a helper that waits for the page to handle each, as `putAFingerOn`, `wiggleTheFinger` and `liftTheFinger` in [`pageRest.page.testing.ts`](../../../src/components/ui/page-rest/pageRest.page.testing.ts) do.
   - Wrong: `await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })`, then `clock.advance(150)`.
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
