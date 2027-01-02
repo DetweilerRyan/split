@@ -11,10 +11,10 @@
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases: no enums,
 // namespaces or parameter properties.
 
-import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+
+import { type Use, usesOf } from './importers.ts';
 
 /** The folders that hold only shared code, from the repository root. */
 export const SHARED_FOLDERS: readonly string[] = ['src/components', 'src/hooks'];
@@ -29,11 +29,6 @@ export const PRIMITIVES_FOLDER = 'src/components/ui';
 export function isPrimitive(file: string): boolean {
   return file.startsWith(`${PRIMITIVES_FOLDER}/`);
 }
-
-/** A module in a shared folder, and the files that import it, by path from the root. */
-export type Use = { readonly file: string; readonly importers: readonly string[] };
-
-const revDep = fileURLToPath(new URL('../node_modules/.bin/rev-dep', import.meta.url));
 
 /**
  * Whether a file is a test or a test helper, as docs/engineering/testing/testing-conventions.md
@@ -96,39 +91,13 @@ function checkedFiles(root: string): readonly string[] {
   });
 }
 
-/** The files that import `file`, from rev-dep, or its error when it can't say. */
-function importersOf(
-  file: string,
-): { readonly importers: readonly string[] } | { readonly error: string } {
-  const result = spawnSync(revDep, ['imported-by', '--file', file], {
-    encoding: 'utf8',
-    env: { ...process.env, NO_COLOR: '1' },
-  });
-  if (result.status !== 0) {
-    const output = `${result.stdout}${result.stderr}`.trim();
-    return {
-      error: output !== '' ? output : `rev-dep exited with ${result.status ?? result.signal}.`,
-    };
-  }
-  return {
-    importers: result.stdout
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean),
-  };
-}
-
 function run(): number {
-  const uses: Use[] = [];
-  for (const file of checkedFiles(process.cwd())) {
-    const found = importersOf(file);
-    if ('error' in found) {
-      console.error(`rev-dep couldn't list the importers of ${file}:\n${found.error}`);
-      return 1;
-    }
-    uses.push({ file, importers: found.importers });
+  const found = usesOf(checkedFiles(process.cwd()));
+  if ('error' in found) {
+    console.error(found.error);
+    return 1;
   }
-  const errors = problems(uses);
+  const errors = problems(found.uses);
   for (const error of errors) console.error(error);
   if (errors.length > 0) return 1;
   console.log(
