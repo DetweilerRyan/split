@@ -72,12 +72,13 @@ function inBrowsers(test: {
   return {
     extends: true,
     // There is no `process` in the browser. Next replaces each `process.env.NEXT_PUBLIC_*` the
-    // app reads with its value when it builds, so the room's composition root, which reads one,
-    // can be imported here, as if built with none set: Liveblocks' own server.
+    // app reads with its value when it builds, so the room's composition root, which reads two,
+    // can run here, as if built with none set: Liveblocks' own server, and the tap guard on.
     // The home page renders on the server, where Vercel sets the production host; unset, it
     // shows a local build's MCP address.
     define: {
       'process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL': 'undefined',
+      'process.env.NEXT_PUBLIC_TAP_GUARD': 'undefined',
       'process.env.VERCEL_PROJECT_PRODUCTION_URL': 'undefined',
     },
     // Logs each request the test server fails, so a test file that fails to import says why (#227).
