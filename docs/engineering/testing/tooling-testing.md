@@ -104,10 +104,9 @@ The [definition of done](../../../AGENTS.md#definition-of-done) runs the first o
 | `npm run test:tooling:changed` | `npm run test:tooling`, then `npm run oxcrap:tooling`, when this branch changes a path they depend on, uncommitted changes included. Otherwise neither, and it says so. |
 | `npm run test:tooling`         | Every tooling test in the two Vitest projects, then oxCrap's features.                                                                                                  |
 
-- **The first runs every tooling test or none.** [Its script](../../../scripts/tooling-tests.ts) lists the paths they depend on. A change to a listed file, or to any file in a listed folder, runs them all. So does a change to a file that one of its `shared` files loads.
+- **The first runs every tooling test or none.** [Its script](../../../scripts/tooling-tests.ts) lists the paths they depend on. A change to a listed file, or to any file in a listed folder, runs them all.
   - Wrong: `npm run test:tooling` as the definition of done's check of a change to the app's code alone.
 - **When a tooling test starts reading a file outside those paths, name the file in the script's `sharedPaths`,** in the same pull request. A test reads a file when it imports it, runs it as its subject, or checks that it exists.
-  - **Name it in `shared` when a change to what it loads counts too,** such as a module that a tooling test runs, which breaks with any file it imports.
   - **A path in the stop hook's `TOOLING` needs no entry of its own.** The script takes that list whole.
   - **Nor does a path read only because the motion tests', stories' or service tests' script names it.** The script takes those lists too.
   - **Give a path that a tooling test reads for itself an entry of its own, even when one of those scripts names it.** The entry then outlasts the other script's.

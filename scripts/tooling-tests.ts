@@ -19,8 +19,9 @@ export const TOOLING_TESTS: Suite = {
   // None is chosen on its own. A real test runs its module as a program, and reads files it doesn't
   // import, so what a test loads can't say which tests a change needs.
   isTest: () => false,
-  // The app's test that vitest.config.ts's real test runs, which fails with any file it loads.
-  shared: ['src/utils/retainedCache.test.ts'],
+  // None. A tooling test runs its subject on a fixture of its own, so none fails with what a file
+  // of the app's loads.
+  shared: [],
   // A file below counts for itself, not for what it loads. Each is named for what a tooling test
   // does with that file, and the app's code it loads is no part of that.
   sharedPaths: [

@@ -38,17 +38,18 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
 - **The command runs oxCrap's score of itself after the tests, and the definition of done's CRAP row scores the app alone.** The score reads the coverage report the tooling's unit tests write. [oxCrap's sidecar](../../../scripts/oxcrap/oxcrap.meta.md#oxcrap-scores-itself) has the reasons, and the two options not taken.
 - **The paths are written once, in the script.** CI's `Tooling tests` job had a list of its own, in a shell step. On 2027-01-01 that list named `oxlintrc.real.test.ts`, and the stop hook's `TOOLING` didn't. **(evidence)**
   - **The script takes the stop hook's `TOOLING` whole.** That list is the tooling's own files, which a stop lints and tests file by file.
-  - **The stop hook's list stays the shorter one.** The script's other paths are files a tooling test reads without owning: the lockfile, the app's config and setup, one of its tests, and CI's workflow. A stop that changes one has no tooling test to name for it, and the hook's `APP` already watches most.
+  - **The stop hook's list stays the shorter one.** The script's other paths are files a tooling test reads without owning: the lockfile, the app's config and setup, and CI's workflow. A stop that changes one has no tooling test to name for it, and the hook's `APP` already watches most.
   - **The script takes the paths the other three suites' scripts name.** A real test of each checks that every path it names exists. Of the 38 pull requests above that changed a path, two changed only one of these.
-  - **A path counts for itself, not for what it loads,** unlike those suites' `shared` files. On 2027-01-02, `next.config.ts` loaded `src/env.ts`, which no tooling test read.
-  - **The app's test that `vitest.config.real` runs is the exception, and is followed through its imports.** That test fails with any file it loads. On 2027-01-02 it loaded four, one of them through a helper.
-    - **Reopen when:** `vitest.config.real` runs a fixture of its own ([#557](https://github.com/DetweilerRyan/split/issues/557)). The entry then goes.
+  - **A path counts for itself, not for what it loads,** unlike those suites' `shared` files, so the script's own `shared` is empty. On 2027-01-02, `next.config.ts` loaded `src/env.ts`, which no tooling test read.
+    - **Why:** [real testing](real-testing.md#test-data) has a test give its subject a fixture, so no tooling test should fail with the app's code.
+    - **Option not taken: an app test as a tooling test's data, named in `shared` and followed through its imports.** A change to that test, or to a file it loads, can then fail a tooling test it has nothing to do with ([#557](https://github.com/DetweilerRyan/split/issues/557)).
+    - **Reopen when:** a tooling test's subject loads a file outside the named paths.
   - **A path that a tooling test reads for itself has an entry of its own, though another suite's script names it.** On 2027-01-02, `typecheck.real` read `tsconfig.json`, which the motion tests' script named for a reason of its own.
     - **Cost:** while the other script names the path, no test fails without that entry.
   - **Any change to `package-lock.json` runs them all,** where the other suites list packages. The tooling tests run most of the tools the repository installs.
   - **A real test checks that the script names every test file the two Vitest configs run.** Nothing checks the other files a test reads.
 - **What it misses:** each of these can change what a tooling test sees, and runs none.
-  - **A file a tooling test reads that the script doesn't name.** A list kept by hand falls behind: CI's had missed the app's `.oxcraprc.json` and the app test that `vitest.config.real` runs, both named on 2027-01-02. **(evidence)**
+  - **A file a tooling test reads that the script doesn't name.** A list kept by hand falls behind: on 2027-01-02, CI's had missed the app's `.oxcraprc.json`, and an app test that `vitest.config.real` then ran. **(evidence)**
   - **A new test in the app.** On 2027-01-02, `motion-tests.real`, `story-tests.real` and `service-tests.real` each compared the app's tests of their kind with those Vitest lists.
   - **Node's own version, and the machine's programs,** such as git and Docker.
 - **Each push to `main` runs every one,** which catches what the list misses. [CI's sidecar](../ci.meta.md#the-toolings-real-tests-in-their-own-job) says what a pull request's run does.
