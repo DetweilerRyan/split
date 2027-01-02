@@ -147,13 +147,12 @@ describe('what runs every tooling test', { timeout: 60_000 }, () => {
     expect(named.filter((path) => !existsSync(path))).toStrictEqual([]);
   });
 
-  // The app's test that vitest.config.ts's real test runs. Its imports are followed, so the script
-  // needn't list what it loads.
-  it('follows the imports of the app’s test that vitest.config.ts’s real test runs', () => {
-    const [followed, ...others] = TOOLING_TESTS.shared;
+  // vitest.config.ts's real test runs one test of the app's, which fails with any file it loads.
+  // `shared` follows a file's imports, as the unit test and the program's test above check.
+  it('names in `shared` the app’s test that vitest.config.ts’s real test runs', () => {
+    const run = /'(src\/[^']+\.test\.ts)'/.exec(readFileSync('vitest.config.real.test.ts', 'utf8'));
 
-    expect(others).toStrictEqual([]);
-    expect(readFileSync('vitest.config.real.test.ts', 'utf8')).toContain(`'${followed ?? ''}',`);
+    expect(TOOLING_TESTS.shared).toContain(run?.[1]);
   });
 
   it('names every test file the tooling’s Vitest configs run', () => {
