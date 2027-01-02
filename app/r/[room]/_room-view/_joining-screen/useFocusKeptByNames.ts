@@ -16,9 +16,9 @@ export function useFocusKeptByNames() {
   const focusWent = useRef(false);
 
   // React cleans up a ref just before it takes the element off the page, the last moment the
-  // element can still be seen to have focus. They ask for the active element, since `:focus` matches
-  // nothing while the page is behind another tab or window. No test here can show that: Playwright
-  // has every page act as if it's in front.
+  // element can still be seen to have focus. Both cleanups ask for the active element, since
+  // `:focus` matches nothing while the page is behind another tab or window. No test here shows
+  // that: Playwright has every page act as if it's in front.
   const nameRef = useCallback(
     // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- React's type for a ref on a row takes only the row's own element type.
     (row: HTMLLIElement) => () => {
