@@ -1,7 +1,8 @@
 import { ConvexHttpClient } from 'convex/browser';
-import { ConvexError } from 'convex/values';
+import { ConvexError, type Value, convexToJson } from 'convex/values';
 
 import type { RoomId } from '@/domain/room/roomId';
+import { quoted } from '@/utils/quoted';
 
 import { api } from '../../../convex/_generated/api';
 
@@ -15,6 +16,9 @@ export type ConvexRoomHostDeps = {
   /** What sends a request, as the platform's `fetch` does. */
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the platform's own types, which the rule doesn't take as readonly.
   readonly fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+};
+
+export type ConvexRoomHostConfig = {
   /** How long one call may take, in milliseconds, before it's given up. */
   readonly callWithinMs: number;
 };
@@ -27,13 +31,29 @@ export class RoomHostNotSetUpError extends Error {
   override readonly name = 'RoomHostNotSetUpError';
 }
 
+/** Whether `error` is a refusal: what Convex's client throws for a function's `ConvexError`. */
+function isRefusal(error: unknown): error is ConvexError<Value> {
+  return error instanceof ConvexError;
+}
+
+/**
+ * What a refusal carries, as text: a code as it is, since a function in `convex/` refuses with
+ * one, and anything else as the JSON Convex writes it as.
+ */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- Convex's own type, which the rule doesn't take as readonly.
+function refusalText(data: Value): string {
+  return typeof data === 'string' ? data : JSON.stringify(convexToJson(data));
+}
+
 /**
  * Why a write failed, in words fit for whoever called the tool. What Convex's client throws can
  * hold the service's whole response, so it goes on only as the cause.
  */
 function failure(error: unknown): Error {
-  if (error instanceof ConvexError) {
-    return new Error(`The data service refused the room: ${String(error.data)}`, { cause: error });
+  if (isRefusal(error)) {
+    return new Error(`The data service refused the room: ${quoted(refusalText(error.data))}`, {
+      cause: error,
+    });
   }
   if (error instanceof Error && error.name === 'TimeoutError') {
     return new Error('The data service took too long to answer', { cause: error });
@@ -46,7 +66,10 @@ function failure(error: unknown): Error {
  * Convex's HTTP client sends its mutations one after another, so sharing one would make each
  * request wait for the others'.
  */
-export function convexRoomHost({ readUrl, fetch: send, callWithinMs }: ConvexRoomHostDeps) {
+export function convexRoomHost(
+  { readUrl, fetch: send }: ConvexRoomHostDeps,
+  { callWithinMs }: ConvexRoomHostConfig,
+) {
   function client(): ConvexHttpClient {
     try {
       return new ConvexHttpClient(readUrl(), {

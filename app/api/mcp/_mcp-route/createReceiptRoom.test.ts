@@ -1,4 +1,4 @@
-import { assert, describe, expect, it } from 'vitest';
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { type ReceiptSeed, receiptSeedSchema } from '@/domain/receipt/receiptSeed';
@@ -16,6 +16,12 @@ import {
 } from './createReceiptRoom';
 
 const origin = 'https://split.example';
+const route = {
+  path: '/api/mcp',
+  routePath: '/api/mcp',
+  routeType: 'route',
+  method: 'POST',
+} as const;
 const uuids = ['3f2b1c4d-1111-4222-8333-444455556666', '9a8b7c6d-5555-4666-9777-888899990000'];
 
 /** A fake UUID source, giving `uuids` one per call, in turn. */
@@ -76,6 +82,26 @@ function fakeProvisioner(refusals: Refusals = {}) {
   return { docs, provisioner };
 }
 
+/**
+ * What `console.error` is called with for the rest of the test, each call's arguments in turn. It
+ * keeps the lines out of the run's output, and puts `console.error` back when the test ends.
+ */
+function errorLog(): readonly (readonly unknown[])[] {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  onTestFinished(() => {
+    error.mockRestore();
+  });
+  return error.mock.calls;
+}
+
+/** Each line `console.error` was called with, parsed as JSON: one line to a call. */
+function loggedLines(calls: readonly (readonly unknown[])[]): readonly unknown[] {
+  return calls.map(([line]) => {
+    expect(typeof line === 'string' && !line.includes('\n')).toBe(true);
+    return JSON.parse(String(line)) as unknown;
+  });
+}
+
 describe("the tool's output schema", () => {
   // The agent reads the description to know what it may do with the link and who it may share it with.
   it('tells the agent that anyone with the link can open it and claim items', () => {
@@ -109,6 +135,7 @@ describe('creating a receipt room', () => {
       { provisioner, randomUUID: aUUID },
       origin,
       seedUpdate(seed, personIdsInTurn()),
+      route,
     );
     const [room] = [...docs];
     assert(room !== undefined && docs.size === 1, 'one room was created');
@@ -141,11 +168,13 @@ describe('creating a receipt room', () => {
       { provisioner, randomUUID },
       origin,
       seedUpdate(seed, personIdsInTurn()),
+      route,
     );
     const second = await createReceiptRoom(
       { provisioner, randomUUID },
       origin,
       seedUpdate(seed, personIdsInTurn()),
+      route,
     );
 
     expect(first.isError).toBeUndefined();
@@ -169,6 +198,7 @@ describe('creating a receipt room', () => {
       { provisioner, randomUUID: aUUID },
       origin,
       seedUpdate(own, personIdsInTurn()),
+      route,
     );
     const [doc] = [...docs.values()];
     assert(doc !== undefined && docs.size === 1, 'one room was created');
@@ -185,6 +215,7 @@ describe('creating a receipt room', () => {
   });
 
   it("answers with an error, and makes no room, when the server can't open Liveblocks", async () => {
+    errorLog();
     const { docs, provisioner } = fakeProvisioner({
       create: new ServerNotSetUpError('LIVEBLOCKS_SECRET_KEY must be a Liveblocks secret key.'),
     });
@@ -194,6 +225,7 @@ describe('creating a receipt room', () => {
         { provisioner, randomUUID: aUUID },
         origin,
         seedUpdate(seed, personIdsInTurn()),
+        route,
       ),
     ).toStrictEqual({
       isError: true,
@@ -208,6 +240,7 @@ describe('creating a receipt room', () => {
   });
 
   it('answers with a setup error, and makes no room, when Liveblocks refuses the secret key', async () => {
+    errorLog();
     const { docs, provisioner } = fakeProvisioner({
       create: new ServerNotSetUpError(
         'Liveblocks refused LIVEBLOCKS_SECRET_KEY: Liveblocks answered "403" with "Invalid secret key".',
@@ -219,6 +252,7 @@ describe('creating a receipt room', () => {
         { provisioner, randomUUID: aUUID },
         origin,
         seedUpdate(seed, personIdsInTurn()),
+        route,
       ),
     ).toStrictEqual({
       isError: true,
@@ -233,6 +267,7 @@ describe('creating a receipt room', () => {
   });
 
   it('answers with an error when Liveblocks refuses to create the room', async () => {
+    errorLog();
     const { docs, provisioner } = fakeProvisioner({ create: 'Service unavailable' });
 
     expect(
@@ -240,6 +275,7 @@ describe('creating a receipt room', () => {
         { provisioner, randomUUID: aUUID },
         origin,
         seedUpdate(seed, personIdsInTurn()),
+        route,
       ),
     ).toStrictEqual({
       isError: true,
@@ -254,6 +290,7 @@ describe('creating a receipt room', () => {
   });
 
   it('adds no second full stop to a reason that already ends a sentence', async () => {
+    errorLog();
     const { provisioner } = fakeProvisioner({
       create: 'Liveblocks answered "409" with "Room exists".',
     });
@@ -263,6 +300,7 @@ describe('creating a receipt room', () => {
         { provisioner, randomUUID: aUUID },
         origin,
         seedUpdate(seed, personIdsInTurn()),
+        route,
       ),
     ).toStrictEqual({
       isError: true,
@@ -276,6 +314,7 @@ describe('creating a receipt room', () => {
   });
 
   it('deletes the room, and answers with an error, when creating it times out after Liveblocks made it', async () => {
+    errorLog();
     const { docs, provisioner } = fakeProvisioner();
     const timingOut: RoomHost = {
       ...provisioner,
@@ -294,6 +333,7 @@ describe('creating a receipt room', () => {
         { provisioner: timingOut, randomUUID: aUUID },
         origin,
         seedUpdate(seed, personIdsInTurn()),
+        route,
       ),
     ).toStrictEqual({
       isError: true,
@@ -308,6 +348,7 @@ describe('creating a receipt room', () => {
   });
 
   it('deletes the new room, and answers with an error, when the receipt cannot be written into it', async () => {
+    errorLog();
     const { docs, provisioner } = fakeProvisioner({ write: 'Request timed out' });
 
     expect(
@@ -315,6 +356,7 @@ describe('creating a receipt room', () => {
         { provisioner, randomUUID: aUUID },
         origin,
         seedUpdate(seed, personIdsInTurn()),
+        route,
       ),
     ).toStrictEqual({
       isError: true,
@@ -329,6 +371,7 @@ describe('creating a receipt room', () => {
   });
 
   it('names the room it leaves behind when the write and the delete both fail', async () => {
+    errorLog();
     const { docs, provisioner } = fakeProvisioner({
       write: 'Request timed out',
       delete: 'Forbidden',
@@ -338,6 +381,7 @@ describe('creating a receipt room', () => {
       { provisioner, randomUUID: aUUID },
       origin,
       seedUpdate(seed, personIdsInTurn()),
+      route,
     );
     const [roomId] = [...docs.keys()];
     expect(result).toStrictEqual({
@@ -349,5 +393,111 @@ describe('creating a receipt room', () => {
         },
       ],
     });
+  });
+
+  it('logs nothing when it makes the room', async () => {
+    const logged = errorLog();
+    const { provisioner } = fakeProvisioner();
+
+    await createReceiptRoom(
+      { provisioner, randomUUID: aUUID },
+      origin,
+      seedUpdate(seed, personIdsInTurn()),
+      route,
+    );
+
+    expect(logged).toStrictEqual([]);
+  });
+
+  it('logs the error a write failed with, as one line, with what it wraps, the route and the room', async () => {
+    const logged = errorLog();
+    // As the room host rejects: a sentence for the tool's caller, over what the service answered.
+    const failed = new Error('The data service failed', {
+      cause: new Error('<html>502 from a proxy</html>'),
+    });
+    const { provisioner } = fakeProvisioner({ write: failed });
+
+    const result = await createReceiptRoom(
+      { provisioner, randomUUID: aUUID },
+      origin,
+      seedUpdate(seed, personIdsInTurn()),
+      route,
+    );
+
+    expect(result.content).toStrictEqual([
+      {
+        type: 'text',
+        text: "The receipt could not be written into a new room: The data service failed. No link was made. Try again in a minute; if it keeps failing, tell the user SplitSmart can't create rooms right now.",
+      },
+    ]);
+    expect(loggedLines(logged)).toMatchObject([
+      {
+        name: 'Error',
+        message: 'The data service failed',
+        causes: [{ name: 'Error', message: '<html>502 from a proxy</html>' }],
+        ...route,
+        details: { roomId: `urn:split:room:${aUUID()}` },
+      },
+    ]);
+  });
+
+  it("logs why the server isn't set up, with the route and the room it would have made", async () => {
+    const logged = errorLog();
+    const { provisioner } = fakeProvisioner({
+      create: new ServerNotSetUpError("NEXT_PUBLIC_CONVEX_URL must be the data service's URL."),
+    });
+
+    await createReceiptRoom(
+      { provisioner, randomUUID: aUUID },
+      origin,
+      seedUpdate(seed, personIdsInTurn()),
+      route,
+    );
+
+    expect(loggedLines(logged)).toMatchObject([
+      {
+        name: 'ServerNotSetUpError',
+        message: "NEXT_PUBLIC_CONVEX_URL must be the data service's URL.",
+        ...route,
+        details: { roomId: `urn:split:room:${aUUID()}` },
+      },
+    ]);
+  });
+
+  it('logs the error creating the room failed with, when that is no fault of setup', async () => {
+    const logged = errorLog();
+    const { provisioner } = fakeProvisioner({ create: 'Service unavailable' });
+
+    await createReceiptRoom(
+      { provisioner, randomUUID: aUUID },
+      origin,
+      seedUpdate(seed, personIdsInTurn()),
+      route,
+    );
+
+    expect(loggedLines(logged)).toMatchObject([
+      {
+        message: 'Service unavailable',
+        ...route,
+        details: { roomId: `urn:split:room:${aUUID()}` },
+      },
+    ]);
+  });
+
+  it("logs both errors, the write's first, when the write and the delete both fail", async () => {
+    const logged = errorLog();
+    const { provisioner } = fakeProvisioner({ write: 'Request timed out', delete: 'Forbidden' });
+
+    await createReceiptRoom(
+      { provisioner, randomUUID: aUUID },
+      origin,
+      seedUpdate(seed, personIdsInTurn()),
+      route,
+    );
+
+    expect(loggedLines(logged)).toMatchObject([
+      { message: 'Request timed out', details: { roomId: `urn:split:room:${aUUID()}` } },
+      { message: 'Forbidden', details: { roomId: `urn:split:room:${aUUID()}` } },
+    ]);
   });
 });
