@@ -23,7 +23,7 @@ The page isn't at rest while:
 - a finger, a pen or a mouse's main button is down;
 - the tap one of them made may still be landing;
 - the page scrolls, until the browser says it has ended or the page hasn't moved for a while;
-- a layer marked `data-tap-layer="cover"`, such as a sheet, covers it, until that layer has gone.
+- a layer [marked as covering it](../page-layer/README.md), such as a sheet, is there, until that layer has gone.
 
 It listens to the page only while something asks.
 

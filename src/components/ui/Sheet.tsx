@@ -136,10 +136,10 @@ export function Sheet({
     >
       {/* The space above the sheet, part of the scrim; hidden from a screen reader, as above. */}
       <div aria-hidden="true" className="h-full snap-start" onClick={close} />
-      {/* The sheet itself, which the tap guard counts as covering the page under it, so nothing it
-          still covers takes a tap as it slides away (src/components/ui/tapGuard.readme.md). */}
+      {/* The sheet itself, marked as covering the page, so nothing it still covers takes a tap as it
+          slides away (src/components/ui/page-layer/README.md). */}
       <div
-        data-tap-layer="cover"
+        data-page-layer="cover"
         className="mx-auto flex max-h-[calc(100dvh-2.5rem)] w-full max-w-lg snap-end flex-col rounded-t-3xl border border-b-0 border-slate-200 bg-white shadow-2xl"
       >
         <div
@@ -360,12 +360,13 @@ function agreesToClose(discardWarning: DiscardWarning | undefined) {
 
 /**
  * Ends the sheet's modal state and slides it out of sight. `inert` lets taps through to the page
- * and keeps focus out, and the app's tap guard ignores a tap on what the panel still covers; the stylesheet's `sheet` utility keeps a leaving sheet showing, fixed in
- * front of the page, with no snapping, so nothing can stop it on its way out, such as the page
- * growing as a phone's keyboard goes. Closing the dialog returns focus to what opened it, and
- * focus goes on to `focusOnClose` at once, since the caller may take the sheet off the page before
- * the dialog's `close` event. A sheet already out of sight, as after a swipe, or one that leaves at
- * once under reduced motion, has nowhere to slide, so it's gone at once.
+ * and keeps focus out, and the panel's marker keeps what it still covers from taking one; the
+ * stylesheet's `sheet` utility keeps a leaving sheet showing, fixed in front of the page, with no
+ * snapping, so nothing can stop it on its way out, such as the page growing as a phone's keyboard
+ * goes. Closing the dialog returns focus to what opened it, and focus goes on to `focusOnClose` at
+ * once, since the caller may take the sheet off the page before the dialog's `close` event. A sheet
+ * already out of sight, as after a swipe, or one that leaves at once under reduced motion, has
+ * nowhere to slide, so it's gone at once.
  */
 function slideAway(dialog: SheetScroller, gone: () => void, focusOnClose: FocusTarget | undefined) {
   dialog.toggleAttribute(LEAVING, true);

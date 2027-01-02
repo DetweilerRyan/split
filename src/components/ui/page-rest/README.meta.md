@@ -18,5 +18,3 @@ Why [`pageRest`](README.md) is built as it is. Read this only when changing or q
 - **That wait is 1000 ms where the browser has `scrollend`,** longer than any pause within a scroll. On 2026-12-23, 150 ms ended a scroll the browser hadn't finished.
 - **It's 150 ms where the browser has none,** as Safari before 26.2. Every scroll there waits this long, so it's short.
 - **It lays nothing out as the page scrolls.** In WebKit, that turns the page's scroll anchoring off for good ([#416](https://github.com/DetweilerRyan/split/issues/416)).
-- **It finds a layer over the page by `cover`, the marker the tap guard reads.** That already means a layer over the page, and a sheet keeps it until it has gone.
-  - **Option not taken: each sheet telling the page it's up.** Every layer would need the context, and one that forgot would let rows move under it.

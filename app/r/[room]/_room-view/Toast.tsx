@@ -37,10 +37,10 @@ export const ToastContext = createContext<ToastState>({
  * rows, as app/index.css says. A sheet's isn't: a sheet holds a list's changes back while it shows,
  * and two elements with one name would stop a view transition.
  *
- * It's a notice to the app's tap guard (src/components/ui/tapGuard.readme.md), which lets taps pass
- * through it to what's underneath until it has shown its message for a while. After that, a tap on
- * it dismisses it and does nothing else. It also goes when focus lands on a control it covers, so
- * it never hides what has focus.
+ * It's marked as a notice (src/components/ui/page-layer/README.md), so taps pass through it to
+ * what's underneath until it has shown its message for a while. After that, a tap on it dismisses it
+ * and does nothing else. It also goes when focus lands on a control it covers, so it never hides
+ * what has focus.
  *
  * Only a mouse holds the message up. A tap sends the pointer in but sends it out only when the
  * person taps elsewhere, so it would hold the message indefinitely. A toast that unmounts while
@@ -78,7 +78,7 @@ export function Toast({ over }: { readonly over: 'thePage' | 'aSheet' }) {
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- A tap dismisses it, for a pointer only: from the keyboard or a screen reader it's never in the way, since it goes when focus lands beneath it, and it clears itself.
     <div
       ref={ref}
-      data-tap-layer="notice"
+      data-page-layer="notice"
       // Right-aligned and as wide as its message, but never closer than 1rem to either edge, so a
       // long message wraps inside a phone's screen. In front of the page's own layers and of a
       // sheet sliding away, which is `z-50`; an open sheet is in the browser's top layer, above it.

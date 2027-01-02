@@ -295,10 +295,10 @@ describe('a scroll of the page', () => {
 });
 
 describe('a layer that covers the page', () => {
-  /** Puts a layer on the page with the tap guard's `mark`, inside something else, as a sheet's is. */
+  /** Puts a layer on the page, marked as `mark`, inside something else, as a sheet's is. */
   function layer(mark: 'cover' | 'notice') {
     const around = document.createElement('div');
-    around.innerHTML = `<div data-tap-layer="${mark}"></div>`;
+    around.innerHTML = `<div data-page-layer="${mark}"></div>`;
     document.body.append(around);
     onTestFinished(() => around.remove());
     return around;

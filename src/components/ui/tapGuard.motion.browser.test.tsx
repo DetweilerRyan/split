@@ -152,7 +152,7 @@ function guardedAndWatched() {
 
 /** Whether a sheet that's leaving still covers the point `x`, `y`. */
 function sheetCovers(x: number, y: number) {
-  const panel = document.querySelector('[data-tap-layer="cover"]');
+  const panel = document.querySelector('[data-page-layer="cover"]');
   if (panel?.closest('[data-leaving]') === null || panel === null) return false;
   const box = panel.getBoundingClientRect();
   return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
@@ -161,7 +161,7 @@ function sheetCovers(x: number, y: number) {
 /** Whether a sheet, up or leaving, covers any of `element`, as the guard reads a cover. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
 function sheetCoversAnyOf(element: Element) {
-  const cover = document.querySelector('[data-tap-layer="cover"]')?.getBoundingClientRect();
+  const cover = document.querySelector('[data-page-layer="cover"]')?.getBoundingClientRect();
   if (cover === undefined) return false;
   const box = element.getBoundingClientRect();
   return cover.top < box.bottom && cover.bottom > box.top;
