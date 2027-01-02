@@ -28,11 +28,6 @@ export class RoomHostNotSetUpError extends Error {
 }
 
 /**
- * A room host over the data service at the URL `readUrl` gives. Each call has a client of its own:
- * Convex's HTTP client sends its mutations one after another, so sharing one would make each
- * request wait for the others'.
- */
-/**
  * Why a write failed, in words fit for whoever called the tool. What Convex's client throws can
  * hold the service's whole response, so it goes on only as the cause.
  */
@@ -46,6 +41,11 @@ function failure(error: unknown): Error {
   return new Error('The data service failed', { cause: error });
 }
 
+/**
+ * A room host over the data service at the URL `readUrl` gives. Each call has a client of its own:
+ * Convex's HTTP client sends its mutations one after another, so sharing one would make each
+ * request wait for the others'.
+ */
 export function convexRoomHost({ readUrl, fetch: send, callWithinMs }: ConvexRoomHostDeps) {
   function client(): ConvexHttpClient {
     try {

@@ -1,7 +1,7 @@
-// The servers an actor's browser may reach: the app, at the tests' base URL, and the data service,
-// the data service on this machine. Each function takes their URLs,
-// which playwright.config.ts names. e2e/screenplay/actor.ts routes everything else away, and
-// playwright.config.ts stops the browser resolving any other host and port.
+// The servers an actor's browser may reach: the app, at the tests' base URL, and the data service
+// on this machine. Each function takes their URLs, which playwright.config.ts names.
+// e2e/screenplay/actor.ts routes everything else away, and playwright.config.ts stops the browser
+// resolving any other host and port.
 
 /**
  * The `host` of each server, name and port, as the URLs Playwright's routes give: an IPv6 address
