@@ -87,7 +87,7 @@ Why [the tap guard](tapGuard.readme.md) is built as it is. Read this only when c
 
 - **A motion test runs it on real time,** so it shows what a person gets. **(house choice)** ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781358327))
   - **Option not taken: a fake clock in a motion test.** It fits only an ordinary browser test.
-- **Only the wheel test that checks the sheet scrolled is a motion test.** The other two turn the wheel with an event, and scroll at once. They check how the guard reads the person's own scroll, not how the browser scrolls.
+- **A wheel test is a motion test only when it checks that the wheel scrolled something.** Only the browser's own wheel scroll shows that, and it animates even under reduced motion. One that checks how the guard reads the person's own scroll needs no such scroll. It turns the wheel with an event and scrolls at once.
 - **A tap it should ignore is sent at once, after a check that it comes within the hold.** The guard is right to take a `userEvent.click` whose round trip outlasts the 500 ms. On 2026-12-18, beside 12 busy loops on 16 cores, four tests that tapped that way failed now and then, one of them 2 runs in 10. **(evidence)** ([#468](https://github.com/DetweilerRyan/split/issues/468))
 - **A tap part way through a slide is sent from inside the page,** to what the browser hit-tests. `userEvent`'s round trip lets the slide end first ([#428](https://github.com/DetweilerRyan/split/issues/428)).
 - **The hold is timed from a moment the guard can't have seen the control still before:**
@@ -96,20 +96,20 @@ Why [the tap guard](tapGuard.readme.md) is built as it is. Read this only when c
   - otherwise, the start of the render or the key that showed the control.
 - **Option not taken: timing from the rise's last scroll.** The guard can see the last move up to a frame before that scroll's event reaches the test. On 2026-12-18, under load, a correct guard took taps 499.9 ms after it in Chromium, and 482 ms in WebKit. **(evidence)**
 - **Option not taken: timing from the scroll before the last.** A correct guard then came 17 to 47 ms past 500 on a quiet machine, so one that held that much less passed. On 2026-12-19 a hold of 480 ms passed every motion test in WebKit. **(evidence)** ([#479](https://github.com/DetweilerRyan/split/issues/479))
-- **The test finds the guard's first reading by passing it the page's clock, wrapped to look at the page at each reading.** The guard reads its clock each time it looks at the page. Its interface doesn't promise that, so the test's comment says what to change if it stops.
-  - **It leaves out the readings made as a scroll event is handled,** where the guard only notes the time. Counted, they made each frame of a rise look still once. The start then came up to about 140 ms early in loaded runs, on 2026-12-19. **(evidence)**
+- **The test finds the guard's first reading by passing it the page's clock, wrapped to look at the page at each reading.** On 2026-12-19 the guard read its clock each time it looked at the page. Its interface doesn't promise that, so the test's comment says what to change if it stops.
+  - **It leaves out the readings made as a scroll event is handled.** On 2026-12-19 the guard only noted the time there. Counted, those readings made each frame of a rise look still once. The start then came up to about 140 ms early in loaded runs. **(evidence)**
   - **It counts a move as the guard's rules do.** A rise that stalls on a busy machine and then creeps on can then fail no correct guard.
   - **Option not taken: the guard's own record of when it last saw a control move.** It would widen the interface for a test, and the clock already shows it.
 - **The end is the first tap it takes, of taps about 4 ms apart from 60 ms before the hold ends.** None has to land at a set time, so lag alone can't fail a correct guard. On 2026-12-19 a correct guard took its first 500 to 509 ms after the start, in 3 quiet runs and 10 beside 24 busy loops, in both browsers. **(evidence)**
-  - **A tap about 300 ms in comes first.** Without it, with each long wait made 90 ms late, a hold of 200 ms passed 28 of 32 runs. With it, none of 32. **(evidence)**
+  - **A tap about 300 ms in comes first.** On 2026-12-19, without it, and with each long wait made 90 ms late, a hold of 200 ms passed 28 of 32 runs. With it, none of 32. **(evidence)**
   - **Option not taken: one tap a frame before the hold ends.** A busy machine can miss that moment.
   - **Cost:** on a busier machine the taps can come later, and a shorter hold can pass.
 - **A rise's test checks the hold's length too, not only an ignored tap.** With only a tap about 300 ms in, WebKit's test passed with a finger's move wrongly counted as the person's own scroll, on 2026-12-18. **(evidence)**
-- **The hold has a ceiling, 300 ms past its end.** Without one, a guard that held twice as long passed.
+- **The hold has a ceiling, 300 ms past its end.** On 2026-12-18, without one, a guard that held twice as long passed.
 - **The leaving-sheet test taps as the sheet is marked as leaving, before any frame of its slide.** The sheet is as inert then, so the tap goes to what's beneath it. On 2026-12-18, a tap at the first scroll that still covered the control found none in 1 of 20 loaded runs, in WebKit: the slide passed it between two frames. **(evidence)**
-  - **It doesn't prove the guard reads a cover:** the control's own wait from the dialog closing holds the tap too. The closing-sheet test proves it. **(evidence)**, from breaking the cover check by hand.
+  - **It doesn't prove the guard reads a cover:** the control's own wait from the dialog closing holds the tap too. The closing-sheet test proves it. **(evidence)**, from breaking the cover check by hand on 2026-12-18.
   - **Option not taken: skipping it in WebKit,** which [testing conventions](../../../docs/engineering/testing/testing-conventions.md#which-browsers-the-tests-run-in) don't allow for this.
-- **The closing-sheet test counts a control as uncovered once the whole of it is,** as the guard does. Counted from its middle, the guard took the tap about 100 ms later than the test expected. **(evidence)**
+- **The closing-sheet test counts a control as uncovered once the whole of it is,** as the guard does. On 2026-12-18, counted from its middle, the guard took the tap about 100 ms later than the test expected. **(evidence)**
 - **The "control by control" test holds the slide still.** Both controls' 500 ms run at once, and the first has to take a tap before the second's ends. On 2026-12-19, beside stress-ng's load in WebKit, the first took taps only 532 ms after the second's had started, in 1 of 36 tries. **(evidence)**
 
 ## A press

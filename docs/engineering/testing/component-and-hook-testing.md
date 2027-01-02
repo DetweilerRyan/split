@@ -130,6 +130,7 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
   ```
 
 - **Drive the app's tap guard on a fake scheduler in a test of this kind,** as [its readme](../../../src/components/ui/tapGuard.readme.md#in-a-test) says.
+  - **In a composition root's test, use the guard the root installs,** as [How the conventions apply](#how-the-conventions-apply) says.
 - **Keep actions, such as clicks, outside the assertion.** Pausing animations is an action too: wait for them to start, then pause them after the wait.
 - **Assert absence with `await expect.element(locator).not.toBeInTheDocument()`.**
 - **Don't wrap calls in React's `act`.** `vitest-browser-react` wraps rendering in `act`, and `expect.element` retries until React has updated. The one exception is the `act` that `renderHook` returns, which you use to call a hook's own functions.
