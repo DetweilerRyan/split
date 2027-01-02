@@ -7,7 +7,7 @@ import { api } from '../../../../convex/_generated/api';
 // Binds a room's sync to the functions in convex/rooms.ts, through Convex's client, for the
 // room's composition root. It says what it gives in its own terms, since only a root imports
 // src/sync/: the root passes each to the room's sync, which takes exactly these shapes.
-// convexRoom.meta.md has the reasons.
+// convexRoom.meta.md has the reasons; read it only when changing or questioning this file.
 
 /**
  * What this reads of Convex's client, written out here, since only a composition root imports
@@ -91,8 +91,10 @@ export function convexRoomDocServer(
         await client.mutation(api.rooms.push, { roomId, update: update.slice().buffer });
         return { kind: 'taken' };
       } catch (error) {
-        // A `ConvexError` is the function's own refusal, with its code. Anything else is a call
-        // that failed: Convex's limits, a deploy under way, or a fault of the function's.
+        // A `ConvexError` is the function's own refusal, with its code. Anything else is another
+        // error the server answered the call with, such as one the function threw. A call the
+        // server never answered doesn't come here: Convex's client sends it again once it
+        // reconnects.
         if (error instanceof ConvexError) return { kind: 'refused', reason: error };
         throw error;
       }
