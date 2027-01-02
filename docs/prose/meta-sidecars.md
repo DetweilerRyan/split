@@ -90,7 +90,7 @@ A meta sidecar is the `.meta.md` file beside a document, a module, a config file
   - **Say there to read it only when changing or questioning the file.**
 - **Link a module with a [usage document](single-source-of-truth.md#a-modules-usage-document) to that instead.**
   - **Link the sidecar from the usage document.**
-- **Give a sidecar no index row, and no link from `AGENTS.md`.** The index points to instructions; the sidecar is for whoever changes them.
+- **Give a sidecar no index row, and no link from `AGENTS.md` but the one to its own sidecar.** The index points to instructions; the sidecar is for whoever changes them.
 
 ## Changing this document
 

@@ -32,6 +32,7 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
 - **The definition of done runs the tooling tests only for a branch that changes a path they depend on.** They check the repository's own tools, which a change to the app's code can't break, and they were its longest check.
   - **What it saves:** on 2027-01-02, in the sandbox, `npm run test:tooling` took 66 s of the definition of done's 193 s, a third. The unit tests took 4 s of that, the real tests 59 s and oxCrap's features 3 s. **(evidence)**
   - **How often:** of the 60 pull requests merged last by 2027-01-01, 22 changed no such path, by the files GitHub lists for each. **(evidence)**
+  - **A branch of Markdown alone runs none, whichever path it changes.** The definition of done doesn't run the command for one. On 2027-01-02 the script ran every test for a document under `scripts/`, and one test read one. [Its sidecar](../../../AGENTS.meta.md#a-change-to-markdown-alone) has the reasons.
   - **Cost:** a change that breaks a tooling test through a path the script doesn't name passes the definition of done. The next push to `main` finds it, after the merge.
 - **Every tooling test or none, by a list of paths.** A real test runs its module as a program, and reads files it never imports. So what a test loads can't say which tests a change needs. [The motion tests](motion-testing.meta.md#run-only-for-a-change-that-could-affect-them), the stories and the service tests are chosen by what each loads.
   - **Option not taken: each test that loads a changed file, or is named for it.** The stop hook runs those at each stop. The definition of done is what checks a tool's change against every other tool's tests.
@@ -52,8 +53,7 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
   - **A file a tooling test reads that the script doesn't name.** A list kept by hand falls behind: on 2027-01-02, CI's had missed the app's `.oxcraprc.json`, and an app test that `vitest.config.real` then ran. **(evidence)**
   - **A new test in the app.** On 2027-01-02, `motion-tests.real`, `story-tests.real` and `service-tests.real` each compared the app's tests of their kind with those Vitest lists.
   - **Node's own version, and the machine's programs,** such as git and Docker.
-  - **A document a tooling test reads, in a change to Markdown alone.** The definition of done runs no tooling test for one, and [its sidecar](../../../AGENTS.meta.md#a-change-to-markdown-alone) says why.
-- **Each push to `main` runs every one,** which catches what the list misses. [CI's sidecar](../ci.meta.md#the-toolings-real-tests-in-their-own-job) says what a pull request's run does.
+- **Each push to `main` runs every one,** which catches what the list misses, and what a change to Markdown alone breaks. [CI's sidecar](../ci.meta.md#the-toolings-real-tests-in-their-own-job) says what a pull request's run does.
 - **Reopen when:** a break reaches `main` that naming a path couldn't have caught, or the tooling tests take too little time to matter.
 
 ## The end-to-end setup's test

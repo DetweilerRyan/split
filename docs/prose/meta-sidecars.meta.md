@@ -54,6 +54,12 @@ The reasons for [Meta sidecars](meta-sidecars.md)'s rules.
 - **An entry is brought to these rules when it's edited,** not all at once. On 2026-12-22 that would have meant rewriting 76 sidecars in one change.
   - **Cost:** older entries keep their history until someone edits them, and a new entry beside them may copy their form. The rule to write a new entry to the document is there for that.
 
+## Naming and linking
+
+- **`AGENTS.md` links its own sidecar, and no other file's.** Its rules have reasons as any document's do, and a sidecar nothing links is one nobody changing the file finds.
+  - **Option not taken: its reasons in the sidecar of a guide that points to the rule.** Someone changing `AGENTS.md` would look beside it, and find nothing.
+  - **Cost:** the link is two lines in what every session loads.
+
 ## Trusting the file over its sidecar
 
 - **[`AGENTS.md`](../../AGENTS.md) says to trust the file where the two disagree on what it does.** A sidecar is right only about why. The October 2026 study above found one sentence giving the code precedence raised code-following from 4.2% to 91.4%.

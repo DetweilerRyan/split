@@ -74,14 +74,15 @@ In a Docker Sandbox, wait until `~/.cache/splitsmart-kit.log` says `SplitSmart s
 ### A change to Markdown alone
 
 - **Run only Lint and Formatting for a change to Markdown alone.** Wrong: running the tests and the builds for a pull request of two guides, to be safe.
-- **A change is to Markdown alone when every file its branch changes is named `*.md`,** in any folder. On that branch, this prints nothing:
+- **A change is to Markdown alone when every file its branch changes is named `*.md`,** in any folder. Count the files not yet committed too. On that branch, these then print nothing:
 
   ```bash
   git fetch origin main
-  git diff --name-only origin/main...HEAD -- ':!*.md'
+  git diff --name-only origin/main...HEAD -- ':!*.md'   # in the branch's commits
+  git status --short -- ':!*.md'                        # not committed yet
   ```
 
-- **Run every check when it prints a file.** Wrong: running only Lint and Formatting for a guide and a comment in the script it names.
+- **Run every check when either prints a file.** Wrong: running only Lint and Formatting for a guide and a comment in the script it names.
 
 ## Changing this document
 
