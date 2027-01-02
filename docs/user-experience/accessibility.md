@@ -52,6 +52,8 @@ Serves [_Accessibility_](design-principles.md#8-accessibility-everything-works-b
   - **Move it to the list's heading where one press on the next row would do the wrong thing.**
     - Wrong: moving it to the next coat in a cloakroom's list, where Enter hands that coat over.
   - **When the list is left empty, move it to what the empty list says.**
+- **When someone else's first row replaces what an empty list says, move focus from those words to the list's heading.**
+  - Wrong: letting focus fall to the page when the first coat arrives and the words that had focus go.
 - **Make an undo snackbar's Undo reachable by keyboard and screen reader** without moving focus to it.
 
 ## Checking

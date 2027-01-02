@@ -55,6 +55,8 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
   - **Option not taken: leave focus alone, since someone else made the change.** The browser then drops it to the page's body, and a keyboard or screen reader user loses their place. The review of [#525](https://github.com/DetweilerRyan/split/pull/525) found this in Chromium and WebKit on 2026-12-23 ([#526](https://github.com/DetweilerRyan/split/issues/526)).
   - **Option not taken: always the next row.** It's the usual answer after a person's own deletion, but here they didn't ask for the change, and may be about to press.
   - **Cost:** each new list whose rows take focus needs the choice made, and a test of it.
+- **Focus follows the words of an empty list to the heading that replaces them.** The words have focus only because the last row went while it had focus. Dropping focus as someone joins would lose the place that first move kept.
+  - **Option not taken: move focus only for a removal.** It's a simpler rule to state, but what matters to the person is that what had focus has gone, whichever change took it.
 
 ## Checking
 

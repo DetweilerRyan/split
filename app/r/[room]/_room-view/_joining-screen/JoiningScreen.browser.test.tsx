@@ -493,7 +493,7 @@ describe('JoiningScreen', () => {
     expect(pageBox.scrollWidth).toBeLessThanOrEqual(pageBox.clientWidth);
   });
 
-  describe('when someone else removes a name', () => {
+  describe('when someone else removes a name, or joins an empty list', () => {
     const headingWords = 'Or choose your name on the receipt';
     const nobodyWords = "No one's on this receipt yet, so you'll be the first.";
 
@@ -560,6 +560,28 @@ describe('JoiningScreen', () => {
       await show({ ...online, people: [], hereNow: [] });
 
       await expect.element(screen.getByText(nobodyWords)).toHaveFocus();
+    });
+
+    it("moves focus from what says no one's on the receipt to the heading when someone joins", async () => {
+      const { screen, show } = await renderScreen({ ...online, people: [bob], hereNow: [] });
+      namesOn(screen).rowOf('Bob').element().focus();
+      await show({ ...online, people: [], hereNow: [] });
+      await expect.element(screen.getByText(nobodyWords)).toHaveFocus();
+
+      await show({ ...online, people: [alice], hereNow: [] });
+
+      await expect.element(namesOn(screen).heading).toHaveFocus();
+    });
+
+    it('leaves focus in the field when someone joins an empty list', async () => {
+      const { screen, show } = await renderScreen({ ...online, people: [], hereNow: [] });
+      const field = screen.getByRole('textbox', { name: 'Your name' });
+      await userEvent.fill(field, 'Carol');
+
+      await show({ ...online, people: [alice], hereNow: [] });
+
+      await expect.element(namesOn(screen).rowOf('Alice')).toBeVisible();
+      await expect.element(field).toHaveFocus();
     });
 
     it('takes Enter on a name whose row waits to go as that name, and then moves focus to the heading', async () => {
