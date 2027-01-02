@@ -42,10 +42,12 @@ Each count below was made on 2027-01-02, in a Docker Sandbox that other work sha
   - **Not taken: the kernel's own list, `/proc/locks`.** It names only the process that took a lock. It listed `flock` alone, while a shell and a `sleep` under it held the lock too.
   - **Not taken: `statSync` with `throwIfNoEntry: false`, and no catch,** comparing each file's device and inode with the lock's. It would change how the test knows the lock, which the case didn't call for.
   - **Reopen when:** the test fails again on a process's open files.
-- **The reading has a test of its own, on the test's own process.** To list its own open files, a process opens one more, and closes it before the read. So that test meets a closed file every time, where the lock's test meets one by chance.
+- **The reading has a test of its own, on the test's own process.** Its comment says why that test meets a closed file every time, where the lock's test meets one by chance.
   - **Without the skip it failed 20 times of 20,** each with `ENOENT` on `fd/22`, and in 3 runs of 3 of its whole file. The lock's test passed in all 3.
   - **Not taken: a fake Vitest that keeps opening and closing files,** so that the lock's test fails without the skip. With one that did so 300,000 times, that test failed 5 times of 10 without the skip. The fake would gain a mode for one test, and a loop that a killed program leaves running.
-  - **Cost:** the test leans on Node listing a folder through a descriptor it then closes. Were that to change, the test would pass without meeting a closed file.
-- **A process that ends between the listing and the reads counts as holding nothing,** since each of its files then reads as closed. One that ended before the listing fails the test at the listing.
-  - **None of the three ends inside the test's 15 s unless something else is wrong.** The program that should hold the lock fails the test either way.
+  - **Cost:** the test leans on how Node lists a folder. Were that to change, the test would pass without meeting a closed file.
+- **The skip is for `ENOENT` alone, so a process that ends mid-read fails the test until it's reaped.** None of the three ends inside the test's 15 s unless something else is wrong, and failing then is the safer answer.
+  - **A killed child that Node hadn't reaped gave `EACCES`,** to the read and to the listing, 200 times of 200, 20 ms after the kill. Once reaped, it gave `ENOENT` to both, 200 times of 200. The program under `flock` is such a child of the test.
+  - **A killed `sleep` under another running program went from `EACCES` to `ENOENT` inside 1 ms,** as [the review of #561](https://github.com/DetweilerRyan/split/pull/561#discussion_r5120291138) measured. Of 200 reads 50 µs after the kill, 198 gave `EACCES`. Of 200 at 200 µs, 194 gave `ENOENT`, and at 1 ms all 200. The two fakes are such processes.
+  - **So only a process reaped between the listing and a read counts as holding nothing.** One reaped before the listing fails the test at the listing.
   - **Not taken: a look at the process after the reads,** to tell one that ended from one that closed a file. It guards a case the test's programs can't reach alone.
