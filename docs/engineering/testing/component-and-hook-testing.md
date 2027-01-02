@@ -20,7 +20,7 @@ A test of a React component or hook, in Vitest's `browser` project, or `motion` 
 
 - **A container component's slots are its collaborators,** as [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) describes. [When a collaboration test earns its cost](collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says when a component is worth making one. [Containers](../react.md#containers) in React says how a container is written.
   - **A container's composition root,** its `.root.tsx`, gets a browser test of its own only for wiring the end-to-end tests' build turns off. The end-to-end tests run the rest of it.
-    - **Leave that wiring off in every end-to-end build, and test it only here.** Wrong: turning it back on for one scenario, or adding a second end-to-end build that has it on.
+    - **Leave that wiring off in every end-to-end build.** Wrong: turning it back on for one scenario, or adding a second end-to-end build that has it on.
     - **Render the real root in it, and check what the wiring does for a person.** Wrong: checking that the root called the wiring's function.
     - **Keep it in the `browser` project only when nothing it checks depends on how long something takes.** The root makes the app's real scheduler, so the test can't pass a fake one. When something it checks does depend on that, make it a motion test.
     - **When the wiring acts on something that moves, play an animation from the test that outlasts the test.** Reduced motion doesn't stop such an animation, so this needs no motion test. Wrong: tapping a control soon after it appears, and counting on the tap to come within 500 ms.
