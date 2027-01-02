@@ -11,6 +11,11 @@ An issue records work to do. It says what's wrong and what done looks like, and 
 - **Count a design written as an outcome, anywhere in the issue, as naming the design.** Wrong: "Done when: the two helpers are one function".
 - **Write "Done when" as outcomes,** not as a tool's count. Wrong: "none of the clones remain", which leaves no room to keep one.
 
+## Work too large for one pull request
+
+- **Plan work too large to review as one pull request as a series,** each one leaving `main` working, tracked in one issue.
+- Wrong: one pull request of 12,000 lines that replaces a service and everything that uses it.
+
 ## An issue built from a tool's findings
 
 When a tool's report is the evidence, such as a linter's or a profiler's:

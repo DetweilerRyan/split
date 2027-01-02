@@ -5,6 +5,7 @@
 Every test in this repository follows these rules, whatever its kind. They cover:
 
 - what a test checks;
+- what a test costs;
 - which project a test belongs in;
 - what a test may touch;
 - how a test replaces a dependency;
@@ -36,6 +37,11 @@ A test that fakes a child component, store or service also follows [Collaboratio
 - **Name each test after the one behaviour it pins down.**
 - **Take a test's expected values from the requirement.** Don't run the code and paste its output.
 - **Nest a test's callbacks as its structure needs,** within the depth [`.oxlintrc.json`](../../../.oxlintrc.json) allows.
+
+## What a test costs
+
+- **Before proposing a test, say what it costs each run:** the time it adds, what it needs running, and what it stops running beside it. Then say what it covers.
+- Wrong: proposing a service test for what it would catch, and saying last that the end-to-end tests couldn't run beside it.
 
 ## Which project a test belongs in
 

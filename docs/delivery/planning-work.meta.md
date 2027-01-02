@@ -12,3 +12,11 @@ Why [planning work](planning-work.md) says what it does. Read this only when cha
 - **An issue may name a design the owner decided,** the [owner's decision](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632402074) on [#371](https://github.com/DetweilerRyan/split/pull/371), given in a Claude Code session on 2026-12-11. The post-rebase review that day found that "leave the design to the work" would forbid recording one. Every other design stays left to the work. The quote, with where and when, keeps the owner's decision apart from anyone else's. "Where and when, with a link where one exists" matches [revising work](revising-work.md), since a session decision may have no link. The "wrong" example names a session's suggestion, not the issue's author, because every issue is posted from the owner's account.
 - **A design dressed up as an outcome counts as naming it, anywhere in the issue,** after two reviews on 2026-12-11. One is the review the [owner's comment](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7632737468) answers. The other, of ae7be58, has no PR comment. "Done when: the two helpers are one function" prescribes the merge as surely as an instruction would.
 - **The "wrong" example is [#358](https://github.com/DetweilerRyan/split/issues/358)'s "Done when".**
+
+## Work too large for one pull request
+
+- **Large work is planned as a series of pull requests, each leaving `main` working.** The owner reviews every pull request, and can't review one that replaces a service whole.
+  - **The case:** on 2026-12-24, [#531](https://github.com/DetweilerRyan/split/pull/531) replaced one sync service with another in a single pull request of 12,186 added lines. The owner said: "this is such a massive pr and it's impossible for me to review". [#532](https://github.com/DetweilerRyan/split/issues/532) then tracked the same work as four pull requests, of 610 to 3,608 added lines. Each was reviewed and merged, the last on 2027-01-02.
+  - **Option not taken: a limit in lines.** No figure has a reason behind it, and generated code and a lockfile count for little of a review.
+  - **Cost:** each pull request of a series is rebased when `main` moves, and a later one waits on an earlier one.
+  - **Reopen when:** a pull request of a series is itself too large to review.
