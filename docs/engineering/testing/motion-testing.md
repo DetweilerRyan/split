@@ -252,18 +252,11 @@ A motion test is a [component or hook test](component-and-hook-testing.md) too, 
   ).toBeGreaterThanOrEqual(200);
   ```
 
-- **Move the app's own timers on a fake clock in a motion test, if the test needs to,** such as a notice that shows after 5 s, while animations play on real time. Pass the scheduler to each helper that takes one, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) says. The tap guard is the exception, below.
+- **Move the app's own timers on a fake clock in a motion test, if the test needs to,** such as a notice that shows after 5 s, while animations play on real time. Pass the scheduler to each helper that takes one, as [testing conventions](testing-conventions.md#which-project-a-test-belongs-in) says.
+  - **Leave the app's tap guard on real time,** as [its readme](../../../src/components/ui/tapGuard.readme.md#checking-its-hold) says.
   - Wrong: waiting 5 s of real time in a motion test for a notice that has no animation to check.
   - **Move the clock, or scroll, only once the page has handled the input before it.** `cdp()` answers once Chromium has taken a touch, which can be before the page's passive listeners have run, so a timer the touch starts may not exist yet when the clock moves. Send a finger's touches through a helper that waits for the page to handle each, as `putAFingerOn`, `wiggleTheFinger` and `liftTheFinger` in [`pageRest.page.testing.ts`](../../../src/components/ui/page-rest/pageRest.page.testing.ts) do.
   - Wrong: `await cdp().send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })`, then `clock.advance(150)`.
-- **Run the app's tap guard on real time in a motion test,** with `guardTaps(createScheduler(window))` from [`tapGuard.testing.ts`](../../../src/components/ui/tapGuard.testing.ts). A motion test shows what a person gets.
-  - Wrong: `guardTaps(fakeScheduler())` in a motion test, moving the clock on past the 500 ms by hand.
-  - **Send a tap the guard should ignore at once, and first check it comes within the hold.** Press and click what the browser hit-tests at the control's middle. Time the hold from the kind of moment a "no sooner than" check uses, above. A busy machine then fails at that check, naming why, rather than letting the tap through by chance. `userEvent`'s round trip can outlast the 500 ms on a busy machine.
-  - Wrong: `await userEvent.click(confirm)` 300 ms after a sheet rose, then expecting the guard to have ignored it.
-  - **Check how long the guard holds by tapping until it takes a tap.** Start just before the hold ends, and tap every few milliseconds. Expect the first tap taken no sooner than 500 ms after the guard's own first reading of the clock, as above. Expect it no later than a ceiling that leaves room for a busy machine's lag.
-  - **Before those taps, send one about 300 ms into the hold that the guard should ignore,** as above. A busy machine can start the last taps too late to see a hold that's far too short.
-  - Wrong: timing the hold with `whenTakesTaps`, which also waits for two still frames, so a hold that much short passes.
-  - **Check the hold's exact length in an ordinary browser test,** as [component and hook testing](component-and-hook-testing.md#writing-one) says of the fake scheduler.
 - **Keep real durations in every test.** Zeroing every duration, in a setup file or a test's stylesheet, hides a timing regression.
   - Wrong: `*, ::view-transition-group(*) { animation-duration: 0s !important; }` in the browser project's setup.
 - **Record what a change plays with `animationsWithin`, or `recordAnimations`, from `src/utils/animations.motion.testing.ts`.** The examples' other helpers are made up, in its style.

@@ -95,7 +95,7 @@ Serves [_Calm_'s invariants](design-principles.md#1-calm-mostly-the-persons-own-
 - **Ignore a held key's repeats on a control focus moved to while the key was down.**
 - **Show nothing while a control waits.** [Feedback and states](feedback-and-states.md#pressing) says what an ignored tap shows.
 - **Keep the 500 ms with reduced motion,** counted from when the control appears.
-- **Build it with the app's tap guard,** as [its readme](../../src/components/ui/tapGuard.readme.md) says, not with timing of a component's own.
+- **Build it as [React](../engineering/react.md#taps) says,** not with timing of a component's own.
 
 ## Gestures
 

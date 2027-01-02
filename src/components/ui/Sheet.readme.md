@@ -68,7 +68,7 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
   return (
     <>
       {/* Pressed from the keyboard while the sheet is leaving, it brings it back up from where it
-          is. A tap then waits, under the app's tap guard, until the sheet has uncovered it. */}
+          is. A tap on it waits until the sheet has uncovered it. */}
       <button onClick={() => setSheet('open')}>Change nickname</button>
       {sheet !== 'gone' && (
         <NicknameSheet
@@ -100,7 +100,7 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
 - **One way to dismiss:**
   - Each way out goes through one path: a swipe down that leaves the sheet out of sight, a tap on the scrim, Escape, the ✕ or "Done", the content's `close`, and a close request such as Android's back gesture.
   - With a `discardWarning`, that path asks its question once. If the person says no, the sheet stays open, and after a swipe it rises back open.
-  - Once `open` is `false`, the sheet stops being modal at once. Focus returns, the page behind takes Tab, and the sheet leaves the accessibility tree while it slides away. Where the app's [tap guard](tapGuard.readme.md) runs, a tap reaches only what the sheet no longer covers, once it has been uncovered for 500 ms. `onGone` follows when it's out of sight.
+  - Once `open` is `false`, the sheet stops being modal at once. Focus returns, the page behind takes Tab, and the sheet leaves the accessibility tree while it slides away. `onGone` follows when it's out of sight.
   - A close request the browser won't let the page cancel, such as Android's back gesture with no tap since the page loaded, closes it at once without asking, and calls `onClose` and then `onGone`.
   - A slow drag that settles back open asks nothing.
 - **Focus:**
@@ -116,8 +116,11 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
 - **Motion:**
   - The sheet enters from the bottom edge and leaves the same way.
   - A swipe follows the finger and carries on with the browser's own momentum, even while the sheet rises or slides away.
-  - Where the app's [tap guard](tapGuard.readme.md) runs, the sheet's controls and its scrim take a tap only once they've been still for 500 ms. Its panel is marked as a cover, so nothing it still covers takes a tap as it slides away.
   - Under reduced motion, opening and closing are instant, and the sheet fades in briefly. A swipe still follows the finger, since that's the browser's scrolling.
+- **Taps as it moves:**
+  - The sheet leaves these to the app's [tap guard](tapGuard.readme.md): when its own controls take a tap as it rises, and when what's under it does as it leaves.
+  - It marks its panel as [covering the page](page-layer/README.md), for the guard to read.
+  - Without the guard, a tap on a sheet sliding away acts on what's beneath it, since a leaving sheet is inert.
 - **Layout:**
   - The sheet is never taller than the screen less 2.5rem, so there's always scrim to tap.
   - Content taller than that scrolls inside the sheet, below its heading.
@@ -127,7 +130,7 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
 
 ## Rules for callers
 
-- **Render it only while it's open or leaving,** as [React](../../../docs/engineering/react.md#layout)'s dialog rule says: set `open` to `false` in `onClose`, and stop rendering it in `onGone`. Never mount it with `open={false}`. An opener pressed from the keyboard while it's leaving sets `open` back to `true`; under the app's [tap guard](tapGuard.readme.md), a tap on it waits until 500 ms after the sheet uncovers it, as [Layout and motion](../../../docs/user-experience/layout-and-motion.md#when-a-control-takes-a-tap) asks. What happens otherwise:
+- **Render it only while it's open or leaving,** as [React](../../../docs/engineering/react.md#layout)'s dialog rule says: set `open` to `false` in `onClose`, and stop rendering it in `onGone`. Never mount it with `open={false}`. An opener pressed from the keyboard while it's leaving sets `open` back to `true`. What happens otherwise:
   - **`onClose` ignored,** with `open` left `true`: the sheet stays up and modal, and it doesn't call `onClose` again. After a swipe it stays out of sight, still modal, so the page can't be reached.
   - **`onGone` ignored:** the sheet stays mounted out of sight, closed and inert, so it doesn't block the page. Its content stays in the page, and setting `open` to `true` brings it back.
   - **Mounted with `open={false}`:** it opens and closes at once, moving focus in and back, and calls `onGone`.
@@ -161,13 +164,13 @@ function NicknameSetting(props: Omit<NicknameSheetProps, 'open' | 'onClose' | 'o
   - the ✕, "Done", Escape, a tap on the scrim and a close request;
   - the discard question on each way out but the swipe;
   - each kind of field still taking the keys it uses;
-  - the keyboard shortening the screen, and the tap guard holding a tap after the rise, on a fake clock.
+  - the keyboard shortening the screen, and when a control in it takes a tap after the rise, on a fake clock.
 - **[`Sheet.escape.browser.test.tsx`](Sheet.escape.browser.test.tsx)** checks Escape on a fresh page, pressed twice, with and without a question.
 - **[`Sheet.motion.browser.test.tsx`](Sheet.motion.browser.test.tsx)** checks what needs real motion, with real touches sent through Chromium's input; WebKit skips the tests that touch, drag or read the accessibility tree. It covers:
   - opening and closing at once under reduced motion;
   - the keys, in a field too, held or pressed again as the content reaches its top, and the wheel, which the browser scrolls smoothly even under reduced motion;
   - the swipe, from content a key has scrolled to its top too, even one never let go, a slow drag that settles back, content that scrolls, and the discard question on a swipe;
-  - while it slides away: focus on the opener, the sheet out of the accessibility tree, Tab and a tap reaching the page, the page growing, and rising again when `open` returns to `true`, as its opener does, with no tap guard running; and a jump back out of sight mid-rise.
+  - while it slides away: focus on the opener, the sheet out of the accessibility tree, Tab and a tap reaching the page, the page growing, and rising again when `open` returns to `true`, as its opener does; and a jump back out of sight mid-rise.
 - **[`Sheet.testing.browser.test.tsx`](Sheet.testing.browser.test.tsx)** checks that `atScrollWhere`, the helper for acting at a point in a slide, and `sheetRises` give up on the test's fake clock.
 - **[`Sheet.testing.motion.browser.test.tsx`](Sheet.testing.motion.browser.test.tsx)** checks `atScrollWhere` on a real clock.
 - **[`Sheet.stories.tsx`](Sheet.stories.tsx)** shows it open, with "Done", and with long content, at 390px and 320px, and axe checks each story.

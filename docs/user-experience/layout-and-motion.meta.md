@@ -72,7 +72,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 
 ## When a control takes a tap
 
-The owner decided these on [#441](https://github.com/DetweilerRyan/split/issues/441), in a Claude Code session on 2026-12-16, after three rounds of research there. The owner's reasons are in [the principles' sidecar](design-principles.meta.md#when-a-control-takes-a-tap). How it's built, and why, is in [the tap guard's sidecar](../../src/components/ui/tapGuard.meta.md).
+Why a control waits at all is in [the principles' sidecar](design-principles.meta.md#when-a-control-takes-a-tap). The research behind these is on [#441](https://github.com/DetweilerRyan/split/issues/441).
 
 - **500 ms for everything, whatever caused the appearance,** the person's own tap included. There's no shorter time for content the person brought up. **(house choice)** The sources below put a person's see-read-decide-move time around half a second. The owner allowed about 250 ms for the finger's movement alone.
 - **10 px counts as a move,** after Chrome's rule for iframes. **(house choice)**
