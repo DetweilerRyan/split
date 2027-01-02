@@ -137,22 +137,3 @@ export async function pageScrolls(by: number) {
   window.scrollBy({ top: by, behavior: 'instant' });
   await scrolled;
 }
-
-/** As on a browser that doesn't say when a scroll ends, such as Safari before 26.2. */
-export function onABrowserWithoutScrollEnd() {
-  const said = Object.getOwnPropertyDescriptor(Document.prototype, 'onscrollend');
-  assert(said !== undefined);
-  Reflect.deleteProperty(Document.prototype, 'onscrollend');
-  // This one still says so, on its way down from the window: the page never hears it.
-  // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM event.
-  function unheard(event: Event) {
-    event.stopImmediatePropagation();
-  }
-  // oxlint-disable-next-line motion/no-real-time -- it keeps the event from the page, and waits for none.
-  window.addEventListener('scrollend', unheard, true);
-  onTestFinished(() => {
-    window.removeEventListener('scrollend', unheard, true);
-    Object.defineProperty(Document.prototype, 'onscrollend', said);
-  });
-  expect('onscrollend' in document).toBe(false);
-}

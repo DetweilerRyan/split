@@ -1,9 +1,13 @@
 import { type ReactNode, Suspense, startTransition } from 'react';
 import { createRoot } from 'react-dom/client';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { commands, server, userEvent } from 'vitest/browser';
 
-import { animationsWithin, recordAnimations } from '@/utils/animations.motion.testing';
+import {
+  animationsWithin,
+  recordAnimations,
+  viewTransitionsWithin,
+} from '@/utils/animations.motion.testing';
 import { millisecondsOf, settled, stopsOf, tokenOf } from '@/utils/animations.testing';
 import { type Scheduler, createScheduler } from '@/utils/scheduler';
 import { fakeScheduler } from '@/utils/scheduler.testing';
@@ -81,10 +85,9 @@ describe('a change to who’s listed', () => {
 
   it('plays as one when some come and others go at once', async () => {
     const { listed, show } = await renderRealList(guests('Alice', 'Bob', 'Carol'));
-    const starting = vi.spyOn(document, 'startViewTransition');
-    onTestFinished(() => starting.mockRestore());
 
     const played = animationsWithin(SETTLES_MS);
+    const transitions = viewTransitionsWithin(SETTLES_MS);
     show(guests('Dana', 'Alice', 'Carol', 'Eve'));
 
     expect(fades(await played).toSorted()).toStrictEqual([
@@ -92,21 +95,20 @@ describe('a change to who’s listed', () => {
       'list-row-fade-in',
       'list-row-fade-out',
     ]);
-    expect(starting).toHaveBeenCalledOnce();
+    expect(await transitions).toBe(1);
     expect(listed()).toStrictEqual(['Dana', 'Alice', 'Carol', 'Eve']);
   });
 
   it('starts no view transition as only what a row says changes', async () => {
     const { rowOf, show } = await renderRealList(guests('Alice', 'Bob'));
-    const starting = vi.spyOn(document, 'startViewTransition');
-    onTestFinished(() => starting.mockRestore());
 
     const played = animationsWithin(SETTLES_MS);
+    const transitions = viewTransitionsWithin(SETTLES_MS);
     show([{ id: 'Alice', owes: '$5' }, ...guests('Bob')]);
 
     await expect.element(rowOf('Alice')).toHaveTextContent('Alice owes $5');
     expect(await played).toStrictEqual([]);
-    expect(starting).not.toHaveBeenCalled();
+    expect(await transitions).toBe(0);
   });
 
   it('under reduced motion fades who’s added in, fast, and moves the rows below at once', async () => {
@@ -192,23 +194,28 @@ describe('a list’s first appearance', () => {
 
 describe('a press that lands as a change plays', () => {
   it('lets a change the browser is about to play go on playing', async () => {
-    const { listed, show } = await renderRealList(guests('Alice', 'Bob'));
-    // The press lands between React asking for the view transition and the browser starting it.
-    const start = document.startViewTransition.bind(document);
-    const starting = vi.spyOn(document, 'startViewTransition').mockImplementation((change) => {
-      const transition = start(change);
-      void transition.updateCallbackDone.then(() => mouse('pointerdown'));
-      return transition;
+    const { screen, listed, show } = await renderRealList(guests('Alice', 'Bob'));
+    // The press lands as the view transition changes the page, before the browser plays it.
+    let landed: 'mid-transition' | 'too soon' | 'never' = 'never';
+    const changing = new MutationObserver(() => {
+      changing.disconnect();
+      landed = document.activeViewTransition === null ? 'too soon' : 'mid-transition';
+      mouse('pointerdown');
     });
-    onTestFinished(() => starting.mockRestore());
-    onTestFinished(() => mouse('pointerup'));
+    changing.observe(screen.container, { childList: true, subtree: true });
+    onTestFinished(() => {
+      changing.disconnect();
+      mouse('pointerup');
+    });
 
     const played = animationsWithin(SETTLES_MS);
+    const transitions = viewTransitionsWithin(SETTLES_MS);
     show(guests('Alice', 'Carol', 'Bob'));
 
     expect(fades(await played)).toStrictEqual(['list-row-fade-in']);
     expect(moves(await played)).toHaveLength(1);
-    expect(starting).toHaveBeenCalledOnce();
+    expect(await transitions).toBe(1);
+    expect(landed).toBe('mid-transition');
     expect(listed()).toStrictEqual(['Alice', 'Carol', 'Bob']);
   });
 

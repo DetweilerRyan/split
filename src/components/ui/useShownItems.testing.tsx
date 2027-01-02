@@ -134,9 +134,11 @@ export async function renderList(
     rowOf,
     /** The rows on the page, in order, by who each is. */
     listed: () =>
-      [...screen.container.querySelectorAll('li button')].map((row) =>
-        row.getAttribute('aria-label'),
-      ),
+      screen
+        .getByRole('listitem')
+        .getByRole('button')
+        .elements()
+        .map((row) => row.getAttribute('aria-label')),
     /** Where the top of the row of `id` is on the screen now. */
     topOf: (id: string) => rowOf(id).element().getBoundingClientRect().top,
     show: (next: readonly Guest[]) => {

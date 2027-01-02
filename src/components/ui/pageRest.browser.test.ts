@@ -4,10 +4,9 @@ import { server, userEvent } from 'vitest/browser';
 
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
-import { createPageRest, usePageRest } from './pageRest';
+import { type RestingPage, createPageRest, usePageRest } from './pageRest';
 import {
   liftTheFinger,
-  onABrowserWithoutScrollEnd,
   onAPhone,
   pageScrolls,
   putAFingerAt,
@@ -16,18 +15,33 @@ import {
 import { fakePageRest } from './pageRest.testing';
 import { installTapGuard } from './tapGuard';
 
+/** The real page, as a browser that doesn't say when a scroll ends has it, such as Safari before 26.2. */
+const withoutScrollEnd: RestingPage = {
+  documentElement: document.documentElement,
+  querySelector: (selectors) => document.querySelector(selectors),
+  addEventListener(
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- it may hold an AbortSignal.
+    options?: boolean | AddEventListenerOptions,
+  ) {
+    if (type !== 'scrollend') document.addEventListener(type, listener, options);
+  },
+};
+
 /**
- * Whether the real page is at rest, on a clock the test moves, as something that subscribed last
- * heard. `heard` lists each answer in turn, and `button` is on the page.
+ * Whether the real page, or `page`, is at rest, on a clock the test moves, as something that
+ * subscribed last heard. `heard` lists each answer in turn, and `button` is on the page.
  */
-function following() {
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page holds a DOM element.
+function following(page: RestingPage = document) {
   const clock = fakeScheduler();
   const button = document.createElement('button');
   button.textContent = 'Bob';
   const tall = document.createElement('div');
   tall.style.height = '3000px';
   document.body.append(button, tall);
-  const pageRest = createPageRest(document, clock);
+  const pageRest = createPageRest(page, clock);
   const heard: boolean[] = [];
   const stop = pageRest.subscribe(() => heard.push(pageRest.atRest()));
   heard.push(pageRest.atRest());
@@ -262,8 +276,7 @@ describe('a scroll of the page', () => {
   });
 
   it('ends 150 ms after it last moved, on a browser that doesn’t say', async () => {
-    onABrowserWithoutScrollEnd();
-    const { clock, atRest } = following();
+    const { clock, atRest } = following(withoutScrollEnd);
     await onAPhone();
     await pageScrolls(10);
     clock.advance(100);

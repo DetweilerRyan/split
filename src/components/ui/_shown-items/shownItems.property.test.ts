@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
+import { asLastSaid } from './shownItems';
 import { listOf } from './shownItems.testing';
 
 const everyone: readonly string[] = ['ana', 'ben', 'cy', 'dee', 'eve'];
@@ -53,6 +54,39 @@ describe('a list', () => {
         list.rests(true);
         list.draw();
         expect(list.shown()).toStrictEqual(last);
+      }),
+    );
+  });
+});
+
+describe('what each item listed says', () => {
+  /** Some of everyone, each once, in any order, each owing something. */
+  const items = lineups.chain((ids) =>
+    fc.tuple(...ids.map((id) => fc.record({ id: fc.constant(id), owes: fc.nat({ max: 3 }) }))),
+  );
+
+  it('is what it says newest, or last said once it’s gone, in the order listed', () => {
+    fc.assert(
+      fc.property(items, items, items, (listed, newest, said) => {
+        const shown = asLastSaid(listed, { newest, said });
+        expect(shown.map(({ id }) => id)).toStrictEqual(listed.map(({ id }) => id));
+        for (const item of shown) {
+          const known = [newest, said, listed].find((some) =>
+            some.some(({ id }) => id === item.id),
+          );
+          expect(known).toContain(item);
+        }
+      }),
+    );
+  });
+
+  // A hook that keeps the answer in state asks again until it's the same list, so one that never
+  // was would render for ever.
+  it('is the same list once asked again', () => {
+    fc.assert(
+      fc.property(items, items, items, (listed, newest, said) => {
+        const shown = asLastSaid(listed, { newest, said });
+        expect(asLastSaid(listed, { newest, said: shown })).toBe(shown);
       }),
     );
   });

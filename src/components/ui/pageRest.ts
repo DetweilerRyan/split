@@ -15,12 +15,19 @@ export type PageRest = {
   readonly atRest: () => boolean;
 };
 
+/** What it uses of the page, which its document gives. */
+export type RestingPage = {
+  readonly documentElement: Element;
+  readonly querySelector: (selectors: string) => Element | null;
+  readonly addEventListener: Document['addEventListener'];
+};
+
 /**
  * Says whether `page` is at rest, timed by `waits`. It listens to the page only while something
  * subscribes.
  */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
-export function createPageRest(page: Document, waits: Waits): PageRest {
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page holds a DOM element, which a readonly type can't describe.
+export function createPageRest(page: RestingPage, waits: Waits): PageRest {
   const subscribers = new Set<() => void>();
   let following: ReturnType<typeof start> | null = null;
 
@@ -71,8 +78,8 @@ type Press = Readonly<Pick<PointerEvent, 'pointerId' | 'pointerType' | 'button' 
  * counted from touch events. A pen may send none (#512), and nor does a mouse, so they're told from
  * pointer events: a pen taken over to scroll sends nothing more, and its scroll says when it ends.
  */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
-function followHands(page: Document, tell: Tell): () => void {
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page holds a DOM element, which a readonly type can't describe.
+function followHands(page: RestingPage, tell: Tell): () => void {
   const until = new AbortController();
   const listening = { capture: true, passive: true, signal: until.signal } as const;
   // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a touch event's touches are a DOM list, which a readonly type can't describe.
@@ -121,8 +128,8 @@ function followHands(page: Document, tell: Tell): () => void {
  * nothing: in WebKit, laying the page out while it sends a `scroll` event turns its scroll anchoring
  * off (#416).
  */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
-function followScrolls(page: Document, tell: Tell): () => void {
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page holds a DOM element, which a readonly type can't describe.
+function followScrolls(page: RestingPage, tell: Tell): () => void {
   const until = new AbortController();
   // Not in the capture phase, so a scroll of something inside the page isn't heard.
   const listening = { passive: true, signal: until.signal } as const;
@@ -132,8 +139,8 @@ function followScrolls(page: Document, tell: Tell): () => void {
 }
 
 /** Tells as a layer comes over the page, and once none covers it. */
-// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page is a DOM document, which a readonly type can't describe.
-function followCovers(page: Document, tell: Tell): () => void {
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- the page holds a DOM element, which a readonly type can't describe.
+function followCovers(page: RestingPage, tell: Tell): () => void {
   function look() {
     tell({ kind: page.querySelector(COVER) === null ? 'uncovered' : 'covered' });
   }
