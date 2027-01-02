@@ -75,8 +75,11 @@ These rules come from Kent's [Common mistakes with React Testing Library](testin
   - **Option not taken: turning the wiring on for one end-to-end scenario.** The setting is fixed when the app is built, so it needs a second build on every run.
   - **Option not taken: having the container call the wiring, passed in by its root.** The type checker then sees a root that passes nothing. It doesn't see one that reads the setting wrongly and passes wiring that does nothing.
   - **Option not taken: a lint rule or a script that looks for the call in the root.** It knows the wiring by its name, and can't tell whether it runs.
-  - **Cost:** the test leaves a saved copy of a room where the sync layer keeps one, so a change to how the sync layer saves a room changes the test. Its page also asks the test server for a Liveblocks token. The server logs that it answered 404, and Liveblocks' client gives up there.
+  - **Cost:** a change to how the sync layer saves a room can break the test, which opens the room from a saved copy. On 2027-01-02, each run also logged one 404 per browser, for the token the room asked the test's server for.
   - **Reopen when:** the end-to-end tests' build turns nothing off.
+- **It's an ordinary browser test when nothing it checks depends on how long something takes,** though its root runs on the real clock. Simulated time keeps a test from passing or failing by the machine's speed, and such a test can't. `npm test` then runs it on every change, where a motion test runs only when a change reaches it.
+  - **Option not taken: a motion test that taps just after a control appears.** On a slow machine the tap comes after the guard's 500 ms, and the guard is right to take it.
+  - **Option not taken: having the root take its scheduler, so its test passes a fake.** Making the real one is the root's job, and only the test would pass another.
 
 ## A file of its own for a fresh page
 
