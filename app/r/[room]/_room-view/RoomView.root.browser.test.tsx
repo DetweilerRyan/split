@@ -21,8 +21,8 @@ vi.mock('next/navigation', () => ({ usePathname: () => roomPath(roomId) }));
 
 /**
  * Leaves this phone as an earlier visit to the room would: with a saved copy of its receipt, and
- * who the person is on it. The room opens from those. It asks the test's server for a token to sync
- * with, is answered 404, and so reaches no other server.
+ * who the person is on it. The room opens from those, and syncs with nothing, since nothing answers
+ * at the data service's address `vitest.config.ts` gives it.
  */
 async function visitedBefore() {
   const doc = new Y.Doc();

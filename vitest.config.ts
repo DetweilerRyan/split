@@ -72,11 +72,13 @@ function inBrowsers(test: {
   return {
     extends: true,
     // There is no `process` in the browser. Next replaces each `process.env.NEXT_PUBLIC_*` the
-    // app reads with its value when it builds, so the room's composition root, which reads two,
-    // can run here, as if built with none set: Liveblocks' own server, and the tap guard on.
+    // app reads with its value when it builds, so the room's composition root can run here. It
+    // won't start without the data service's address, so it gets one nothing answers: browsers
+    // refuse to connect to port 1. The rest are as if unset, which leaves the tap guard on.
     // The home page renders on the server, where Vercel sets the production host; unset, it
     // shows a local build's MCP address.
     define: {
+      'process.env.NEXT_PUBLIC_CONVEX_URL': JSON.stringify('http://127.0.0.1:1'),
       'process.env.NEXT_PUBLIC_LIVEBLOCKS_BASE_URL': 'undefined',
       'process.env.NEXT_PUBLIC_TAP_GUARD': 'undefined',
       'process.env.VERCEL_PROJECT_PRODUCTION_URL': 'undefined',
