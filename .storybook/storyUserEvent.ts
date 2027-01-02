@@ -90,7 +90,7 @@ function isField(element: Element): element is Field {
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
 function labelOf(field: Field): string {
   const words = Array.from(field.labels ?? [], (label) => {
-    const copy = document.importNode(label, true);
+    const copy = label.ownerDocument.importNode(label, true);
     for (const held of copy.querySelectorAll('select, textarea')) held.remove();
     return copy.textContent.trim();
   });
