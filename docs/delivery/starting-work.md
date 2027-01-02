@@ -8,6 +8,8 @@ Keep the main checkout on `main`, so its working tree only ever changes when `ma
 
 - **Deliver related small issues in one branch and pull request.** Close each one, as [What the description carries](submitting-work.md#what-the-description-carries) says.
 - **Put the next issue on a new branch, unless it's related to the current one.**
+- **When a branch grows past what one pull request can be reviewed as, stop and split it into a series,** before you open the pull request. [Planning work](planning-work.md#work-too-large-for-one-pull-request) says what a series is.
+  - Wrong: finishing the branch first, and opening one pull request that replaces a service and everything that uses it.
 - **Before a session starts a second branch, follow [Coordinating work](coordinating-work.md#a-fresh-agent-for-each-branch),** which says who builds it.
 - **Start the next ready issue without asking when it conflicts with no open work.** A ready issue is:
   - open and unassigned;

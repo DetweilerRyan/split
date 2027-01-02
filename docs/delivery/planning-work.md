@@ -13,7 +13,7 @@ An issue records work to do. It says what's wrong and what done looks like, and 
 
 ## Work too large for one pull request
 
-- **Plan work too large to review as one pull request as a series of them.**
+- **Plan work too large to review as one pull request as a series of them.** For a branch that grows that large while it's built, [Starting work](starting-work.md#what-a-branch-covers) says what to do.
 - **Have each pull request of the series leave `main` working.**
 - **Track the series in one issue,** which lists its pull requests in order and says what each one leaves working.
 - Wrong: one pull request of 12,000 lines that replaces a service and everything that uses it.
