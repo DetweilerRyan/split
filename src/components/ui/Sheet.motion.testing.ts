@@ -19,8 +19,9 @@ export function scrollEndsOf(scroller: Element): Promise<void> {
 }
 
 /**
- * Turns the wheel by `distance` pixels over `target`, in an open sheet. Use it rather than
- * `userEvent.wheel` alone, which can send the sheet away (#560).
+ * Turns the wheel by `distance` pixels over `target`, in an open sheet. `target` must already be in
+ * view: this doesn't scroll it there, and waits for it until the test times out. Use it where
+ * `userEvent.wheel` alone can send the sheet away (#560), as motion testing says.
  *
  * `userEvent.wheel` moves the pointer to `target` first. When a move lands on something else
  * meanwhile, Playwright scrolls `target` to the screen's bottom edge and tries again. That leaves the
@@ -28,8 +29,9 @@ export function scrollEndsOf(scroller: Element): Promise<void> {
  * sheet held until the test times out. WebKit sends such a move: 100 to 260 ms after a sheet's rise
  * ends, it repeats the pointer's last one, where the opener was tapped, which the scrim now covers.
  *
- * So this moves the pointer first, with no scrolling between tries. A move WebKit repeats after that
- * lands on `target` too.
+ * So this moves the pointer first, with no scrolling between tries. `userEvent.wheel` then moves it
+ * again, and would still scroll if that move missed, but a move WebKit repeats by then lands on
+ * `target` too.
  */
 export async function wheelOver(target: Locator, distance: number) {
   await userEvent.hover(target, { scroll: 'none' });

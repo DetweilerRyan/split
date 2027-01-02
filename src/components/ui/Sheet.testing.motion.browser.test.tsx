@@ -31,20 +31,26 @@ function nextScroll() {
 }
 
 /**
- * Makes the pointer's next move to `target` miss it, and land on what's under it, as a move WebKit
- * repeats lands on something else. Gives what says whether a move has missed.
+ * Makes the pointer's next move to `target` land on what's under it, as a move WebKit repeats lands on
+ * something else. Gives what says whether Playwright took that move for a miss: it keeps the
+ * `mousemove` of a miss from the page, and lets any other through.
  */
 function missedByTheNextMove(target: Locator) {
   const element = target.element();
   assert(element instanceof HTMLElement);
   let missed = false;
   function miss() {
+    let heard = false;
+    function hear() {
+      heard = true;
+    }
     element.style.pointerEvents = 'none';
-    // The `mousemove` Playwright checks comes in the same task as this `pointermove`. Playwright
-    // keeps one that missed from the page, so this takes the next task for its having landed.
+    window.addEventListener('mousemove', hear, { capture: true });
+    // The `mousemove` comes in the same task as this `pointermove`, so it has been by the next.
     createScheduler(window).after(0, () => {
+      window.removeEventListener('mousemove', hear, { capture: true });
       element.style.pointerEvents = '';
-      missed = true;
+      missed = !heard;
     });
   }
   element.addEventListener('pointermove', miss, { once: true });
@@ -61,7 +67,7 @@ describe('wheelOver', () => {
     await expect.element(sheet.getByText('Row 1', { exact: true })).not.toBeInViewport();
     expect(heading.element().getBoundingClientRect().top).toBe(openTop);
     expect(onClose).not.toHaveBeenCalled();
-    expect(missed(), 'No move missed the row, so nothing was tried again.').toBe(true);
+    expect(missed(), 'Playwright took no move for a miss, so it never tried again.').toBe(true);
   });
 });
 
