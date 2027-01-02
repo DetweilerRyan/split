@@ -7,6 +7,18 @@ The reasons for [Service testing](service-testing.md)'s rules.
 - **Collaboration testing requires them.** On 2026-12-11, `createReceiptRoom.test.ts` and `issueRoomToken.test.ts` faked `liveblocks.ts`, and [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) allows that fake only when the real module's contract tests check what the code relies on.
 - **Found by the first independent review of [#242](https://github.com/DetweilerRyan/split/pull/242).** Until #242 merged on 2026-12-08, nothing on `main` checked that a created room was open to browsers. Dropping `defaultAccesses: ['room:write']` would have passed every check and broken every link in production.
 
+## Which modules owe one
+
+- **A module owes none when it reaches its service only through the service's own client, and calls only the app's own functions there.** Every part the app wrote then has a test that needs no copy of the service. On 2027-01-02 the room host on the data service was such a module:
+  - its function's refusals had tests in process;
+  - the compiler checked what it sent, against the generated references to the functions;
+  - its unit tests ran the service's real client over a fake `fetch`, for how it reads that client's errors;
+  - the end-to-end tests made a room through it on a real local backend.
+  - **Option not taken: a service test of the room host.** Its setup would start the data service's backend. Convex's CLI keeps one local backend for a project, as [`convexBackend.meta.md`](../../../test-environment/convexBackend.meta.md) says. So the service tests, the end-to-end tests and `npm run data-service` couldn't run at once.
+  - **Cost:** no test of ours runs the service's client hearing of a refusal from the service's server. A change in how a refusal travels between the two shows only if it also breaks making a room.
+  - **Reopen when:** such a change gets past the tests, or a second local backend can run beside the first.
+- **A module that calls the service's own operations through its client still owes one.** Nothing of ours runs those operations in process. The case [above](#why-there-are-service-tests) is one: dropping a created room's access would have passed every other check.
+
 ## Their own command
 
 - **The owner's choice,** on [#242](https://github.com/DetweilerRyan/split/pull/242#issuecomment-7391635209): "I like the new service.test idea but I don't really want it to be run by the e2e test suit. Maybe add it as its own test npm command."

@@ -32,6 +32,11 @@ Why [deployment.md](deployment.md)'s rules are as they are. Read it only when ch
 
 - **The build runs inside `convex deploy`,** which is how [Convex's guide to Vercel](https://docs.convex.dev/production/hosting/vercel) sets a project up, read on 2026-12-24. It's what gives the build its deployment's address, so a preview reaches a deployment of its own with nothing set by hand.
   - **Cost:** a build with no `CONVEX_DEPLOY_KEY` fails, so the key has to be in Vercel before the first build that has this.
+- **Vercel's Marketplace holds the deploy keys, and nobody gives Vercel one by hand.** The Convex project was made from Vercel, and `CONVEX_DEPLOY_KEY` was found already in Vercel on 2027-01-02. [Convex's guide to Vercel](https://docs.convex.dev/production/hosting/vercel), read that day, says: "Convex projects created through the Vercel Marketplace will automatically be configured to deploy automatically." It doesn't say which variables that sets, or for which environments.
+  - **Not checked:** the keys themselves. Vercel doesn't show their values, so the first Vercel build that runs `convex deploy` is their test.
+  - **Option not taken: replacing both with keys made by hand.** This is a preference for leaving alone what the Marketplace manages.
+  - **A key made by hand needs one permission.** [Convex's page on deploy keys](https://docs.convex.dev/cli/deploy-key-types) said on 2027-01-02: "For a CI/CD pipeline that runs `npx convex deploy`, enable the `deployment:deploy` permission." Its guide to Vercel puts a production key in Vercel's Production environment alone, and a preview key in Preview.
+  - **Reopen when:** a Vercel build fails at `convex deploy` for want of a key, or for one it refuses.
 - **Checked on 2026-12-24 against a Convex cloud deployment,** with a deploy key: the build command deployed the functions and the presence component, the app built against the address it was given, and 147 end-to-end scenarios passed against it.
   - **Not checked:** a build on Vercel itself, or a production deployment.
 

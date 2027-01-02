@@ -29,7 +29,13 @@ A test of a module that calls a third-party service from the app's server, run a
 
 ### When to write one
 
-Write one for each module that calls a third-party service from the app's server. Test each behaviour that the code using the module relies on, refusals and timeouts included. Test the code that uses the module over a fake, in its own unit test.
+- **Write one for each module that calls a third-party service from the app's server,** but for the kind the next bullet names. A module that builds its own requests to a service owes one.
+  - **Test each behaviour that the code using the module relies on,** refusals and timeouts included.
+- **Write none for a module that reaches the service only through the service's own client, and calls only the app's own functions there.**
+  - **Test each function in process.** For the data service, [Convex](../convex.md#tests) says how.
+  - **Test the module against that client, in its unit test.**
+  - Wrong: a `seatHost.service.test.ts` for an adapter that calls our own seating function through the data service's client.
+- **Test the code that uses the module over a fake,** in its own unit test.
 
 ### Writing one
 
