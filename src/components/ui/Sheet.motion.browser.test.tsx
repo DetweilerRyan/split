@@ -13,6 +13,7 @@ import {
   slidPast,
   untilOpen,
   untilStill,
+  wheelOver,
 } from './Sheet.motion.testing';
 import {
   discardWarning,
@@ -129,7 +130,7 @@ function closeOutOfSight({ close }: Pick<SheetParts, 'close'>) {
  */
 async function wheelContentDown(sheet: Locator) {
   const atRest = scrollEndsOf(sheet.getByRole('region', { name: title }).element());
-  await userEvent.wheel(sheet.getByText('Row 5', { exact: true }), { delta: { y: 300 } });
+  await wheelOver(sheet.getByText('Row 5', { exact: true }), 300);
   await atRest;
   await expect.element(sheet.getByText('Row 1', { exact: true })).not.toBeInViewport();
 }
@@ -215,7 +216,7 @@ describe('Sheet as it moves', () => {
     const { sheet, heading, openTop, onClose } = await openSheet({ content: rows });
     const first = sheet.getByText('Row 1', { exact: true });
     // The scroll down isn't what this checks, so the wheel gives it, in both browsers.
-    await userEvent.wheel(sheet.getByText('Row 5', { exact: true }), { delta: { y: 300 } });
+    await wheelOver(sheet.getByText('Row 5', { exact: true }), 300);
     await expect.element(first).not.toBeInViewport();
     await userEvent.click(sheet.getByText('Row 12', { exact: true }));
     // Row 1 shows whole a few pixels before the content reaches its top, and the next press must
@@ -375,7 +376,7 @@ describe('Sheet as it moves', () => {
   it('scrolls content taller than the screen inside itself at the wheel, keeping its heading in view', async () => {
     const { sheet, heading, openTop } = await openSheet({ content: rows });
     await expect.element(sheet.getByText('Row 40')).not.toBeInViewport();
-    await userEvent.wheel(sheet.getByText('Row 5', { exact: true }), { delta: { y: 300 } });
+    await wheelOver(sheet.getByText('Row 5', { exact: true }), 300);
     await expect.element(sheet.getByText('Row 1', { exact: true })).not.toBeInViewport();
     await expectStillOpen(heading, openTop);
   });

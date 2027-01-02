@@ -1,11 +1,11 @@
 // What a motion test of a sheet does and waits for on real motion: a finger's drag, which the
-// browser scrolls the sheet for, the end of the browser's own animated scrolling of what the sheet
-// holds, which reduced motion doesn't stop, where a sheet comes to rest and whether it slid on the
-// way, and a sheet's slide away, held part way. What works on
-// simulated time too is in Sheet.testing.tsx.
+// browser scrolls the sheet for, the wheel turned over what the sheet holds, the end of the browser's
+// own animated scrolling of that, which reduced motion doesn't stop, where a sheet comes to rest and
+// whether it slid on the way, and a sheet's slide away, held part way. What works on simulated time
+// too is in Sheet.testing.tsx.
 
 import { assert, expect, onTestFinished } from 'vitest';
-import { cdp, type Locator } from 'vitest/browser';
+import { cdp, type Locator, userEvent } from 'vitest/browser';
 
 /**
  * Resolves at the next `scrollend` of `scroller`, such as the sheet's content once a key has
@@ -16,6 +16,24 @@ export function scrollEndsOf(scroller: Element): Promise<void> {
   return new Promise((resolve) => {
     scroller.addEventListener('scrollend', () => resolve(), { once: true });
   });
+}
+
+/**
+ * Turns the wheel by `distance` pixels over `target`, in an open sheet. Use it rather than
+ * `userEvent.wheel` alone, which can send the sheet away (#560).
+ *
+ * `userEvent.wheel` moves the pointer to `target` first. When a move lands on something else
+ * meanwhile, Playwright scrolls `target` to the screen's bottom edge and tries again. That leaves the
+ * sheet less than half way up, so it snaps out of sight and closes, and the wheel waits for what the
+ * sheet held until the test times out. WebKit sends such a move: 100 to 260 ms after a sheet's rise
+ * ends, it repeats the pointer's last one, where the opener was tapped, which the scrim now covers.
+ *
+ * So this moves the pointer first, with no scrolling between tries. A move WebKit repeats after that
+ * lands on `target` too.
+ */
+export async function wheelOver(target: Locator, distance: number) {
+  await userEvent.hover(target, { scroll: 'none' });
+  await userEvent.wheel(target, { delta: { y: distance } });
 }
 
 /**
