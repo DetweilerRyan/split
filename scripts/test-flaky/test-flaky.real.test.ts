@@ -4,9 +4,11 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import {
+  closeSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   readdirSync,
   readlinkSync,
@@ -86,14 +88,20 @@ function fixture({ withStressNg = true } = {}) {
   }
   function launch(command: string, args: readonly string[]) {
     const child = spawn(command, args, { cwd: root, env, stdio: 'ignore' });
+    const { pid } = child;
+    // A program that couldn't start has no PID.
+    if (pid === undefined) throw new Error(`Couldn't start "${command}".`);
     onTestFinished(() => {
       child.kill('SIGKILL');
     });
     const { promise: ended, resolve } = Promise.withResolvers<number | null>();
     child.on('exit', resolve);
-    return { child, ended };
+    return { child, pid, ended };
   }
-  /** Starts the program, holding a lock on the file `lock` as under `flock`, and gives how it ends. */
+  /**
+   * Starts the program, holding a lock on the file `lock` as under `flock`, and gives its PID and how
+   * it ends.
+   */
   function begin(...args: readonly string[]) {
     // --no-fork makes the child the program itself, so a signal sent to it reaches the program.
     return launch('flock', ['--no-fork', join(root, 'lock'), 'node', script, ...args]);
@@ -186,7 +194,7 @@ function isRunning(pid: number) {
  * Whether the process has the file at `path` open. A process at work closes files between the listing
  * and the read of each, and one it has closed is one it no longer holds.
  */
-function hasOpen(pid: number | undefined, path: string) {
+function hasOpen(pid: number, path: string) {
   return readdirSync(`/proc/${pid}/fd`).some((fd) => {
     try {
       return readlinkSync(`/proc/${pid}/fd/${fd}`) === path;
@@ -197,6 +205,20 @@ function hasOpen(pid: number | undefined, path: string) {
     }
   });
 }
+
+describe.skipIf(process.platform !== 'linux')('hasOpen', () => {
+  it('tells a file a process has open from one it has closed, past a file closed mid-read', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'test-flaky-open-'));
+    onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+    const path = join(folder, 'lock');
+    const descriptor = openSync(path, 'w');
+    const whileOpen = hasOpen(process.pid, path);
+    closeSync(descriptor);
+    // To list its own open files, this process opens one more, and closes it before the read. So the
+    // reading that finds nothing meets a closed file every time, as the lock's test does by chance.
+    expect([whileOpen, hasOpen(process.pid, path)]).toEqual([true, false]);
+  });
+});
 
 describe.skipIf(process.platform !== 'linux')('test-flaky', () => {
   it('measures with no load where stress-ng is missing, with only the projects it was given', () => {
@@ -367,8 +389,8 @@ In the sandbox, install it with \`sh scripts/prepare-sandbox.sh\`. Anywhere else
   it("doesn't pass on a lock it runs under, which stress-ng would hold until it ended", async () => {
     const { root, begin, pidOf } = fixture();
     writeFileSync(join(root, 'hang'), '');
-    const { child, ended } = begin(file, '--quiet=0', '--loaded=1');
-    const pids = [child.pid, await pidOf('stress-ng'), await pidOf('vitest')];
+    const { child, pid: program, ended } = begin(file, '--quiet=0', '--loaded=1');
+    const pids = [program, await pidOf('stress-ng'), await pidOf('vitest')];
     const holding = pids.map((pid) => hasOpen(pid, join(root, 'lock')));
     child.kill('SIGTERM');
     await ended;
