@@ -20,8 +20,10 @@ A test of a React component or hook, in Vitest's `browser` project, or `motion` 
 
 - **A container component's slots are its collaborators,** as [Collaboration and contract tests](collaboration-testing-conventions.md#collaboration-and-contract-tests) describes. [When a collaboration test earns its cost](collaboration-testing-conventions.md#when-a-collaboration-test-earns-its-cost) says when a component is worth making one. [Containers](../react.md#containers) in React says how a container is written.
   - **A container's composition root,** its `.root.tsx`, gets a browser test of its own only for wiring the end-to-end tests' build turns off. The end-to-end tests run the rest of it.
-    - **Name that test `<Name>.root.browser.test.tsx`.**
+    - **Leave that wiring off in every end-to-end build, and test it only here.** Wrong: turning it back on for one scenario, or adding a second end-to-end build that has it on.
     - **Render the real root in it, and check what the wiring does for a person.** Wrong: checking that the root called the wiring's function.
+    - **Keep it in the `browser` project only when nothing it checks depends on how long something takes.** The root makes the app's real scheduler, so the test can't pass a fake one. When something it checks does depend on that, make it a motion test.
+    - **When the wiring acts on something that moves, play an animation from the test that outlasts the test.** Reduced motion doesn't stop such an animation, so this needs no motion test. Wrong: tapping a control soon after it appears, and counting on the tap to come within 500 ms.
   - **Its collaboration test** passes render functions of fakes. It checks which props each slot is called with, and which handler its callback reaches.
   - **A React context a slot's real component reads** is part of what the component relies on. The type checker can't see it, so the component's contract tests cover it.
 - **A container's hooks are collaborators it can't take as parameters,** as [Containers](../react.md#containers) says. So a container calls its real hooks, and they run for real in its collaboration test. That test sees a hook's work only through:
@@ -128,6 +130,7 @@ await expect.element(screen.getByRole('textbox', { name: 'Your name' })).toHaveV
   ```
 
 - **Drive the app's tap guard on a fake scheduler in a test of this kind,** with `guardTaps(clock)` from [`tapGuard.testing.ts`](../../../src/components/ui/tapGuard.testing.ts). [Motion testing](motion-testing.md#writing-one) runs it on real time instead.
+  - **In a composition root's test, use the guard the root installs,** as [How the conventions apply](#how-the-conventions-apply) says.
   - **Await the guard's `settled()` before moving the clock on,** so it has seen every change first. Otherwise a control can look newer than it is.
   - **Tap with `userEvent`,** which waits for the control to stop moving, then lands while the fake clock says it's too soon.
   - **Check the guard's hold to the millisecond:** a tap ignored at 499 ms and taken at 500.
