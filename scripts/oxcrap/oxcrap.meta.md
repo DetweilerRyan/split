@@ -147,9 +147,13 @@ This section describes the code on 2026-11-23, when [#81](https://github.com/Det
 
 - **The owner's choices ([#70](https://github.com/DetweilerRyan/split/issues/70), session, 2026-11-23):**
   - the config is `scripts/oxcrap/.oxcraprc.json`;
-  - `npm run oxcrap` scores the app, then oxCrap, so it stays one definition-of-done row and one CI step;
   - it scores oxCrap only, without its tests or `features/`, and other tooling waits for its own issues;
   - "Refactor everything": every function over the limits was refactored rather than allowed, except `adds` (below).
+- **`npm run oxcrap` scores the app, then oxCrap, and the definition of done scores the two apart.** On 2027-01-02, its CRAP row ran `npm run oxcrap:app`, and `npm run test:tooling:changed` ran `npm run oxcrap:tooling` after the tooling tests. oxCrap's own score reads the coverage report the tooling's unit tests write. A branch that changes no tooling runs none of them, so a new worktree has no report, and that score fails. CI's two jobs split the score the same way.
+  - **Option not taken: one row, `npm run oxcrap`, which leaves out its own score when the branch changes no tooling.** What that command scores would then depend on the branch. Each of oxCrap's commands scores everything its config names, for [the stop hook's reasons](../stop-hook/README.meta.md#it-scores-the-changed-files-with-oxcrap).
+  - **Option not taken: the tooling's unit tests for every branch,** which keeps the report fresh and the one row whole. On 2027-01-02 they took 4 s. They would still run for a change to the app, which can't fail one.
+  - **Cost:** the definition of done's tooling row fails for a CRAP finding in oxCrap's own code too, not only for a test.
+  - **Reopen when:** the tooling tests run for every branch again. [Tooling testing's sidecar](../../docs/engineering/testing/tooling-testing.meta.md#run-only-for-a-change-that-could-affect-them) says why they don't.
 - **The tooling Vitest config split in two,** a unit config with coverage and a real config without, so only unit and property tests count, as [Coverage never comes from end-to-end tests](#coverage-never-comes-from-end-to-end-tests) says. The owner chose this over a third config just for Stryker ("add option 3 to #70"), which then points at the unit config.
 - **`oxcrap:app` and `oxcrap:tooling`** were added so the Stop hook scores only what changed, and a fresh worktree with one report missing isn't refused.
 - **Functions, not stateful classes.** The owner, on [#81](https://github.com/DetweilerRyan/split/pull/81#discussion_r4671675741): "i'm not a big fan of using stateful OOP when largely pure functional approaches result in simpler and less dynamic and therefore less error prone runtime execution."
