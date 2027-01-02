@@ -6,6 +6,7 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
 
 ## Draft until done
 
+- **A CI run still in progress hasn't passed.** On 2027-01-02 a session marked [#556](https://github.com/DetweilerRyan/split/pull/556) ready while a run on its last push was going. The run failed, on a test in another file ([#559](https://github.com/DetweilerRyan/split/issues/559)), and the owner found it on a pull request marked "you may merge this".
 - **A listed preview check is a condition for ready,** since [#246](https://github.com/DetweilerRyan/split/pull/246). The owner chose preview checks by hand on #243, as [verifying-work.meta.md](verifying-work.meta.md) records. A pull request that lists one isn't done until it has passed. Since [#288](https://github.com/DetweilerRyan/split/issues/288) made a preview check an option on 2026-12-09, only a check the description lists holds a pull request back.
 - **A review that starts puts the pull request back to draft.** The [owner decided](https://github.com/DetweilerRyan/split/pull/371#issuecomment-7628280947) it on [#371](https://github.com/DetweilerRyan/split/pull/371) in a Claude Code session on 2026-12-11. The owner's words: "you need to always put the pr into draft mode if a review is running".
   - **The case:** on 2026-12-11, a session started a further review of [#372](https://github.com/DetweilerRyan/split/pull/372) while it was ready. It told the owner in a message to hold the merge, instead of putting it back to draft. That broke step 6, "Never use a message in place of the state".
@@ -29,6 +30,10 @@ The procedure is adapted from the owner's market-research repository (`docs/engi
 
 ## Deciding or asking the owner
 
+- **A question comes with its context, its options and a recommendation, and one at a time in a session.** The owner answers from the message alone, often away from the code, and answers each as it comes.
+  - **The case:** on 2027-01-02, [#536](https://github.com/DetweilerRyan/split/pull/536) had six questions open. Put one at a time, each with its options, three ended otherwise than the session had first recommended.
+  - **Why the code or guide is read first:** on 2027-01-01 a session recommended sending every change to a screen through the design procedure. It then read the procedure's seven steps, and recommended the opposite ([#546](https://github.com/DetweilerRyan/split/pull/546)).
+  - **Cost:** six questions take six turns.
 - **The session decides low-stakes product, UI and wording choices,** and lists them under "Decisions made", since the owner's alpha decisions of 2026-12-10, on [#329](https://github.com/DetweilerRyan/split/issues/329). The owner can overrule one after the merge. Before, such choices often became questions that held a pull request as a draft.
 - **Still asked:** dependencies, data loss, security and large redesigns, as #329 lists them. Data loss excludes what [Sync](../engineering/sync.md) allows, since #329 also decided stored room data may break.
 - **What would reopen it:** a merged choice the owner had to undo that a question would have caught, or users other than the owner.

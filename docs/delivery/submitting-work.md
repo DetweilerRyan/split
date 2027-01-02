@@ -31,6 +31,7 @@ A pull request's state is a message to the owner: **draft means "not yet"; ready
 4. **Mark it ready only when:**
    - every check in [`AGENTS.md`'s definition of done](../../AGENTS.md#definition-of-done) passed in your local run, on the commit you pushed;
    - any [CI](../engineering/ci.md) run on that commit has passed;
+     - Wrong: marking it ready while a run on that commit is still in progress.
    - any preview check its description lists has passed, or the owner has answered for one that couldn't run, as [Verifying work](verifying-work.md) says;
    - any review round has ended, as step 5 says;
    - every item under "For the owner to confirm" has been answered.
@@ -105,6 +106,12 @@ git push --force-with-lease
   - Wrong: a "Known limits" section saying a refund's test needs a clock that lint refuses, above "For the owner to confirm: nothing".
   - Wrong: listing that test under "Decisions made", as a gap you chose to leave.
 - **List a gap that no rule kept you from closing under "Decisions made", with the alternative.** It is a decision.
+- **Put each question with what the owner needs to answer it:**
+  - what it's about, in plain words;
+  - the options, with what each costs;
+  - the one you recommend.
+- **Read the code or guide behind a question before you recommend an answer.** Wrong: recommending that every change to a screen follow a guide you haven't opened.
+- **In a session, ask one question at a time.** Wrong: six questions in one message.
 
 ## What the description carries
 
