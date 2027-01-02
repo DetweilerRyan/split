@@ -15,7 +15,10 @@ Which deployment of the data service each Vercel environment uses is [below](#th
 
 Rooms sync through [the data service](../../convex/README.md), which Convex hosts. Every Vercel build runs `npm run build:vercel`, which is Convex's `convex deploy`. It finds the deployment, builds the app against that deployment's address, then pushes `convex/` to it. Vercel puts the build live only after all of that succeeds.
 
-- **Give Vercel's Production environment a production deploy key, and Preview a preview deploy key,** each as `CONVEX_DEPLOY_KEY`, from the Convex project's settings. A build without one fails.
+- **Leave `CONVEX_DEPLOY_KEY` in Vercel as it is, and give Vercel no key by hand.** The Convex project was made through Vercel's Marketplace, which set the project up to deploy. A build without a key fails.
+- **Give a key you must make by hand the `deployment:deploy` permission alone.** A build only runs `convex deploy`.
+  - **Put a production deploy key in Vercel's Production environment, and a preview deploy key in Preview,** so test rooms stay out of production's data.
+  - **Mark it sensitive.**
 - **Production deploys to the Convex project's production deployment,** and each preview to a deployment of its own, named after its branch. The deploy key says which.
 - **Never set `NEXT_PUBLIC_CONVEX_URL` in Vercel.** The deploy step gives the build its own deployment's address.
 - **A preview's Convex deployment is deleted after 5 days,** or 14 on a paid plan, as [Convex's documentation](https://docs.convex.dev/production/multiple-deployments) said on 2026-12-24. An older preview then opens no room until it's redeployed.
