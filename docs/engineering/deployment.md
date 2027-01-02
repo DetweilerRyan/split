@@ -6,7 +6,6 @@ How SplitSmart's environments differ, and what a build checks before it deploys.
 
 - **Local runs and CI** build and test with no secrets and no `VERCEL_ENV`. They use the data service running on the machine, which [`npm run data-service`](../../README.md#running-the-app) and the end-to-end tests start.
 - **Previews and production** are Vercel deploys. Vercel sets `VERCEL_ENV` to `preview` or `production`, and gives the build that environment's variables. It sets `VERCEL_ENV` only while the project keeps its system variables on, as [README's deploy section](../../README.md#deploying) says.
-- **Leave `NEXT_PUBLIC_TAP_GUARD` unset everywhere but the end-to-end tests' build,** which turns the tap guard off, as [End-to-end testing](testing/end-to-end-testing.md#how-the-conventions-apply) says. A Vercel build fails when it's `off`.
 - **Keep local and CI builds running without secrets.** Skip only the checks that need a secret there, and keep every other check.
 
 Which deployment of the data service each Vercel environment uses is [below](#the-data-service), and its keys are in [Sandbox secrets](../sandbox/secrets.md).
