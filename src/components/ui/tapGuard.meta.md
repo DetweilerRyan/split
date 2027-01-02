@@ -73,9 +73,11 @@ Why [the tap guard](tapGuard.readme.md) is built as it is. Read this only when c
 
 ## Turned off in the end-to-end tests
 
-- **The owner chose "Turn the guard off in e2e" on 2026-12-16** ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781336886)). Playwright taps as soon as a control stops moving, so most of its taps on a sheet would be ignored. **(house choice)**
-- **A build-time setting, `NEXT_PUBLIC_TAP_GUARD`,** that only `playwright.config.ts` sets `off`. Not taken: reading `navigator.webdriver` at run time, which would turn it off for anyone's automation, silently. **(house choice)**
-- **A Vercel build refuses it `off`,** in `checkDeployedEnv`, from #451's review on 2026-12-16, so a deploy can't ship without the guard. **(house choice)**
+- **It's off there, since Playwright taps as soon as a control stops moving.** Most of its taps on a sheet would be ignored. On 2026-12-16 the scenarios' tasks tapped in about 22 places, many on a sheet that had just risen. **(house choice)** ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781336886))
+  - **Option not taken: a task that waits 500 ms after motion.** The spike put it at 10 to 30 seconds for the suite.
+- **A build-time setting turns it off, `NEXT_PUBLIC_TAP_GUARD`,** so those tests' build differs from a deploy in that one way. **(house choice)**
+  - **Option not taken: reading `navigator.webdriver` at run time,** which would turn it off for anyone's automation, silently.
+- **A Vercel build refuses it `off`,** so a deploy can't ship without the guard. **(house choice)**
 
 ## Its hold, on a fake clock
 
