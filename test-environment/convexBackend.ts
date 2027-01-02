@@ -1,7 +1,7 @@
 // The Convex backend the end-to-end tests run on this machine: Convex's own, which its CLI
 // downloads once and runs with no account. A fact about it belongs here, as
 // docs/engineering/code-layout.md says, since no one suite owns it. convexBackend.meta.md has the
-// reasons.
+// reasons; read it only when changing or questioning this file.
 
 /**
  * The ports the tests' backend listens on, for calls and for HTTP actions. Not `npm run data-service`'s

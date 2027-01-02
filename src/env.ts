@@ -43,14 +43,15 @@ const tapGuardSchema = settingText
   .pipe(z.enum(['', 'on', 'off'], { error: 'must be on or off, or be left unset for on' }))
   .transform((setting) => (setting === 'off' ? 'off' : 'on'));
 
+/** What an error says the data service's URL must be, after the variable's name. */
+const DATA_SERVICE_URL_FORM =
+  "must be the data service's URL, such as https://<name>.convex.cloud. `npm run data-service` sets it on this machine, and the deploy step sets it on Vercel";
+
 /**
  * Where the browser and the server reach the data service: an `http://` or `https://`
  * URL, such as `https://<name>.convex.cloud`, or `http://127.0.0.1:3210` on this machine.
  * Required: no room opens without it.
  */
-const DATA_SERVICE_URL_FORM =
-  "must be the data service's URL, such as https://<name>.convex.cloud. `npm run data-service` sets it on this machine, and the deploy step sets it on Vercel";
-
 const dataServiceUrlSchema = settingText.pipe(
   z.url({ protocol: /^https?$/, error: DATA_SERVICE_URL_FORM }),
 );
