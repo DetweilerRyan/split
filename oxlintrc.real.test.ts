@@ -320,8 +320,8 @@ describe('import/no-relative-parent-imports in src/', () => {
     });
   });
 
-  it('lets src/ import through @/, from its own folder, and from a private folder below it', () => {
-    const allowed = ['@/domain/coupon/couponCode', './couponCode', './_summary/Row', './a..b'];
+  it('lets src/ import through @/, from its own folder, and from an internal/ folder below it', () => {
+    const allowed = ['@/domain/coupon/couponCode', './couponCode', './internal/Row', './a..b'];
 
     expect(lint(importsInSrc(allowed))).toEqual({ status: 0, problems: [] });
   });
