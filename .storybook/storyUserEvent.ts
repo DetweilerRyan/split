@@ -73,6 +73,26 @@ async function takesTaps(element: Element, clock: Clock): Promise<void> {
 /** What a person would call `element`: its label or its words, or its tag when it has neither. */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
 function nameOf(element: Element): string {
-  const names = [element.ariaLabel, element.textContent.trim()];
+  // A field's own text is what it holds, such as every option of a list, run together.
+  const words = isField(element) ? labelOf(element) : element.textContent;
+  const names = [element.ariaLabel, words.trim()];
   return names.find((name) => name !== null && name !== '') ?? `<${element.localName}>`;
+}
+
+type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+function isField(element: Element): element is Field {
+  return element.matches('input, select, textarea');
+}
+
+/** The words of `field`'s `<label>`, which may hold the field itself, without the field's own. */
+// oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
+function labelOf(field: Field): string {
+  const words = Array.from(field.labels ?? [], (label) => {
+    const copy = document.importNode(label, true);
+    for (const held of copy.querySelectorAll('select, textarea')) held.remove();
+    return copy.textContent.trim();
+  });
+  return words.join(' ');
 }

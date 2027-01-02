@@ -66,8 +66,6 @@ Why [the tap guard](tapGuard.readme.md) is built as it is. Read this only when c
   - **Option not taken: each `play` awaiting `whenTakesTaps` itself.** Every author then has to know the guard is there, and which controls have just appeared.
   - **Option not taken: tapping, checking the outcome, and tapping again until it passes.** A tap the guard took, whose result showed late, was followed by a second that acted too, such as a menu opened and then closed.
   - **Cost:** a story's click does more than its name says, and each tap that needs no wait takes about two frames longer.
-- **The wait is inside the step the Interactions panel records, through Storybook's own `instrument`.** Put around the step instead, it left the panel's "Go forward" disabled at each tap, in the four stories tried on 2027-01-02. Inside it, all four stepped to the end, two of which had stopped part way while each `play` waited. **(evidence)**
-  - **Cost:** `instrument` comes from `storybook/internal/instrumenter`, which Storybook may change in any release. `package.json` pins an exact version, and the type check fails if it goes.
 - **The wait asks the guard, through `whenTakesTaps`.** It's then as long as the guard's hold and no longer, a notice's pass-through included, and the guard's internals stay hidden. **(house choice)**
 - **A wait ends in an error after 5 seconds.** A control behind an open dialog never takes a tap, and a story's test would otherwise say only that it ran out of time. **(house choice)**
 
