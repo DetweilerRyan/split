@@ -1,8 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { assert, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
+import { type Locator } from 'vitest/browser';
 
 import { createScheduler } from '@/utils/scheduler';
 
+import { untilOpen, wheelOver } from './Sheet.motion.testing';
+import { openSheetPage, rows } from './Sheet.page.testing';
 import { atScrollWhere } from './Sheet.testing';
 
 /** A list that scrolls, and a way to scroll it to `top` at once. */
@@ -26,6 +29,41 @@ function nextScroll() {
     { waitingFor: 'the scroll the test made', scheduler: createScheduler(window) },
   );
 }
+
+/**
+ * Makes the pointer's next move to `target` miss it, and land on what's under it, as a move WebKit
+ * repeats lands on something else. Gives what says whether a move has missed.
+ */
+function missedByTheNextMove(target: Locator) {
+  const element = target.element();
+  assert(element instanceof HTMLElement);
+  let missed = false;
+  function miss() {
+    element.style.pointerEvents = 'none';
+    // The `mousemove` Playwright checks comes in the same task as this `pointermove`. Playwright
+    // keeps one that missed from the page, so this takes the next task for its having landed.
+    createScheduler(window).after(0, () => {
+      element.style.pointerEvents = '';
+      missed = true;
+    });
+  }
+  element.addEventListener('pointermove', miss, { once: true });
+  return () => missed;
+}
+
+describe('wheelOver', () => {
+  it('scrolls a sheet’s content and leaves the sheet open, though the pointer’s first move misses', async () => {
+    const { sheet, heading, onClose } = await openSheetPage({ content: rows });
+    const openTop = await untilOpen(heading);
+    const row = sheet.getByText('Row 5', { exact: true });
+    const missed = missedByTheNextMove(row);
+    await wheelOver(row, 300);
+    await expect.element(sheet.getByText('Row 1', { exact: true })).not.toBeInViewport();
+    expect(heading.element().getBoundingClientRect().top).toBe(openTop);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(missed(), 'No move missed the row, so nothing was tried again.').toBe(true);
+  });
+});
 
 describe('atScrollWhere', () => {
   it('rejects, naming what it waited for, when no scroll it waits for comes, and stops listening', async () => {
