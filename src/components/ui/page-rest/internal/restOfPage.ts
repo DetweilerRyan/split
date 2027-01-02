@@ -8,8 +8,8 @@ export type Waits = {
 };
 
 /**
- * How long after the last finger lifts its tap's click may come. A drag makes none, and nor does a
- * tap the tap guard stops.
+ * How long after the last finger lifts its tap's click may come. A drag makes none, and the page
+ * never hears one that something stopped.
  */
 const TAP_LANDS_MS = 150;
 

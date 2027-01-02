@@ -11,7 +11,7 @@ Why [`pageRest`](README.md) is built as it is. Read this only when changing or q
 - **Fingers are counted from touch events, and pens and mice from pointer events.** The browser cancels a finger's pointer as it starts to scroll, with the finger still down. A pen may send no touch events at all ([#512](https://github.com/DetweilerRyan/split/issues/512)).
 - **Only the last pen or mouse pressed is followed.** A pen gets a new id each time it comes near. One whose lift was never heard would otherwise keep the page from rest for good.
   - **Cost:** with a mouse button and a pen down together, the page is at rest once the later one lifts.
-- **A press ends at its click, or 150 ms after the lift when none comes.** A change that showed between the two could move a row out from under the tap. A drag makes no click, and nor does a tap the tap guard stops.
+- **A press ends at its click, or 150 ms after the lift when none comes.** A change that showed between the two could move a row out from under the tap. A drag makes no click, and the page never hears one that something stopped.
 - **A scroll ends by itself once the page hasn't moved for a while, whatever the browser says.** In both browsers on 2026-12-23, a page that changed under a scroll got its last `scroll` after its `scrollend`, or no `scrollend` at all. The room does this as it hides behind another page.
   - **Option not taken: `scrollend` alone.** A list then showed no change until the person next scrolled.
   - **Cost:** a pen that sends no touches, held still for over a second in the middle of a scroll, counts as at rest. A row can then move under it.

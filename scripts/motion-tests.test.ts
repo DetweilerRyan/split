@@ -63,7 +63,7 @@ describe('the motion tests', () => {
     ['a motion helper', 'app/cafe/slide.motion.testing.ts', [MENU[1]]],
     ['a helper of code that chooses none', 'src/sync/orders.testing.ts', MENU],
     ['a motion test, itself alone', MENU[0], [MENU[0]]],
-    // As the joining screen loads the tap guard, through a hook in a third folder (#516's review).
+    // Through a hook in a third folder, which #516's review found was missed.
     ['a primitive another folder’s screen loads', 'src/components/ui/press.ts', [...MENU, PRESS]],
   ])('runs those that load it, for %s', (_, changed, tests) => {
     expect(motionTestsFor([changed], without())).toStrictEqual(some(...tests));

@@ -122,8 +122,8 @@ tester.run('no-real-time', noRealTime, {
     'await expect.element(row).toBeVisible();',
     'await expect.poll(() => onGone.mock.calls.length, { timeout: 2000 }).toBe(1);',
     'await vi.waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 100 });',
-    // A fake scheduler's time, and the tap guard on it.
-    'const clock = fakeScheduler();\nconst { settled } = guardTaps(clock);\nawait settled();\nclock.advance(HOLD_MS);',
+    // A fake scheduler's time, and a helper that runs on it.
+    'const clock = fakeScheduler();\nconst { settled } = followDoors(clock);\nawait settled();\nclock.advance(HOLD_MS);',
     // A frame, which on a fake clock is the page rendering, not time passing, after a loop or in a
     // test a loop declares.
     'scheduler.advance(ms);\nawait new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()); });',
@@ -447,7 +447,7 @@ tester.run('named-timing', namedTiming, {
     'await wait(300);\nconst yes = screen.getByRole("button");\nawait userEvent.click(yes);\nexpect(onYes).not.toHaveBeenCalled();',
   ],
   invalid: [
-    // Two of the tap guard's, as they were before #477, waiting for a transition a busy machine can miss.
+    // Waiting for a transition a busy machine can miss.
     {
       code: 'await expect.poll(() => document.activeViewTransition ?? null).not.toBeNull();',
       errors: [{ messageId: 'poll', line: 1 }],
