@@ -38,7 +38,7 @@ React's `<ViewTransition>` and `useDeferredValue` do the rest. Nothing in React 
   - **Cost:** each screen repeats the same `<ViewTransition>` props.
   - **Reopen when:** a third screen repeats them.
 - **A change that's due goes through `useDeferredValue`.** React animates a `<ViewTransition>` only in a transition, and an update read through `useSyncExternalStore` can't be one.
-- **What an item says goes around the deferred value.** On 2026-12-23, a changed total alone that went through it started a view transition of about 0.3 s. The tap guard refuses taps while one plays.
+- **What an item says goes around the deferred value.** On 2026-12-23, a changed total alone that went through it started a view transition of about 0.3 s. No control takes a tap while one plays.
   - **Cost:** the hook keeps each item's last words in state, so it needs items that stay the same objects.
 - **Rows aren't wrapped in `memo`.** React counts a row as changed when it changes the page, not when it renders again. With React 19.3.1 on 2026-12-23, a row given a new handler on every render played nothing as another came.
 - **The element inside each `<ViewTransition>` is square,** since React counts a rounded one beside a row that moved as changed. It may clip what it holds.
@@ -46,7 +46,7 @@ React's `<ViewTransition>` and `useDeferredValue` do the rest. Nothing in React 
 
 ## Known limits
 
-- **A press can land too late to hold a change back.** Once React has asked for a view transition, nothing takes it back. On 2026-12-23, the rows moved 15 to 30 ms later. A row can move under a finger that lands in between, and the press can act on it. That's the tap guard's to stop ([#527](https://github.com/DetweilerRyan/split/issues/527)).
+- **A press can land too late to hold a change back.** Once React has asked for a view transition, nothing takes it back. On 2026-12-23, the rows moved 15 to 30 ms later. A row can move under a finger that lands in between, and the press can act on it. Nothing here can stop that press ([#527](https://github.com/DetweilerRyan/split/issues/527)).
 - **A list inside a sheet shows no change to who's listed while the sheet is up.** The rule asks whether a layer covers the page, not what the list is in.
   - **Reopen when:** a sheet should hold one.
 - **In WebKit, a row removed above the screen moves the page when the person is within a row of its end.** The browser shortened the scroll before it anchored, on 2026-12-23.

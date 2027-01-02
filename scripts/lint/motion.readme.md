@@ -110,7 +110,7 @@ To fix one in a browser test, check the outcome alone, which shows at once under
 ### What it allows
 
 - **Vitest's retrying assertions,** at their own pace, with a `timeout` or not.
-- **A fake scheduler's time,** and the tap guard on it, as `guardTaps(clock)` and its `settled()`.
+- **A fake scheduler's time,** and a helper that runs on it, such as a made-up `followDoors(clock)` and its `settled()`.
 - **A frame,** `requestAnimationFrame`, outside a loop. On a fake clock, a frame is the page rendering what the test's last step changed, not time passing.
 - **Animations read and checked,** as `await expect(document.getAnimations()).toStrictEqual([])`, or inside a retry's callback, as `expect.poll(() => document.activeViewTransition)`. Under reduced motion there are none to wait for. The same holds for a fake's `animate` handed to an assertion, and an `onanimationend` only read.
 - **A promise,** such as a fake's answer the test settles by hand with `Promise.withResolvers`, and a listener for an event that isn't an animation's, such as a dialog's `close`.

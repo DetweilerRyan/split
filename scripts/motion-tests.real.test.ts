@@ -92,7 +92,7 @@ describe('npm run test:motion:changed', () => {
     expect(run(cwd)).toStrictEqual(chose(MENU, untracked, TILL));
   });
 
-  // As the joining screen loads the tap guard, through a hook in a third folder (#516's review).
+  // Through a hook in a third folder, which #516's review found was missed.
   it('runs the motion tests that load a primitive through other folders, by the @/ alias', () => {
     const cwd = repository();
     write(cwd, {
