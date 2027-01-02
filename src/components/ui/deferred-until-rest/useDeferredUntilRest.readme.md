@@ -58,7 +58,15 @@ function Shelf({ books: newest }: ShelfProps) {
 
 The hook asks [`pageRest`](../page-rest/pageRest.readme.md) whether the page is at rest, and throws when no composition root provides one. [Its readme](../page-rest/pageRest.readme.md#how-to-use-it) says how a root does.
 
-**In a test,** render in the `wrapper` of a [fake page](../page-rest/pageRest.readme.md#in-a-test). [`useDeferredUntilRest.testing.tsx`](useDeferredUntilRest.testing.tsx) reads which fades and moves played.
+## In a test
+
+- **Render in the `wrapper` of a [fake page](../page-rest/pageRest.readme.md#in-a-test).**
+- **Read which fades and moves played** with [`useDeferredUntilRest.testing.tsx`](useDeferredUntilRest.testing.tsx).
+- **In a screen's motion test, check only what the screen writes itself:** its `<ViewTransition>`s, and the square element in each.
+  - **One test of someone joining as another leaves covers a screen's rows.** It fails when a row's `enter`, `exit` or `update` is missing.
+  - **Add one that a change to what a row says plays nothing,** when the screen works that out itself, as it does a total.
+  - **Add one for what else the screen draws,** such as its empty words, or something pinned over the rows.
+  - Wrong: a screen's test that a change waits for a scroll to end. The hook's own tests cover when a change shows.
 
 ## What it promises
 

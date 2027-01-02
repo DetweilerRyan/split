@@ -16,9 +16,9 @@ import { useReceiptStore } from '../useReceiptStore';
 import { fakeViewerLocale } from '../viewerLocale.testing';
 import { type JoiningRoom, JoiningScreen } from './JoiningScreen';
 
-// What only a browser shows of the names on the joining screen as others join and leave (#397): that
-// a change from the room's store plays, and what's drawn over the names as they slide. How a list
-// moves, and when, is useDeferredUntilRest's to test, in src/components/ui.
+// What the screen writes itself of how the names move (#397): the `<ViewTransition>`s around each
+// name and around what an empty list says, and what's drawn over the names as they slide. How a
+// list moves, and when, is useDeferredUntilRest's to test, in src/components/ui.
 
 const receipt = {
   title: 'Trattoria Luigi',
@@ -104,56 +104,41 @@ function sliding() {
 }
 
 describe('the names on the joining screen', () => {
-  it("fades in a name the room's store hears from another phone, and moves no other", async () => {
-    // The room as this phone's store holds it, and another phone that joins it.
+  it('fades in who joins on another phone and fades out who leaves, and slides those below up', async () => {
+    // The room as this phone's store holds it, and another phone that changes who's on it.
     const doc = new Y.Doc();
     const store = storeOver(doc);
-    store.addParticipant('Alice');
-    store.addParticipant('Bob');
+    ['Alice', 'Bob', 'Carol'].forEach((name) => store.addParticipant(name));
     const { wrapper, screenOf } = screens();
     function Room() {
       return screenOf(onlineWith(useReceiptStore(store).participants));
     }
     const screen = await render(<Room />, { wrapper });
-    const bob = screen.getByRole('button', { name: 'Bob' });
-    const bobsTop = bob.element().getBoundingClientRect().top;
-    const carols = new Y.Doc();
-    Y.applyUpdate(carols, Y.encodeStateAsUpdate(doc));
-    storeOver(carols, 1).addParticipant('Carol');
+    function row(name: string) {
+      return screen.getByRole('button', { name });
+    }
+    function topOf(name: string) {
+      return row(name).element().getBoundingClientRect().top;
+    }
+    const bobsTop = topOf('Bob');
+    const otherPhone = new Y.Doc();
+    Y.applyUpdate(otherPhone, Y.encodeStateAsUpdate(doc));
+    const theirs = storeOver(otherPhone, 1);
+    const [, bob] = theirs.getSnapshot().participants;
+    assert(bob !== undefined);
+    theirs.addParticipant('Dana');
+    theirs.removeParticipant(bob.id);
 
     const played = animationsWithin(SETTLES_MS);
-    Y.applyUpdate(doc, Y.encodeStateAsUpdate(carols));
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(otherPhone));
 
-    expect(fades(await played)).toStrictEqual(['list-row-fade-in']);
-    expect(moves(await played)).toStrictEqual([]);
-    await expect.element(screen.getByRole('button', { name: 'Carol' })).toBeVisible();
-    expect(bob.element().getBoundingClientRect().top).toBe(bobsTop);
-  });
-
-  it('come in at once as the screen goes from opening to the names, playing nothing of theirs', async () => {
-    const { screen, show } = await renderScreen({ status: 'opening' });
-
-    const played = animationsWithin(SETTLES_MS);
-    await show(onlineWith([alice, ...guests]));
-
-    await expect.element(screen.getByRole('button', { name: 'Alice' })).toBeVisible();
-    expect(fades(await played)).toStrictEqual([]);
-    expect(moves(await played)).toStrictEqual([]);
-  });
-
-  it('fades out a name removed from the middle, and slides those below up', async () => {
-    const [bob, carol, dave] = ['Bob', 'Carol', 'Dave'].map((name, index) =>
-      participantNamed(name, index + 1),
-    );
-    assert(bob !== undefined && carol !== undefined && dave !== undefined);
-    const { screen, show } = await renderScreen(onlineWith([alice, bob, carol, dave]));
-
-    const played = animationsWithin(SETTLES_MS);
-    await show(onlineWith([alice, carol, dave]));
-
-    expect(fades(await played)).toStrictEqual(['list-row-fade-out']);
-    expect(moves(await played)).toHaveLength(2);
-    await expect.element(screen.getByRole('button', { name: 'Bob' })).not.toBeInTheDocument();
+    expect(fades(await played).toSorted()).toStrictEqual(['list-row-fade-in', 'list-row-fade-out']);
+    // Carol's alone: Alice's stays where it is.
+    expect(moves(await played)).toHaveLength(1);
+    await expect.element(row('Dana')).toBeVisible();
+    await expect.element(row('Bob')).not.toBeInTheDocument();
+    expect(topOf('Carol')).toBe(bobsTop);
+    expect(topOf('Dana')).toBeGreaterThan(bobsTop);
   });
 
   it("fades between the names, with their heading, and saying no one's on the receipt", async () => {
