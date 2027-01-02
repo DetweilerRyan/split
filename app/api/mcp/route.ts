@@ -7,6 +7,7 @@ import { createParticipantId } from '@/domain/receipt/participantId';
 import { receiptSeedSchema } from '@/domain/receipt/receiptSeed';
 import { dataServiceUrl } from '@/env';
 import { seedUpdate } from '@/sync/seedCodec';
+import type { ErrorRoute } from '@/utils/requestErrorLine';
 
 import { convexRoomHost } from '../_convex/convexRoomHost';
 import { isRateLimited } from '../_request-limits/rateLimit';
@@ -21,8 +22,16 @@ import { type GuardMcpConfig, guardMcp } from './_mcp-route/mcpGuard';
 
 const SKILL_URI = 'skill://receipt-generation/SKILL.md';
 
-/** This route, as Next names it. */
-const ROUTE_PATH = '/api/mcp';
+/**
+ * This route, as Next names it to `onRequestError`, so the tool's own error lines read alike. A
+ * tool call comes as a POST to this one path, so the line needs nothing of the request.
+ */
+const toolRoute: ErrorRoute = {
+  path: '/api/mcp',
+  routePath: '/api/mcp',
+  routeType: 'route',
+  method: 'POST',
+};
 
 /**
  * How long the call to the data service may take. The route has `maxDuration`'s 30 s, and each tool call has
@@ -63,17 +72,13 @@ const handler = createMcpHandler(
         inputSchema: receiptSeedSchema,
         outputSchema: receiptRoomOutputSchema,
       },
-      (seed, ctx) => {
-        const request = ctx.http?.req;
-        const url = new URL(request?.url ?? `https://split.detweiler.me${ROUTE_PATH}`);
-        // The route as Next names it to onRequestError, so the tool's own error lines read alike.
-        return createReceiptRoom(roomDeps, url.origin, seedUpdate(seed, newPersonId), {
-          path: url.pathname,
-          routePath: ROUTE_PATH,
-          routeType: 'route',
-          method: request?.method ?? 'POST',
-        });
-      },
+      (seed, ctx) =>
+        createReceiptRoom(
+          roomDeps,
+          new URL(ctx.http?.req?.url ?? 'https://split.detweiler.me').origin,
+          seedUpdate(seed, newPersonId),
+          toolRoute,
+        ),
     );
 
     server.registerResource(
