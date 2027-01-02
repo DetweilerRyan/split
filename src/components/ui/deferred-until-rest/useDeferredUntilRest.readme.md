@@ -56,27 +56,13 @@ function Shelf({ books: newest }: ShelfProps) {
 
 ## What it needs from the root
 
-A composition root says whether the page is at rest, with [`pageRest.ts`](../page-rest/pageRest.ts):
+The hook asks [`pageRest`](../page-rest/pageRest.readme.md) whether the page is at rest, and throws when no composition root provides one. [Its readme](../page-rest/pageRest.readme.md#how-to-use-it) says how a root does.
 
-```tsx
-const pageRest = createPageRest(document, scheduler);
-
-<PageRestContext value={pageRest}>
-  <Library />
-</PageRestContext>;
-```
-
-The hook throws without one. Every story has one, from [`.storybook/preview.ts`](../../../../.storybook/preview.ts).
-
-**In a test,** `fakePageRest()` from [`pageRest.testing.tsx`](../page-rest/pageRest.testing.tsx) gives a page at rest until `touched()`, and again once `letGo()`, with a `wrapper` to render in. [`pageRest.page.testing.ts`](../page-rest/pageRest.page.testing.ts) and [`pageRest.motion.testing.ts`](../page-rest/pageRest.motion.testing.ts) put real fingers and scrolls on a real page. [`useDeferredUntilRest.testing.tsx`](useDeferredUntilRest.testing.tsx) reads which fades and moves played.
+**In a test,** render in the `wrapper` of a [fake page](../page-rest/pageRest.readme.md#in-a-test). [`useDeferredUntilRest.testing.tsx`](useDeferredUntilRest.testing.tsx) reads which fades and moves played.
 
 ## What it promises
 
-- **A change to who's listed, or to their order, shows as soon as the page is at rest,** in a transition. Changes that came meanwhile show together, and one undone meanwhile never shows. The page isn't at rest while:
-  - a finger, a pen or a mouse's main button is down;
-  - the tap one of them made may still be landing;
-  - the page scrolls, until the browser says it has ended or the page hasn't moved for a while;
-  - a layer marked `data-tap-layer="cover"`, such as a sheet, covers it, until that layer has gone.
+- **A change to who's listed, or to their order, shows as soon as the page is at rest,** in a transition. Changes that came meanwhile show together, and one undone meanwhile never shows. [`pageRest`](../page-rest/pageRest.readme.md#what-counts-as-at-rest) says what keeps the page from rest.
 - **What an item says shows at once,** even while a change to who's listed waits, and starts no transition. An item that has gone keeps what it last said until its row has.
 - **The first items show at once,** whatever the person is doing, and play nothing.
 
@@ -84,4 +70,4 @@ What plays is in the `list-row-*` rules in `app/index.css`: an added row fades i
 
 ## Changing this document
 
-The reasons for its design are in [useDeferredUntilRest.meta.md](useDeferredUntilRest.meta.md). Read it only when changing or questioning the hook or `pageRest`.
+The reasons for its design are in [useDeferredUntilRest.meta.md](useDeferredUntilRest.meta.md). Read it only when changing or questioning the hook.

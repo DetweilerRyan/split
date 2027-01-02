@@ -1,8 +1,14 @@
 # `useDeferredUntilRest`: reasons and sources
 
-Why [`useDeferredUntilRest`](useDeferredUntilRest.readme.md) and `pageRest` are built as they are. Read this only when changing or questioning either.
+Why [`useDeferredUntilRest`](useDeferredUntilRest.readme.md) is built as it is. Read this only when changing or questioning it. What counts as at rest is `pageRest`'s, and [its sidecar](../page-rest/pageRest.meta.md) has its reasons.
 
 "Both browsers" means Playwright's Chromium and WebKit, on Linux.
+
+## Its name
+
+- **It's named after `useDeferredValue`,** which it wraps, for what it waits for. Someone who knows React's hook can guess what this one does.
+  - **Option not taken: `useInteractionDeferredValue`, or `useInputDeferredValue`.** "Value" would say that anything can be passed, and that all of it waits. This takes only items with an `id`, and only a change to which are listed waits.
+  - **Option not taken: `useDeferredList` or `useDeferredItems`.** Neither says what it waits for, and "List" is a word we'd rather not have in the name.
 
 ## Why a change waits
 
@@ -15,7 +21,7 @@ React's `<ViewTransition>` and `useDeferredValue` do the rest. Nothing in React 
 
 ## When a change shows
 
-- **Plain logic decides, with no DOM and no React:** `page-rest/internal/restOfPage.ts` whether the page is at rest, and `internal/shownItems.ts` what a list then shows. Each way of getting stuck, and each mix of reasons to wait, is then a test with no browser.
+- **Plain logic decides what a list shows, with no DOM and no React,** in `internal/shownItems.ts`. Each order of changes and waits is then a test with no browser.
 - **It decides again until the change is drawn, not once.** React holds a change back while another transition plays, and a finger can land in that time.
 - **Only a change to who's listed waits.** A total that lags is wrong; a row that lags is only late.
 - **One function works out who was listed, from the items themselves.** A change that says what the person did could then replace it.
@@ -37,22 +43,6 @@ React's `<ViewTransition>` and `useDeferredValue` do the rest. Nothing in React 
 - **Rows aren't wrapped in `memo`.** React counts a row as changed when it changes the page, not when it renders again. With React 19.3.1 on 2026-12-23, a row given a new handler on every render played nothing as another came.
 - **The element inside each `<ViewTransition>` is square,** since React counts a rounded one beside a row that moved as changed. It may clip what it holds.
 - **It isn't for a list of hundreds.** With 300 `<ViewTransition>`s, moving one blocked the page for 2 to 3 seconds ([react#38444](https://github.com/facebook/react/issues/38444), opened 2026-11-29, still open when read on 2027-01-02).
-
-## When the page is at rest
-
-- **The root provides it, through a context.** It's a fact about the page, and every screen between would otherwise pass on a scheduler it doesn't use.
-- **Fingers are counted from touch events, and pens and mice from pointer events.** The browser cancels a finger's pointer as it starts to scroll, with the finger still down. A pen may send no touch events at all ([#512](https://github.com/DetweilerRyan/split/issues/512)).
-- **Only the last pen or mouse pressed is followed.** A pen gets a new id each time it comes near. One whose lift was never heard would otherwise keep the page from rest for good.
-  - **Cost:** with a mouse button and a pen down together, the page is at rest once the later one lifts.
-- **A press ends at its click, or 150 ms after the lift when none comes.** A change that showed between the two could move a row out from under the tap. A drag makes no click, and nor does a tap the tap guard stops.
-- **A scroll ends by itself once the page hasn't moved for a while, whatever the browser says.** In both browsers on 2026-12-23, a page that changed under a scroll got its last `scroll` after its `scrollend`, or no `scrollend` at all. The room does this as it hides behind another page.
-  - **Option not taken: `scrollend` alone.** A list then showed no change until the person next scrolled.
-  - **Cost:** a pen that sends no touches, held still for over a second in the middle of a scroll, counts as at rest. A row can then move under it.
-- **That wait is 1000 ms where the browser has `scrollend`,** longer than any pause within a scroll. On 2026-12-23, 150 ms ended a scroll the browser hadn't finished.
-- **It's 150 ms where the browser has none,** as Safari before 26.2. Every scroll there waits this long, so it's short.
-- **It lays nothing out as the page scrolls.** In WebKit, that turns the page's scroll anchoring off for good ([#416](https://github.com/DetweilerRyan/split/issues/416)).
-- **It finds a layer over the page by `cover`, the marker the tap guard reads.** That already means a layer over the page, and a sheet keeps it until it has gone.
-  - **Option not taken: each sheet telling the page it's up.** Every layer would need the context, and one that forgot would let rows move under it.
 
 ## Known limits
 

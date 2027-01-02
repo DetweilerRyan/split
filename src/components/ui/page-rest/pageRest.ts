@@ -1,6 +1,6 @@
-// Whether the page is at rest, so what's on it may move: useDeferredUntilRest.readme.md says how a
-// list uses it. A composition root calls `createPageRest` with its `document` and scheduler, and
-// provides what it makes through `PageRestContext`.
+// Whether the page is at rest, so what's on it may move. A composition root calls `createPageRest`
+// with its `document` and scheduler, and provides what it makes through `PageRestContext`.
+// pageRest.readme.md beside it says what counts as at rest, and how to use it.
 
 import { createContext, use, useSyncExternalStore } from 'react';
 
