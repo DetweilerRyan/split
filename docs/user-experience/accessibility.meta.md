@@ -49,14 +49,14 @@ The owner made [_accessibility_](design-principles.md#8-accessibility-everything
 - **Frozen faces dim to 80%, not 45%.** On 2026-12-11, at 45% their letters fell to about 2.6:1 against their faces; at 80% the faintest kept 4.9:1. Both were worked out from Tailwind's colours over Share's indigo. Chosen on #355. **(evidence)** for the ratios; the opacity is a **(house choice)**.
 - **Reconnecting shows a badge with a refresh icon on Share,** as offline showed one with a crossed-out wifi icon on 2026-12-11, so the connection isn't told by the ring's colour alone. Chosen on #355. **(house choice)**
 
-## Focus when someone else removes what has it
+## Focus when someone else takes away what has it
 
-- **Each screen chooses where focus goes when someone else removes the row that has it.** What the next row does when pressed differs from list to list, so one rule would be wrong for some. In a table like a spreadsheet, the next row keeps a person's place. In a list where a press chooses someone, it puts a second press of Enter on the wrong person.
+- **Each screen chooses where focus goes when someone else's change takes away what has it.** What the next row does when pressed differs from list to list, so one rule would be wrong for some. In a table like a spreadsheet, the next row keeps a person's place. In a list where a press chooses someone, it puts a second press of Enter on the wrong person.
   - **Option not taken: leave focus alone, since someone else made the change.** The browser then drops it to the page's body, and a keyboard or screen reader user loses their place. The review of [#525](https://github.com/DetweilerRyan/split/pull/525) found this in Chromium and WebKit on 2026-12-23 ([#526](https://github.com/DetweilerRyan/split/issues/526)).
   - **Option not taken: always the next row.** It's the usual answer after a person's own deletion, but here they didn't ask for the change, and may be about to press.
+  - **Option not taken: one answer for every empty list,** such as its words, then its heading. That suits a list people choose from. In a table they fill in, the control that adds a row keeps their place better.
+  - **Option not taken: move focus only when a row is removed.** It's simpler to state, but someone adding the first row takes away the empty list's words too. What matters to the person is that what had focus has gone, whichever change took it.
   - **Cost:** each new list whose rows take focus needs the choice made, and a test of it.
-- **Focus follows the words of an empty list to the heading that replaces them.** The words have focus only because the last row went while it had focus. Dropping focus as someone joins would lose the place that first move kept.
-  - **Option not taken: move focus only for a removal.** It's a simpler rule to state, but what matters to the person is that what had focus has gone, whichever change took it.
 
 ## Checking
 

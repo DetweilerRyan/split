@@ -584,9 +584,9 @@ describe('JoiningScreen', () => {
       await expect.element(field).toHaveFocus();
     });
 
-    it('takes Enter on a name whose row waits to go as that name, and then moves focus to the heading', async () => {
+    it('takes Enter on a name whose row waits to go as that name', async () => {
       const { screen, show, pageRest, onJoinAs } = await renderScreen({ ...online, hereNow: [] });
-      const { heading, rowOf } = namesOn(screen);
+      const { rowOf } = namesOn(screen);
       rowOf('Bob').element().focus();
       pageRest.touched();
       await show({ ...online, people: [alice], hereNow: [] });
@@ -595,14 +595,21 @@ describe('JoiningScreen', () => {
 
       expect(onJoinAs).toHaveBeenCalledExactlyOnceWith(bob.id, 'forget');
       await expect.element(rowOf('Bob')).toHaveFocus();
-      pageRest.letGo();
-      await expect.element(heading).toHaveFocus();
-      // Another press, meant for the name that went, joins as nobody.
-      await userEvent.keyboard('{Enter}');
-      expect(onJoinAs).toHaveBeenCalledOnce();
     });
 
-    it('goes on from the heading to the first name on Tab, and never stops at the heading on the way back', async () => {
+    it('joins nobody on Enter once the name that had focus has gone', async () => {
+      const { screen, show, onJoinAs } = await renderScreen({ ...online, hereNow: [] });
+      const { heading, rowOf } = namesOn(screen);
+      rowOf('Bob').element().focus();
+      await show({ ...online, people: [alice], hereNow: [] });
+      await expect.element(heading).toHaveFocus();
+
+      await userEvent.keyboard('{Enter}');
+
+      expect(onJoinAs).not.toHaveBeenCalled();
+    });
+
+    it('goes on from the heading to the first name on Tab', async () => {
       const { screen, show } = await renderScreen({ ...online, hereNow: [] });
       const { heading, rowOf } = namesOn(screen);
       rowOf('Bob').element().focus();
@@ -610,12 +617,34 @@ describe('JoiningScreen', () => {
       await expect.element(heading).toHaveFocus();
 
       await userEvent.tab();
+
       await expect.element(rowOf('Alice')).toHaveFocus();
+    });
+
+    it('skips the heading on Shift+Tab from the first name', async () => {
+      const { screen } = await renderScreen({ ...online, hereNow: [] });
+      namesOn(screen).rowOf('Alice').element().focus();
 
       await userEvent.tab({ shift: true });
+
       await expect
         .element(screen.getByRole('checkbox', { name: 'Remember my name on this phone' }))
         .toHaveFocus();
+    });
+
+    it('leaves focus in the field as a name on the receipt is typed there, after focus moved to the heading', async () => {
+      const { screen, show } = await renderScreen({ ...online, hereNow: [] });
+      const { heading, rowOf } = namesOn(screen);
+      rowOf('Bob').element().focus();
+      await show({ ...online, people: [alice], hereNow: [] });
+      await expect.element(heading).toHaveFocus();
+      const field = screen.getByRole('textbox', { name: 'Your name' });
+
+      // Alice's row is marked at the fifth letter, which draws the names again.
+      await userEvent.type(field, 'Alice B');
+
+      await expect.element(field).toHaveValue('Alice B');
+      await expect.element(field).toHaveFocus();
     });
 
     it('scrolls nothing as focus moves to a heading above the screen', async () => {
