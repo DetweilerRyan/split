@@ -68,6 +68,15 @@ const RESTORE_WITHIN_MS = 30_000;
  */
 const OFFLINE_AFTER_MS = 5000;
 
+/**
+ * How long, in milliseconds, a push that failed waits before it goes again: 1 second, then 5, then
+ * 30, then every 60 for as long as the room is open. The owner chose these waits: "keep the retry
+ * waits as they are and never give up and cap at 60 seconds"
+ * (https://github.com/DetweilerRyan/split/pull/535). Their reasons are in
+ * src/sync/roomDocSync.meta.md.
+ */
+const FAILED_PUSH_WAITS = { retryAfterMs: [1000, 5000, 30_000], thenEveryMs: 60_000 } as const;
+
 /** How long, in milliseconds, the room's toast stays up while nobody holds it by hovering. */
 const TOAST_MS = 5000;
 
@@ -182,7 +191,7 @@ function browserServices() {
     { unsavedChangesWarning: false },
   ));
   const link = convexLink(convex, window);
-  const roomConfig: SyncedRoomConfig = { offlineAfterMs: OFFLINE_AFTER_MS };
+  const roomConfig: SyncedRoomConfig = { offlineAfterMs: OFFLINE_AFTER_MS, ...FAILED_PUSH_WAITS };
   /** Opens `roomId`, synced through the functions in convex/rooms.ts. */
   async function open(roomId: RoomId) {
     return openSyncedRoom(roomConfig, {
@@ -232,8 +241,9 @@ function browserServices() {
     pageHide: createPageHide({ document, window }),
     pageRest: createPageRest(document, scheduler),
     convex,
-    // The id a phone is listed under until its person joins, which nobody shows.
-    sessionId: sessionUserId({ storage: device.storage, randomUUID: () => crypto.randomUUID() }),
+    // This browser's anonymous id, which a phone is listed under until its person joins, and
+    // which nobody shows.
+    anonymousId: sessionUserId({ storage: device.storage, randomUUID: () => crypto.randomUUID() }),
   };
 }
 
@@ -284,7 +294,7 @@ function RoomRoot({ roomId }: { readonly roomId: RoomId }) {
     <ConvexProvider client={services.convex}>
       <RoomPresence
         roomId={roomId}
-        userId={you ?? services.sessionId}
+        userId={you ?? services.anonymousId}
         onOnline={wiring.setOnline}
       />
       <PageHideContext value={services.pageHide}>

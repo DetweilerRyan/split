@@ -4,9 +4,11 @@ import * as Y from 'yjs';
 import { fakeScheduler } from '@/utils/scheduler.testing';
 
 import { idsInTurn } from './receiptStore.testing';
-import { RETRY_DELAYS_MS } from './roomDocSync';
 import { fakeRoomDocServer } from './roomDocSync.testing';
-import { type ServerLink, openSyncedRoom } from './syncedRoom';
+import { type ServerLink, type SyncedRoomConfig, openSyncedRoom } from './syncedRoom';
+
+/** A room's waits: offline after 5 seconds, and a failed push again after 2, then every 9. */
+const config: SyncedRoomConfig = { offlineAfterMs: 5000, retryAfterMs: [2000], thenEveryMs: 9000 };
 
 /**
  * A link to the server that a test takes up and down by hand. It starts never having connected,
@@ -41,21 +43,18 @@ async function opened(options: { readonly saved?: Y.Doc; readonly linkUp?: boole
   const scheduler = fakeScheduler();
   const onRefused = vi.fn<(reason: unknown) => void>();
   const onFailed = vi.fn<(error: unknown) => void>();
-  const room = await openSyncedRoom(
-    { offlineAfterMs: 5000 },
-    {
-      restore: async (doc) => {
-        if (options.saved !== undefined) Y.applyUpdate(doc, Y.encodeStateAsUpdate(options.saved));
-        await Promise.resolve();
-      },
-      server: server.server,
-      link,
-      scheduler,
-      onRefused,
-      onFailed,
-      ...idsInTurn(),
+  const room = await openSyncedRoom(config, {
+    restore: async (doc) => {
+      if (options.saved !== undefined) Y.applyUpdate(doc, Y.encodeStateAsUpdate(options.saved));
+      await Promise.resolve();
     },
-  );
+    server: server.server,
+    link,
+    scheduler,
+    onRefused,
+    onFailed,
+    ...idsInTurn(),
+  });
   const { store } = room.provider;
   return { room, store, server, goes, repeats, listening, scheduler, onRefused, onFailed };
 }
@@ -71,42 +70,40 @@ describe('opening a room', () => {
     const made: Y.Doc[] = [];
 
     await expect(
-      openSyncedRoom(
-        { offlineAfterMs: 5000 },
-        {
-          restore: async (doc) => {
-            made.push(doc);
-            return Promise.reject(new Error('no database'));
-          },
-          server: fakeRoomDocServer().server,
-          link,
-          scheduler: fakeScheduler(),
-          onRefused: () => {},
-          onFailed: () => {},
-          ...idsInTurn(),
+      openSyncedRoom(config, {
+        restore: async (doc) => {
+          made.push(doc);
+          return Promise.reject(new Error('no database'));
         },
-      ),
+        server: fakeRoomDocServer().server,
+        link,
+        scheduler: fakeScheduler(),
+        onRefused: () => {},
+        onFailed: () => {},
+        ...idsInTurn(),
+      }),
     ).rejects.toThrow('no database');
     expect(listening()).toBe(0);
     expect(made.map((doc) => doc.isDestroyed)).toEqual([true]);
   });
 
-  it('refuses a wait no timer keeps, before it restores anything', async () => {
+  it.each<readonly [string, SyncedRoomConfig]>([
+    ['the wait before the room counts as offline', { ...config, offlineAfterMs: 0.5 }],
+    ['a wait before a failed push goes again', { ...config, retryAfterMs: [2000, -1] }],
+    ['the wait after every later failure', { ...config, thenEveryMs: 2 ** 31 }],
+  ])('refuses %s when no timer keeps it, before it restores anything', async (_wait, unkept) => {
     const restore = vi.fn<() => Promise<void>>();
 
     await expect(
-      openSyncedRoom(
-        { offlineAfterMs: 0.5 },
-        {
-          restore,
-          server: fakeRoomDocServer().server,
-          link: fakeLink().link,
-          scheduler: fakeScheduler(),
-          onRefused: () => {},
-          onFailed: () => {},
-          ...idsInTurn(),
-        },
-      ),
+      openSyncedRoom(unkept, {
+        restore,
+        server: fakeRoomDocServer().server,
+        link: fakeLink().link,
+        scheduler: fakeScheduler(),
+        onRefused: () => {},
+        onFailed: () => {},
+        ...idsInTurn(),
+      }),
     ).rejects.toThrow(RangeError);
     expect(restore).not.toHaveBeenCalled();
   });
@@ -117,18 +114,15 @@ describe('which copy of the receipt the phone holds', () => {
     const server = fakeRoomDocServer();
     server.net.silent = true;
     const { link } = fakeLink();
-    const room = await openSyncedRoom(
-      { offlineAfterMs: 5000 },
-      {
-        restore: async () => Promise.resolve(),
-        server: server.server,
-        link,
-        scheduler: fakeScheduler(),
-        onRefused: () => {},
-        onFailed: () => {},
-        ...idsInTurn(),
-      },
-    );
+    const room = await openSyncedRoom(config, {
+      restore: async () => Promise.resolve(),
+      server: server.server,
+      link,
+      scheduler: fakeScheduler(),
+      onRefused: () => {},
+      onFailed: () => {},
+      ...idsInTurn(),
+    });
     expect(room.provider.store.getSnapshot().copy).toBe('none');
 
     server.answers();
@@ -141,21 +135,18 @@ describe('which copy of the receipt the phone holds', () => {
     saved.getMap('meta').set('restaurant', 'Da Enzo');
     const server = fakeRoomDocServer();
     server.net.silent = true;
-    const room = await openSyncedRoom(
-      { offlineAfterMs: 5000 },
-      {
-        restore: async (doc) => {
-          Y.applyUpdate(doc, Y.encodeStateAsUpdate(saved));
-          await Promise.resolve();
-        },
-        server: server.server,
-        link: fakeLink().link,
-        scheduler: fakeScheduler(),
-        onRefused: () => {},
-        onFailed: () => {},
-        ...idsInTurn(),
+    const room = await openSyncedRoom(config, {
+      restore: async (doc) => {
+        Y.applyUpdate(doc, Y.encodeStateAsUpdate(saved));
+        await Promise.resolve();
       },
-    );
+      server: server.server,
+      link: fakeLink().link,
+      scheduler: fakeScheduler(),
+      onRefused: () => {},
+      onFailed: () => {},
+      ...idsInTurn(),
+    });
     expect(room.provider.store.getSnapshot().copy).toBe('saved');
 
     server.answers();
@@ -420,20 +411,44 @@ describe('an open room', () => {
     expect(onRefused).toHaveBeenCalledOnce();
   });
 
-  it('reports an edit that fails to send, and sends it again after a wait', async () => {
+  it('reports an edit that fails to send, and sends it again after its first wait', async () => {
     const { store, server, scheduler, onFailed, onRefused } = await opened();
     server.net.failures = 1;
 
     store.addParticipant('Ana');
     await settled();
     expect(onFailed).toHaveBeenCalledOnce();
-    expect(server.room.getArray('joinOrder')).toHaveLength(0);
 
-    scheduler.advance(RETRY_DELAYS_MS[0]);
+    scheduler.advance(1999);
+    await settled();
+    expect(server.net.pushes).toBe(1);
+    expect(server.room.getArray('joinOrder')).toHaveLength(0);
+    scheduler.advance(1);
     await settled();
 
+    expect(server.net.pushes).toBe(2);
     expect(server.room.getArray('joinOrder')).toHaveLength(1);
     expect(onRefused).not.toHaveBeenCalled();
+  });
+
+  it('waits the later wait to send an edit again, once its first waits are used up', async () => {
+    const { store, server, scheduler, onFailed } = await opened();
+    server.net.failures = 2;
+
+    store.addParticipant('Ana');
+    await settled();
+    scheduler.advance(2000);
+    await settled();
+    expect(onFailed).toHaveBeenCalledTimes(2);
+
+    scheduler.advance(8999);
+    await settled();
+    expect(server.net.pushes).toBe(2);
+    scheduler.advance(1);
+    await settled();
+
+    expect(server.net.pushes).toBe(3);
+    expect(server.room.getArray('joinOrder')).toHaveLength(1);
   });
 
   it('stops for good, and closes its document, when left', async () => {
