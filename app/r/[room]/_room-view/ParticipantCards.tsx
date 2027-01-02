@@ -5,7 +5,6 @@ import { formatRate } from '@/domain/money/amount';
 import { type CurrencyCode, formatMoney } from '@/domain/money/currency';
 import { rateDateText } from '@/domain/money/rateDate';
 import { type PersonTotal, type ReceiptMath, computeReceiptMath } from '@/domain/receipt/math';
-import type { ParticipantId } from '@/domain/receipt/participantId';
 import { showsCharge } from '@/domain/receipt/receiptTotal';
 import type { Participant, RoomSnapshot } from '@/domain/receipt/roomSnapshot';
 
