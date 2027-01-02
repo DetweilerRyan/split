@@ -44,10 +44,13 @@ Do each of these, where a guide says otherwise:
 Where Convex's [React](../../node_modules/convex/docs/client/react/overview.mdx) and Next.js guides say otherwise, do each of these:
 
 - **Import `convex/react`, and a component such as `@convex-dev/presence`, only in a composition root, a test, or `convex/` for a component.** `npm run lint` refuses them in every other file, and in a test in `src/domain/` or `src/services/`.
+  - Wrong: a hook below a root that imports `useQuery` from `convex/react`.
+  - Wrong: a component below a root that imports `usePresence` from `@convex-dev/presence/react`.
+  - Wrong: a module beside a root that imports only a type from `convex/react`, for a client the root passes it.
 - **Below a root, take what you need in your own terms, and let the root pass it in,** as [Composition roots](composition-roots.md) says. The guide has any component call a hook.
 - **Make one `ConvexReactClient` for a tab, in the room's composition root, kept on `globalThis`,** and give it to React with `ConvexProvider`. The guide makes it at a module's top level.
 - **For what isn't a component, such as the room's sync, use the client's `watchQuery` and `mutation`.** The guide uses hooks.
-- **In a route, call a function with a `ConvexHttpClient` whose `fetch` has a time limit,** as [`convexRoomHost.ts`](../../app/api/_convex/convexRoomHost.ts) does. The guide uses `fetchMutation`.
+- **In a route, call a function with a `ConvexHttpClient` whose `fetch` has a time limit.** The guide uses `fetchMutation`.
 
 [Deployment](deployment.md#the-data-service) says how a build deploys `convex/`, and [`test-environment/convexBackend.ts`](../../test-environment/convexBackend.ts) how the end-to-end tests run it.
 
