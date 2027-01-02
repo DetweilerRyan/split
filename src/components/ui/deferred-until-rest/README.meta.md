@@ -1,6 +1,6 @@
 # `useDeferredUntilRest`: reasons and sources
 
-Why [`useDeferredUntilRest`](useDeferredUntilRest.readme.md) is built as it is. Read this only when changing or questioning it. What counts as at rest is `pageRest`'s, and [its sidecar](../page-rest/pageRest.meta.md) has its reasons.
+Why [`useDeferredUntilRest`](README.md) is built as it is. Read this only when changing or questioning it. What counts as at rest is `pageRest`'s, and [its sidecar](../page-rest/README.meta.md) has its reasons.
 
 "Both browsers" means Playwright's Chromium and WebKit, on Linux.
 

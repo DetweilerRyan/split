@@ -11,7 +11,7 @@ import { asLastSaid, nextDue } from './internal/shownItems';
  * comes at once; one that has gone keeps what it last said until its row has.
  *
  * Give it items that stay the same objects until what they say changes, as the room's store does.
- * useDeferredUntilRest.readme.md beside it says how to draw the rows.
+ * README.md beside it says how to draw the rows.
  */
 export function useDeferredUntilRest<Item extends { readonly id: string }>(
   newest: readonly Item[],

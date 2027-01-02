@@ -252,8 +252,8 @@ html {
    named, so a view transition captures it too, and draws it above the rows, as the page does: the
    browser draws the captured parts in the page's own order, above everything else. Each shows as it
    is now, and plays nothing. Sheets are in the browser's top layer, which a view transition draws
-   over too, so a list waits for its sheet to go before it plays, as useDeferredUntilRest.readme.md
-   says. */
+   over too, so a list waits for its sheet to go before it plays, as
+   src/components/ui/deferred-until-rest/README.md says. */
 ::view-transition-group(room-bar),
 ::view-transition-group(connection-note),
 ::view-transition-group(toast),

@@ -39,7 +39,7 @@ The `app/`, `src/components/`, `src/hooks/` and `src/components/ui/` rows are UI
   - Wrong: a `Popover` in `src/components/ui/` that imports its route's `OfflineBanner` and renders it itself. It takes the banner from its caller.
 - **In `src/`, an abstraction gets a folder of its own:** each primitive in `src/components/ui/`, and any other module with private files. `src/components/ui/date-picker/` is one, for a `DatePicker`.
   - **Name its entry module for what it exports,** such as `date-picker/DatePicker.tsx`, and import it by that name.
-  - **Put its readme, its sidecar, its stories, its tests and its test helpers beside the entry module.**
+  - **Put its readme, its sidecar, its stories, its tests and its test helpers beside the entry module.** The readme is the folder's `README.md`, as [Single source of truth](../prose/single-source-of-truth.md#a-modules-usage-document) says.
   - **Put its private files in an `internal/` folder there,** with their own tests and helpers, such as `date-picker/internal/monthGrid.ts`.
   - **Import a file in `internal/` only from the folder that holds that `internal/`.** `npm run lint` checks it, as [Dependency direction](dependency-direction.md#the-rules) says.
   - Wrong: `src/components/ui/_date-picker/monthGrid.ts`, beside `src/components/ui/DatePicker.tsx`. Only `app/` marks a private folder with a `_`.

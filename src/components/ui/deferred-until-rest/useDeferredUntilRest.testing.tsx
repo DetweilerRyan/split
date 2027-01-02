@@ -54,7 +54,7 @@ function GuestRow({
 }
 
 /**
- * The guests under a heading, or that there are none, drawn as useDeferredUntilRest.readme.md says.
+ * The guests under a heading, or that there are none, drawn as README.md beside this file says.
  */
 export function GuestList({
   guests: newest,

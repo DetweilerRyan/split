@@ -56,11 +56,11 @@ function Shelf({ books: newest }: ShelfProps) {
 
 ## What it needs from the root
 
-The hook asks [`pageRest`](../page-rest/pageRest.readme.md) whether the page is at rest, and throws when no composition root provides one. [Its readme](../page-rest/pageRest.readme.md#how-to-use-it) says how a root does.
+The hook asks [`pageRest`](../page-rest/README.md) whether the page is at rest, and throws when no composition root provides one. [Its readme](../page-rest/README.md#how-to-use-it) says how a root does.
 
 ## In a test
 
-- **Render in the `wrapper` of a [fake page](../page-rest/pageRest.readme.md#in-a-test).**
+- **Render in the `wrapper` of a [fake page](../page-rest/README.md#in-a-test).**
 - **Read which fades and moves played** with [`useDeferredUntilRest.testing.tsx`](useDeferredUntilRest.testing.tsx).
 - **In a screen's motion test, check only what the screen writes itself:** its `<ViewTransition>`s, and the square element in each.
   - **One test of someone joining as another leaves covers a screen's rows.** It fails when a row's `enter`, `exit` or `update` is missing.
@@ -70,7 +70,7 @@ The hook asks [`pageRest`](../page-rest/pageRest.readme.md) whether the page is 
 
 ## What it promises
 
-- **A change to who's listed, or to their order, shows as soon as the page is at rest,** in a transition. Changes that came meanwhile show together, and one undone meanwhile never shows. [`pageRest`](../page-rest/pageRest.readme.md#what-counts-as-at-rest) says what keeps the page from rest.
+- **A change to who's listed, or to their order, shows as soon as the page is at rest,** in a transition. Changes that came meanwhile show together, and one undone meanwhile never shows. [`pageRest`](../page-rest/README.md#what-counts-as-at-rest) says what keeps the page from rest.
 - **What an item says shows at once,** even while a change to who's listed waits, and starts no transition. An item that has gone keeps what it last said until its row has.
 - **The first items show at once,** whatever the person is doing, and play nothing.
 
@@ -78,4 +78,4 @@ What plays is in the `list-row-*` rules in `app/index.css`: an added row fades i
 
 ## Changing this document
 
-The reasons for its design are in [useDeferredUntilRest.meta.md](useDeferredUntilRest.meta.md). Read it only when changing or questioning the hook.
+The reasons for its design are in [README.meta.md](README.meta.md). Read it only when changing or questioning the hook.
