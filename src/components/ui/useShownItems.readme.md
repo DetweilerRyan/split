@@ -1,6 +1,6 @@
 # `useShownItems`
 
-[`useShownItems.ts`](useShownItems.ts) says which items of a list to show now, holding back others' changes while the person touches or scrolls the page. A `<ViewTransition>` around each row plays the change. It's how the app keeps [Layout and motion's rules for what may move](../../../docs/user-experience/layout-and-motion.md#what-may-move).
+[`useShownItems.ts`](useShownItems.ts) says which items of a list to show now. It holds back others' changes while the person touches or scrolls the page. A `<ViewTransition>` around each row then plays them. It's how the app keeps [Layout and motion's rules for what may move](../../../docs/user-experience/layout-and-motion.md#what-may-move).
 
 ## How to use it
 
@@ -41,16 +41,18 @@ function Shelf({ books: newest }: ShelfProps) {
 ```
 
 - **Draw everything about who's listed from what it returns:** the rows, the heading, a label, and what an empty list says.
-  - Wrong: `{newest.length > 0 && <h2>On this shelf</h2>}`. The heading would go at once and move a row that still waits to.
-- **Put a square element right inside each `<ViewTransition>`,** as the `<li>` is here, and round what's in it. React counts a rounded element beside one that moved as changed, so rows that didn't move would animate too.
-- **Give the empty and the filled version each its own keyed `<ViewTransition>`,** so one fades out as the other fades in. The rows inside then don't play a fade of their own.
-- **Pass items that stay the same objects until what they say changes,** as the room's store's do. If a component makes them, call the hook in a child it passes them to, as `ParticipantCards` does.
+  - Wrong: `{newest.length > 0 && <h2>On this shelf</h2>}`. The heading would go at once, and move a row that still waits to.
+- **Put a square element right inside each `<ViewTransition>`,** as the `<li>` is here.
+  - **Round what's inside it instead.** Rows that didn't move would animate too if that element were rounded.
+- **Give the empty and the filled version each its own keyed `<ViewTransition>`.** One then fades out as the other fades in, and the rows inside play no fade of their own.
+- **Pass items that stay the same objects until what they say changes.**
   - Wrong: `useShownItems(books.map((book) => ({ ...book })))`. The items are new on every render, so React stops with "Too many re-renders".
-  - **This mistake can pass every test.** The React Compiler can hide it by keeping the items from one render to the next. Where it can't, the list still shows at first, and crashes when it next renders.
+  - **If a component makes its items, call the hook in a child it passes them to.**
+  - **Don't trust a passing test to catch this.** The React Compiler can hide the mistake, by keeping the items from one render to the next. Where it can't, the list crashes at a later render.
 - **Expect a tap on an item that has just gone.** Its row stays, and works, while its going waits.
-- **Decide where focus goes when the focused row is removed, if your rows take focus.** The hook moves no focus, so it falls to the page's body. What's right depends on the screen.
+- **If your rows take focus, decide where it goes when the focused row is removed.** The hook moves no focus, so it would fall to the page's body.
 - **Don't use it in a sheet whose list can change while it's up.** The sheet covers the page, so its own list waits too, until the sheet has gone.
-- **Don't use it for hundreds of rows.** React is slow with that many `<ViewTransition>`s ([react#38444](https://github.com/facebook/react/issues/38444)).
+- **Don't use it for a list of hundreds.** The page freezes as so many rows play.
 
 ## What it needs from the root
 
@@ -71,7 +73,8 @@ The hook throws without one. Every story has one, from [`.storybook/preview.ts`]
 ## What it promises
 
 - **A change to who's listed, or to their order, shows as soon as the page is at rest,** in a transition. Changes that came meanwhile show together, and one undone meanwhile never shows. The page isn't at rest while:
-  - a finger, a pen or a mouse's main button is down, or the tap it made may still be landing;
+  - a finger, a pen or a mouse's main button is down;
+  - the tap one of them made may still be landing;
   - the page scrolls, until the browser says it has ended or the page hasn't moved for a while;
   - a layer marked `data-tap-layer="cover"`, such as a sheet, covers it, until that layer has gone.
 - **What an item says shows at once,** even while a change to who's listed waits, and starts no transition. An item that has gone keeps what it last said until its row has.
@@ -79,6 +82,6 @@ The hook throws without one. Every story has one, from [`.storybook/preview.ts`]
 
 What plays is in the `list-row-*` rules in `app/index.css`: an added row fades in, a removed one fades out, and the rows that move slide. Under reduced motion only the fades play. The browser's scroll anchoring keeps the place someone is reading as a row comes or goes above the screen.
 
-## Changing it
+## Changing this document
 
 The reasons for its design are in [useShownItems.meta.md](useShownItems.meta.md). Read it only when changing or questioning the hook or `pageRest`.

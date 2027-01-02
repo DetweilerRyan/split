@@ -14,10 +14,9 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **Filtered lists moved to that feature's issue:** a row others take out of the filter staying in place, marked, and a row they bring in fading below or waiting above. The third and fourth reviews of #353 had added them. After the fifth review of #353, the owner moved feature-level edge cases into the issues they serve. **(house choice)** The documents keep the general rule that others' changes avoid reflowing what the person is reading.
 - **A removal's gap closes at once, on screen or off, whoever removed the row.** An open gap reads as a mistake. A tap can't land on the wrong row, since a control that has just moved takes none. **(house choice)**
   - **Option not taken: closing the gap only off the screen, or once the person scrolls or taps elsewhere.** It moved nothing the person was reading, but left a hole in the list, and took far more code than the move it saved.
-- **A list's change waits for the person's touch or scroll to end, and for a sheet to go,** so nothing moves under a finger or unseen. A change to what a row says moves nothing, so it doesn't wait. **(house choice)**
+- **A list's change waits for a touch or a scroll to end, and for a sheet to go,** so nothing moves under a finger or unseen. A change to what a row says moves nothing, so it doesn't wait. **(house choice)**
 - **Controls that come with what others add to the room fade in place,** a carve-out from "a new action or control appears only on the person's own action". It's stated in _just in time_ alone since the fifth review of #353, on 2026-12-10, and this document links up to it. **(house choice)**
 - **"Brief" was dropped from the allowed move** in the third review of #353, on 2026-12-10, since the springs set how long it takes. **(house choice)**
-- **"Out of view" means no part of it is on screen,** the coordinating session's call in the second review of #353, on 2026-12-10. **(house choice)**
 - **Only a new action or control waits for the person's own action or a load.** What others add to the room isn't covered by that rule; it fades in place. The coordinating session's call in the second review of #353, on 2026-12-10, which scoped "new content" down. **(house choice)**
 - **The duplicate rule "Show others' routine changes with a fade or a colour change only"** was removed in the second review of #353, on 2026-12-10, since "change in place" and "fade in place" already say it. **(house choice)**
 - **The 500 ms window became its own rule,** "Count a change as the person's own only when it starts within 500 ms", in the eighth review of #353, on 2026-12-10. **(house choice)**
@@ -26,7 +25,7 @@ The rules come from the owner's decisions of 2026-12-10, recorded in [the princi
 - **The additions rule says "avoid" too, and keeping the reader's place covers any move that can't be helped,** not only an insertion. **(house choice)**
 - **Inserting above what the person is reading is a strong default to avoid, not an absolute.** The owner's feedback on 2026-12-10: "never is a strong word. there should be room for nuance. it should be restated to strongly avoid it and take special care when doing so". Anchoring the scroll position is that special care. **(house choice)**
 - **Inserting above what the person is reading covers only what others or the network add.** The coordinating session's call in the tenth review of #353, on 2026-12-10. The person's own input, such as Undo, may restore content there. **(house choice)**
-- **"Prefer" and "avoid" replaced "only" and "never"** for others' moves, closing a gap and the additions rule. Softened in the eleventh review of #353, on 2026-12-10, from the owner's decision that only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
+- **Others' moves and the additions rule say "prefer" and "avoid", not "only" and "never",** since only invariants are absolute, as [the principles' sidecar](design-principles.meta.md#defaults-and-invariants) says. **(house choice)**
 
 ## Animation
 
