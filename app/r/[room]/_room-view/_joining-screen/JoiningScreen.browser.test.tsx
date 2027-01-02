@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { type Locator, page, userEvent } from 'vitest/browser';
 
-import { fakePageRest } from '@/components/ui/pageRest.testing';
+import { fakePageRest } from '@/components/ui/page-rest/pageRest.testing';
 import { roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { personIdFor } from '@/domain/receipt/roomSnapshot.testing';
 import { participantNamed } from '@/sync/receiptStore.testing';

@@ -1,5 +1,5 @@
 // Which items a list shows: plain logic over what it's given and whether the page is at rest, with no
-// DOM and no React. ../useShownItems.ts makes what's due show in a transition.
+// DOM and no React. ../useDeferredUntilRest.ts makes what's due show in a transition.
 
 /** What a list is given, each told apart by its `id`. */
 type Identified = { readonly id: string };

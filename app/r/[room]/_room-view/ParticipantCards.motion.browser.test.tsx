@@ -1,9 +1,9 @@
 import { assert, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
 
-import { SETTLES_MS } from '@/components/ui/pageRest.motion.testing';
-import { fakePageRest } from '@/components/ui/pageRest.testing';
-import { fades, moves } from '@/components/ui/useShownItems.testing';
+import { fades, moves } from '@/components/ui/deferred-until-rest/useDeferredUntilRest.testing';
+import { SETTLES_MS } from '@/components/ui/page-rest/pageRest.motion.testing';
+import { fakePageRest } from '@/components/ui/page-rest/pageRest.testing';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
 import { animationsWithin, viewTransitionsWithin } from '@/utils/animations.motion.testing';
@@ -14,7 +14,7 @@ import { fakeViewerLocale } from './viewerLocale.testing';
 
 // What only a browser shows of each person's card as others join and leave (#397): what a change
 // from the room's store plays, and that a change to what someone owes plays nothing. How a list
-// moves, and when, is useShownItems's to test, in src/components/ui.
+// moves, and when, is useDeferredUntilRest's to test, in src/components/ui.
 
 const ana = participantNamed('Ana', 0);
 const ben = participantNamed('Ben', 1);

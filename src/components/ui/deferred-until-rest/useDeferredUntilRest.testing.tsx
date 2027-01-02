@@ -1,12 +1,13 @@
-// What tests of `useShownItems` share: a list of people with what changes it, and what a motion
-// test reads of what the list plays, from the animations animations.motion.testing.ts records.
+// What tests of `useDeferredUntilRest` share: a list of people with what changes it, and what a
+// motion test reads of what the list plays, from the animations animations.motion.testing.ts
+// records.
 
 import { type ReactNode, ViewTransition, use, useSyncExternalStore } from 'react';
 import { render } from 'vitest-browser-react';
 
 import type { Played } from '@/utils/animations.testing';
 
-import { useShownItems } from './useShownItems';
+import { useDeferredUntilRest } from './useDeferredUntilRest';
 
 /** The names of the animations `played` that faded a row in or out. */
 export function fades(played: readonly Played[]) {
@@ -52,7 +53,9 @@ function GuestRow({
   );
 }
 
-/** The guests under a heading, or that there are none, drawn as useShownItems.readme.md says. */
+/**
+ * The guests under a heading, or that there are none, drawn as useDeferredUntilRest.readme.md says.
+ */
 export function GuestList({
   guests: newest,
   onTap,
@@ -60,7 +63,7 @@ export function GuestList({
   readonly guests: readonly Guest[];
   readonly onTap: (id: string) => void;
 }) {
-  const shown = useShownItems(newest);
+  const shown = useDeferredUntilRest(newest);
   return (
     <section>
       {shown.length === 0 ? (

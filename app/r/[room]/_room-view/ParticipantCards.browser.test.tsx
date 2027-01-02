@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page, type Locator } from 'vitest/browser';
 
-import { fakePageRest } from '@/components/ui/pageRest.testing';
+import { fakePageRest } from '@/components/ui/page-rest/pageRest.testing';
 import { defaultCurrencyCode } from '@/domain/money/currency';
 import {
   type RoomMeta,

@@ -1,7 +1,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import { createPageRest, PageRestContext } from '@/components/ui/pageRest';
+import { createPageRest, PageRestContext } from '@/components/ui/page-rest/pageRest';
 import { installTapGuard } from '@/components/ui/tapGuard';
 import { localeSchema, timeZoneSchema } from '@/domain/locale/locale';
 import { createParticipantId } from '@/domain/receipt/participantId';

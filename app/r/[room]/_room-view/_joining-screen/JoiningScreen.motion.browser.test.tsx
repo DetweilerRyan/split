@@ -3,10 +3,10 @@ import { render } from 'vitest-browser-react';
 import { page, server } from 'vitest/browser';
 import * as Y from 'yjs';
 
-import { SETTLES_MS } from '@/components/ui/pageRest.motion.testing';
-import { onAPhone } from '@/components/ui/pageRest.page.testing';
-import { fakePageRest } from '@/components/ui/pageRest.testing';
-import { fades, moves } from '@/components/ui/useShownItems.testing';
+import { fades, moves } from '@/components/ui/deferred-until-rest/useDeferredUntilRest.testing';
+import { SETTLES_MS } from '@/components/ui/page-rest/pageRest.motion.testing';
+import { onAPhone } from '@/components/ui/page-rest/pageRest.page.testing';
+import { fakePageRest } from '@/components/ui/page-rest/pageRest.testing';
 import { type Participant, roomMetaSchema } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeOver } from '@/sync/receiptStore.testing';
 import { animationsWithin } from '@/utils/animations.motion.testing';
@@ -18,7 +18,7 @@ import { type JoiningRoom, JoiningScreen } from './JoiningScreen';
 
 // What only a browser shows of the names on the joining screen as others join and leave (#397): that
 // a change from the room's store plays, and what's drawn over the names as they slide. How a list
-// moves, and when, is useShownItems's to test, in src/components/ui.
+// moves, and when, is useDeferredUntilRest's to test, in src/components/ui.
 
 const receipt = {
   title: 'Trattoria Luigi',

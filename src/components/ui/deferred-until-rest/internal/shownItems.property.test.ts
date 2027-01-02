@@ -43,8 +43,8 @@ describe('a list', () => {
     );
   });
 
-  // It assumes the page comes to rest, which ../_page-rest/restOfPage.property.test.ts checks: within
-  // a second of the last finger lifting and the last sheet going, whatever the browser never says.
+  // It assumes the page comes to rest, which restOfPage.property.test.ts checks: within a second of
+  // the last finger lifting and the last sheet going, whatever the browser never says.
   it('never sticks: once the page is at rest, it shows who it was last given', () => {
     fc.assert(
       fc.property(lineups, fc.array(steps), lineups, (first, life, last) => {

@@ -1,5 +1,5 @@
-// A list driven by shownItems.ts alone, for its example and property tests: what useShownItems.ts
-// and React do with it, with no browser.
+// A list driven by shownItems.ts alone, for its example and property tests: what
+// useDeferredUntilRest.ts and React do with it, with no browser.
 
 import { nextDue } from './shownItems';
 

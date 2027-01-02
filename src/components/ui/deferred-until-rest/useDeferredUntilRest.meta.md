@@ -1,6 +1,6 @@
-# `useShownItems`: reasons and sources
+# `useDeferredUntilRest`: reasons and sources
 
-Why [`useShownItems`](useShownItems.readme.md) and `pageRest` are built as they are. Read this only when changing or questioning either.
+Why [`useDeferredUntilRest`](useDeferredUntilRest.readme.md) and `pageRest` are built as they are. Read this only when changing or questioning either.
 
 "Both browsers" means Playwright's Chromium and WebKit, on Linux.
 
@@ -15,11 +15,11 @@ React's `<ViewTransition>` and `useDeferredValue` do the rest. Nothing in React 
 
 ## When a change shows
 
-- **Plain logic decides, with no DOM and no React:** `_page-rest/restOfPage.ts` whether the page is at rest, and `_shown-items/shownItems.ts` what a list then shows. Each way of getting stuck, and each mix of reasons to wait, is then a test with no browser.
+- **Plain logic decides, with no DOM and no React:** `page-rest/internal/restOfPage.ts` whether the page is at rest, and `internal/shownItems.ts` what a list then shows. Each way of getting stuck, and each mix of reasons to wait, is then a test with no browser.
 - **It decides again until the change is drawn, not once.** React holds a change back while another transition plays, and a finger can land in that time.
 - **Only a change to who's listed waits.** A total that lags is wrong; a row that lags is only late.
 - **One function works out who was listed, from the items themselves.** A change that says what the person did could then replace it.
-- **A removed row's place closes at once.** [Layout and motion's sidecar](../../../docs/user-experience/layout-and-motion.meta.md#what-may-move) has the reason, and the gap that lost.
+- **A removed row's place closes at once.** [Layout and motion's sidecar](../../../../docs/user-experience/layout-and-motion.meta.md#what-may-move) has the reason, and the gap that lost.
 - **It has no say over what counts as loading,** so the room's first answer to a saved copy plays like any other change.
   - **Option not taken: a `loading` prop that shows such a change at once.** It was one more rule for every screen to pass on.
   - **Option not taken: Suspense.** It would hide the names a saved copy already shows.

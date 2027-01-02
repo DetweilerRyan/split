@@ -9,7 +9,7 @@ import {
   type SubmitEvent,
 } from 'react';
 
-import { useShownItems } from '@/components/ui/useShownItems';
+import { useDeferredUntilRest } from '@/components/ui/deferred-until-rest/useDeferredUntilRest';
 import { purchaseDayText } from '@/domain/receipt/mealInfo';
 import { type ParticipantId } from '@/domain/receipt/participantId';
 import {
@@ -711,11 +711,12 @@ type NameListProps = {
 
 /**
  * The names on the receipt to choose from, or, with none yet, that you'll be the first. As others
- * join and leave, `useShownItems` says who shows, and each `<ViewTransition>` plays it (#397).
+ * join and leave, `useDeferredUntilRest` says who shows, and each `<ViewTransition>` plays it
+ * (#397).
  */
 function NameList({ people: newest, presence, sameName, onJoinAs }: NameListProps) {
   const headingId = useId();
-  const people = useShownItems(newest);
+  const people = useDeferredUntilRest(newest);
   const empty = people.length === 0;
   return (
     <section aria-labelledby={empty ? undefined : headingId} className="flex flex-col">
