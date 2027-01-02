@@ -1,4 +1,4 @@
-import { assert, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
 
 import { SETTLES_MS } from '@/components/ui/pageRest.motion.testing';
@@ -6,7 +6,7 @@ import { fakePageRest } from '@/components/ui/pageRest.testing';
 import { fades, moves } from '@/components/ui/useShownItems.testing';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { participantNamed, storeHolding } from '@/sync/receiptStore.testing';
-import { animationsWithin } from '@/utils/animations.motion.testing';
+import { animationsWithin, viewTransitionsWithin } from '@/utils/animations.motion.testing';
 
 import { ParticipantCards } from './ParticipantCards';
 import { useReceiptStore } from './useReceiptStore';
@@ -73,22 +73,19 @@ describe("each person's card", () => {
     const { screen, store } = await renderCards([ana, ben]);
     const [burger] = store.getSnapshot().items;
     assert(burger !== undefined);
-    const starting = vi.spyOn(document, 'startViewTransition');
-    onTestFinished(() => starting.mockRestore());
 
     const played = animationsWithin(SETTLES_MS);
+    const transitions = viewTransitionsWithin(SETTLES_MS);
     store.toggleClaim(burger.id, ana.id);
 
     await expect.element(screen.getByText('Items $12.00 · tips $0.00')).toBeVisible();
     expect(await played).toStrictEqual([]);
-    expect(starting).not.toHaveBeenCalled();
+    expect(await transitions).toBe(0);
   });
 
   it("plays what the room's first answer changes in a saved copy, together, once the page is at rest", async () => {
     const { store, page, topOfCard } = await renderCards([ana, ben, cy], 'saved');
     const bensTop = topOfCard('Ben');
-    const starting = vi.spyOn(document, 'startViewTransition');
-    onTestFinished(() => starting.mockRestore());
     page.touched();
 
     const whileTouched = animationsWithin(SETTLES_MS);
@@ -99,10 +96,11 @@ describe("each person's card", () => {
     expect(await whileTouched).toStrictEqual([]);
     expect(topOfCard('Ben')).toBe(bensTop);
     const played = animationsWithin(SETTLES_MS);
+    const transitions = viewTransitionsWithin(SETTLES_MS);
     page.letGo();
 
     expect(fades(await played).toSorted()).toStrictEqual(['list-row-fade-in', 'list-row-fade-out']);
-    expect(starting).toHaveBeenCalledOnce();
+    expect(await transitions).toBe(1);
     expect(topOfCard('Cy')).toBe(bensTop);
     expect(topOfCard('Dee')).toBeGreaterThan(bensTop);
   });

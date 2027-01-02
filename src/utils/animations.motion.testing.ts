@@ -58,12 +58,31 @@ function recording(on?: Element) {
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- `on` is a DOM element, which no readonly type describes; it's only read.
 export function animationsWithin(ms: number, on?: Element): Promise<readonly Played[]> {
   const { look, played } = recording(on);
+  return lookingFor(ms, look).then(played);
+}
+
+/**
+ * How many view transitions the page runs from now until `ms` have passed, one that plays nothing
+ * included, read at every frame: the browser captures the page at a frame after one is asked for, so
+ * each is on the page at one or more.
+ */
+export async function viewTransitionsWithin(ms: number): Promise<number> {
+  const seen = new Set<ViewTransition>();
+  await lookingFor(ms, () => {
+    const now = document.activeViewTransition;
+    if (now !== null) seen.add(now);
+  });
+  return seen.size;
+}
+
+/** Calls `look` at every frame from now until `ms` have passed. */
+function lookingFor(ms: number, look: () => void): Promise<void> {
   const until = performance.now() + ms;
   return new Promise((resolve) => {
     function next() {
       look();
       if (performance.now() < until) requestAnimationFrame(next);
-      else resolve(played());
+      else resolve();
     }
     requestAnimationFrame(next);
   });
