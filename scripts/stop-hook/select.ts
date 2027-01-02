@@ -36,6 +36,7 @@ export const TOOLING = [
   '.oxlintrc.json',
   '.rev-dep.config.jsonc',
   'rev-dep.config.real.test.ts',
+  'oxlintrc.real.test.ts',
   'vitest.config.real.test.ts',
   'stryker.config.json',
   'package.json',

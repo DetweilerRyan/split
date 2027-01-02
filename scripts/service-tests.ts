@@ -23,7 +23,7 @@ export const SERVICE: Suite = {
   // tsconfig.json is one since rev-dep follows no `@/` import when it can't read it, and says
   // nothing.
   shared: ['app/service-tests.global-setup.ts', 'tsconfig.json', 'vitest.config.ts'],
-  sharedFolders: [],
+  sharedPaths: [],
   // None: a service test checks what its module sends a service, wherever that's worked out.
   quietFolders: [],
   // The service's own client, what its module reads the answers with, what its test builds a

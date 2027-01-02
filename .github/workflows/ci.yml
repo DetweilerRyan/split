@@ -84,8 +84,9 @@ jobs:
         run: npm run test:service
 
   tooling:
-    # The Tooling tests check, then oxCrap's score of its own code. On a pull request they run only
-    # when a path the tests they run depend on changed; otherwise they always run.
+    # Every tooling test, then oxCrap's score of its own code, on main and when run by hand, to catch
+    # what choosing by a branch's changes misses. On a pull request, both run only when it changes a
+    # path they depend on, as scripts/tooling-tests.ts lists them.
     name: Tooling tests
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci')
     runs-on: ubuntu-latest
@@ -93,46 +94,25 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # A pull request checks out its merge commit, whose first parent is the base branch.
-          fetch-depth: 2
+          # All history, so a pull request's run finds its merge base with main.
+          fetch-depth: 0
           persist-credentials: false
-      - name: Check for tooling changes
-        id: changes
-        env:
-          # The stop hook's TOOLING list (scripts/stop-hook/select.ts), with the other files the job's tests
-          # read: the lockfile, the app's Vitest config, what every motion test and every story runs on
-          # (scripts/motion-tests.ts and scripts/story-tests.ts), the setup scripts/service-tests.ts
-          # names, and this workflow.
-          PATHS: >-
-            scripts vitest.tooling.config.ts vitest.tooling-real.config.ts .oxlintrc.json
-            .rev-dep.config.jsonc rev-dep.config.real.test.ts oxlintrc.real.test.ts
-            stryker.config.json package.json package-lock.json vitest.config.ts vitest.config.real.test.ts
-            e2e/thisMachine.ts e2e/thisMachine.test.ts .github/workflows/ci.yml
-            app/browser-tests.setup.ts app/index.css postcss.config.js src/utils/scheduler.ts tsconfig.json
-            .storybook next.config.ts src/domain/money/iso4217.json app/service-tests.global-setup.ts
-        # git diff exits 1 for a change and 128 for an error, so an error runs the tests too.
-        run: |
-          # -d '' reads every line, not only the first; read exits 1 at the end of its input.
-          read -r -d '' -a paths <<< "$PATHS" || true
-          if [ "$GITHUB_EVENT_NAME" != pull_request ] || ! git diff --quiet HEAD^1 HEAD -- "${paths[@]}"; then
-            echo run=true >> "$GITHUB_OUTPUT"
-          else
-            echo "No tooling changes, so this job's tests are skipped."
-          fi
-      - if: steps.changes.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
           cache: npm
-      - if: steps.changes.outputs.run == 'true'
-        run: npm ci
-      - name: Tooling tests
-        if: steps.changes.outputs.run == 'true'
+      - run: npm ci
+      - name: Every tooling test
+        if: github.event_name != 'pull_request'
         run: npm run test:tooling
+      # Reads the coverage report the step above wrote, so it must come after it.
       - name: CRAP score
-        if: steps.changes.outputs.run == 'true'
-        # Reads the coverage report the Tooling tests step wrote, so it must come after it.
+        if: github.event_name != 'pull_request'
         run: npm run oxcrap:tooling
+      # Both steps above, or neither, with a line saying that none was needed.
+      - name: Tooling tests
+        if: github.event_name == 'pull_request'
+        run: npm run test:tooling:changed
 
   motion:
     # Every motion test and story, on main and when run by hand, to catch what choosing by a branch's

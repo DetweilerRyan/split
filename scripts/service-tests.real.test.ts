@@ -135,7 +135,7 @@ describe('package.json', { timeout: 60_000 }, () => {
 
 describe('what runs every service test', () => {
   it('names only files and folders that exist', () => {
-    const named = [...SERVICE.shared, ...SERVICE.sharedFolders];
+    const named = [...SERVICE.shared, ...SERVICE.sharedPaths];
 
     expect(named.filter((path) => !existsSync(path))).toStrictEqual([]);
   });

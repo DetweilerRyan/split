@@ -24,7 +24,7 @@ export const MOTION: Suite = {
     'tsconfig.json',
     'vitest.config.ts',
   ],
-  sharedFolders: [],
+  sharedPaths: [],
   // Most motion tests load code from these, and it seldom moves anything.
   quietFolders: ['src/domain', 'src/services', 'src/sync', 'src/utils'],
   // Those that render the page and start its view transitions, those that make its styles, and

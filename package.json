@@ -13,6 +13,8 @@
     "build-storybook": "STORYBOOK_DISABLE_TELEMETRY=1 storybook build -o storybook-static --quiet",
     "test": "vitest run --project unit --project data-service --project \"browser (chromium)\" && vitest run --project real --project polyfill --project \"browser (webkit)\" --coverage.enabled=false --passWithNoTests",
     "test:tooling": "vitest run -c vitest.tooling.config.ts && vitest run -c vitest.tooling-real.config.ts && bddgen -c scripts/oxcrap/features/playwright.config.ts && playwright test -c scripts/oxcrap/features/playwright.config.ts",
+    "test:tooling:changed": "node scripts/tooling-tests.ts",
+    "test:tooling:scored": "npm run test:tooling --silent && npm run oxcrap:tooling --silent",
     "test:motion": "vitest run --project motion --coverage.enabled=false",
     "test:motion:changed": "node scripts/motion-tests.ts",
     "test:stories": "vitest run --project storybook --coverage.enabled=false",

@@ -1,6 +1,7 @@
 // Chooses and runs the tests of one kind that this branch's changes could affect: the changes since
 // the merge base with origin/main, uncommitted ones included. Each kind that npm test leaves out is
-// a `Suite`, in a script of its own: motion-tests.ts, story-tests.ts and service-tests.ts.
+// a `Suite`, in a script of its own: motion-tests.ts, story-tests.ts, service-tests.ts and
+// tooling-tests.ts.
 // Node runs this as TypeScript by stripping the types, so use only syntax that erases.
 
 import { spawnSync } from 'node:child_process';
@@ -24,8 +25,11 @@ export type Suite = {
   readonly isTest: (file: string) => boolean;
   /** The files that run every one when one, or a file it loads, changes. */
   readonly shared: readonly string[];
-  /** The folders where a change to any file, a new or deleted one included, runs every one. */
-  readonly sharedFolders: readonly string[];
+  /**
+   * The files and folders where a change runs every one: to the file, or to any file in the folder,
+   * a new or deleted one included. A change to a file that one of these loads doesn't count.
+   */
+  readonly sharedPaths: readonly string[];
   /** The folders whose code runs none, though tests load it, but for a test helper there. */
   readonly quietFolders: readonly string[];
   /** The packages that run every one when their installed version changes. */
@@ -64,7 +68,7 @@ function isModule(file: string) {
  */
 export function testsFor(suite: Suite, changed: readonly string[], files: Files): Choice {
   const shared = new Set(suite.shared.flatMap((file) => files.loadedBy(file)));
-  const inShared = within(suite.sharedFolders);
+  const inShared = within(suite.sharedPaths);
   const because = changed.find((file) => shared.has(file) || inShared(file));
   if (because !== undefined) return { kind: 'all', because };
   const quiet = within(suite.quietFolders);

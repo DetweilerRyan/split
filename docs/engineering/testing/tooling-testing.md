@@ -8,7 +8,7 @@ A tooling test checks the repository's own dev tools:
 - root tooling config, such as a linter's config file, tested by a sidecar beside it;
 - the end-to-end tests' setup: the actors' network blocks, `playwright.config.ts`'s launch arguments, and the modules that build them.
 
-Tooling tests run in the projects below. `npm run test:tooling` runs the two Vitest projects, apart from the app's tests. `npm run test:e2e` runs `offline` with the end-to-end tests. `npm test` runs none. A tool that's a deep module also has a feature contract, which is a feature test. The subsection [A deep module that's a program](#a-deep-module-thats-a-program) below lists that contract's files.
+Tooling tests run in the projects below. `npm run test:tooling` runs the two Vitest projects, apart from the app's tests. [Running them](#running-them) says which command to use. `npm run test:e2e` runs `offline` with the end-to-end tests. `npm test` runs none. A tool that's a deep module also has a feature contract, which is a feature test. The subsection [A deep module that's a program](#a-deep-module-thats-a-program) below lists that contract's files.
 
 | Project        | Config                                                                    | File name                                                                                                          | Runs in                            |
 | :------------- | :------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------- | :--------------------------------- |
@@ -57,10 +57,12 @@ These apply to tooling tests:
 ### Writing one
 
 - **List a root file's tooling test** in `include` in `vitest.tooling-real.config.ts`, and in `ignored` in `vitest.config.ts`. A test of root config that guards the app's compiler setup stays an app test.
+  - **Add the test to the stop hook's `TOOLING`** in [`scripts/stop-hook/select.ts`](../../../scripts/stop-hook/select.ts).
+  - **Name the config it tests in [`scripts/tooling-tests.ts`](../../../scripts/tooling-tests.ts),** as [Running them](#running-them) says.
 - **Write a test of the end-to-end tests' setup that needs no browser as `e2e/<module>.test.ts`,** beside its module. Wire it in:
   - list it in `include` in `vitest.tooling.config.ts`, and in `ignored` in `vitest.config.ts`;
-  - add the test and its module to the stop hook's `TOOLING` in [`scripts/stop-hook/select.ts`](../../../scripts/stop-hook/select.ts);
-  - add them, and each file the module reads, to `PATHS` in CI's `Tooling tests` job, as [CI](../ci.md#updating-what-ci-runs) says.
+  - add the test and its module to the stop hook's `TOOLING`;
+  - name each other file the module reads in `scripts/tooling-tests.ts`, as [Running them](#running-them) says.
 - **Write a test of the end-to-end tests' setup that needs the browser as a Playwright test,** in a project of its own, as the `offline` row in [the table above](#what-this-kind-of-test-is) shows.
   - **Name it for what it checks, not after one module,** since it covers several files. It's the exception to tooling tests' naming: it's no sidecar, and has no `.real.`, since it's a Playwright test, not a Vitest one.
 - **`e2e/offline.spec.ts` checks the actors' network blocks.**
@@ -92,6 +94,24 @@ This subsection holds the layout and wiring of a deep module whose interface is 
   - its config, in `test:tooling`;
   - `gplint -c <its .gplintrc> <its folder>`, and `-c <its config>` for `check-unused-steps.ts`, in `lint`;
   - its folder, in `format` and `format:check`.
+
+### Running them
+
+The [definition of done](../../../AGENTS.md#definition-of-done) runs the first of these commands:
+
+| Command                        | What it runs                                                                                                                                                            |
+| :----------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run test:tooling:changed` | `npm run test:tooling`, then `npm run oxcrap:tooling`, when this branch changes a path they depend on, uncommitted changes included. Otherwise neither, and it says so. |
+| `npm run test:tooling`         | Every tooling test in the two Vitest projects, then oxCrap's features.                                                                                                  |
+
+- **The first runs every tooling test or none.** [Its script](../../../scripts/tooling-tests.ts) lists the paths they depend on. A change to a listed file, or to any file in a listed folder, runs them all.
+  - Wrong: `npm run test:tooling` as the definition of done's check of a change to the app's code alone.
+- **When a tooling test starts reading a file outside those paths, name the file in the script's `sharedPaths`,** in the same pull request. A test reads a file when it imports it, runs it as its subject, or checks that it exists.
+  - **A path in the stop hook's `TOOLING` needs no entry of its own.** The script takes that list whole.
+  - **Nor does a path that the motion tests', stories' or service tests' script names.** The script takes those lists too.
+- **When the command runs none for a change that could alter what a tooling test checks, run `npm run test:tooling` yourself.** Then name the path in the script.
+
+Each push to `main` runs every one, as [CI](../ci.md#updating-what-ci-runs) says.
 
 ### When one fails
 
