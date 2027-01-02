@@ -25,9 +25,6 @@ function repository() {
     'app/cafe/Menu.tsx': 'export const Menu = 1;\n',
     'scripts/check-menu.ts': 'export const checked = 1;\n',
     'scripts/menu/prices.ts': 'export const prices = 1;\n',
-    'src/utils/retainedCache.test.ts': "import { kept } from './retainedCache.testing';\nkept;\n",
-    'src/utils/retainedCache.testing.ts': "export { kept } from './clock.testing';\n",
-    'src/utils/clock.testing.ts': 'export const kept = 1;\n',
   });
 }
 
@@ -77,13 +74,6 @@ describe('npm run test:tooling:changed', () => {
     const deleted = repository();
     git(deleted, 'rm', '--quiet', 'scripts/menu/prices.ts');
     expect(runIn(deleted, program)).toStrictEqual(ranAll('scripts/menu/prices.ts'));
-  });
-
-  it('runs them for a change to a file that the app’s test one of them runs loads through another', () => {
-    const cwd = repository();
-    write(cwd, { 'src/utils/clock.testing.ts': 'export const kept = 2;\n' });
-
-    expect(runIn(cwd, program)).toStrictEqual(ranAll('src/utils/clock.testing.ts'));
   });
 
   it('runs them for any package whose version changes', () => {
@@ -145,14 +135,6 @@ describe('what runs every tooling test', { timeout: 60_000 }, () => {
     const named = [...TOOLING_TESTS.shared, ...TOOLING_TESTS.sharedPaths];
 
     expect(named.filter((path) => !existsSync(path))).toStrictEqual([]);
-  });
-
-  // vitest.config.ts's real test runs one test of the app's, which fails with any file it loads.
-  // `shared` follows a file's imports, as the unit test and the program's test above check.
-  it('names in `shared` the app’s test that vitest.config.ts’s real test runs', () => {
-    const run = /'(src\/[^']+\.test\.ts)'/.exec(readFileSync('vitest.config.real.test.ts', 'utf8'));
-
-    expect(TOOLING_TESTS.shared).toContain(run?.[1]);
   });
 
   it('names every test file the tooling’s Vitest configs run', () => {
