@@ -4,7 +4,7 @@
 
 import { createContext, use, useSyncExternalStore } from 'react';
 
-import { COVER } from '@/components/ui/tapLayer';
+import { COVER } from '@/components/ui/page-layer/pageLayer';
 
 import { type PageEvent, type Waits, followRest } from './internal/restOfPage';
 

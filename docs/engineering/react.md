@@ -64,7 +64,7 @@ How motion is written. [Layout and motion](../user-experience/layout-and-motion.
 
 When a control takes a tap is the app's tap guard's to decide, as [Layout and motion](../user-experience/layout-and-motion.md#when-a-control-takes-a-tap) asks. [Its readme](../../src/components/ui/tapGuard.readme.md) says how to use it.
 
-- **Mark a layer with `data-tap-layer`** when it covers the page, such as a sheet's panel, or appears without the person's action, such as a toast.
+- **Mark a layer with `data-page-layer`,** as [its readme](../../src/components/ui/page-layer/README.md) says, when it covers the page, such as a sheet's panel, or appears without the person's action, such as a toast.
 - **Never hold a control's taps with a timer, a flag or a `pointer-events` style of its own.** Add the case to the guard instead.
   - Wrong: a toast that keeps a `takesTaps` state, sets it after 500 ms, and sets `pointer-events: none` until then.
 - **Act on `click`, never on press or lift events,** such as `pointerdown`, `pointerup`, `mousedown`, `touchstart` or `touchend`. The guard stops only a held press's click.

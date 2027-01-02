@@ -515,7 +515,7 @@ describe('the tap guard with a notice', () => {
             Claim the bread
           </button>
           {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a notice dismissed by a tap; the case under test. */}
-          <div data-tap-layer="notice" className="absolute inset-0" onClick={onNotice}>
+          <div data-page-layer="notice" className="absolute inset-0" onClick={onNotice}>
             {message}
           </div>
         </div>

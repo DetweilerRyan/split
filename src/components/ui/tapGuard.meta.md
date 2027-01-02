@@ -11,7 +11,7 @@ Why [the tap guard](tapGuard.readme.md) is built as it is. Read this only when c
 ## One deep module
 
 - **The owner asked for one on 2026-12-16, while it was being built:** "make sure that what is being built is well abstracted and doesn't leak throughout the code. it should be a deep module" ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781696459)). **(house choice)**
-- **So its interface is one function, `installTapGuard`, and one marker, `data-tap-layer`.** A root installs it; a component marks a layer at most. `whenTakesTaps` is a query for what taps in a story. **(house choice)**
+- **So its interface is one function, `installTapGuard`, and what it reads on the page.** A root installs it; a component [marks a layer](page-layer/README.md) at most. `whenTakesTaps` is a query for what taps in a story. **(house choice)**
 - **The timings are inside it, not passed in.** [Composition roots](../../../docs/engineering/composition-roots.md#configuration-config) passes a duration a root could set differently. These are the rules the guard exists to keep, so they're invariants of its own logic. A test takes them from the requirement. **(house choice)**
 - **The toast's pass-through is the guard's, through the `notice` marker.** The spike timed it in `useToast`, with a state and a timer. That put the 500 ms in a component. **(house choice)**
 - **A press style skips a held control through the stylesheet's `active:` variant,** keyed on the attribute the guard sets. The spike proposed a variant of its own, which every press style would have had to remember. Redefining `active:` covers each one, the ones written later included. **(house choice)**
