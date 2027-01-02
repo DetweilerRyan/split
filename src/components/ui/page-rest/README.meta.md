@@ -1,6 +1,6 @@
 # `pageRest`: reasons and sources
 
-Why [`pageRest`](pageRest.readme.md) is built as it is. Read this only when changing or questioning it.
+Why [`pageRest`](README.md) is built as it is. Read this only when changing or questioning it.
 
 "Both browsers" means Playwright's Chromium and WebKit, on Linux.
 

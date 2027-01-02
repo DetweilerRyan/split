@@ -80,6 +80,7 @@ A meta sidecar is the `.meta.md` file beside a document, a module, a config file
 
 - **Name a document's sidecar** with `.meta` before the extension: `postage-rules.meta.md` beside `postage-rules.md`.
 - **Name a module's, a config file's or a script's sidecar** by replacing the extension with `.meta.md`: `scripts/check-rates.meta.md` beside `scripts/check-rates.ts`.
+  - **In a folder that's only that module's, name it for the folder's `README.md`:** `check-rates/README.meta.md` beside `check-rates/README.md`.
   - **A name that is all extension keeps it whole:** `.ratesrc.meta.md` beside `.ratesrc`.
 - **Keep a comment in a config file or a script when a sentence says why.**
   - **Use a sidecar when the reasons need sources, cases or options not taken.**
@@ -87,7 +88,7 @@ A meta sidecar is the `.meta.md` file beside a document, a module, a config file
   - **Say there to read it only when changing or questioning a rule.**
 - **Link a module, a config file or a script to its sidecar once,** from its header comment.
   - **Say there to read it only when changing or questioning the file.**
-- **Link a module with a [usage document](single-source-of-truth.md#a-modules-usage-document-is-modulereadmemd) to that instead.**
+- **Link a module with a [usage document](single-source-of-truth.md#a-modules-usage-document) to that instead.**
   - **Link the sidecar from the usage document.**
 - **Give a sidecar no index row, and no link from `AGENTS.md`.** The index points to instructions; the sidecar is for whoever changes them.
 

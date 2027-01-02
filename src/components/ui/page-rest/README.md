@@ -1,6 +1,6 @@
 # `pageRest`
 
-[`pageRest.ts`](pageRest.ts) says whether the page is at rest: nobody touches or scrolls it, and nothing covers it. Code that moves what's on the page asks it first, so nothing moves under a finger. [`useDeferredUntilRest`](../deferred-until-rest/useDeferredUntilRest.readme.md) asks it for a list.
+[`pageRest.ts`](pageRest.ts) says whether the page is at rest: nobody touches or scrolls it, and nothing covers it. Code that moves what's on the page asks it first, so nothing moves under a finger. [`useDeferredUntilRest`](../deferred-until-rest/README.md) asks it for a list.
 
 ## How to use it
 
@@ -36,4 +36,4 @@ It listens to the page only while something asks.
 
 ## Changing this document
 
-The reasons for its design are in [pageRest.meta.md](pageRest.meta.md). Read it only when changing or questioning `pageRest`.
+The reasons for its design are in [README.meta.md](README.meta.md). Read it only when changing or questioning `pageRest`.

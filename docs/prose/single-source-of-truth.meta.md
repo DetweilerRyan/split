@@ -46,7 +46,9 @@ The reasons for [Single source of truth](single-source-of-truth.md)'s rules. The
   - it matches the repository's dotted role suffixes, such as `.test.ts`, `.stories.tsx` and `.meta.md`;
   - a check can find every usage document by its name.
 - **What it replaced:** on 2026-12-13, eleven modules' usage documents were named `<module>.md`, an unwritten form, and no rule named them. Seven were the lint plugins' under `scripts/lint/`; the others were `scripts/stop-hook.md`, `src/polyfills/temporal.md`, and #389's `useRetained.md` and `useBuiltFor.md`. [#392](https://github.com/DetweilerRyan/split/pull/392) renamed them all.
-- **A folder's overview stays `README.md`,** as #391 set. It describes a folder rather than one module, and GitHub shows it on the folder's page.
+- **A module with a folder of its own uses the folder's `README.md`.** The folder already names the module, so `<module>.readme.md` there says it twice, and GitHub shows a `README.md` on the folder's page.
+  - **Option not taken: `<module>.readme.md` everywhere,** so one name finds every usage document. It left a folder with no `README.md`, and a file whose long name told its reader nothing.
+- **`<module>.readme.md` stays for a module that shares its folder.** `README.md` there is the folder's overview, and only one file can have the name.
 - **A module with a usage document links only that from its header,** and the usage document links the sidecar: the session's call on [#392](https://github.com/DetweilerRyan/split/pull/392), after its review asked which file the header should link. **(house choice)**
   - **Why:** it matches the chain the owner saw on `useRetained` in #389, from the module to its usage document to its sidecar. One link from the header keeps a reader on the instructions first.
   - **What changed:** on 2026-12-13, three modules' headers linked both files. #392 made them link only their usage document.
