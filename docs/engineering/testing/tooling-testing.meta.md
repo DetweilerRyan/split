@@ -27,6 +27,32 @@ Why a deep module's contract is tested with features, and the oxCrap pilot that 
 
 **What would reopen this:** the features growing slow enough to delay the hook, or the first deep module used through code, which needs its own layout and runner.
 
+## Run only for a change that could affect them
+
+- **The definition of done runs the tooling tests only for a branch that changes a path they depend on.** They check the repository's own tools, which a change to the app's code can't break, and they were its longest check.
+  - **What it saves:** on 2027-01-01, in the sandbox, `npm run test:tooling` took 66 to 68 s, about a quarter of a run of the definition of done ([#555](https://github.com/DetweilerRyan/split/issues/555)). On 2027-01-02 the unit tests took 4 s of that, the real tests 59 s and oxCrap's features 3 s. **(evidence)**
+  - **How often:** of the 60 pull requests merged last by 2027-01-01, 22 changed no such path, by the files GitHub lists for each. **(evidence)**
+  - **Cost:** a change that breaks a tooling test through a path the script doesn't name passes the definition of done. The next push to `main` finds it, after the merge.
+- **Every tooling test or none, by a list of paths.** A real test runs its module as a program, and reads files it never imports. So what a test loads can't say which tests a change needs. [The motion tests](motion-testing.meta.md#run-only-for-a-change-that-could-affect-them), the stories and the service tests are chosen by what each loads.
+  - **Option not taken: each test that loads a changed file, or is named for it.** The stop hook runs those at each stop. The definition of done is what checks a tool's change against every other tool's tests.
+  - **Option not taken: the unit tests for every branch, and the rest for a change to tooling.** It would keep oxCrap's coverage report fresh for 4 s a run. It still runs tests that a change to the app can't fail.
+- **The command runs oxCrap's score of itself after the tests, and the definition of done's CRAP row scores the app alone.** The score reads the coverage report the tooling's unit tests write. With no tooling test run, a new worktree has no report, and `npm run oxcrap:tooling` fails. CI's two jobs split the score the same way.
+  - **Option not taken: `npm run oxcrap` in the definition of done, leaving out its own score when no tooling path changed.** What that command scores would then depend on the branch. Each of oxCrap's commands scores everything its config names, for [the stop hook's reasons](../../../scripts/stop-hook/README.meta.md#it-scores-the-changed-files-with-oxcrap).
+  - **Cost:** the tooling row fails for a CRAP finding in oxCrap's own code too, not only for a test.
+- **The paths are written once, in the script.** CI's `Tooling tests` job had a list of its own, in a shell step. On 2027-01-01 that list named `oxlintrc.real.test.ts`, and the stop hook's `TOOLING` didn't. **(evidence)**
+  - **The script takes the stop hook's `TOOLING` whole.** That list is the tooling's own files, which a stop lints and tests file by file.
+  - **The stop hook's list stays the shorter one.** The script's other paths are files a tooling test reads without owning: the lockfile, the app's config and setup, one of its tests, and CI's workflow. A stop that changes one has no tooling test to name for it, and the hook's `APP` already watches most.
+  - **The script takes the paths the other three suites' scripts name.** A real test of each checks that every path it names exists. Of the 38 pull requests above that changed a path, two changed only one of these.
+  - **A path counts for itself, not for what it loads,** unlike those suites' `shared` files. On 2027-01-02, `next.config.ts` loaded `src/env.ts`, which no tooling test read.
+  - **Any change to `package-lock.json` runs them all,** where the other suites list packages. The tooling tests run most of the tools the repository installs.
+  - **A real test checks that the script names every test file the two Vitest configs run.** Nothing checks the other files a test reads.
+- **What it misses:** each of these can change what a tooling test sees, and runs none.
+  - **A file a tooling test reads that the script doesn't name.** A list kept by hand falls behind: CI's had missed the app's `.oxcraprc.json` and the app test that `vitest.config.real` runs, both named on 2027-01-02. **(evidence)**
+  - **A new test in the app.** On 2027-01-02, `motion-tests.real`, `story-tests.real` and `service-tests.real` each compared the app's tests of their kind with those Vitest lists.
+  - **Node's own version, and the machine's programs,** such as git and Docker.
+- **Each push to `main` runs every one,** which catches what the list misses. [CI's sidecar](../ci.meta.md#the-toolings-real-tests-in-their-own-job) says what a pull request's run does.
+- **Reopen when:** a break reaches `main` that naming a path couldn't have caught, or the tooling tests take too little time to matter.
+
 ## The end-to-end setup's test
 
 - **`e2e/offline.spec.ts` is a tooling test,** of the end-to-end tests' setup: on 2026-12-08, `playwright.config.ts`'s browser flags and the actors' network blocks. On #251, the session asked: "Should #251's offline spec be documented as a tooling test that runs in the Playwright end-to-end project (recommended), rather than as a new kind of end-to-end file?" The owner answered "yes, document it as a tooling test" ([question](https://github.com/DetweilerRyan/split/pull/251#issuecomment-7506538852), [answer](https://github.com/DetweilerRyan/split/pull/251#issuecomment-7505612315)).

@@ -58,8 +58,8 @@ A change is not done until each of these exits with code 0, run from the reposit
 | Tests             | `npm test`                     |
 | Stories           | `npm run test:stories:changed` |
 | Motion tests      | `npm run test:motion:changed`  |
-| Tooling tests     | `npm run test:tooling`         |
-| CRAP score        | `npm run oxcrap`               |
+| Tooling tests     | `npm run test:tooling:changed` |
+| CRAP score        | `npm run oxcrap:app`           |
 | Production build  | `npm run build`                |
 | Entry imports     | `npm run check:entry-imports`  |
 | Storybook build   | `npm run build-storybook`      |

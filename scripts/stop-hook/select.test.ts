@@ -41,6 +41,13 @@ describe('watched', () => {
       'e2e/thisMachine.ts',
     ]);
   });
+
+  it.each(['rev-dep.config.real.test.ts', 'oxlintrc.real.test.ts', 'vitest.config.real.test.ts'])(
+    'keeps %s, a test of root tooling config',
+    (file) => {
+      expect(watched([file])).toStrictEqual([file]);
+    },
+  );
 });
 
 describe('isMotionTest', () => {

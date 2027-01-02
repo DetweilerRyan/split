@@ -27,7 +27,7 @@ export const STORIES: Suite = {
     'tsconfig.json',
     'vitest.config.ts',
   ],
-  sharedFolders: ['.storybook'],
+  sharedPaths: ['.storybook'],
   // None: a story shows what the domain, sync and services give it.
   quietFolders: [],
   // Those that render the page, `next` for its own copy of React; those that make its data, its

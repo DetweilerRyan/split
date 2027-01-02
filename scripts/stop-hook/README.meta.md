@@ -87,7 +87,7 @@ Measured on 2026-12-17 in the sandbox (16 cores), on a branch with app and tooli
 - **A file that can affect every test runs only the tests beside it,** such as `package.json`, a Vitest config, `tsconfig.json` or a file in `.storybook/`. All it could rightly run is everything, which is what the owner asked the hook to stop doing. The definition of done runs everything before a pull request is done.
   - **Such a file is never given to `vitest related`.** Vitest's `forceRerunTriggers` default, `**/package.json` and `**/{vitest,vite}.config.*`, makes `related` run every test when given a matching file. `vitest.config.real.test.ts` matches it too: given that one test, `related` ran all 27 tooling real test files. So a test outside the source folders is named to `vitest run`.
 - **It runs Vitest through `npm exec`,** not `node node_modules/vitest/vitest.mjs`. Run without npm on 2026-12-18, 68 of the tooling real tests failed: each starts oxlint, which said "Failed to find type-aware linter executable".
-- **It doesn't run `npm test` or `npm run test:tooling`.** The definition of done runs both.
+- **It doesn't run `npm test` or `npm run test:tooling`.** The definition of done runs the first, and the second for a branch that changes tooling.
   - **`SPLITSMART_QUICK_TESTS` went with them.** It existed so the hook's `npm test` could leave out the motion tests and WebKit, and `vitest.config.ts` read it. Nothing else set it.
   - **oxCrap's features don't run either:** they're `test:tooling`'s Playwright run, not Vitest's, and nothing ties a changed file to a scenario.
 - **The advice says what the hook compared with,** so Claude doesn't read a quiet stop as the whole definition of done passing.

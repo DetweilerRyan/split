@@ -131,7 +131,7 @@ describe('package.json', { timeout: 60_000 }, () => {
 
 describe('what runs every story', () => {
   it('names only files and folders that exist', () => {
-    const named = [...STORIES.shared, ...STORIES.sharedFolders];
+    const named = [...STORIES.shared, ...STORIES.sharedPaths];
 
     expect(named.filter((path) => !existsSync(path))).toStrictEqual([]);
   });
