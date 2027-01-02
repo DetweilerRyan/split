@@ -104,8 +104,8 @@ export async function renderList(
     beside,
   }: {
     readonly wrapper: (props: { readonly children: ReactNode }) => ReactNode;
-    readonly onTap?: (id: string) => void;
-    readonly beside?: ReactNode;
+    readonly onTap?: ((id: string) => void) | undefined;
+    readonly beside?: ReactNode | undefined;
   },
 ) {
   let items = first;

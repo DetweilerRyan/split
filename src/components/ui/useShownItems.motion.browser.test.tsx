@@ -38,7 +38,9 @@ function renderRealList(
   {
     scheduler = createScheduler(window),
     ...rest
-  }: Omit<Parameters<typeof renderList>[1], 'wrapper'> & { readonly scheduler?: Scheduler } = {},
+  }: Omit<Parameters<typeof renderList>[1], 'wrapper'> & {
+    readonly scheduler?: Scheduler | undefined;
+  } = {},
 ) {
   const pageRest = createPageRest(document, scheduler);
   return renderList(first, { wrapper: providing(pageRest), ...rest });

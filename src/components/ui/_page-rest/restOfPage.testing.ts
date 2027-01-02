@@ -6,7 +6,9 @@ import { fakeScheduler } from '@/utils/scheduler.testing';
 import { type PageEvent, followRest } from './restOfPage';
 
 /** A page nothing is happening on, in a browser that says when a scroll ends unless told not. */
-export function stillPage({ scrollEndSaid = true }: { readonly scrollEndSaid?: boolean } = {}) {
+export function stillPage({
+  scrollEndSaid = true,
+}: { readonly scrollEndSaid?: boolean | undefined } = {}) {
   const clock = fakeScheduler();
   const heard: boolean[] = [];
   const rest = followRest(clock, { scrollEndSaid, changed: () => heard.push(rest.atRest()) });
