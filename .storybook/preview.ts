@@ -1,6 +1,6 @@
 // What every story renders with: the app's stylesheet and fonts, the App Router's stubs, the app's
-// polyfill, its tap guard, whether the page is at rest, a phone's viewport and the accessibility
-// check. docs/engineering/stories.md says how stories are written.
+// polyfill, its tap guard, a `userEvent` that waits for it, whether the page is at rest, a phone's
+// viewport and the accessibility check. docs/engineering/stories.md says how stories are written.
 
 import type { Preview } from '@storybook/nextjs-vite';
 import { createElement, type ReactNode, useEffect } from 'react';
@@ -11,6 +11,7 @@ import { loadTemporalPolyfill } from '@/polyfills/temporal';
 import { createScheduler } from '@/utils/scheduler';
 
 import { packagedFontsLoaded } from '../app/packagedFonts';
+import { storyUserEvent } from './storyUserEvent';
 
 import '../app/index.css';
 
@@ -31,6 +32,10 @@ function TapGuarded({ children }: { readonly children: ReactNode }) {
 const pageRest = createPageRest(document, createScheduler(window));
 
 const preview: Preview = {
+  // In place of the one Storybook's own loader gave the story, which has run by now.
+  beforeEach: (context) => {
+    context.userEvent = storyUserEvent(createScheduler(window));
+  },
   decorators: [
     (Story) =>
       createElement(

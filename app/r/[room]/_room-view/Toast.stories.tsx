@@ -1,8 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
 
-import { whenTakesTaps } from '@/components/ui/tapGuard';
-
 import { Toast, ToastContext, type ToastState } from './Toast';
 
 /** The toast's state while it shows `message`, with fakes for holding it up and dismissing it. */
@@ -30,7 +28,6 @@ export const Message: Story = {
   play: async ({ canvas, userEvent }) => {
     // Taps and the mouse pass through it at first, as through any notice.
     const message = canvas.getByText('Room link copied.');
-    await whenTakesTaps(message);
     await userEvent.hover(message);
     await expect(copied.pause).toHaveBeenCalled();
   },

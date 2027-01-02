@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn } from 'storybook/test';
 
 import { useSheetCaller } from '@/components/ui/Sheet.testing';
-import { whenTakesTaps } from '@/components/ui/tapGuard';
 import { linkHrefSchema } from '@/utils/schemas/linkHref';
 
 import { ShareModal } from './ShareModal';
@@ -34,8 +33,6 @@ type Story = StoryObj<typeof meta>;
 export const RoomLink: Story = {
   play: async ({ canvas, userEvent, args }) => {
     const copy = canvas.getByRole('button', { name: 'Copy link' });
-    // The sheet is still rising, and a control that moves takes a tap only once it's been still.
-    await whenTakesTaps(copy);
     await userEvent.click(copy);
     await expect(args.onCopy).toHaveBeenCalledOnce();
   },

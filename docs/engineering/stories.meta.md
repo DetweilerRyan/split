@@ -88,6 +88,6 @@ The coordinator's brief for #305 asked for stories of the room view's presentati
 - **What the edits change:** at `11.0.3`, `sb.mock` is the only real conflict: `write-stories` mocks modules with it, against the ban on mocking the repository's own modules. `write-stories` already forbids MSW. The copies also keep only what's specific to Storybook, and link to [Stories](stories.md) for the repository's rules, so the rules live in one place.
 - **Left out:** `component-docs`, since props stayed empty under TypeScript 7 on 2026-12-09; and `setup`, which installs packages.
 
-## The tap guard in every story
+## Tapping in a story
 
-- **The owner asked for a decorator that installs the tap guard on 2026-12-18,** on [#451](https://github.com/DetweilerRyan/split/pull/451#issuecomment-7828265812), so stories behave as the room does. [The guard's sidecar](../../src/components/ui/tapGuard.meta.md#in-storybook) records how it's installed, and why a `play` retries a tap rather than turning the guard off.
+- **The preview waits before each tap, so no story does.** A story behaves as the room does, where a control that has just appeared takes no tap yet. Each story's author would otherwise have to know that, and which controls it reaches. [The guard's sidecar](../../src/components/ui/tapGuard.meta.md#in-storybook) has how, and the options not taken.
