@@ -103,11 +103,11 @@ describe('check-shared-folders', () => {
     expect(result.status).toBe(1);
   });
 
-  it("leaves a private _ folder's part, used by its one component, to review", () => {
+  it("leaves out an internal/ folder's file, used by its one component", () => {
     const result = check({
       'src/components/Shared.tsx':
-        "import { Part } from './_shared/Part.tsx';\nexport const Shared = Part;\n",
-      'src/components/_shared/Part.tsx': 'export const Part = 1;\n',
+        "import { Part } from './internal/Part.tsx';\nexport const Shared = Part;\n",
+      'src/components/internal/Part.tsx': 'export const Part = 1;\n',
       'app/a/One.tsx': viaAlias,
       'app/b/Two.tsx': viaAlias,
     });

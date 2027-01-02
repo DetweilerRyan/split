@@ -62,10 +62,15 @@ describe('isChecked', () => {
     expect(isChecked('room-entry/RoomEntry.meta.md')).toBe(false);
   });
 
-  it("leaves out a private _ folder's parts, which have one user by design", () => {
-    expect(isChecked('_room-entry/Part.tsx')).toBe(false);
-    expect(isChecked('room-entry/_part/Part.tsx')).toBe(false);
-    expect(isChecked('_Part.tsx')).toBe(true);
+  it("leaves out an internal/ folder's files, which have one user by design", () => {
+    expect(isChecked('room-entry/internal/Part.tsx')).toBe(false);
+    expect(isChecked('room-entry/internal/part/Part.tsx')).toBe(false);
+    expect(isChecked('room-entry/internal.tsx')).toBe(true);
+    expect(isChecked('internals/Part.tsx')).toBe(true);
+  });
+
+  it("checks a _ folder's files, since only app/ keeps private code in one", () => {
+    expect(isChecked('_room-entry/Part.tsx')).toBe(true);
   });
 });
 

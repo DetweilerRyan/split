@@ -157,6 +157,16 @@ Why [dependency direction](dependency-direction.md) works the way it does, where
   - Checked by hand on 2026-12-12: narrowing the service modules' glob or the covered folders, dropping any of the three importer entries or the setup files' or the layers' exemption, widening a root's, a route's, the service modules' or the stories' name, or ignoring type imports, each fails a test.
 - **The `src/components/` import in "leaves files outside the ruled folders free" moved to `e2e/`,** on 2026-12-12, since `src/components/` is now covered.
 
+### Only its own folder imports an `internal/` file
+
+- **A script checks it, `scripts/check-internal-folders.ts`,** from the importers `rev-dep imported-by` lists. It finds each `internal/` folder in `src/` itself, so the rule holds for a new one from its first commit.
+  - **Option not taken: rev-dep's `restrictedDirectImportersDetection`,** which checks the other rules on importers. Its globs can't say "the folder this file is in", so each `internal/` folder would need an entry, and one without an entry would pass unchecked. On rev-dep 3.3.0 on 2027-01-02, one entry for `src/**/internal/**` that allowed `src/**` refused an importer in `app/`, and passed one in a sibling folder. A `$1`, a `{name}` and a `../**` in `allowImporters` each passed both.
+  - **Option not taken: oxlint's `no-restricted-imports`, with a pattern.** It worked when tried on 2027-01-02. But each of the four overrides that set the rule needed a copy. A later override without one would drop it.
+  - **Option not taken: a rule in `scripts/lint/`.** It would work out again where an import lands, which rev-dep already does.
+  - **Cost:** it starts rev-dep once for each file, which took 0.6 s in all for eight files on 2027-01-02.
+  - **Reopen when:** rev-dep's globs can name the importer's own folder.
+- **It covers `src/` alone,** where the convention is.
+
 ### Package bans per layer are oxlint's
 
 - **rev-dep can't say which npm packages a folder uses** (see the known gap below), so #94 asked for an oxlint `no-restricted-imports` override for `src/domain/`. On 2026-11-24, `src/services/` got a second one, for the "nothing UI or sync" that described the owner's choice of "New src/services/" ([decisions](https://github.com/DetweilerRyan/split/issues/94#issuecomment-7122174375)).

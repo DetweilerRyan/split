@@ -71,13 +71,13 @@ Vitest's `node` environment transforms code as SSR, where `@vitejs/plugin-react`
   - **Global CSS went beside the root layout,** which imports it, as Next puts global CSS.
 - **Display code beside its UI** was already a rule, from #94's layers decision. This one generalises it, so it folds in.
 - **The `@/` alias from `app/` into `src/`** was the session's call on #108, on 2026-11-24, without the owner's input: the relative path from `app/r/[room]/_room-view/` was four folders up, and tsconfig, Vitest and rev-dep already resolved it. The owner endorsed the alias on 2026-11-25, and it now covers imports between `src/`'s folders too, as [the next decision](#cross-folder-imports-use-the-alias) says.
-- **Not enforced:** on 2026-11-24, nothing stopped code outside a private folder importing its parts. rev-dep's rules limit what a folder imports, not who imports from it, and an oxlint pattern would be string matching, which [dependency direction](dependency-direction.meta.md) turned down. Review holds it until there's a second such folder. The owner kept it so when choosing, on [#118](https://github.com/DetweilerRyan/split/issues/118), the shared-folders check, which checks only the other direction, [below](#shared-folders-are-checked).
+- **In `app/`, review keeps code outside a private folder from importing its parts.** In `src/`, [a check does](#private-files-in-src-go-in-internal).
 
 ### Cross-folder imports use the alias
 
 - **The owner, in the session on [#134](https://github.com/DetweilerRyan/split/pull/134), 2026-11-25,** [recorded there](https://github.com/DetweilerRyan/split/pull/134#issuecomment-7153126626) and quoted on [#138](https://github.com/DetweilerRyan/split/issues/138): "i'm a fan of using the @ alias to cleanup imports from utils and others". On #134, three property tests had moved to importing `Frozen` from `@/utils/frozen` rather than `../../utils/frozen`. [The rule](code-layout.md#imports) is under "Imports".
 - **Why:** an alias names where a module lives, the same from every importer, so moving the importer doesn't change the import, and a reader doesn't count `../`s.
-- **Private `_` folders stay relative,** as #138 proposed: they keep a module's parts beside it, so a relative path to them is short and moves with the module.
+- **An import of a module's own private folder stays relative.** The folder is beside the module, so the path is short and moves with it.
 - **[#411](https://github.com/DetweilerRyan/split/pull/411) rewrote `src/`'s imports on 2026-12-15:** 99 `../` imports, tests, stories and test helpers included. By then no file in `app/` imported `src/` by a relative path.
 - **oxCrap follows an import through the alias** from #411 on, since it counts a lookup table imported from another module. [Its sidecar](../../scripts/oxcrap/oxcrap.meta.md#imports-through-a-tsconfig-alias-are-followed) says how.
 - **The owner's answers to #411's open questions,** in the session on 2026-12-15, [recorded on #411](https://github.com/DetweilerRyan/split/pull/411#issuecomment-7742180940):
@@ -88,7 +88,7 @@ Vitest's `node` environment transforms code as SSR, where `@vitejs/plugin-react`
   - **The owner chose the built-in rule,** in a Claude Code session on 2026-12-16, [recorded on #430](https://github.com/DetweilerRyan/split/pull/430#issuecomment-7757529151): "Built-in rule". It replaced a `no-restricted-imports` regex that had to be copied into each `src/` package-ban override, since a later override's options replace an earlier one's. The built-in rule takes no options, so no later override drops it, and nothing is copied.
   - **It is right here, though [dependency direction](dependency-direction.meta.md#rev-dep-checks-the-rules) used it for oxCrap, added on #64 and dropped on #66.** There, the rule was to keep imports inside a folder, and banning `../` also banned imports within it. Here, the owner's rule is that `src/` never writes `../`, so matching how an import is written is the point.
   - **Gaps the owner accepted with that choice,** checked on oxlint 1.93.0 on 2026-12-16: it passes `./x/../../b` and `@/../x`, a `..` after the first segment, which no one writes by accident. It refuses `../a`, `./../b` and `..`, in `import type`, `export … from`, `export *` and `import()` alike.
-  - **`./` and a private `./_<name>/` folder stay allowed,** the session's call: the owner's rule is about `../`, and the private-folder rule above keeps them relative.
+  - **`./` and the module's own `./internal/` folder stay allowed:** the rule is about `../`, and the private-folder rule above keeps them relative.
   - **It needs no setting:** the `import` plugin was already on, and the rule reads the import string, so `@/` needs no resolver.
 
 ### Imports between top-level folders
@@ -128,17 +128,26 @@ Vitest's `node` environment transforms code as SSR, where `@vitejs/plugin-react`
 On 2026-11-24, [`scripts/check-shared-folders.ts`](../../scripts/check-shared-folders.ts) joined `npm run lint`, to fail a module in `src/components/` or `src/hooks/` that isn't imported from two or more folders. Before it, only review stopped a module one route uses from going there. Asked for on [#118](https://github.com/DetweilerRyan/split/issues/118), with the owner's choices [recorded there](https://github.com/DetweilerRyan/split/issues/118#issuecomment-7146409983):
 
 - **A second user is "Another folder":** two importers in one folder count as one user. The other option was any second module, which would let a route's own two components share code through `src/components/`.
-- **Imports into a private `_` folder from outside it stay left to review,** as on #112, when the room UI moved, so on 2026-11-24 the check didn't look at them.
+- **Who imports a private file is another check's,** [below](#private-files-in-src-go-in-internal).
 - **Tests aren't users,** so a test importing a module doesn't keep it in a shared folder. A test is a file whose name holds `.test.`, as [testing conventions](testing/testing-conventions.md#which-project-a-test-belongs-in) name them. From 2026-12-09, a test helper, whose name holds `.testing.`, counted as a test too, since only tests may import it ([#283](https://github.com/DetweilerRyan/split/pull/283#issuecomment-7539738634)), as [dependency direction's sidecar](dependency-direction.meta.md#only-vitest-tests-test-helpers-and-stories-import-a-test-helper) records. From 2026-12-09, a story, whose name holds `.stories.`, didn't count either: it shows a component for review, which doesn't make the component shared ([#305](https://github.com/DetweilerRyan/split/issues/305)). On 2026-12-11, end-to-end test files weren't counted as tests, so one that imported from the two folders would count as a user. None did.
 
 Choices #118 didn't settle, as the check stood on 2026-12-09:
 
-- **Each file below the two folders is checked,** in any subfolder, except `.gitkeep`, tests, test helpers, and the parts in a private `_` folder there. From 2026-12-18, Markdown files weren't checked either, when `src/components/` gained an index README at the owner's request on [#451](https://github.com/DetweilerRyan/split/pull/451#issuecomment-7828265812): a document isn't shared code, and rev-dep can't list importers of one. A component with private parts gets such a folder, by the rule in code layout, and its parts have one user by design. Not taken: checking only the files directly in the two folders, which a plain subfolder would get around.
+- **Each file below the two folders is checked,** in any subfolder, except `.gitkeep`, tests, test helpers, and the files in an `internal/` folder there. From 2026-12-18, Markdown files weren't checked either, when `src/components/` gained an index README at the owner's request on [#451](https://github.com/DetweilerRyan/split/pull/451#issuecomment-7828265812): a document isn't shared code, and rev-dep can't list importers of one. A module's private files go in such a folder, by the rule in code layout, and have one user by design. Not taken: checking only the files directly in the two folders, which a plain subfolder would get around.
 - **The folder is the importer's own folder,** not its route, so a file directly in `app/` and one in a route's private folder count as two, as #118 expected.
 - **rev-dep finds the importers,** one `rev-dep imported-by --file` per module, so imports resolve as [dependency direction](dependency-direction.md)'s rules do: through `@/`, relative paths, type-only imports, re-exports and dynamic `import()`. Reading rev-dep's whole graph instead would be one call, but each call took only about a tenth of a second on 2026-11-24, when the check was written. A rev-dep error fails the check with its output, rather than passing a module it couldn't look at.
 - **`src/components/ui/` is skipped** from 2026-12-13, as [Generic UI primitives in `src/components/ui/`](#generic-ui-primitives-in-srccomponentsui) says. The check stays strict for the rest of `src/components/` and for `src/hooks/`. #393 added a test of each: a primitive with one user passes, and a feature component with one user beside it still fails.
 - **No sidecar of its own:** the script's reasons are this rule's, so they live here.
 - **Its tests:** on 2026-11-24, [`check-shared-folders.test.ts`](../../scripts/check-shared-folders.test.ts) covered which files are checked and what counts as a user. [`check-shared-folders.real.test.ts`](../../scripts/check-shared-folders.real.test.ts) ran the script with the real rev-dep on throwaway projects. Each failing case was checked to fail with its rule broken: counting one folder as enough, and counting tests.
+
+### Private files in `src/` go in `internal/`
+
+- **An abstraction has one folder, and what's private in it is in `internal/`.** The folder shows what's public and what isn't, and a list of `src/components/ui/` names the abstractions rather than each one's tests, helpers and notes.
+  - **Option not taken: a `_` folder, as in `app/`.** The `_` is there to keep a folder out of Next.js's routing, which `src/` has no need of. A plain word says what it means, which is a preference.
+  - **Option not taken: an `index.ts` as the way in.** Every abstraction's file would then have the same name, in an editor's tabs and in an error's stack. `npm run lint` refuses a barrel file too.
+  - **Cost:** an import names the folder and the module, such as `@/components/ui/date-picker/DatePicker`.
+- **`app/` keeps its `_` folders,** since there the name keeps a folder out of routing.
+- **Lint checks who imports one,** by [a script](dependency-direction.meta.md#only-its-own-folder-imports-an-internal-file) that needs no entry for a new folder.
 
 ### Generic UI primitives in `src/components/ui/`
 
