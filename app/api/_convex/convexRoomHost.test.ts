@@ -32,7 +32,7 @@ function fakeFetch(answer: () => Response = taken) {
 }
 
 function host(send: Send, readUrl: () => string = () => url, callWithinMs = 8000) {
-  return convexRoomHost({ readUrl, fetch: send, callWithinMs });
+  return convexRoomHost({ readUrl, fetch: send }, { callWithinMs });
 }
 
 describe('a room host on the data service', () => {
@@ -96,7 +96,7 @@ describe('a room host on the data service', () => {
     ]);
   });
 
-  it('rejects with the code the data service refuses the room with', async () => {
+  it('rejects with the code the data service refuses the room with, in quotes', async () => {
     // As Convex answers a function that threw a `ConvexError`.
     const { send } = fakeFetch(() =>
       Response.json(
@@ -109,11 +109,37 @@ describe('a room host on the data service', () => {
     const failure = await rooms.write(roomId, new Uint8Array()).catch((error: unknown) => error);
 
     expect(failure).toMatchObject({
-      message: 'The data service refused the room: room-exists',
+      message: 'The data service refused the room: "room-exists"',
       cause: { data: 'room-exists' },
     });
     expect(failure).toHaveProperty('cause', expect.any(ConvexError));
     expect(rooms.isNotSetUp(failure)).toBe(false);
+  });
+
+  it('rejects with what a refusal carries as JSON, when that is no code', async () => {
+    const { send } = fakeFetch(() =>
+      Response.json(
+        { status: 'error', errorMessage: 'refused', errorData: { code: 'room-exists', tries: 2 } },
+        { status: 560 },
+      ),
+    );
+
+    await expect(host(send).write(roomId, new Uint8Array())).rejects.toMatchObject({
+      message: 'The data service refused the room: "{"code":"room-exists","tries":2}"',
+    });
+  });
+
+  it('cuts a long code short, and gives its length', async () => {
+    const { send } = fakeFetch(() =>
+      Response.json(
+        { status: 'error', errorMessage: 'refused', errorData: 'x'.repeat(200) },
+        { status: 560 },
+      ),
+    );
+
+    await expect(host(send).write(roomId, new Uint8Array())).rejects.toMatchObject({
+      message: `The data service refused the room: "${'x'.repeat(80)}…" (200 characters)`,
+    });
   });
 
   it("rejects without the service's response when a call fails some other way", async () => {

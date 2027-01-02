@@ -21,6 +21,9 @@ import { type GuardMcpConfig, guardMcp } from './_mcp-route/mcpGuard';
 
 const SKILL_URI = 'skill://receipt-generation/SKILL.md';
 
+/** This route, as Next names it. */
+const ROUTE_PATH = '/api/mcp';
+
 /**
  * How long the call to the data service may take. The route has `maxDuration`'s 30 s, and each tool call has
  * a client of its own, so one that times out still leaves time to answer, and the agent hears why.
@@ -35,11 +38,13 @@ const guardConfig: GuardMcpConfig = { maxBodyBytes: 64 * 1024, limit: 30, window
 // full, so Next inlines the URL at build time, as it does in the browser, and both
 // reach the same deployment of the data service.
 const roomDeps: CreateReceiptRoomDeps = {
-  provisioner: convexRoomHost({
-    readUrl: () => dataServiceUrl({ NEXT_PUBLIC_CONVEX_URL: process.env.NEXT_PUBLIC_CONVEX_URL }),
-    fetch: async (input, init) => fetch(input, init),
-    callWithinMs: DATA_SERVICE_CALL_WITHIN_MS,
-  }),
+  provisioner: convexRoomHost(
+    {
+      readUrl: () => dataServiceUrl({ NEXT_PUBLIC_CONVEX_URL: process.env.NEXT_PUBLIC_CONVEX_URL }),
+      fetch: async (input, init) => fetch(input, init),
+    },
+    { callWithinMs: DATA_SERVICE_CALL_WITHIN_MS },
+  ),
   randomUUID: () => crypto.randomUUID(),
 };
 
@@ -58,12 +63,17 @@ const handler = createMcpHandler(
         inputSchema: receiptSeedSchema,
         outputSchema: receiptRoomOutputSchema,
       },
-      (seed, ctx) =>
-        createReceiptRoom(
-          roomDeps,
-          new URL(ctx.http?.req?.url ?? 'https://split.detweiler.me').origin,
-          seedUpdate(seed, newPersonId),
-        ),
+      (seed, ctx) => {
+        const request = ctx.http?.req;
+        const url = new URL(request?.url ?? `https://split.detweiler.me${ROUTE_PATH}`);
+        // The route as Next names it to onRequestError, so the tool's own error lines read alike.
+        return createReceiptRoom(roomDeps, url.origin, seedUpdate(seed, newPersonId), {
+          path: url.pathname,
+          routePath: ROUTE_PATH,
+          routeType: 'route',
+          method: request?.method ?? 'POST',
+        });
+      },
     );
 
     server.registerResource(

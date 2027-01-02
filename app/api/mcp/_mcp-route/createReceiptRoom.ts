@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { type RoomId, createRoomId } from '@/domain/room/roomId';
 import { roomLink } from '@/domain/room/roomPath';
+import { type ErrorRoute, requestErrorLine } from '@/utils/requestErrorLine';
 import { linkHrefSchema } from '@/utils/schemas/linkHref';
 
 /**
@@ -56,30 +57,34 @@ const TRY_AGAIN =
  * `origin`, as text and as `structuredContent`. The answer is a tool error with no link when
  * `deps.provisioner.isNotSetUp` says the server isn't set up to reach the rooms' server, or when
  * that server can't be reached or refuses a call. A room that was created is deleted first, so
- * nothing half-made stays behind.
+ * nothing half-made stays behind. Each error it answers with is logged too, as one line, as the
+ * server logs any other, for `route`, with the room's id: the answer may hold less than the error.
  */
 export async function createReceiptRoom(
   deps: CreateReceiptRoomDeps,
   origin: string,
   seedUpdate: Readonly<Uint8Array>,
+  route: ErrorRoute,
 ): Promise<CallToolResult> {
   const { provisioner } = deps;
   const roomId = createRoomId(deps.randomUUID);
   try {
     await provisioner.create(roomId);
   } catch (error) {
+    console.error(requestErrorLine(error, route, { roomId }));
     if (provisioner.isNotSetUp(error)) return notSetUp(error);
     // A call that timed out may still have created the room, and deleting one that doesn't exist
     // succeeds, so delete it either way.
     return toolError(
-      `The room could not be created: ${reason(error)}${await deleted(provisioner, roomId)} ${TRY_AGAIN}`,
+      `The room could not be created: ${reason(error)}${await deleted(provisioner, roomId, route)} ${TRY_AGAIN}`,
     );
   }
   try {
     await provisioner.write(roomId, seedUpdate);
   } catch (error) {
+    console.error(requestErrorLine(error, route, { roomId }));
     return toolError(
-      `The receipt could not be written into a new room: ${reason(error)}${await deleted(provisioner, roomId)} ${TRY_AGAIN}`,
+      `The receipt could not be written into a new room: ${reason(error)}${await deleted(provisioner, roomId, route)} ${TRY_AGAIN}`,
     );
   }
   const roomUrl = roomLink(origin, roomId);
@@ -89,12 +94,16 @@ export async function createReceiptRoom(
   };
 }
 
-/** Deletes the half-made room, and what the error adds about it: nothing, or that it's left. */
-async function deleted(provisioner: RoomHost, roomId: RoomId): Promise<string> {
+/**
+ * Deletes the half-made room, and what the error adds about it: nothing, or that it's left, which
+ * it logs too.
+ */
+async function deleted(provisioner: RoomHost, roomId: RoomId, route: ErrorRoute): Promise<string> {
   try {
     await provisioner.delete(roomId);
     return '';
   } catch (error) {
+    console.error(requestErrorLine(error, route, { roomId }));
     return ` The empty room "${roomId}" could not be deleted either: ${reason(error)}`;
   }
 }
