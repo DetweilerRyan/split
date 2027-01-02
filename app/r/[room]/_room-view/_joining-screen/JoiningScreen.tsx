@@ -31,6 +31,7 @@ import { joinAnswer } from './joinAnswer';
 import { JoinAsRemembered, type RememberedOnReceipt } from './JoinAsRemembered';
 import { NameField } from './NameField';
 import { NameRow } from './NameRow';
+import { useFocusAfterRemoval } from './useFocusAfterRemoval';
 
 /** What the joining screen says about the receipt being joined. */
 export type ReceiptToJoin = Pick<RoomSnapshot, 'title' | 'mealType' | 'purchasedAt'>;
@@ -712,23 +713,30 @@ type NameListProps = {
 /**
  * The names on the receipt to choose from, or, with none yet, that you'll be the first. As others
  * join and leave, `useDeferredUntilRest` says who shows, and each `<ViewTransition>` plays it
- * (#397).
+ * (#397). When a name that goes has focus, `useFocusAfterRemoval` moves it to the heading, or to
+ * what an empty list says.
  */
 function NameList({ people: newest, presence, sameName, onJoinAs }: NameListProps) {
   const headingId = useId();
   const people = useDeferredUntilRest(newest);
   const empty = people.length === 0;
+  const { nameRef, headingRef, nobodyRef } = useFocusAfterRemoval();
   return (
     <section aria-labelledby={empty ? undefined : headingId} className="flex flex-col">
       {empty ? (
         <ViewTransition key="nobody" default="none" enter="list-row-enter" exit="list-row-exit">
-          <p className="text-[15px] text-slate-600">
+          <p ref={nobodyRef} tabIndex={-1} className="text-[15px] text-slate-600 outline-none">
             No one's on this receipt yet, so you'll be the first.
           </p>
         </ViewTransition>
       ) : (
         <ViewTransition key="names" default="none" enter="list-row-enter" exit="list-row-exit">
-          <h2 id={headingId} className="mb-2.5 text-sm font-bold text-slate-700">
+          <h2
+            ref={headingRef}
+            id={headingId}
+            tabIndex={-1}
+            className="mb-2.5 text-sm font-bold text-slate-700 outline-none"
+          >
             Or choose your name on the receipt
           </h2>
           <ul className="flex flex-col gap-2">
@@ -740,7 +748,7 @@ function NameList({ people: newest, presence, sameName, onJoinAs }: NameListProp
                 exit="list-row-exit"
                 update="list-row-move"
               >
-                <li>
+                <li ref={nameRef}>
                   <NameRow
                     person={person}
                     here={hereOf(presence, person)}

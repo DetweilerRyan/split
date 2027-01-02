@@ -50,7 +50,8 @@ function Shelf({ books: newest }: ShelfProps) {
   - **If a component makes its items, call the hook in a child it passes them to.**
   - **Don't trust a passing test to catch this.** The React Compiler can hide the mistake, by keeping the items from one render to the next. Where it can't, the list crashes at a later render.
 - **Expect a tap on an item that has just gone.** Its row stays, and works, while its going waits.
-- **If your rows take focus, decide where it goes when the focused row is removed.** The hook moves no focus, so it would fall to the page's body.
+- **If your rows take focus, decide where it goes when the focused row is removed.** The hook moves no focus, so it would fall to the page's body. [Accessibility](../../../../docs/user-experience/accessibility.md#focus) says how to choose.
+  - **Move it as the row leaves the page,** not as its item leaves what you pass the hook. The row may still be waiting to go.
 - **Don't use it in a sheet whose list can change while it's up.** The sheet covers the page, so its own list waits too, until the sheet has gone.
 - **Don't use it for a list of hundreds.** The page freezes as so many rows play.
 
