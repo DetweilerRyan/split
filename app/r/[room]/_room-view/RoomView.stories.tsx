@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, within } from 'storybook/test';
 
-import { whenTakesTaps } from '@/components/ui/tapGuard';
 import type { Participant } from '@/domain/receipt/roomSnapshot';
 import { storedDetails } from '@/domain/receipt/roomSnapshot.testing';
 import { roomIdSchema } from '@/domain/room/roomId';
@@ -320,12 +319,9 @@ export const RateRefreshFailed: Story = {
   },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'More actions' }));
-    // The menu, and then the panel, have just appeared: each takes a tap once it has settled.
     const open = await canvas.findByRole('menuitem', { name: 'Tip and exchange rate' });
-    await whenTakesTaps(open);
     await userEvent.click(open);
     const refresh = await canvas.findByRole('button', { name: 'Refresh' });
-    await whenTakesTaps(refresh);
     await userEvent.click(refresh);
     await expect(
       await canvas.findByText("Couldn't refresh – showing the rate from 2026-03-06."),
@@ -395,9 +391,7 @@ export const LongReceiptSmallPhone: Story = { ...LongReceipt, globals: smallPhon
 export const TipAndRateOpen: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'More actions' }));
-    // The menu has just appeared, so it takes a tap once it has settled.
     const open = await canvas.findByRole('menuitem', { name: 'Tip and exchange rate' });
-    await whenTakesTaps(open);
     await userEvent.click(open);
     await expect(
       await canvas.findByRole('heading', { name: 'Tip and exchange rate' }),
@@ -419,19 +413,15 @@ export const ToThePeoplePageAndBack: Story = {
       await canvas.findByRole('heading', { level: 1, name: 'People on this bill' }),
     ).toBeVisible();
     await expect(canvas.queryByRole('banner')).toBeNull();
-    // Each page has just appeared, so its links take a tap once it has settled.
     const jo = canvas.getByRole('link', { name: 'Jo' });
-    await whenTakesTaps(jo);
     await userEvent.click(jo);
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Jo' })).toBeVisible();
     const backToPeople = canvas.getByRole('button', { name: 'Back' });
-    await whenTakesTaps(backToPeople);
     await userEvent.click(backToPeople);
     await expect(
       await canvas.findByRole('heading', { level: 1, name: 'People on this bill' }),
     ).toBeVisible();
     const backToRoom = canvas.getByRole('button', { name: 'Back' });
-    await whenTakesTaps(backToRoom);
     await userEvent.click(backToRoom);
     await expect(await canvas.findByRole('banner')).toBeVisible();
   },

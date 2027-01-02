@@ -11,7 +11,7 @@ Why [the tap guard](tapGuard.readme.md) is built as it is. Read this only when c
 ## One deep module
 
 - **The owner asked for one on 2026-12-16, while it was being built:** "make sure that what is being built is well abstracted and doesn't leak throughout the code. it should be a deep module" ([recorded](https://github.com/DetweilerRyan/split/issues/441#issuecomment-7781696459)). **(house choice)**
-- **So its interface is one function, `installTapGuard`, and one marker, `data-tap-layer`.** A root installs it; a component marks a layer at most. `whenTakesTaps` is a query for a story's `play`. **(house choice)**
+- **So its interface is one function, `installTapGuard`, and one marker, `data-tap-layer`.** A root installs it; a component marks a layer at most. `whenTakesTaps` is a query for what taps in a story. **(house choice)**
 - **The timings are inside it, not passed in.** [Composition roots](../../../docs/engineering/composition-roots.md#configuration-config) passes a duration a root could set differently. These are the rules the guard exists to keep, so they're invariants of its own logic. A test takes them from the requirement. **(house choice)**
 - **The toast's pass-through is the guard's, through the `notice` marker.** The spike timed it in `useToast`, with a state and a timer. That put the 500 ms in a component. **(house choice)**
 - **A press style skips a held control through the stylesheet's `active:` variant,** keyed on the attribute the guard sets. The spike proposed a variant of its own, which every press style would have had to remember. Redefining `active:` covers each one, the ones written later included. **(house choice)**
@@ -58,13 +58,18 @@ Why [the tap guard](tapGuard.readme.md) is built as it is. Read this only when c
 
 ## In Storybook
 
-- **The owner asked for it on 2026-12-18,** on #451: "Add a Storybook decorator that installs the guard and add an index readme to components and components/ui" ([recorded](https://github.com/DetweilerRyan/split/pull/451#issuecomment-7828265812)). So a story behaves as the room does. **(house choice)**
+- **Every story runs with it, so a story behaves as the room does.** **(house choice)**
+  - **Option not taken:** turning it off in story tests, which would then show what the room doesn't.
 - **The decorator installs it after the story's first render,** in an effect, as the room's root does. What a story shows at first takes a tap at once, as the room's first screen does, and a sheet that rises as it mounts still counts its rise as a move. Not taken: installing it in a loader, before the story renders, which would hold every control of every story for 500 ms. **(house choice)**
 - **It uses `installTapGuard` and the app's real scheduler only,** so nothing of `_tap-guard/` reaches Storybook. **(house choice)**
-- **A `play` waits for `whenTakesTaps(element)`, then taps once.** The query is on the guard's interface: it finds the guard running on the element's page, and resolves once that guard would take a tap there, a notice's pass-through included. So the wait is as long as the guard's and no longer, and the guard's internals stay hidden. **(house choice)**
-  - **Superseded on 2026-12-18: `onceItTakes`,** which tapped, checked the outcome, and tapped again about every 50 ms until it passed. The re-check of #451 found that a tap the guard took, whose result showed after more than one try, was followed by a second tap that acted too, such as a menu opened and then closed. A person waits to see the control, then taps once. **(house choice)**
-  - **Not taken:** turning the guard off in story tests, which the coordinator ruled out, or a fixed wait, which a story can't make without naming a global. **(house choice)**
-- **On 2026-12-18 six stories' plays failed with it on:** each tapped a control just shown, such as a menu's item or a new page's link, and one hovered the toast in its first 500 ms. **(evidence)**, from a run of the `storybook` project.
+- **The preview waits before each tap, in the `userEvent` it gives a story.** On 2027-01-02, with the guard on and nothing waiting, six stories failed: five tapped a control just shown, and one hovered the toast in its first 500 ms. With the preview waiting, every story passed, and Storybook's Interactions panel listed the same steps. **(evidence)** ([#562](https://github.com/DetweilerRyan/split/issues/562))
+  - **Option not taken: each `play` awaiting `whenTakesTaps` itself.** Every author then has to know the guard is there, and which controls have just appeared.
+  - **Option not taken: tapping, checking the outcome, and tapping again until it passes.** A tap the guard took, whose result showed late, was followed by a second that acted too, such as a menu opened and then closed.
+  - **Cost:** a story's click does more than its name says, and each tap that needs no wait takes about two frames longer.
+- **The wait is inside the step the Interactions panel records, through Storybook's own `instrument`.** Put around the step instead, it left the panel's "Go forward" disabled at each tap, in the four stories tried on 2027-01-02. Inside it, all four stepped to the end, two of which had stopped part way while each `play` waited. **(evidence)**
+  - **Cost:** `instrument` comes from `storybook/internal/instrumenter`, which Storybook may change in any release. `package.json` pins an exact version, and the type check fails if it goes.
+- **The wait asks the guard, through `whenTakesTaps`.** It's then as long as the guard's hold and no longer, a notice's pass-through included, and the guard's internals stay hidden. **(house choice)**
+- **A wait ends in an error after 5 seconds.** A control behind an open dialog never takes a tap, and a story's test would otherwise say only that it ran out of time. **(house choice)**
 
 ## Turned off in the end-to-end tests
 

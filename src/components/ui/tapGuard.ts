@@ -134,8 +134,8 @@ const running = new WeakMap<Document, TakesTaps>();
 
 /**
  * Resolves once the tap guard running on `element`'s page would take a tap on it, or at once if
- * none runs there. A story's `play` awaits it before tapping a control that has just appeared or
- * moved, as a person waits to see it, then taps once.
+ * none runs there. What taps in a story awaits it first, as a person waits to see a control that has
+ * just appeared or moved, then taps once.
  */
 // oxlint-disable-next-line typescript/prefer-readonly-parameter-types -- a DOM element.
 export function whenTakesTaps(element: Element): Promise<void> {

@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn, waitFor } from 'storybook/test';
 
-import { whenTakesTaps } from '@/components/ui/tapGuard';
 import { linkHrefSchema } from '@/utils/schemas/linkHref';
 
 import { InviteCard } from './InviteCard';
@@ -63,8 +62,6 @@ export const HideAndShow: Story = {
     await expect(row).toHaveFocus();
     await waitFor(() => expect(canvas.getByText('Invite the table')).toBeVisible());
     await expect(canvas.queryByRole('button', { name: card })).toBeNull();
-    // The row has just appeared, so it takes a tap once it has settled.
-    await whenTakesTaps(row);
     await userEvent.click(row);
     await expect(canvas.getByRole('button', { name: 'Hide invite' })).toHaveFocus();
     await waitFor(() => expect(canvas.getByRole('button', { name: card })).toBeVisible());
