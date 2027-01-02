@@ -28,6 +28,8 @@ A story renders one state of a component in [Storybook](https://storybook.js.org
 - **Make no request from a story,** as [Tests stay offline](testing/testing-conventions.md#tests-stay-offline) says for tests.
   - **Leave out a story that needs the network.** Say which in the pull request.
   - **Don't add a network mock such as MSW,** or any other package, without the owner's approval, as [dependencies](dependencies.md) says.
+- **Leave the app's [tap guard](../../src/components/ui/tapGuard.readme.md#in-a-test) running in every story,** so a story takes a tap when the room would.
+  - Wrong: turning it off for a story whose tap fails.
 - **Tap, hover and type with the `userEvent` a `play` is given.** It waits until a control takes taps, as a person waits to see one that has just appeared, so tap once.
   - Wrong: importing `userEvent` from `storybook/test`, which doesn't wait, or tapping again and again until something happens.
 - **Give a story a `play` function only when it proves something the render doesn't,** such as an interaction, or a callback being called. Find elements and assert as [Testing conventions](testing/testing-conventions.md#what-a-test-checks) says.

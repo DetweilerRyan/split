@@ -90,4 +90,6 @@ The coordinator's brief for #305 asked for stories of the room view's presentati
 
 ## Tapping in a story
 
-- **The preview waits before each tap, so no story does.** A story behaves as the room does, where a control that has just appeared takes no tap yet. Each story's author would otherwise have to know that, and which controls it reaches. [The guard's sidecar](../../src/components/ui/tapGuard.meta.md#in-storybook) has how, and the options not taken.
+- **The preview waits before each tap, so no story does.** A story behaves as the room does, where a control that has just appeared takes no tap yet. Each story's author would otherwise have to know that, and which controls it reaches. [The guard's sidecar](../../src/components/ui/tapGuard.meta.md#in-storybook) has how it waits, and the options not taken.
+- **The wait is inside the step the Interactions panel records, through Storybook's own `instrument`.** Put around the step instead, it left the panel's "Go forward" disabled at each tap, in the four stories tried on 2027-01-02. Inside it, all four stepped to the end, two of which had stopped part way while each `play` waited. **(evidence)** ([#562](https://github.com/DetweilerRyan/split/issues/562))
+  - **Cost:** `instrument` comes from `storybook/internal/instrumenter`, which Storybook may change in any release. `package.json` pins an exact version. The type check fails if the module goes, and a test fails if a step stops being recorded as it waits.
